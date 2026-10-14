@@ -4,7 +4,7 @@
  * (node-postgres returns BIGINT as strings, which is exactly what we want).
  */
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -23,7 +23,10 @@ export function createPool(databaseUrl: string): pg.Pool {
 }
 
 /** Run `fn` inside BEGIN/COMMIT; roll back on any error. */
-export async function withTransaction<T>(pool: pg.Pool, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+export async function withTransaction<T>(
+  pool: pg.Pool,
+  fn: (client: pg.PoolClient) => Promise<T>,
+): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -77,7 +80,9 @@ export async function migrate(pool: pg.Pool): Promise<MigrationResult> {
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
     const done = new Map<string, string>();
-    for (const row of (await client.query<{ name: string; checksum: string }>("SELECT name, checksum FROM schema_migrations")).rows) {
+    for (const row of (
+      await client.query<{ name: string; checksum: string }>("SELECT name, checksum FROM schema_migrations")
+    ).rows) {
       done.set(row.name, row.checksum);
     }
     const applied: string[] = [];
@@ -92,7 +97,10 @@ export async function migrate(pool: pg.Pool): Promise<MigrationResult> {
       await client.query("BEGIN");
       try {
         await client.query(sql);
-        await client.query("INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)", [file, checksum]);
+        await client.query("INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)", [
+          file,
+          checksum,
+        ]);
         await client.query("COMMIT");
       } catch (err) {
         await client.query("ROLLBACK");

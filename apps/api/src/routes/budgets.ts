@@ -1,8 +1,8 @@
 import { BudgetInput, budgetStatus, spendingByCategory, type TxFact } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { audit } from "../audit.js";
 import { requireAuth, requireWriter } from "../app.js";
+import { audit } from "../audit.js";
 import { assertOwnCategory } from "./categories.js";
 
 const MonthQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });

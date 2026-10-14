@@ -1,9 +1,9 @@
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import * as ProgressPrimitive from "@radix-ui/react-progress";
+import * as SwitchPrimitive from "@radix-ui/react-switch";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import * as SwitchPrimitive from "@radix-ui/react-switch";
-import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
-import * as ProgressPrimitive from "@radix-ui/react-progress";
 import { Check } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,10 @@ import { cn } from "@/lib/utils";
 export const DropdownMenu = DropdownMenuPrimitive.Root;
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
-export function DropdownMenuContent({ className, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+export function DropdownMenuContent({
+  className,
+  ...props
+}: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
@@ -28,7 +31,11 @@ export function DropdownMenuContent({ className, ...props }: ComponentProps<type
   );
 }
 
-export function DropdownMenuItem({ className, danger, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Item> & { danger?: boolean }) {
+export function DropdownMenuItem({
+  className,
+  danger,
+  ...props
+}: ComponentProps<typeof DropdownMenuPrimitive.Item> & { danger?: boolean }) {
   return (
     <DropdownMenuPrimitive.Item
       className={cn(
@@ -47,7 +54,11 @@ export const DropdownMenuSeparator = ({ className }: { className?: string }) => 
 );
 
 export function DropdownMenuLabel({ children }: { children: ReactNode }) {
-  return <DropdownMenuPrimitive.Label className="px-3 py-1.5 text-xs font-medium text-muted-foreground">{children}</DropdownMenuPrimitive.Label>;
+  return (
+    <DropdownMenuPrimitive.Label className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
+      {children}
+    </DropdownMenuPrimitive.Label>
+  );
 }
 
 // ---------------------------------------------------------------- tabs
@@ -144,7 +155,10 @@ export function ProgressBar({
       aria-label={label}
       className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted"
     >
-      <ProgressPrimitive.Indicator className={cn("h-full rounded-full transition-all", fill)} style={{ width: `${pct}%` }} />
+      <ProgressPrimitive.Indicator
+        className={cn("h-full rounded-full transition-all", fill)}
+        style={{ width: `${pct}%` }}
+      />
     </ProgressPrimitive.Root>
   );
 }

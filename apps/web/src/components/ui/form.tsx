@@ -1,5 +1,11 @@
 import * as LabelPrimitive from "@radix-ui/react-label";
-import { type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, forwardRef, useId } from "react";
+import {
+  forwardRef,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+  useId,
+} from "react";
 import { cn } from "@/lib/utils";
 
 const controlBase =
@@ -14,12 +20,11 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   return <input ref={ref} type={type} className={cn(controlBase, className)} {...props} />;
 });
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
-  { className, ...props },
-  ref,
-) {
-  return <textarea ref={ref} className={cn(controlBase, "min-h-24 py-2", className)} {...props} />;
-});
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  function Textarea({ className, ...props }, ref) {
+    return <textarea ref={ref} className={cn(controlBase, "min-h-24 py-2", className)} {...props} />;
+  },
+);
 
 export function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) {
   return <LabelPrimitive.Root className={cn("text-sm font-medium text-foreground", className)} {...props} />;
@@ -43,7 +48,11 @@ export function Field({
   error?: string | undefined;
   required?: boolean;
   /** Render prop receives the props to spread on the control. */
-  children: (props: { id: string; "aria-describedby": string | undefined; "aria-invalid": boolean | undefined }) => ReactNode;
+  children: (props: {
+    id: string;
+    "aria-describedby": string | undefined;
+    "aria-invalid": boolean | undefined;
+  }) => ReactNode;
   className?: string;
 }) {
   const id = useId();
@@ -54,7 +63,12 @@ export function Field({
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={id}>
         {label}
-        {required ? <span className="text-danger" aria-hidden="true"> *</span> : null}
+        {required ? (
+          <span className="text-danger" aria-hidden="true">
+            {" "}
+            *
+          </span>
+        ) : null}
         {required ? <span className="sr-only"> (required)</span> : null}
       </Label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
@@ -63,7 +77,11 @@ export function Field({
           {help}
         </p>
       ) : null}
-      <p id={errId} role={error ? "alert" : undefined} className={cn("text-sm text-danger", !error && "hidden")}>
+      <p
+        id={errId}
+        role={error ? "alert" : undefined}
+        className={cn("text-sm text-danger", !error && "hidden")}
+      >
         {error}
       </p>
     </div>

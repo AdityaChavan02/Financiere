@@ -92,7 +92,10 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
     [opts.email],
   );
   const hh = who.rows[0];
-  if (!hh) throw new Error("No Financer user with that email. Create your household in the app first, then run this again.");
+  if (!hh)
+    throw new Error(
+      "No Financer user with that email. Create your household in the app first, then run this again.",
+    );
   const householdId = hh.household_id;
 
   const sc = await source.connect();
@@ -108,7 +111,14 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
       )
     ).rows;
     const categories = (
-      await sc.query<{ id: string; name: string; color: string | null; parent_id: string | null; inflow: string; outflow: string }>(
+      await sc.query<{
+        id: string;
+        name: string;
+        color: string | null;
+        parent_id: string | null;
+        inflow: string;
+        outflow: string;
+      }>(
         `SELECT c.id, c.name, c.color, c.parent_id,
                 count(*) FILTER (WHERE e.amount < 0)::text AS inflow,
                 count(*) FILTER (WHERE e.amount > 0)::text AS outflow
@@ -199,9 +209,12 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
       // categories (two passes so parents exist first)
       const catMap = await mapped("category");
       const existingNames = new Map(
-        (await db.query<{ id: string; name: string }>("SELECT id, name FROM categories WHERE household_id = $1", [householdId])).rows.map(
-          (r) => [r.name.toLowerCase(), r.id],
-        ),
+        (
+          await db.query<{ id: string; name: string }>(
+            "SELECT id, name FROM categories WHERE household_id = $1",
+            [householdId],
+          )
+        ).rows.map((r) => [r.name.toLowerCase(), r.id]),
       );
       for (const c of categories) {
         if (catMap.has(c.id)) {
@@ -226,11 +239,10 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
       }
       for (const c of categories) {
         if (c.parent_id && catMap.has(c.id) && catMap.has(c.parent_id)) {
-          await db.query("UPDATE categories SET parent_id = $1 WHERE id = $2 AND household_id = $3 AND parent_id IS NULL", [
-            catMap.get(c.parent_id),
-            catMap.get(c.id),
-            householdId,
-          ]);
+          await db.query(
+            "UPDATE categories SET parent_id = $1 WHERE id = $2 AND household_id = $3 AND parent_id IS NULL",
+            [catMap.get(c.parent_id), catMap.get(c.id), householdId],
+          );
         }
       }
 
@@ -249,7 +261,15 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
         const ins = await db.query<{ id: string }>(
           `INSERT INTO accounts (household_id, name, kind, currency, institution, opening_balance_minor, opening_date, archived)
            VALUES ($1,$2,$3,$4,$5,0,$6,$7) RETURNING id`,
-          [householdId, a.name.slice(0, 80), kind, a.currency.toUpperCase(), (a.institution_name ?? "").slice(0, 80), openingDate, a.disabled_at !== null],
+          [
+            householdId,
+            a.name.slice(0, 80),
+            kind,
+            a.currency.toUpperCase(),
+            (a.institution_name ?? "").slice(0, 80),
+            openingDate,
+            a.disabled_at !== null,
+          ],
         );
         const id = ins.rows[0]?.id as string;
         acctMap.set(a.id, id);
@@ -260,8 +280,18 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
       // transactions
       const txMap = await mapped("transaction");
       const groupIds = new Map<string, string>(); // sure transfer id -> financer uuid
-      const rows = { account: [] as string[], date: [] as string[], amount: [] as string[], payee: [] as string[], memo: [] as string[],
-        category: [] as (string | null)[], transfer: [] as boolean[], group: [] as (string | null)[], key: [] as string[], source: [] as string[] };
+      const rows = {
+        account: [] as string[],
+        date: [] as string[],
+        amount: [] as string[],
+        payee: [] as string[],
+        memo: [] as string[],
+        category: [] as (string | null)[],
+        transfer: [] as boolean[],
+        group: [] as (string | null)[],
+        key: [] as string[],
+        source: [] as string[],
+      };
       for (const t of txs) {
         if (txMap.has(t.id)) {
           summary.transactions.alreadyImported++;
@@ -272,7 +302,11 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
         const sureGroup = groupOfTx.get(t.id);
         let group: string | null = null;
         if (sureGroup) {
-          if (!groupIds.has(sureGroup)) groupIds.set(sureGroup, (await db.query<{ g: string }>("SELECT gen_random_uuid() AS g")).rows[0]?.g as string);
+          if (!groupIds.has(sureGroup))
+            groupIds.set(
+              sureGroup,
+              (await db.query<{ g: string }>("SELECT gen_random_uuid() AS g")).rows[0]?.g as string,
+            );
           group = groupIds.get(sureGroup) as string;
         }
         const isTransfer = group !== null || (t.kind !== null && t.kind !== "standard");
@@ -298,7 +332,19 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
                   AS t(a, d, m, p, mo, c, tr, g, k)
            ON CONFLICT (account_id, external_key) WHERE external_key IS NOT NULL DO NOTHING
            RETURNING external_key, id`,
-          [householdId, hh.user_id, s(rows.account), s(rows.date), s(rows.amount), s(rows.payee), s(rows.memo), s(rows.category), s(rows.transfer), s(rows.group), s(rows.key)],
+          [
+            householdId,
+            hh.user_id,
+            s(rows.account),
+            s(rows.date),
+            s(rows.amount),
+            s(rows.payee),
+            s(rows.memo),
+            s(rows.category),
+            s(rows.transfer),
+            s(rows.group),
+            s(rows.key),
+          ],
         );
         summary.transactions.created += res.rowCount ?? 0;
         if ((res.rowCount ?? 0) > 0) {
@@ -325,7 +371,11 @@ export async function migrateFromSure(opts: MigrationOptions): Promise<Migration
         );
         const total = BigInt(sum.rows[0]?.total ?? "0");
         const opening = desired - total;
-        await db.query("UPDATE accounts SET opening_balance_minor = $1 WHERE id = $2 AND household_id = $3", [opening.toString(), id, householdId]);
+        await db.query("UPDATE accounts SET opening_balance_minor = $1 WHERE id = $2 AND household_id = $3", [
+          opening.toString(),
+          id,
+          householdId,
+        ]);
         // verify: opening + sum = desired
         const check = await db.query<{ balance: string }>(
           "SELECT (a.opening_balance_minor + COALESCE(t.total_minor,0))::text AS balance FROM accounts a LEFT JOIN account_totals t ON t.account_id = a.id WHERE a.id = $1",

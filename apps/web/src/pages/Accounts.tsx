@@ -1,5 +1,15 @@
 import { AccountInput } from "@financer/core";
-import { Archive, ArrowLeftRight, Banknote, CreditCard, Home, Landmark, LineChart, Plus, Wallet } from "lucide-react";
+import {
+  Archive,
+  ArrowLeftRight,
+  Banknote,
+  CreditCard,
+  Home,
+  Landmark,
+  LineChart,
+  Plus,
+  Wallet,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { MoneyInput, MoneyText } from "@/components/money";
@@ -23,7 +33,8 @@ const KINDS: { value: Account["kind"]; label: string; icon: typeof Landmark }[] 
   { value: "property", label: "Property", icon: Home },
   { value: "other", label: "Other", icon: Wallet },
 ];
-const kindMeta = (k: string) => KINDS.find((x) => x.value === k) ?? (KINDS[KINDS.length - 1] as (typeof KINDS)[number]);
+const kindMeta = (k: string) =>
+  KINDS.find((x) => x.value === k) ?? (KINDS[KINDS.length - 1] as (typeof KINDS)[number]);
 
 export function AccountsPage() {
   const accounts = useAccounts();
@@ -104,7 +115,11 @@ export function AccountsPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={transfer} onOpenChange={setTransfer}>
-        <DialogContent title="Transfer between accounts" description="Moves money without counting it as income or spending." side="right">
+        <DialogContent
+          title="Transfer between accounts"
+          description="Moves money without counting it as income or spending."
+          side="right"
+        >
           <TransferForm accounts={active} onDone={() => setTransfer(false)} />
         </DialogContent>
       </Dialog>
@@ -120,7 +135,10 @@ function AccountCard({ account: a, onEdit }: { account: Account; onEdit: () => v
       <Card className="flex h-full flex-col p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary" aria-hidden="true">
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"
+              aria-hidden="true"
+            >
               <meta.icon className="size-5" />
             </span>
             <div className="min-w-0">
@@ -168,7 +186,9 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
   const [last4, setLast4] = useState(initial?.last4 ?? "");
   const [opening, setOpening] = useState<bigint | null>(initial ? BigInt(initial.openingBalanceMinor) : 0n);
   const [negative, setNegative] = useState(initial ? BigInt(initial.openingBalanceMinor) < 0n : false);
-  const [openingDate, setOpeningDate] = useState(initial?.openingDate ?? new Date().toLocaleDateString("en-CA"));
+  const [openingDate, setOpeningDate] = useState(
+    initial?.openingDate ?? new Date().toLocaleDateString("en-CA"),
+  );
   const [archived, setArchived] = useState(initial?.archived ?? false);
   const people = usePeople();
   const [ownerPersonId, setOwnerPersonId] = useState(initial?.ownerPersonId ?? "");
@@ -177,7 +197,9 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
 
   const save = useMoneyMutation(
     (body: Record<string, unknown>) =>
-      initial ? api(`/api/accounts/${initial.id}`, { method: "PATCH", body }) : api("/api/accounts", { method: "POST", body }),
+      initial
+        ? api(`/api/accounts/${initial.id}`, { method: "PATCH", body })
+        : api("/api/accounts", { method: "POST", body }),
     { success: initial ? "Account updated" : "Account added" },
   );
 
@@ -214,30 +236,87 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <Field label="Name" required error={errors.name} help="For example: HDFC Savings, Wallet, ICICI Amazon card.">
-        {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={80} />}
+      <Field
+        label="Name"
+        required
+        error={errors.name}
+        help="For example: HDFC Savings, Wallet, ICICI Amazon card."
+      >
+        {(p) => (
+          <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={80} />
+        )}
       </Field>
       <Field label="Type" required>
-        {(p) => <Select {...p} value={kind} onValueChange={(v) => setKind(v as Account["kind"])} options={KINDS.map((k) => ({ value: k.value, label: k.label }))} />}
+        {(p) => (
+          <Select
+            {...p}
+            value={kind}
+            onValueChange={(v) => setKind(v as Account["kind"])}
+            options={KINDS.map((k) => ({ value: k.value, label: k.label }))}
+          />
+        )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bank or provider">
-          {(p) => <Input {...p} value={institution} onChange={(e) => setInstitution(e.target.value)} maxLength={80} />}
+          {(p) => (
+            <Input
+              {...p}
+              value={institution}
+              onChange={(e) => setInstitution(e.target.value)}
+              maxLength={80}
+            />
+          )}
         </Field>
         <Field label="Last 4 digits" error={errors.last4}>
-          {(p) => <Input {...p} inputMode="numeric" maxLength={4} value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, ""))} />}
+          {(p) => (
+            <Input
+              {...p}
+              inputMode="numeric"
+              maxLength={4}
+              value={last4}
+              onChange={(e) => setLast4(e.target.value.replace(/\D/g, ""))}
+            />
+          )}
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Currency" required error={errors.currency}>
-          {(p) => <Input {...p} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} disabled={!!initial && initial.transactionCount > 0} />}
+          {(p) => (
+            <Input
+              {...p}
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              maxLength={3}
+              disabled={!!initial && initial.transactionCount > 0}
+            />
+          )}
         </Field>
-        <Field label="Balance on the start date" error={errors.opening ?? errors.openingBalanceMinor} help={kind === "credit_card" || kind === "loan" ? "Enter what you owe as a positive number and tick “owed”." : undefined}>
-          {(p) => <MoneyInput {...p} valueMinor={opening === null ? null : opening < 0n ? -opening : opening} currency={currency} onChange={setOpening} />}
+        <Field
+          label="Balance on the start date"
+          error={errors.opening ?? errors.openingBalanceMinor}
+          help={
+            kind === "credit_card" || kind === "loan"
+              ? "Enter what you owe as a positive number and tick “owed”."
+              : undefined
+          }
+        >
+          {(p) => (
+            <MoneyInput
+              {...p}
+              valueMinor={opening === null ? null : opening < 0n ? -opening : opening}
+              currency={currency}
+              onChange={setOpening}
+            />
+          )}
         </Field>
       </div>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={negative} onChange={(e) => setNegative(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="size-4 accent-[var(--primary)]"
+          checked={negative}
+          onChange={(e) => setNegative(e.target.checked)}
+        />
         This balance is owed or overdrawn (negative)
       </label>
       {(people.data ?? []).length > 0 ? (
@@ -247,7 +326,9 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
               {...p}
               value={ownerPersonId}
               onValueChange={setOwnerPersonId}
-              options={(people.data ?? []).filter((x) => x.active).map((x) => ({ value: x.id, label: x.name }))}
+              options={(people.data ?? [])
+                .filter((x) => x.active)
+                .map((x) => ({ value: x.id, label: x.name }))}
               allowEmpty
               emptyLabel="Shared / not set"
               placeholder="Shared / not set"
@@ -255,12 +336,24 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
           )}
         </Field>
       ) : null}
-      <Field label="Start date" required error={errors.openingDate} help="The balance above is as of this day.">
-        {(p) => <Input {...p} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />}
+      <Field
+        label="Start date"
+        required
+        error={errors.openingDate}
+        help="The balance above is as of this day."
+      >
+        {(p) => (
+          <Input {...p} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />
+        )}
       </Field>
       {initial ? (
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-          <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--primary)]"
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />
           Archive this account (hide it, keep its history)
         </label>
       ) : null}
@@ -309,10 +402,18 @@ function TransferForm({ accounts, onDone }: { accounts: Account[]; onDone: () =>
         );
       }}
     >
-      <Field label="From" required>{(p) => <Select {...p} value={from} onValueChange={setFrom} options={options} />}</Field>
-      <Field label="To" required>{(p) => <Select {...p} value={to} onValueChange={setTo} options={options} />}</Field>
-      <Field label="Amount" required>{(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}</Field>
-      <Field label="Date" required>{(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+      <Field label="From" required>
+        {(p) => <Select {...p} value={from} onValueChange={setFrom} options={options} />}
+      </Field>
+      <Field label="To" required>
+        {(p) => <Select {...p} value={to} onValueChange={setTo} options={options} />}
+      </Field>
+      <Field label="Amount" required>
+        {(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}
+      </Field>
+      <Field label="Date" required>
+        {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+      </Field>
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {error}

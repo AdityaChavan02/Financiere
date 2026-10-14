@@ -4,10 +4,10 @@
  */
 import { LoginInput, RegisterInput } from "@financer/core";
 import type { FastifyInstance } from "fastify";
+import { requireAuth, SESSION_COOKIE } from "../app.js";
 import { audit } from "../audit.js";
-import { SESSION_COOKIE, requireAuth } from "../app.js";
 import { withTransaction } from "../db.js";
-import { HttpError, forbidden } from "../errors.js";
+import { forbidden, HttpError } from "../errors.js";
 import { hashPassword, hashToken, newSessionToken, verifyPassword } from "../security.js";
 import { seedDefaultCategories } from "../seed.js";
 
@@ -105,6 +105,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/me", async (request) => {
     const a = requireAuth(request);
-    return { user: { id: a.userId, name: a.name, email: a.email, role: a.role }, household: { id: a.householdId, currency: a.currency } };
+    return {
+      user: { id: a.userId, name: a.name, email: a.email, role: a.role },
+      household: { id: a.householdId, currency: a.currency },
+    };
   });
 }

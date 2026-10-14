@@ -2,13 +2,13 @@
  * Data out: CSV, XLSX and a full JSON backup. Exports are authenticated, household-scoped and
  * written with spreadsheet-formula protection (a payee called "=HYPERLINK(...)" must not run in Excel).
  */
-import { toDecimalString, money } from "@financer/core";
-import type { FastifyInstance } from "fastify";
+import { money, toDecimalString } from "@financer/core";
 import ExcelJS from "exceljs";
+import type { FastifyInstance } from "fastify";
 import Papa from "papaparse";
 import { z } from "zod";
-import { audit } from "../audit.js";
 import { requireRole } from "../app.js";
+import { audit } from "../audit.js";
 
 /** Neutralise cells that spreadsheets would interpret as formulas. */
 export function safeCell(value: string): string {
@@ -16,8 +16,14 @@ export function safeCell(value: string): string {
 }
 
 const Filter = z.object({
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   accountId: z.string().uuid().optional(),
 });
 
@@ -106,7 +112,16 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     ];
     ws.getRow(1).font = { bold: true };
     for (const r of rows) {
-      const [d, acct, payee, memo, cat, amount, cur, tr] = toLine(r) as [string, string, string, string, string, string, string, string];
+      const [d, acct, payee, memo, cat, amount, cur, tr] = toLine(r) as [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
       ws.addRow({ d, a: acct, p: payee, m: memo, c: cat, n: Number(amount), u: cur, t: tr });
     }
     const buf = await wb.xlsx.writeBuffer();
@@ -128,7 +143,9 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
       categories: await q("SELECT * FROM categories WHERE household_id = $1 ORDER BY created_at"),
       rules: await q("SELECT * FROM rules WHERE household_id = $1 ORDER BY created_at"),
       budgets: await q("SELECT * FROM budgets WHERE household_id = $1 ORDER BY month"),
-      transactions: await q("SELECT id, account_id, posted_on, amount_minor::text AS amount_minor, payee, memo, category_id, is_transfer, transfer_group, external_key FROM transactions WHERE household_id = $1 ORDER BY posted_on, id"),
+      transactions: await q(
+        "SELECT id, account_id, posted_on, amount_minor::text AS amount_minor, payee, memo, category_id, is_transfer, transfer_group, external_key FROM transactions WHERE household_id = $1 ORDER BY posted_on, id",
+      ),
     };
     await audit(pool, request, "export.backup", "household", a.householdId);
     return reply

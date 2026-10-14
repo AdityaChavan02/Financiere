@@ -52,7 +52,9 @@ export class FieldCipher {
   private readonly key: Buffer;
 
   constructor(keyMaterial: string) {
-    const raw = /^[0-9a-fA-F]{64}$/.test(keyMaterial) ? Buffer.from(keyMaterial, "hex") : Buffer.from(keyMaterial, "base64");
+    const raw = /^[0-9a-fA-F]{64}$/.test(keyMaterial)
+      ? Buffer.from(keyMaterial, "hex")
+      : Buffer.from(keyMaterial, "base64");
     if (raw.length !== 32) throw new Error("FIELD_ENCRYPTION_KEY must be 32 bytes (64 hex chars or base64)");
     this.key = raw;
   }

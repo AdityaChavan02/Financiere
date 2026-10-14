@@ -59,13 +59,18 @@ export function ReportsPage() {
             </Card>
             <Card className="p-4">
               <p className="text-sm text-muted-foreground">Net</p>
-              <p className={`tnum mt-1 text-2xl font-semibold ${totals.inc - totals.exp < 0n ? "text-danger" : "text-success"}`}>
+              <p
+                className={`tnum mt-1 text-2xl font-semibold ${totals.inc - totals.exp < 0n ? "text-danger" : "text-success"}`}
+              >
                 {fmt(totals.inc - totals.exp, d.currency, "always")}
               </p>
             </Card>
           </section>
           <Card>
-            <CardHeader title="Money in and out" description={`${monthLabel(d.cashflow[0]?.month ?? "")} to ${monthLabel(d.cashflow[d.cashflow.length - 1]?.month ?? "")}`} />
+            <CardHeader
+              title="Money in and out"
+              description={`${monthLabel(d.cashflow[0]?.month ?? "")} to ${monthLabel(d.cashflow[d.cashflow.length - 1]?.month ?? "")}`}
+            />
             <CardBody>
               <CashflowChart data={d.cashflow} currency={d.currency} />
             </CardBody>
@@ -74,7 +79,10 @@ export function ReportsPage() {
       )}
 
       <Card className="mt-6">
-        <CardHeader title="Export your data" description="Your data is yours. Take it any time, in a standard format." />
+        <CardHeader
+          title="Export your data"
+          description="Your data is yours. Take it any time, in a standard format."
+        />
         <CardBody className="flex flex-wrap gap-2">
           {(
             [
@@ -83,7 +91,11 @@ export function ReportsPage() {
               ["Full backup (JSON)", "/api/export/backup.json", "financer-backup.json"],
             ] as const
           ).map(([label, url, name]) => (
-            <Button key={url} variant="secondary" onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}>
+            <Button
+              key={url}
+              variant="secondary"
+              onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}
+            >
               <Download aria-hidden="true" /> {label}
             </Button>
           ))}

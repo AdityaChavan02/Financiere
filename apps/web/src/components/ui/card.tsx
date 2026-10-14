@@ -1,8 +1,16 @@
-import { type HTMLAttributes, type ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-w-0 rounded-lg border border-border bg-card text-card-foreground shadow-card", className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        "min-w-0 rounded-lg border border-border bg-card text-card-foreground shadow-card",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function CardHeader({
@@ -54,7 +62,13 @@ export function Badge({
     primary: "bg-primary-soft text-primary",
   } as const;
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", tones[tone], className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+        tones[tone],
+        className,
+      )}
+    >
       {children}
     </span>
   );
@@ -73,7 +87,10 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary [&_svg]:size-6" aria-hidden="true">
+      <div
+        className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary [&_svg]:size-6"
+        aria-hidden="true"
+      >
         {icon}
       </div>
       <h3 className="text-base font-semibold">{title}</h3>

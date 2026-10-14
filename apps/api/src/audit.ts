@@ -17,7 +17,15 @@ export async function audit(
     await db.query(
       `INSERT INTO audit_events (household_id, user_id, action, entity, entity_id, detail, ip)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [request.auth?.householdId ?? null, request.auth?.userId ?? null, action, entity, entityId, detail, request.ip],
+      [
+        request.auth?.householdId ?? null,
+        request.auth?.userId ?? null,
+        action,
+        entity,
+        entityId,
+        detail,
+        request.ip,
+      ],
     );
   } catch (err) {
     request.log.error({ err, action }, "audit write failed");

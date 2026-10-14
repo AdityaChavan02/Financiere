@@ -67,10 +67,22 @@ export interface Dashboard {
   asOf: string;
   cashflow: { month: string; incomeMinor: string; expenseMinor: string; netMinor: string }[];
   spendingByCategory: { categoryId: string | null; totalMinor: string; count: number }[];
-  netWorth: { assetsMinor: string; liabilitiesMinor: string; netMinor: string; otherCurrencyAccounts: number };
+  netWorth: {
+    assetsMinor: string;
+    liabilitiesMinor: string;
+    netMinor: string;
+    otherCurrencyAccounts: number;
+  };
   accounts: { id: string; name: string; kind: string; currency: string; balanceMinor: string }[];
   uncategorizedCount: number;
-  recent: { id: string; postedOn: string; amountMinor: string; payee: string; categoryId: string | null; accountId: string }[];
+  recent: {
+    id: string;
+    postedOn: string;
+    amountMinor: string;
+    payee: string;
+    categoryId: string | null;
+    accountId: string;
+  }[];
 }
 
 export interface ImportBatch {

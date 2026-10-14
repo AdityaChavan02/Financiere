@@ -3,8 +3,8 @@ import { Command } from "cmdk";
 import { Download, FileUp, LogOut, Moon, Plus, Search, Sun } from "lucide-react";
 import { useNavigate } from "react-router";
 import { download } from "@/lib/api";
-import { useTheme } from "@/lib/theme";
 import { NAV } from "@/lib/nav";
+import { useTheme } from "@/lib/theme";
 
 /**
  * The quick-action palette (Ctrl/Cmd+K): jump to any page, add things, switch theme, export.
@@ -44,8 +44,13 @@ export function CommandPalette({
               />
             </div>
             <Command.List className="max-h-80 overflow-y-auto p-2">
-              <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing matches that.</Command.Empty>
-              <Command.Group heading="Go to" className="text-xs font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5">
+              <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">
+                Nothing matches that.
+              </Command.Empty>
+              <Command.Group
+                heading="Go to"
+                className="text-xs font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5"
+              >
                 {NAV.map((n) => (
                   <Item key={n.to} onSelect={run(() => navigate(n.to))}>
                     <n.icon className="size-4" aria-hidden="true" />
@@ -53,18 +58,29 @@ export function CommandPalette({
                   </Item>
                 ))}
               </Command.Group>
-              <Command.Group heading="Do" className="text-xs font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5">
+              <Command.Group
+                heading="Do"
+                className="text-xs font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5"
+              >
                 <Item onSelect={run(() => navigate("/transactions?new=1"))}>
                   <Plus className="size-4" aria-hidden="true" /> Add a transaction
                 </Item>
                 <Item onSelect={run(() => navigate("/import"))}>
                   <FileUp className="size-4" aria-hidden="true" /> Import a statement
                 </Item>
-                <Item onSelect={run(() => void download("/api/export/transactions.csv", "financer-transactions.csv"))}>
+                <Item
+                  onSelect={run(
+                    () => void download("/api/export/transactions.csv", "financer-transactions.csv"),
+                  )}
+                >
                   <Download className="size-4" aria-hidden="true" /> Export transactions (CSV)
                 </Item>
                 <Item onSelect={run(() => setChoice(resolved === "dark" ? "light" : "dark"))}>
-                  {resolved === "dark" ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
+                  {resolved === "dark" ? (
+                    <Sun className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Moon className="size-4" aria-hidden="true" />
+                  )}
                   Switch to {resolved === "dark" ? "light" : "dark"} mode
                 </Item>
                 <Item onSelect={run(onLogout)}>

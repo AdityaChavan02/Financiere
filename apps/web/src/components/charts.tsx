@@ -39,16 +39,26 @@ export function CashflowChart({ data, currency }: { data: CashflowDatum[]; curre
             <caption className="sr-only">{summary}</caption>
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th scope="col" className="py-2 pr-4 font-medium">Month</th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">Income</th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">Spending</th>
-                <th scope="col" className="py-2 text-right font-medium">Net</th>
+                <th scope="col" className="py-2 pr-4 font-medium">
+                  Month
+                </th>
+                <th scope="col" className="py-2 pr-4 text-right font-medium">
+                  Income
+                </th>
+                <th scope="col" className="py-2 pr-4 text-right font-medium">
+                  Spending
+                </th>
+                <th scope="col" className="py-2 text-right font-medium">
+                  Net
+                </th>
               </tr>
             </thead>
             <tbody>
               {data.map((d) => (
                 <tr key={d.month} className="border-b border-border/60">
-                  <th scope="row" className="py-2 pr-4 text-left font-normal">{monthLabel(d.month, "long")}</th>
+                  <th scope="row" className="py-2 pr-4 text-left font-normal">
+                    {monthLabel(d.month, "long")}
+                  </th>
                   <td className="tnum py-2 pr-4 text-right">{fmt(d.incomeMinor, currency)}</td>
                   <td className="tnum py-2 pr-4 text-right">{fmt(d.expenseMinor, currency)}</td>
                   <td className="tnum py-2 text-right font-medium">{fmt(d.netMinor, currency, "always")}</td>
@@ -62,7 +72,12 @@ export function CashflowChart({ data, currency }: { data: CashflowDatum[]; curre
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={4}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+              <XAxis
+                dataKey="month"
+                tickLine={false}
+                axisLine={false}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              />
               <YAxis
                 width={56}
                 tickLine={false}

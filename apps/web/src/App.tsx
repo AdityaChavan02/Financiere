@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { AppShell } from "./components/AppShell";
 import { Skeleton } from "./components/ui/card";
@@ -9,7 +9,9 @@ import { LoginPage, SetupPage } from "./pages/Auth";
 
 // Pages load on demand so the first screen is small and fast.
 const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
-const TransactionsPage = lazy(() => import("./pages/Transactions").then((m) => ({ default: m.TransactionsPage })));
+const TransactionsPage = lazy(() =>
+  import("./pages/Transactions").then((m) => ({ default: m.TransactionsPage })),
+);
 const AccountsPage = lazy(() => import("./pages/Accounts").then((m) => ({ default: m.AccountsPage })));
 const ImportPage = lazy(() => import("./pages/Import").then((m) => ({ default: m.ImportPage })));
 const CategoriesPage = lazy(() => import("./pages/Categories").then((m) => ({ default: m.CategoriesPage })));
@@ -18,6 +20,12 @@ const ReportsPage = lazy(() => import("./pages/Reports").then((m) => ({ default:
 const PeoplePage = lazy(() => import("./pages/People").then((m) => ({ default: m.PeoplePage })));
 const PersonPage = lazy(() => import("./pages/Person").then((m) => ({ default: m.PersonPage })));
 const DocumentsPage = lazy(() => import("./pages/Documents").then((m) => ({ default: m.DocumentsPage })));
+const BusinessListPage = lazy(() =>
+  import("./pages/Business").then((m) => ({ default: m.BusinessListPage })),
+);
+const BusinessBooksPage = lazy(() =>
+  import("./pages/BusinessBooks").then((m) => ({ default: m.BusinessBooksPage })),
+);
 const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
 
 function PageFallback() {
@@ -62,17 +70,110 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Lazy><DashboardPage /></Lazy>} />
-        <Route path="transactions" element={<Lazy><TransactionsPage /></Lazy>} />
-        <Route path="accounts" element={<Lazy><AccountsPage /></Lazy>} />
-        <Route path="budgets" element={<Lazy><BudgetsPage /></Lazy>} />
-        <Route path="reports" element={<Lazy><ReportsPage /></Lazy>} />
-        <Route path="import" element={<Lazy><ImportPage /></Lazy>} />
-        <Route path="categories" element={<Lazy><CategoriesPage /></Lazy>} />
-        <Route path="people" element={<Lazy><PeoplePage /></Lazy>} />
-        <Route path="people/:id" element={<Lazy><PersonPage /></Lazy>} />
-        <Route path="documents" element={<Lazy><DocumentsPage /></Lazy>} />
-        <Route path="settings" element={<Lazy><SettingsPage /></Lazy>} />
+        <Route
+          index
+          element={
+            <Lazy>
+              <DashboardPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="transactions"
+          element={
+            <Lazy>
+              <TransactionsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="accounts"
+          element={
+            <Lazy>
+              <AccountsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="budgets"
+          element={
+            <Lazy>
+              <BudgetsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="reports"
+          element={
+            <Lazy>
+              <ReportsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="import"
+          element={
+            <Lazy>
+              <ImportPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="categories"
+          element={
+            <Lazy>
+              <CategoriesPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="people"
+          element={
+            <Lazy>
+              <PeoplePage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="people/:id"
+          element={
+            <Lazy>
+              <PersonPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="documents"
+          element={
+            <Lazy>
+              <DocumentsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="business"
+          element={
+            <Lazy>
+              <BusinessListPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="business/:id"
+          element={
+            <Lazy>
+              <BusinessBooksPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <Lazy>
+              <SettingsPage />
+            </Lazy>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

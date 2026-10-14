@@ -1,8 +1,8 @@
 import { CategoryInput, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { audit } from "../audit.js";
 import { requireAuth, requireWriter } from "../app.js";
+import { audit } from "../audit.js";
 import { badRequest, notFound } from "../errors.js";
 
 const CategoryPatch = CategoryInput.partial();
@@ -63,7 +63,13 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
       if (patch.parentId === id) throw badRequest("A category cannot be its own parent");
       await assertOwnCategory(app, a.householdId, patch.parentId);
     }
-    const col: Record<string, string> = { name: "name", kind: "kind", parentId: "parent_id", color: "color", icon: "icon" };
+    const col: Record<string, string> = {
+      name: "name",
+      kind: "kind",
+      parentId: "parent_id",
+      color: "color",
+      icon: "icon",
+    };
     const sets: string[] = [];
     const params: unknown[] = [];
     for (const [k, v] of Object.entries(patch)) {
@@ -96,10 +102,20 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
     try {
       await client.query("BEGIN");
       if (moveTo) {
-        await client.query("UPDATE transactions SET category_id = $1 WHERE category_id = $2 AND household_id = $3", [moveTo, id, a.householdId]);
-        await client.query("UPDATE rules SET category_id = $1 WHERE category_id = $2 AND household_id = $3", [moveTo, id, a.householdId]);
+        await client.query(
+          "UPDATE transactions SET category_id = $1 WHERE category_id = $2 AND household_id = $3",
+          [moveTo, id, a.householdId],
+        );
+        await client.query("UPDATE rules SET category_id = $1 WHERE category_id = $2 AND household_id = $3", [
+          moveTo,
+          id,
+          a.householdId,
+        ]);
       }
-      const res = await client.query("DELETE FROM categories WHERE id = $1 AND household_id = $2", [id, a.householdId]);
+      const res = await client.query("DELETE FROM categories WHERE id = $1 AND household_id = $2", [
+        id,
+        a.householdId,
+      ]);
       if (res.rowCount === 0) {
         await client.query("ROLLBACK");
         throw notFound("Category not found");
@@ -116,7 +132,14 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
   });
 }
 
-export async function assertOwnCategory(app: FastifyInstance, householdId: string, id: string): Promise<void> {
-  const { rowCount } = await app.pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [id, householdId]);
+export async function assertOwnCategory(
+  app: FastifyInstance,
+  householdId: string,
+  id: string,
+): Promise<void> {
+  const { rowCount } = await app.pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
+    id,
+    householdId,
+  ]);
   if (!rowCount) throw badRequest("That category does not exist");
 }

@@ -7,8 +7,9 @@
  *   - a parent of the person (the viewer's own people row is that person's father or mother).
  * Everyone else in the household sees the name and relationship only.
  */
-import type { Queryable } from "./db.js";
+
 import type { AuthContext } from "./app.js";
+import type { Queryable } from "./db.js";
 
 export interface PersonLinks {
   id: string;
@@ -17,10 +18,15 @@ export interface PersonLinks {
   mother_id: string | null;
 }
 
-export function canSeeDetails(viewer: AuthContext, person: PersonLinks, viewerPersonId: string | null): boolean {
+export function canSeeDetails(
+  viewer: AuthContext,
+  person: PersonLinks,
+  viewerPersonId: string | null,
+): boolean {
   if (viewer.role === "owner" || viewer.role === "admin") return true;
   if (person.user_id !== null && person.user_id === viewer.userId) return true;
-  if (viewerPersonId !== null && (person.father_id === viewerPersonId || person.mother_id === viewerPersonId)) return true;
+  if (viewerPersonId !== null && (person.father_id === viewerPersonId || person.mother_id === viewerPersonId))
+    return true;
   return false;
 }
 

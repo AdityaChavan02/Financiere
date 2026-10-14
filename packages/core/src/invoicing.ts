@@ -41,7 +41,8 @@ export function computeInvoice(lines: readonly InvoiceLineInput[], interstate: b
   const results: InvoiceLineResult[] = lines.map((l) => {
     if (l.quantityMilli <= 0n) throw new RangeError("Quantity must be greater than zero");
     if (l.unitPriceMinor < 0n) throw new RangeError("Price cannot be negative");
-    if (!Number.isInteger(l.taxRateBp) || l.taxRateBp < 0 || l.taxRateBp > 10000) throw new RangeError("Tax rate must be between 0% and 100%");
+    if (!Number.isInteger(l.taxRateBp) || l.taxRateBp < 0 || l.taxRateBp > 10000)
+      throw new RangeError("Tax rate must be between 0% and 100%");
     const amountMinor = mulDivRound(l.quantityMilli, l.unitPriceMinor, 1000n);
     const taxMinor = mulDivRound(amountMinor, BigInt(l.taxRateBp), 10000n);
     return { ...l, amountMinor, taxMinor };
@@ -72,7 +73,7 @@ export function computeInvoice(lines: readonly InvoiceLineInput[], interstate: b
 export function parseQuantityMilli(text: string): bigint | null {
   const m = /^(\d{1,9})(?:\.(\d{1,3}))?$/.exec(text.trim());
   if (!m) return null;
-  const v = BigInt(m[1] as string) * 1000n + BigInt(((m[2] ?? "") + "000").slice(0, 3));
+  const v = BigInt(m[1] as string) * 1000n + BigInt(`${m[2] ?? ""}000`.slice(0, 3));
   return v > 0n ? v : null;
 }
 

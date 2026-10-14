@@ -1,4 +1,4 @@
-import { type Rule, categorize } from "@financer/core";
+import { categorize, type Rule } from "@financer/core";
 import type { Queryable } from "./db.js";
 
 interface RuleRow {
@@ -28,7 +28,12 @@ export async function loadRules(db: Queryable, householdId: string): Promise<Rul
   }));
 }
 
-export function pickCategory(rules: readonly Rule[], payee: string, memo: string, amountMinor: bigint): string | null {
+export function pickCategory(
+  rules: readonly Rule[],
+  payee: string,
+  memo: string,
+  amountMinor: bigint,
+): string | null {
   return categorize(rules, { payee, memo, amountMinor })?.categoryId ?? null;
 }
 

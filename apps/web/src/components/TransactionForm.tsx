@@ -2,9 +2,9 @@ import { IsoDateString } from "@financer/core";
 import { useState } from "react";
 import { MoneyInput } from "@/components/money";
 import { Button } from "@/components/ui/button";
+import { DialogClose } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
-import { DialogClose } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { minorToInputText } from "@/lib/money";
 import { errorMessage, useAccounts, useCategories, useMoneyMutation } from "@/lib/queries";
@@ -30,9 +30,15 @@ export function TransactionForm({
   const [chosenAccountId, setAccountId] = useState(initial?.accountId ?? "");
   const accountId = chosenAccountId || defaultAccountId || activeAccounts[0]?.id || "";
   const currency = activeAccounts.find((a) => a.id === accountId)?.currency ?? "INR";
-  const [direction, setDirection] = useState<"out" | "in">(initial ? (BigInt(initial.amountMinor) < 0n ? "out" : "in") : "out");
+  const [direction, setDirection] = useState<"out" | "in">(
+    initial ? (BigInt(initial.amountMinor) < 0n ? "out" : "in") : "out",
+  );
   const [amount, setAmount] = useState<bigint | null>(
-    initial ? (BigInt(initial.amountMinor) < 0n ? -BigInt(initial.amountMinor) : BigInt(initial.amountMinor)) : null,
+    initial
+      ? BigInt(initial.amountMinor) < 0n
+        ? -BigInt(initial.amountMinor)
+        : BigInt(initial.amountMinor)
+      : null,
   );
   const [postedOn, setPostedOn] = useState(initial?.postedOn ?? new Date().toLocaleDateString("en-CA"));
   const [payee, setPayee] = useState(initial?.payee ?? "");
@@ -42,11 +48,24 @@ export function TransactionForm({
   const [formError, setFormError] = useState<string | undefined>();
 
   const save = useMoneyMutation(
-    async (body: { accountId: string; postedOn: string; amountMinor: string; payee: string; memo: string; categoryId: string | null }) =>
+    async (body: {
+      accountId: string;
+      postedOn: string;
+      amountMinor: string;
+      payee: string;
+      memo: string;
+      categoryId: string | null;
+    }) =>
       initial
         ? api(`/api/transactions/${initial.id}`, {
             method: "PATCH",
-            body: { postedOn: body.postedOn, amountMinor: body.amountMinor, payee: body.payee, memo: body.memo, categoryId: body.categoryId },
+            body: {
+              postedOn: body.postedOn,
+              amountMinor: body.amountMinor,
+              payee: body.payee,
+              memo: body.memo,
+              categoryId: body.categoryId,
+            },
           })
         : api("/api/transactions", { method: "POST", body }),
     { success: initial ? "Transaction updated" : "Transaction added" },
@@ -76,7 +95,9 @@ export function TransactionForm({
     .map((c) => ({
       value: c.id,
       label: c.name,
-      adornment: <span className="size-2.5 rounded-full" style={{ background: c.color }} aria-hidden="true" />,
+      adornment: (
+        <span className="size-2.5 rounded-full" style={{ background: c.color }} aria-hidden="true" />
+      ),
     }));
 
   return (
@@ -96,7 +117,11 @@ export function TransactionForm({
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">Type</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1" role="radiogroup" aria-label="Money out or in">
+        <div
+          className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1"
+          role="radiogroup"
+          aria-label="Money out or in"
+        >
           {(
             [
               ["out", "Money out"],
@@ -110,7 +135,9 @@ export function TransactionForm({
               aria-checked={direction === value}
               onClick={() => setDirection(value)}
               className={`min-h-11 cursor-pointer rounded text-sm font-medium transition-colors sm:min-h-9 ${
-                direction === value ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground"
+                direction === value
+                  ? "bg-card text-foreground shadow-card"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {label}
@@ -129,13 +156,29 @@ export function TransactionForm({
         </Field>
         <Field label="Category">
           {(p) => (
-            <Select {...p} value={categoryId} onValueChange={setCategoryId} options={catOptions} allowEmpty emptyLabel="Uncategorised" placeholder="Uncategorised" />
+            <Select
+              {...p}
+              value={categoryId}
+              onValueChange={setCategoryId}
+              options={catOptions}
+              allowEmpty
+              emptyLabel="Uncategorised"
+              placeholder="Uncategorised"
+            />
           )}
         </Field>
       </div>
 
       <Field label="Payee or description">
-        {(p) => <Input {...p} value={payee} onChange={(e) => setPayee(e.target.value)} placeholder="Who was it with?" maxLength={200} />}
+        {(p) => (
+          <Input
+            {...p}
+            value={payee}
+            onChange={(e) => setPayee(e.target.value)}
+            placeholder="Who was it with?"
+            maxLength={200}
+          />
+        )}
       </Field>
       <Field label="Note" help="Optional. Only you and your household see it.">
         {(p) => <Input {...p} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={500} />}

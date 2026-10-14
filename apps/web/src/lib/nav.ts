@@ -1,4 +1,16 @@
-import { BarChart3, FileText, FileUp, Landmark, LayoutDashboard, PiggyBank, Receipt, Settings, Tags, Users } from "lucide-react";
+import {
+  BarChart3,
+  Briefcase,
+  FileText,
+  FileUp,
+  Landmark,
+  LayoutDashboard,
+  PiggyBank,
+  Receipt,
+  Settings,
+  Tags,
+  Users,
+} from "lucide-react";
 
 /** Primary destinations: used by the sidebar, the mobile tab bar and the command palette. */
 export const NAV = [
@@ -8,6 +20,7 @@ export const NAV = [
   { to: "/budgets", label: "Budgets", icon: PiggyBank },
   { to: "/people", label: "Family", icon: Users },
   { to: "/documents", label: "Documents", icon: FileText },
+  { to: "/business", label: "Business books", icon: Briefcase },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/import", label: "Import", icon: FileUp },
   { to: "/categories", label: "Categories & rules", icon: Tags },

@@ -4,7 +4,11 @@
  */
 import { formatMoney, money, parseMinor } from "@financer/core";
 
-export function fmt(minor: string | bigint, currency: string, signDisplay: "auto" | "always" | "never" = "auto"): string {
+export function fmt(
+  minor: string | bigint,
+  currency: string,
+  signDisplay: "auto" | "always" | "never" = "auto",
+): string {
   return formatMoney(money(BigInt(minor), currency), { signDisplay });
 }
 
@@ -14,9 +18,14 @@ export function fmtCompact(minor: string | bigint, currency: string): string {
   const value = Number(BigInt(minor)) / 10 ** exp;
   const abs = Math.abs(value);
   const sign = value < 0 ? "−" : "";
-  const symbol = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: 0 })
-    .formatToParts(0)
-    .find((p) => p.type === "currency")?.value ?? "";
+  const symbol =
+    new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    })
+      .formatToParts(0)
+      .find((p) => p.type === "currency")?.value ?? "";
   if (currency === "INR") {
     if (abs >= 1e7) return `${sign}${symbol}${trim(abs / 1e7)}Cr`;
     if (abs >= 1e5) return `${sign}${symbol}${trim(abs / 1e5)}L`;
@@ -30,7 +39,11 @@ export function fmtCompact(minor: string | bigint, currency: string): string {
 }
 
 function trim(n: number): string {
-  return n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1).replace(/\.0$/, "") : n.toFixed(2).replace(/0$/, "").replace(/\.$/, "");
+  return n >= 100
+    ? n.toFixed(0)
+    : n >= 10
+      ? n.toFixed(1).replace(/\.0$/, "")
+      : n.toFixed(2).replace(/0$/, "").replace(/\.$/, "");
 }
 
 /** Form text -> minor units, or null when it is not a clear amount. Always positive; the caller applies the sign. */
@@ -49,10 +62,19 @@ export function minorToInputText(minor: bigint, currency: string): string {
 
 export function monthLabel(month: string, style: "short" | "long" = "short"): string {
   const [y, m] = month.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: style, year: style === "long" ? "numeric" : "2-digit", timeZone: "UTC" });
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", {
+    month: style,
+    year: style === "long" ? "numeric" : "2-digit",
+    timeZone: "UTC",
+  });
 }
 
 export function dateLabel(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }

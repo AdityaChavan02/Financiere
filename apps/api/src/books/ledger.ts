@@ -26,7 +26,11 @@ export interface PostEntryInput {
 }
 
 /** Next value of a per-business counter, taken under a row lock so numbers are gapless and never repeat. */
-export async function nextCounter(db: pg.PoolClient, businessId: string, counter: "entry" | "sale" | "purchase"): Promise<number> {
+export async function nextCounter(
+  db: pg.PoolClient,
+  businessId: string,
+  counter: "entry" | "sale" | "purchase",
+): Promise<number> {
   await db.query(
     "INSERT INTO business_counters (business_id, counter, next_value) VALUES ($1, $2, 1) ON CONFLICT DO NOTHING",
     [businessId, counter],
@@ -44,7 +48,8 @@ export async function postEntry(db: pg.PoolClient, input: PostEntryInput): Promi
   let d = 0n;
   let c = 0n;
   for (const l of lines) {
-    if ((l.debitMinor ?? 0n) > 0n && (l.creditMinor ?? 0n) > 0n) throw badRequest("A line is either a debit or a credit, not both");
+    if ((l.debitMinor ?? 0n) > 0n && (l.creditMinor ?? 0n) > 0n)
+      throw badRequest("A line is either a debit or a credit, not both");
     d += l.debitMinor ?? 0n;
     c += l.creditMinor ?? 0n;
   }
@@ -54,7 +59,16 @@ export async function postEntry(db: pg.PoolClient, input: PostEntryInput): Promi
   const entry = await db.query<{ id: string }>(
     `INSERT INTO journal_entries (business_id, entry_no, entry_date, memo, source_type, source_id, reverses_id, created_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [input.businessId, no, input.date, input.memo, input.sourceType, input.sourceId ?? null, input.reversesId ?? null, input.userId],
+    [
+      input.businessId,
+      no,
+      input.date,
+      input.memo,
+      input.sourceType,
+      input.sourceId ?? null,
+      input.reversesId ?? null,
+      input.userId,
+    ],
   );
   const id = entry.rows[0]?.id as string;
   await db.query(
@@ -76,8 +90,20 @@ export async function postEntry(db: pg.PoolClient, input: PostEntryInput): Promi
 }
 
 /** Post an exact mirror image of an entry (debits and credits swapped), dated `date`. */
-export async function reverseEntry(db: pg.PoolClient, businessId: string, entryId: string, date: string, userId: string | null, memo: string): Promise<string> {
-  const lines = await db.query<{ account_id: string; debit_minor: string; credit_minor: string; party_id: string | null }>(
+export async function reverseEntry(
+  db: pg.PoolClient,
+  businessId: string,
+  entryId: string,
+  date: string,
+  userId: string | null,
+  memo: string,
+): Promise<string> {
+  const lines = await db.query<{
+    account_id: string;
+    debit_minor: string;
+    credit_minor: string;
+    party_id: string | null;
+  }>(
     "SELECT account_id, debit_minor::text, credit_minor::text, party_id FROM journal_lines WHERE entry_id = $1 AND business_id = $2",
     [entryId, businessId],
   );
@@ -129,6 +155,12 @@ export async function seedChart(db: pg.PoolClient, businessId: string): Promise<
   await db.query(
     `INSERT INTO ledger_accounts (business_id, code, name, type, system_key)
      SELECT $1, c, n, t, k FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) AS x(c, n, t, k)`,
-    [businessId, DEFAULT_CHART.map((a) => a.code), DEFAULT_CHART.map((a) => a.name), DEFAULT_CHART.map((a) => a.type), DEFAULT_CHART.map((a) => a.key ?? null)],
+    [
+      businessId,
+      DEFAULT_CHART.map((a) => a.code),
+      DEFAULT_CHART.map((a) => a.name),
+      DEFAULT_CHART.map((a) => a.type),
+      DEFAULT_CHART.map((a) => a.key ?? null),
+    ],
   );
 }

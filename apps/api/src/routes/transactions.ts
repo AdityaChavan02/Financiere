@@ -2,11 +2,18 @@
  * Transactions: list (filters + keyset pagination), create, edit, delete, transfers, bulk actions.
  * Every statement is scoped by household_id. Amounts travel as integer strings in minor units.
  */
-import { IsoDateString, TransactionInput, TransactionPatch, TransactionQuery, Uuid, safeBigInt } from "@financer/core";
+import {
+  IsoDateString,
+  safeBigInt,
+  TransactionInput,
+  TransactionPatch,
+  TransactionQuery,
+  Uuid,
+} from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { audit } from "../audit.js";
 import { requireAuth, requireWriter } from "../app.js";
+import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, notFound } from "../errors.js";
 import { applyRulesToUncategorized, loadRules, pickCategory } from "../rules-service.js";
@@ -90,15 +97,26 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   app.post("/", async (request, reply) => {
     const a = requireWriter(request);
     const input = TransactionInput.parse(request.body);
-    const account = await pool.query("SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2", [input.accountId, a.householdId]);
+    const account = await pool.query("SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2", [
+      input.accountId,
+      a.householdId,
+    ]);
     if (!account.rowCount) throw badRequest("That account does not exist");
     let categoryId = input.categoryId;
     let by = categoryId ? "user" : "";
     if (categoryId) {
-      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [categoryId, a.householdId]);
+      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
+        categoryId,
+        a.householdId,
+      ]);
       if (!c.rowCount) throw badRequest("That category does not exist");
     } else {
-      categoryId = pickCategory(await loadRules(pool, a.householdId), input.payee, input.memo, BigInt(input.amountMinor));
+      categoryId = pickCategory(
+        await loadRules(pool, a.householdId),
+        input.payee,
+        input.memo,
+        BigInt(input.amountMinor),
+      );
       if (categoryId) by = "rule";
     }
     const { rows } = await pool.query<TxRow>(
@@ -106,7 +124,17 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        RETURNING id, account_id, to_char(posted_on,'YYYY-MM-DD') AS posted_on, amount_minor::text, payee, memo,
                  category_id, is_transfer, transfer_group, categorized_by`,
-      [a.householdId, input.accountId, input.postedOn, input.amountMinor, input.payee, input.memo, categoryId, by, a.userId],
+      [
+        a.householdId,
+        input.accountId,
+        input.postedOn,
+        input.amountMinor,
+        input.payee,
+        input.memo,
+        categoryId,
+        by,
+        a.userId,
+      ],
     );
     const row = rows[0] as TxRow;
     await audit(pool, request, "transaction.create", "transaction", row.id);
@@ -129,7 +157,10 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     if (patch.memo !== undefined) push("memo", patch.memo);
     if (patch.categoryId !== undefined) {
       if (patch.categoryId) {
-        const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [patch.categoryId, a.householdId]);
+        const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
+          patch.categoryId,
+          a.householdId,
+        ]);
         if (!c.rowCount) throw badRequest("That category does not exist");
       }
       push("category_id", patch.categoryId);
@@ -169,7 +200,10 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
         fromAccountId: Uuid,
         toAccountId: Uuid,
         postedOn: IsoDateString,
-        amountMinor: z.string().regex(/^\d{1,16}$/).refine((s) => (safeBigInt(s) ?? 0n) > 0n, "Amount must be positive"),
+        amountMinor: z
+          .string()
+          .regex(/^\d{1,16}$/)
+          .refine((s) => (safeBigInt(s) ?? 0n) > 0n, "Amount must be positive"),
         memo: z.string().max(500).default(""),
       })
       .parse(request.body);
@@ -210,7 +244,10 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       .object({ ids: z.array(Uuid).min(1).max(500), categoryId: Uuid.nullable() })
       .parse(request.body);
     if (input.categoryId) {
-      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [input.categoryId, a.householdId]);
+      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
+        input.categoryId,
+        a.householdId,
+      ]);
       if (!c.rowCount) throw badRequest("That category does not exist");
     }
     const res = await pool.query(

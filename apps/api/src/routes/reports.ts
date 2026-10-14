@@ -10,7 +10,10 @@ import { requireAuth } from "../app.js";
 const Range = z.object({
   months: z.coerce.number().int().min(1).max(36).default(6),
   /** Reference date; defaults to today in the household's zone. Mainly for tests. */
-  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  asOf: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 export async function reportRoutes(app: FastifyInstance): Promise<void> {
@@ -54,7 +57,14 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         "SELECT count(*)::text AS n FROM transactions WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer",
         [a.householdId],
       ),
-      pool.query<{ id: string; posted_on: string; amount_minor: string; payee: string; category_id: string | null; account_id: string }>(
+      pool.query<{
+        id: string;
+        posted_on: string;
+        amount_minor: string;
+        payee: string;
+        category_id: string | null;
+        account_id: string;
+      }>(
         `SELECT t.id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text, t.payee, t.category_id, t.account_id
            FROM transactions t WHERE t.household_id = $1 ORDER BY t.posted_on DESC, t.id DESC LIMIT 8`,
         [a.householdId],
@@ -64,7 +74,10 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
     // net worth is only meaningful within one currency; we report the household currency and flag the rest
     const home = balances.rows.filter((b) => b.currency === a.currency);
     const nw = netWorth(
-      home.map((b) => ({ balanceMinor: BigInt(b.balance), isLiability: LIABILITY_KINDS.includes(b.kind as never) })),
+      home.map((b) => ({
+        balanceMinor: BigInt(b.balance),
+        isLiability: LIABILITY_KINDS.includes(b.kind as never),
+      })),
     );
 
     return {
@@ -74,16 +87,31 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         const r = flowBy.get(m);
         const income = BigInt(r?.income ?? "0");
         const expense = BigInt(r?.expense ?? "0");
-        return { month: m, incomeMinor: income.toString(), expenseMinor: expense.toString(), netMinor: (income - expense).toString() };
+        return {
+          month: m,
+          incomeMinor: income.toString(),
+          expenseMinor: expense.toString(),
+          netMinor: (income - expense).toString(),
+        };
       }),
-      spendingByCategory: cats.rows.map((c) => ({ categoryId: c.category_id, totalMinor: c.total, count: Number(c.n) })),
+      spendingByCategory: cats.rows.map((c) => ({
+        categoryId: c.category_id,
+        totalMinor: c.total,
+        count: Number(c.n),
+      })),
       netWorth: {
         assetsMinor: nw.assetsMinor.toString(),
         liabilitiesMinor: nw.liabilitiesMinor.toString(),
         netMinor: nw.netMinor.toString(),
         otherCurrencyAccounts: balances.rows.length - home.length,
       },
-      accounts: balances.rows.map((b) => ({ id: b.id, name: b.name, kind: b.kind, currency: b.currency, balanceMinor: b.balance })),
+      accounts: balances.rows.map((b) => ({
+        id: b.id,
+        name: b.name,
+        kind: b.kind,
+        currency: b.currency,
+        balanceMinor: b.balance,
+      })),
       uncategorizedCount: Number(uncategorized.rows[0]?.n ?? 0),
       recent: recent.rows.map((r) => ({
         id: r.id,

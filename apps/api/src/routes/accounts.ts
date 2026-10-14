@@ -4,10 +4,10 @@
  */
 import { AccountInput, AccountPatch, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
-import { audit } from "../audit.js";
 import { requireAuth, requireWriter } from "../app.js";
-import { badRequest, conflict, notFound } from "../errors.js";
+import { audit } from "../audit.js";
 import type { Queryable } from "../db.js";
+import { badRequest, conflict, notFound } from "../errors.js";
 
 interface AccountRow {
   id: string;
@@ -73,7 +73,17 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date, owner_person_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-      [a.householdId, input.name, input.kind, input.currency, input.institution, input.last4, input.openingBalanceMinor, input.openingDate, input.ownerPersonId],
+      [
+        a.householdId,
+        input.name,
+        input.kind,
+        input.currency,
+        input.institution,
+        input.last4,
+        input.openingBalanceMinor,
+        input.openingDate,
+        input.ownerPersonId,
+      ],
     );
     const id = rows[0]?.id as string;
     await audit(pool, request, "account.create", "account", id);
@@ -126,16 +136,27 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       "SELECT count(*)::text AS n FROM transactions WHERE account_id = $1 AND household_id = $2",
       [id, a.householdId],
     );
-    if (Number(used.rows[0]?.n ?? 0) > 0) throw conflict("This account has transactions. Archive it instead.");
-    const res = await pool.query("DELETE FROM accounts WHERE id = $1 AND household_id = $2", [id, a.householdId]);
+    if (Number(used.rows[0]?.n ?? 0) > 0)
+      throw conflict("This account has transactions. Archive it instead.");
+    const res = await pool.query("DELETE FROM accounts WHERE id = $1 AND household_id = $2", [
+      id,
+      a.householdId,
+    ]);
     if (res.rowCount === 0) throw notFound("Account not found");
     await audit(pool, request, "account.delete", "account", id);
     return { ok: true };
   });
 }
 
-async function assertOwnPerson(db: Queryable, householdId: string, personId: string | null | undefined): Promise<void> {
+async function assertOwnPerson(
+  db: Queryable,
+  householdId: string,
+  personId: string | null | undefined,
+): Promise<void> {
   if (!personId) return;
-  const { rowCount } = await db.query("SELECT 1 FROM people WHERE id = $1 AND household_id = $2", [personId, householdId]);
+  const { rowCount } = await db.query("SELECT 1 FROM people WHERE id = $1 AND household_id = $2", [
+    personId,
+    householdId,
+  ]);
   if (!rowCount) throw badRequest("That person does not exist");
 }

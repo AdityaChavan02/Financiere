@@ -1,11 +1,11 @@
 import {
   type ColumnMapping,
-  type ImportRow,
-  type Table,
   detectHeaderRow,
+  type ImportRow,
   isCompleteMapping,
   normalizeRows,
   suggestMapping,
+  type Table,
   verifyRunningBalance,
 } from "@financer/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,7 +59,10 @@ export function ImportPage() {
   const currency = account?.currency ?? "INR";
 
   const headers = parsed ? (parsed.rows[headerRow] ?? []) : [];
-  const columnOptions = headers.map((h, i) => ({ value: String(i), label: `${i + 1}. ${String(h ?? "").trim() || "(blank)"}` }));
+  const columnOptions = headers.map((h, i) => ({
+    value: String(i),
+    label: `${i + 1}. ${String(h ?? "").trim() || "(blank)"}`,
+  }));
 
   const normalized = useMemo(() => {
     if (!parsed || !isCompleteMapping(mapping)) return null;
@@ -75,7 +78,10 @@ export function ImportPage() {
     }
     setParsing(true);
     try {
-      const res = await upload<{ filename: string; rows: Table; truncated: boolean }>("/api/import/parse", file);
+      const res = await upload<{ filename: string; rows: Table; truncated: boolean }>(
+        "/api/import/parse",
+        file,
+      );
       const h = detectHeaderRow(res.rows);
       setParsed({ filename: res.filename || file.name, rows: res.rows, truncated: res.truncated });
       setHeaderRow(h);
@@ -117,7 +123,10 @@ export function ImportPage() {
           amountMinor: r.amountMinor.toString(),
         })),
       };
-      const res = await api<{ imported: number; skipped: number; batchId: string }>("/api/import/commit", { method: "POST", body });
+      const res = await api<{ imported: number; skipped: number; batchId: string }>("/api/import/commit", {
+        method: "POST",
+        body,
+      });
       setResult(res);
       setStep("done");
       await invalidateMoney(qc);
@@ -151,27 +160,43 @@ export function ImportPage() {
 
   return (
     <>
-      <PageHeader title="Import a statement" description="CSV or Excel (.xlsx) from your bank. Nothing is saved until you confirm." />
+      <PageHeader
+        title="Import a statement"
+        description="CSV or Excel (.xlsx) from your bank. Nothing is saved until you confirm."
+      />
 
       <ol className="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label="Progress">
         {STEPS.map((s, i) => (
-          <li key={s.id} aria-current={i === stepIndex ? "step" : undefined} className="flex items-center gap-2">
+          <li
+            key={s.id}
+            aria-current={i === stepIndex ? "step" : undefined}
+            className="flex items-center gap-2"
+          >
             <span
               className={cn(
                 "flex size-7 items-center justify-center rounded-full text-xs font-semibold",
-                i < stepIndex ? "bg-success text-white dark:text-[#0b0d12]" : i === stepIndex ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                i < stepIndex
+                  ? "bg-success text-white dark:text-[#0b0d12]"
+                  : i === stepIndex
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground",
               )}
             >
               {i < stepIndex ? <CheckCircle2 className="size-4" aria-hidden="true" /> : i + 1}
             </span>
             <span className={cn(i === stepIndex ? "font-medium" : "text-muted-foreground")}>{s.label}</span>
-            {i < STEPS.length - 1 ? <span className="mx-1 hidden h-px w-6 bg-border sm:block" aria-hidden="true" /> : null}
+            {i < STEPS.length - 1 ? (
+              <span className="mx-1 hidden h-px w-6 bg-border sm:block" aria-hidden="true" />
+            ) : null}
           </li>
         ))}
       </ol>
 
       {error ? (
-        <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
+        >
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {error}
         </div>
@@ -187,16 +212,23 @@ export function ImportPage() {
                   {...p}
                   value={accountId}
                   onValueChange={setAccountId}
-                  options={(accounts.data ?? []).filter((a) => !a.archived).map((a) => ({ value: a.id, label: a.name }))}
+                  options={(accounts.data ?? [])
+                    .filter((a) => !a.archived)
+                    .map((a) => ({ value: a.id, label: a.name }))}
                   placeholder="Choose an account"
                 />
               )}
             </Field>
             {(accounts.data ?? []).length === 0 && !accounts.isPending ? (
               <p className="text-sm text-muted-foreground">
-                You need an account first. <Link className="text-primary underline" to="/accounts?new=1">Add one</Link>.
+                You need an account first.{" "}
+                <Link className="text-primary underline" to="/accounts?new=1">
+                  Add one
+                </Link>
+                .
               </p>
             ) : null}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop is an enhancement; the file input below is the accessible path */}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -235,7 +267,8 @@ export function ImportPage() {
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Have an old <code>.xls</code> file? Open it in Excel and choose Save As, then <em>.xlsx</em> or <em>.csv</em>.
+              Have an old <code>.xls</code> file? Open it in Excel and choose Save As, then <em>.xlsx</em> or{" "}
+              <em>.csv</em>.
             </p>
           </CardBody>
         </Card>
@@ -243,9 +276,14 @@ export function ImportPage() {
 
       {step === "map" && parsed ? (
         <Card>
-          <CardHeader title="Match the columns" description={`${parsed.filename} · ${parsed.rows.length} rows read${parsed.truncated ? " (first 20,000)" : ""}`} />
+          <CardHeader
+            title="Match the columns"
+            description={`${parsed.filename} · ${parsed.rows.length} rows read${parsed.truncated ? " (first 20,000)" : ""}`}
+          />
           <CardBody className="space-y-5">
-            <p className="text-sm text-muted-foreground">We guessed these from the header row. Fix any that look wrong.</p>
+            <p className="text-sm text-muted-foreground">
+              We guessed these from the header row. Fix any that look wrong.
+            </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Header row" help="The row that names the columns.">
                 {(p) => (
@@ -259,7 +297,12 @@ export function ImportPage() {
                     }}
                     options={parsed.rows.slice(0, 30).map((r, i) => ({
                       value: String(i),
-                      label: `Row ${i + 1}: ${r.filter((c) => c !== null && c !== "").slice(0, 3).join(" | ") || "(empty)"}`,
+                      label: `Row ${i + 1}: ${
+                        r
+                          .filter((c) => c !== null && c !== "")
+                          .slice(0, 3)
+                          .join(" | ") || "(empty)"
+                      }`,
                     }))}
                   />
                 )}
@@ -278,27 +321,93 @@ export function ImportPage() {
                 )}
               </Field>
               <Field label="Date" required>
-                {(p) => <Select {...p} value={mapping.date?.toString() ?? ""} onValueChange={setCol("date")} options={columnOptions} placeholder="Choose column" />}
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={mapping.date?.toString() ?? ""}
+                    onValueChange={setCol("date")}
+                    options={columnOptions}
+                    placeholder="Choose column"
+                  />
+                )}
               </Field>
               <Field label="Description" required>
-                {(p) => <Select {...p} value={mapping.description?.toString() ?? ""} onValueChange={setCol("description")} options={columnOptions} placeholder="Choose column" />}
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={mapping.description?.toString() ?? ""}
+                    onValueChange={setCol("description")}
+                    options={columnOptions}
+                    placeholder="Choose column"
+                  />
+                )}
               </Field>
               {!usesSplit ? (
                 <Field label="Amount (one column, +/-)" help="Use this when money in and out share a column.">
-                  {(p) => <Select {...p} value={mapping.amount?.toString() ?? ""} onValueChange={setCol("amount")} options={columnOptions} allowEmpty emptyLabel="Not used" placeholder="Not used" />}
+                  {(p) => (
+                    <Select
+                      {...p}
+                      value={mapping.amount?.toString() ?? ""}
+                      onValueChange={setCol("amount")}
+                      options={columnOptions}
+                      allowEmpty
+                      emptyLabel="Not used"
+                      placeholder="Not used"
+                    />
+                  )}
                 </Field>
               ) : null}
               <Field label="Money out (withdrawal / debit)">
-                {(p) => <Select {...p} value={mapping.debit?.toString() ?? ""} onValueChange={setCol("debit")} options={columnOptions} allowEmpty emptyLabel="Not used" placeholder="Not used" />}
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={mapping.debit?.toString() ?? ""}
+                    onValueChange={setCol("debit")}
+                    options={columnOptions}
+                    allowEmpty
+                    emptyLabel="Not used"
+                    placeholder="Not used"
+                  />
+                )}
               </Field>
               <Field label="Money in (deposit / credit)">
-                {(p) => <Select {...p} value={mapping.credit?.toString() ?? ""} onValueChange={setCol("credit")} options={columnOptions} allowEmpty emptyLabel="Not used" placeholder="Not used" />}
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={mapping.credit?.toString() ?? ""}
+                    onValueChange={setCol("credit")}
+                    options={columnOptions}
+                    allowEmpty
+                    emptyLabel="Not used"
+                    placeholder="Not used"
+                  />
+                )}
               </Field>
               <Field label="Reference (optional)">
-                {(p) => <Select {...p} value={mapping.reference?.toString() ?? ""} onValueChange={setCol("reference")} options={columnOptions} allowEmpty emptyLabel="Not used" placeholder="Not used" />}
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={mapping.reference?.toString() ?? ""}
+                    onValueChange={setCol("reference")}
+                    options={columnOptions}
+                    allowEmpty
+                    emptyLabel="Not used"
+                    placeholder="Not used"
+                  />
+                )}
               </Field>
               <Field label="Balance (optional)" help="Lets us double-check every row adds up.">
-                {(p) => <Select {...p} value={mapping.balance?.toString() ?? ""} onValueChange={setCol("balance")} options={columnOptions} allowEmpty emptyLabel="Not used" placeholder="Not used" />}
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={mapping.balance?.toString() ?? ""}
+                    onValueChange={setCol("balance")}
+                    options={columnOptions}
+                    allowEmpty
+                    emptyLabel="Not used"
+                    placeholder="Not used"
+                  />
+                )}
               </Field>
             </div>
             <div className="flex justify-between gap-2 pt-2">
@@ -315,33 +424,44 @@ export function ImportPage() {
 
       {step === "review" && normalized && parsed && account ? (
         <Card>
-          <CardHeader title="Check before importing" description={`${normalized.rows.length} transactions will be added to ${account.name}.`} />
+          <CardHeader
+            title="Check before importing"
+            description={`${normalized.rows.length} transactions will be added to ${account.name}.`}
+          />
           <CardBody className="space-y-5">
             <div className="flex flex-wrap gap-2">
               <Badge tone="success">{normalized.rows.length} ready</Badge>
-              {normalized.errors.length > 0 ? <Badge tone="danger">{normalized.errors.length} could not be read</Badge> : null}
-              {normalized.skipped > 0 ? <Badge>{normalized.skipped} blank or total rows skipped</Badge> : null}
+              {normalized.errors.length > 0 ? (
+                <Badge tone="danger">{normalized.errors.length} could not be read</Badge>
+              ) : null}
+              {normalized.skipped > 0 ? (
+                <Badge>{normalized.skipped} blank or total rows skipped</Badge>
+              ) : null}
               {normalized.balance.checked > 0 ? (
                 normalized.balance.ok ? (
                   <Badge tone="success">
-                    <CheckCircle2 className="size-3" aria-hidden="true" /> Running balance adds up ({normalized.balance.checked} checks)
+                    <CheckCircle2 className="size-3" aria-hidden="true" /> Running balance adds up (
+                    {normalized.balance.checked} checks)
                   </Badge>
                 ) : (
                   <Badge tone="warning">
-                    <TriangleAlert className="size-3" aria-hidden="true" /> Balance does not add up at row {normalized.balance.firstBreakIndex}
+                    <TriangleAlert className="size-3" aria-hidden="true" /> Balance does not add up at row{" "}
+                    {normalized.balance.firstBreakIndex}
                   </Badge>
                 )
               ) : null}
             </div>
             {!normalized.balance.ok ? (
               <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning" role="status">
-                The balance column disagrees with the amounts. This usually means money in and out are swapped or a column is wrong. Go back and check the
-                column match before importing.
+                The balance column disagrees with the amounts. This usually means money in and out are swapped
+                or a column is wrong. Go back and check the column match before importing.
               </p>
             ) : null}
             {normalized.errors.length > 0 ? (
               <details className="rounded-md border border-border p-3 text-sm">
-                <summary className="cursor-pointer font-medium">Rows we could not read ({normalized.errors.length})</summary>
+                <summary className="cursor-pointer font-medium">
+                  Rows we could not read ({normalized.errors.length})
+                </summary>
                 <ul className="mt-2 space-y-1 text-muted-foreground">
                   {normalized.errors.slice(0, 20).map((e) => (
                     <li key={e.line}>
@@ -356,15 +476,23 @@ export function ImportPage() {
                 <caption className="sr-only">Preview of the first transactions</caption>
                 <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th scope="col" className="px-3 py-2 font-medium">Date</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Description</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Amount</th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Date
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Description
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">
+                      Amount
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {normalized.rows.slice(0, 15).map((r) => (
                     <tr key={r.line} className="border-t border-border/60">
-                      <td className="tnum whitespace-nowrap px-3 py-2 text-muted-foreground">{dateLabel(r.date)}</td>
+                      <td className="tnum whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {dateLabel(r.date)}
+                      </td>
                       <td className="max-w-[22rem] truncate px-3 py-2">{r.description}</td>
                       <td className="px-3 py-2 text-right">
                         <MoneyText minor={r.amountMinor} currency={currency} showIcon />
@@ -374,7 +502,9 @@ export function ImportPage() {
                 </tbody>
               </table>
             </div>
-            {normalized.rows.length > 15 ? <p className="text-sm text-muted-foreground">…and {normalized.rows.length - 15} more.</p> : null}
+            {normalized.rows.length > 15 ? (
+              <p className="text-sm text-muted-foreground">…and {normalized.rows.length - 15} more.</p>
+            ) : null}
             <p className="text-sm text-muted-foreground">
               Importing the same file again is safe: rows already in your books are skipped.
             </p>
@@ -382,7 +512,12 @@ export function ImportPage() {
               <Button variant="secondary" onClick={() => setStep("map")}>
                 Back
               </Button>
-              <Button variant="primary" onClick={commit} loading={committing} disabled={normalized.rows.length === 0}>
+              <Button
+                variant="primary"
+                onClick={commit}
+                loading={committing}
+                disabled={normalized.rows.length === 0}
+              >
                 Import {normalized.rows.length} transactions
               </Button>
             </div>
@@ -423,10 +558,16 @@ export function ImportPage() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{b.filename || "Statement"}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {new Date(b.createdAt).toLocaleString("en-IN")} · {b.importedCount} added, {b.skippedCount} skipped
+                      {new Date(b.createdAt).toLocaleString("en-IN")} · {b.importedCount} added,{" "}
+                      {b.skippedCount} skipped
                     </span>
                   </span>
-                  <Button size="sm" variant="ghost" onClick={() => void undo(b.id)} aria-label={`Undo import ${b.filename}`}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void undo(b.id)}
+                    aria-label={`Undo import ${b.filename}`}
+                  >
                     <Undo2 aria-hidden="true" /> Undo
                   </Button>
                 </li>

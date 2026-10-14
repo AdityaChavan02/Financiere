@@ -42,7 +42,10 @@ export function DashboardPage() {
   if (empty) {
     return (
       <>
-        <PageHeader title={`Welcome${me.data ? `, ${me.data.user.name.split(" ")[0]}` : ""}`} description="Let's get your first account in. It takes a minute." />
+        <PageHeader
+          title={`Welcome${me.data ? `, ${me.data.user.name.split(" ")[0]}` : ""}`}
+          description="Let's get your first account in. It takes a minute."
+        />
         <Card>
           <EmptyState
             icon={<Landmark />}
@@ -83,8 +86,18 @@ export function DashboardPage() {
       />
 
       <section aria-label="Key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Net worth" minor={d.netWorth.netMinor} currency={currency} hint={`Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`} />
-        <Kpi label={`Income, ${monthLabel(thisMonth?.month ?? "", "long")}`} minor={income} currency={currency} tone="positive" />
+        <Kpi
+          label="Net worth"
+          minor={d.netWorth.netMinor}
+          currency={currency}
+          hint={`Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`}
+        />
+        <Kpi
+          label={`Income, ${monthLabel(thisMonth?.month ?? "", "long")}`}
+          minor={income}
+          currency={currency}
+          tone="positive"
+        />
         <Kpi label="Spending this month" minor={expense} currency={currency} signedTone="negative" />
         <Kpi
           label="Saved this month"
@@ -98,7 +111,8 @@ export function DashboardPage() {
       {d.uncategorizedCount > 0 ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-warning-soft px-4 py-3 text-sm">
           <p className="text-warning">
-            <strong className="font-semibold">{d.uncategorizedCount}</strong> transaction{d.uncategorizedCount === 1 ? "" : "s"} need a category.
+            <strong className="font-semibold">{d.uncategorizedCount}</strong> transaction
+            {d.uncategorizedCount === 1 ? "" : "s"} need a category.
           </p>
           <Button asChild size="sm" variant="secondary">
             <Link to="/transactions?category=none">
@@ -110,17 +124,25 @@ export function DashboardPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
-          <CardHeader title="Money in and out" description="Last 6 months. Transfers between your own accounts are not counted." />
+          <CardHeader
+            title="Money in and out"
+            description="Last 6 months. Transfers between your own accounts are not counted."
+          />
           <CardBody>
             <CashflowChart data={d.cashflow} currency={currency} />
           </CardBody>
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader title="Where it went" description={`${monthLabel(thisMonth?.month ?? "", "long")}, by category`} />
+          <CardHeader
+            title="Where it went"
+            description={`${monthLabel(thisMonth?.month ?? "", "long")}, by category`}
+          />
           <CardBody>
             {d.spendingByCategory.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No spending recorded this month.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No spending recorded this month.
+              </p>
             ) : (
               <ul className="space-y-3">
                 {d.spendingByCategory.slice(0, 7).map((s, i) => {
@@ -143,7 +165,13 @@ export function DashboardPage() {
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                        <div className="h-full rounded-full" style={{ width: `${Math.max(2, pct)}%`, background: c?.color ?? `var(--chart-${(i % 8) + 1})` }} />
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.max(2, pct)}%`,
+                            background: c?.color ?? `var(--chart-${(i % 8) + 1})`,
+                          }}
+                        />
                       </div>
                     </li>
                   );
@@ -170,7 +198,9 @@ export function DashboardPage() {
                 <li key={a.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{a.name}</span>
-                    <span className="block text-xs capitalize text-muted-foreground">{a.kind.replace("_", " ")}</span>
+                    <span className="block text-xs capitalize text-muted-foreground">
+                      {a.kind.replace("_", " ")}
+                    </span>
                   </span>
                   <MoneyText minor={a.balanceMinor} currency={a.currency} tone="plain" />
                 </li>
@@ -190,13 +220,17 @@ export function DashboardPage() {
           />
           <CardBody>
             {d.recent.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">Nothing yet. Add a transaction or import a statement.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                Nothing yet. Add a transaction or import a statement.
+              </p>
             ) : (
               <ul className="divide-y divide-border">
                 {d.recent.map((t) => (
                   <li key={t.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{t.payee || "(no description)"}</span>
+                      <span className="block truncate text-sm font-medium">
+                        {t.payee || "(no description)"}
+                      </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {dateLabel(t.postedOn)} · {acctName.get(t.accountId) ?? "Account"}
                         {t.categoryId ? ` · ${catName.get(t.categoryId)?.name ?? ""}` : ""}
@@ -252,7 +286,11 @@ function Kpi({
           colored && v > 0n && "text-success",
         )}
       >
-        {signedTone === "negative" ? <MoneyText minor={v} currency={currency} tone="plain" className="font-semibold" /> : <MoneyText minor={v} currency={currency} tone="plain" className="font-semibold" />}
+        {signedTone === "negative" ? (
+          <MoneyText minor={v} currency={currency} tone="plain" className="font-semibold" />
+        ) : (
+          <MoneyText minor={v} currency={currency} tone="plain" className="font-semibold" />
+        )}
       </p>
       {hint ? <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p> : null}
     </Card>

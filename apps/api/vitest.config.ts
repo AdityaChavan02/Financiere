@@ -7,7 +7,8 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 60000,
     env: {
-      DATABASE_URL: process.env.DATABASE_URL ?? "postgres://financer:dev-only-password@127.0.0.1:55433/financer",
+      DATABASE_URL:
+        process.env.DATABASE_URL ?? "postgres://financer:dev-only-password@127.0.0.1:55433/financer",
       NODE_ENV: "test",
     },
   },

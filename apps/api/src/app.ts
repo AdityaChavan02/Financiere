@@ -12,20 +12,20 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import type pg from "pg";
 import type { Config } from "./config.js";
 import { errorHandler, forbidden, unauthorized } from "./errors.js";
-import { FieldCipher, hashToken } from "./security.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { authRoutes } from "./routes/auth.js";
-import { budgetRoutes } from "./routes/budgets.js";
 import { bookRoutes } from "./routes/books.js";
-import { documentRoutes } from "./routes/documents.js";
-import { peopleRoutes } from "./routes/people.js";
+import { budgetRoutes } from "./routes/budgets.js";
 import { categoryRoutes } from "./routes/categories.js";
+import { documentRoutes } from "./routes/documents.js";
 import { exportRoutes } from "./routes/export.js";
 import { healthRoutes } from "./routes/health.js";
 import { importRoutes } from "./routes/importing.js";
+import { peopleRoutes } from "./routes/people.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
 import { transactionRoutes } from "./routes/transactions.js";
+import { FieldCipher, hashToken } from "./security.js";
 
 export interface AuthContext {
   userId: string;
@@ -80,13 +80,14 @@ export async function buildApp(deps: { config: Config; pool: pg.Pool }): Promise
           },
     trustProxy: true, // we sit behind nginx; client IPs come from X-Forwarded-For
     bodyLimit: 2 * 1024 * 1024,
-    genReqId: (req) => createHash("sha1").update(`${Date.now()}${Math.random()}${req.url}`).digest("hex").slice(0, 12),
+    genReqId: (req) =>
+      createHash("sha1").update(`${Date.now()}${Math.random()}${req.url}`).digest("hex").slice(0, 12),
   });
 
   app.decorate("pool", pool);
   app.decorate("config", config);
   // production requires a real key (config.ts); development/test fall back to a fixed, clearly non-secret key
-  app.decorate("cipher", new FieldCipher(config.FIELD_ENCRYPTION_KEY ?? "0".repeat(63) + "1"));
+  app.decorate("cipher", new FieldCipher(config.FIELD_ENCRYPTION_KEY ?? `${"0".repeat(63)}1`));
   app.decorateRequest("auth", null);
   app.setErrorHandler(errorHandler);
 

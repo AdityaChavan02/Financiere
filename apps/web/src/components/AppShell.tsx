@@ -1,21 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  Command,
-  LogOut,
-  Menu,
-  Monitor,
-  Moon,
-  Settings,
-  Sun,
-} from "lucide-react";
+import { Command, LogOut, Menu, Monitor, Moon, Settings, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { NAV } from "@/lib/nav";
 import { qk, useMe } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { NAV } from "@/lib/nav";
 import { CommandPalette } from "./CommandPalette";
 import { Button } from "./ui/button";
 import {
@@ -140,7 +132,9 @@ export function AppShell() {
               className={({ isActive }) =>
                 cn(
                   "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
-                  isActive ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  isActive
+                    ? "bg-primary-soft text-primary"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
                 )
               }
             >
@@ -172,7 +166,12 @@ export function AppShell() {
           <div className="hidden lg:block" />
           <div className="flex items-center gap-1">
             <Tooltip content="Quick actions (Ctrl K)">
-              <Button variant="ghost" size="icon" aria-label="Open quick actions" onClick={() => setPaletteOpen(true)}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Open quick actions"
+                onClick={() => setPaletteOpen(true)}
+              >
                 <Command />
               </Button>
             </Tooltip>
@@ -260,7 +259,13 @@ export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={cn("size-8", className)} role="img" aria-label="Financer">
       <rect width="64" height="64" rx="14" className="fill-primary" />
-      <path d="M18 20h28M18 32h20M18 44h12" className="stroke-primary-foreground" strokeWidth="5" strokeLinecap="round" fill="none" />
+      <path
+        d="M18 20h28M18 32h20M18 44h12"
+        className="stroke-primary-foreground"
+        strokeWidth="5"
+        strokeLinecap="round"
+        fill="none"
+      />
       <circle cx="46" cy="44" r="7" fill="#fbbf24" />
     </svg>
   );

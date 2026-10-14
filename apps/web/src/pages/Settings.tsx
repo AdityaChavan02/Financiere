@@ -61,7 +61,9 @@ export function SettingsPage() {
                   onClick={() => setChoice(o.value)}
                   className={cn(
                     "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors",
-                    choice === o.value ? "border-primary bg-primary-soft text-primary" : "border-border hover:bg-accent",
+                    choice === o.value
+                      ? "border-primary bg-primary-soft text-primary"
+                      : "border-border hover:bg-accent",
                   )}
                 >
                   <o.icon className="size-5" aria-hidden="true" />
@@ -73,17 +75,28 @@ export function SettingsPage() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader title="Your data" description="Everything is stored on your own server. Export it whenever you like." />
+          <CardHeader
+            title="Your data"
+            description="Everything is stored on your own server. Export it whenever you like."
+          />
           <CardBody className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
-              onClick={() => void download("/api/export/backup.json", "financer-backup.json").catch((e) => toast.error(errorMessage(e)))}
+              onClick={() =>
+                void download("/api/export/backup.json", "financer-backup.json").catch((e) =>
+                  toast.error(errorMessage(e)),
+                )
+              }
             >
               <Download aria-hidden="true" /> Download full backup (JSON)
             </Button>
             <Button
               variant="secondary"
-              onClick={() => void download("/api/export/transactions.xlsx", "financer-transactions.xlsx").catch((e) => toast.error(errorMessage(e)))}
+              onClick={() =>
+                void download("/api/export/transactions.xlsx", "financer-transactions.xlsx").catch((e) =>
+                  toast.error(errorMessage(e)),
+                )
+              }
             >
               <Download aria-hidden="true" /> Transactions (Excel)
             </Button>

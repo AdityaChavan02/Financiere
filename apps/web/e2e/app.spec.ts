@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { type Page, expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 /**
  * One continuous journey, in order, against a fresh database: set up -> add data -> import ->
@@ -12,8 +12,12 @@ import { type Page, expect, test } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 async function expectNoA11yViolations(page: Page, label: string) {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  const summary = results.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s) e.g. ${v.nodes[0]?.target.join(" ")}`);
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const summary = results.violations.map(
+    (v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s) e.g. ${v.nodes[0]?.target.join(" ")}`,
+  );
   expect(summary, `accessibility violations on ${label}`).toEqual([]);
 }
 
@@ -135,7 +139,10 @@ test("budgets: set a budget and see progress with a text status", async ({ page 
   for (let i = 0; i < 24; i++) {
     const label = (await page.locator("[aria-live=polite]").first().textContent()) ?? "";
     if (/April 2026/.test(label)) break;
-    await page.getByRole("button", { name: /Previous month|Next month/ }).first().click();
+    await page
+      .getByRole("button", { name: /Previous month|Next month/ })
+      .first()
+      .click();
   }
 });
 
@@ -171,12 +178,26 @@ test("family: add a person with private details, reveal them, store a document",
   await page.getByRole("button", { name: "Upload" }).click();
   await expect(page.getByText("Document added")).toBeVisible();
   await expect(page.getByText("financer-e2e-doc")).toBeVisible();
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download financer-e2e-doc/ }).click()]);
+  const [dl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /Download financer-e2e-doc/ }).click(),
+  ]);
   expect(dl.suggestedFilename()).toContain("financer-e2e-doc");
 });
 
 test("every main page passes the accessibility scan in light and dark", async ({ page }) => {
-  const pages = ["/", "/transactions", "/accounts", "/budgets", "/reports", "/import", "/categories", "/people", "/documents", "/settings"];
+  const pages = [
+    "/",
+    "/transactions",
+    "/accounts",
+    "/budgets",
+    "/reports",
+    "/import",
+    "/categories",
+    "/people",
+    "/documents",
+    "/settings",
+  ];
   for (const theme of ["light", "dark"] as const) {
     for (const path of pages) {
       await page.goto(path);
@@ -204,7 +225,9 @@ test("dashboard shows figures; export works; theme persists across reload", asyn
   void request;
 });
 
-test("keyboard: skip link, command palette, and focus returns to the page on navigation", async ({ page }) => {
+test("keyboard: skip link, command palette, and focus returns to the page on navigation", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible(); // shell is mounted
   await page.keyboard.press("Tab");
@@ -236,7 +259,10 @@ test("mobile layout: bottom navigation, no horizontal scrolling", async ({ brows
       for (const el of Array.from(document.querySelectorAll("body *"))) {
         if (el.closest(".overflow-x-auto")) continue; // intentional inner scrolling (tables)
         const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.right > w + 1) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(r.right)}`);
+        if (r.width > 0 && r.right > w + 1)
+          bad.push(
+            `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(r.right)}`,
+          );
         if (bad.length >= 5) break;
       }
       return { overflow: document.documentElement.scrollWidth - w, offenders: bad };
@@ -245,4 +271,36 @@ test("mobile layout: bottom navigation, no horizontal scrolling", async ({ brows
   }
   await expectNoA11yViolations(page, "mobile dashboard");
   await context.close();
+});
+
+test("business books: add business, customer, invoice, receipt, reports", async ({ page }) => {
+  await page.goto("/business");
+  await page.getByRole("button", { name: "Add your business" }).click();
+  await page.getByLabel(/Business name/).fill("Acme Traders");
+  await page.getByRole("button", { name: "Add business" }).click();
+  await expect(page.getByRole("heading", { name: "Acme Traders" })).toBeVisible();
+
+  await page.getByRole("tab", { name: /Customers/ }).click();
+  await page.getByRole("button", { name: "Add customer or supplier" }).first().click();
+  await page.getByLabel(/Name/).fill("Blue Star Ltd");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Blue Star Ltd")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Sales" }).click();
+  await page.getByRole("button", { name: "New invoice" }).first().click();
+  await page.getByRole("combobox", { name: /Customer/ }).click();
+  await page.getByRole("option", { name: "Blue Star Ltd" }).click();
+  await page.getByLabel("Item 1 description").fill("Consulting");
+  await page.getByLabel("Item 1 unit price").fill("1000");
+  await expect(page.getByText("1,180.00").first()).toBeVisible();
+  await page.getByRole("button", { name: "Create invoice" }).click();
+  await expect(page.getByText("INV-0001").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Record receipt" }).click();
+  await page.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(page.getByText("Paid").first()).toBeVisible();
+
+  await page.getByRole("tab", { name: "Reports" }).click();
+  await expect(page.getByText("Total income")).toBeVisible();
+  await expectNoA11yViolations(page, "business reports");
 });

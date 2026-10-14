@@ -10,20 +10,46 @@
 import { IsoDateString, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { audit } from "../audit.js";
 import { requireAuth, requireRole, requireWriter } from "../app.js";
+import { audit } from "../audit.js";
 import { badRequest, forbidden, notFound } from "../errors.js";
-import { type PersonLinks, canSeeDetails, viewerPersonId } from "../people-access.js";
+import { canSeeDetails, type PersonLinks, viewerPersonId } from "../people-access.js";
 
 export const RELATIONSHIPS = [
-  "self", "spouse", "partner", "son", "daughter", "father", "mother", "brother", "sister",
-  "grandfather", "grandmother", "grandson", "granddaughter",
-  "father_in_law", "mother_in_law", "son_in_law", "daughter_in_law", "other",
+  "self",
+  "spouse",
+  "partner",
+  "son",
+  "daughter",
+  "father",
+  "mother",
+  "brother",
+  "sister",
+  "grandfather",
+  "grandmother",
+  "grandson",
+  "granddaughter",
+  "father_in_law",
+  "mother_in_law",
+  "son_in_law",
+  "daughter_in_law",
+  "other",
 ] as const;
 
 const Details = z.object({
-  pan: z.string().trim().toUpperCase().regex(/^[A-Z]{5}\d{4}[A-Z]$/, "That is not a valid PAN").or(z.literal("")).optional(),
-  aadhaarLast4: z.string().trim().regex(/^\d{4}$/, "Enter exactly the last 4 digits").or(z.literal("")).optional(),
+  pan: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{5}\d{4}[A-Z]$/, "That is not a valid PAN")
+    .or(z.literal(""))
+    .optional(),
+  aadhaarLast4: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Enter exactly the last 4 digits")
+    .or(z.literal(""))
+    .optional(),
   passportNo: z.string().trim().max(20).optional(),
   licenceNo: z.string().trim().max(30).optional(),
   phone: z.string().trim().max(20).optional(),
@@ -80,7 +106,8 @@ const COLUMNS = `id, household_id, user_id, name, relationship, gender,
 export async function peopleRoutes(app: FastifyInstance): Promise<void> {
   const { pool, cipher } = app;
 
-  const seal = (v: string | undefined, ctx: string): string | null => (v ? cipher.encrypt(v, `person.${ctx}`) : null);
+  const seal = (v: string | undefined, ctx: string): string | null =>
+    v ? cipher.encrypt(v, `person.${ctx}`) : null;
   const open = (v: string | null, ctx: string): string => (v ? cipher.decrypt(v, `person.${ctx}`) : "");
 
   function presentBase(r: PersonRow, see: boolean) {
@@ -106,7 +133,9 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
   }
 
   function presentDetails(r: PersonRow) {
-    const other = r.other_ids_enc ? (JSON.parse(open(r.other_ids_enc, "other_ids")) as Record<string, string>) : {};
+    const other = r.other_ids_enc
+      ? (JSON.parse(open(r.other_ids_enc, "other_ids")) as Record<string, string>)
+      : {};
     return {
       pan: open(r.pan_enc, "pan"),
       aadhaarLast4: open(r.aadhaar_last4_enc, "aadhaar_last4"),
@@ -122,12 +151,20 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
   async function assertInHousehold(householdId: string, ids: (string | null)[]): Promise<void> {
     const wanted = [...new Set(ids.filter((x): x is string => x !== null))];
     if (wanted.length === 0) return;
-    const { rows } = await pool.query("SELECT 1 FROM people WHERE household_id = $1 AND id = ANY($2::uuid[])", [householdId, wanted]);
+    const { rows } = await pool.query(
+      "SELECT 1 FROM people WHERE household_id = $1 AND id = ANY($2::uuid[])",
+      [householdId, wanted],
+    );
     if (rows.length !== wanted.length) throw badRequest("One of those people does not exist");
   }
 
   /** A person must never become their own ancestor (A is B's father and B is A's father). */
-  async function assertNoCycle(householdId: string, personId: string, fatherId: string | null, motherId: string | null): Promise<void> {
+  async function assertNoCycle(
+    householdId: string,
+    personId: string,
+    fatherId: string | null,
+    motherId: string | null,
+  ): Promise<void> {
     for (const start of [fatherId, motherId]) {
       if (!start) continue;
       if (start === personId) throw badRequest("A person cannot be their own parent");
@@ -152,18 +189,30 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const mine = await viewerPersonId(pool, a);
-    const { rows } = await pool.query<PersonRow>(`SELECT ${COLUMNS} FROM people WHERE household_id = $1 ORDER BY dob NULLS LAST, name`, [a.householdId]);
+    const { rows } = await pool.query<PersonRow>(
+      `SELECT ${COLUMNS} FROM people WHERE household_id = $1 ORDER BY dob NULLS LAST, name`,
+      [a.householdId],
+    );
     return { people: rows.map((r) => presentBase(r, canSeeDetails(a, r, mine))) };
   });
 
   app.get<{ Params: { id: string } }>("/:id", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    const { rows } = await pool.query<PersonRow>(`SELECT ${COLUMNS} FROM people WHERE id = $1 AND household_id = $2`, [id, a.householdId]);
+    const { rows } = await pool.query<PersonRow>(
+      `SELECT ${COLUMNS} FROM people WHERE id = $1 AND household_id = $2`,
+      [id, a.householdId],
+    );
     const r = rows[0];
     if (!r) throw notFound("Person not found");
     const see = canSeeDetails(a, r, await viewerPersonId(pool, a));
-    const accounts = await pool.query<{ id: string; name: string; kind: string; currency: string; balance: string }>(
+    const accounts = await pool.query<{
+      id: string;
+      name: string;
+      kind: string;
+      currency: string;
+      balance: string;
+    }>(
       `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency,
               (a.opening_balance_minor + COALESCE(t.total_minor, 0))::text AS balance
          FROM accounts a LEFT JOIN account_totals t ON t.account_id = a.id
@@ -174,7 +223,13 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
     return {
       person: presentBase(r, see),
       details: see ? presentDetails(r) : null,
-      accounts: accounts.rows.map((x) => ({ id: x.id, name: x.name, kind: x.kind, currency: x.currency, balanceMinor: x.balance })),
+      accounts: accounts.rows.map((x) => ({
+        id: x.id,
+        name: x.name,
+        kind: x.kind,
+        currency: x.currency,
+        balanceMinor: x.balance,
+      })),
     };
   });
 
@@ -182,10 +237,14 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const input = PersonInput.parse(request.body);
     // linking a login decides who can see this person's details: owners/admins only
-    if (input.userId !== null && a.role !== "owner" && a.role !== "admin") throw forbidden("Only an owner or admin can link a login to a person");
+    if (input.userId !== null && a.role !== "owner" && a.role !== "admin")
+      throw forbidden("Only an owner or admin can link a login to a person");
     await assertInHousehold(a.householdId, [input.fatherId, input.motherId, input.spouseId]);
     if (input.userId) {
-      const u = await pool.query("SELECT 1 FROM users WHERE id = $1 AND household_id = $2", [input.userId, a.householdId]);
+      const u = await pool.query("SELECT 1 FROM users WHERE id = $1 AND household_id = $2", [
+        input.userId,
+        a.householdId,
+      ]);
       if (!u.rowCount) throw badRequest("That login does not exist");
     }
     const d = input.details;
@@ -195,11 +254,29 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
                            pan_enc, aadhaar_last4_enc, passport_no_enc, licence_no_enc, phone_enc, address_enc, other_ids_enc)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id`,
       [
-        a.householdId, input.userId, input.name, input.relationship, input.gender, input.dob, input.expectedOn, input.bloodGroup,
-        input.fatherId, input.motherId, input.spouseId, input.passportExpiry, input.licenceExpiry, input.notes,
-        seal(d.pan, "pan"), seal(d.aadhaarLast4, "aadhaar_last4"), seal(d.passportNo, "passport_no"), seal(d.licenceNo, "licence_no"),
-        seal(d.phone, "phone"), seal(d.address, "address"),
-        d.otherIds && Object.keys(d.otherIds).length > 0 ? cipher.encrypt(JSON.stringify(d.otherIds), "person.other_ids") : null,
+        a.householdId,
+        input.userId,
+        input.name,
+        input.relationship,
+        input.gender,
+        input.dob,
+        input.expectedOn,
+        input.bloodGroup,
+        input.fatherId,
+        input.motherId,
+        input.spouseId,
+        input.passportExpiry,
+        input.licenceExpiry,
+        input.notes,
+        seal(d.pan, "pan"),
+        seal(d.aadhaarLast4, "aadhaar_last4"),
+        seal(d.passportNo, "passport_no"),
+        seal(d.licenceNo, "licence_no"),
+        seal(d.phone, "phone"),
+        seal(d.address, "address"),
+        d.otherIds && Object.keys(d.otherIds).length > 0
+          ? cipher.encrypt(JSON.stringify(d.otherIds), "person.other_ids")
+          : null,
       ],
     );
     const id = rows[0]?.id as string;
@@ -211,7 +288,10 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     const patch = PersonInput.partial().parse(request.body);
-    const { rows } = await pool.query<PersonRow>(`SELECT ${COLUMNS} FROM people WHERE id = $1 AND household_id = $2`, [id, a.householdId]);
+    const { rows } = await pool.query<PersonRow>(
+      `SELECT ${COLUMNS} FROM people WHERE id = $1 AND household_id = $2`,
+      [id, a.householdId],
+    );
     const current = rows[0];
     if (!current) throw notFound("Person not found");
     const isAdmin = a.role === "owner" || a.role === "admin";
@@ -219,8 +299,11 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
       throw forbidden("A person's details can be changed by that person, their parents, or an administrator");
     }
     const touchesLinks =
-      patch.fatherId !== undefined || patch.motherId !== undefined || patch.spouseId !== undefined ||
-      patch.userId !== undefined || patch.relationship !== undefined;
+      patch.fatherId !== undefined ||
+      patch.motherId !== undefined ||
+      patch.spouseId !== undefined ||
+      patch.userId !== undefined ||
+      patch.relationship !== undefined;
     if (touchesLinks && !isAdmin) throw forbidden("Only an owner or admin can change family links");
     if (patch.fatherId !== undefined || patch.motherId !== undefined) {
       const father = patch.fatherId === undefined ? current.father_id : patch.fatherId;
@@ -237,25 +320,47 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
       sets.push(`${col} = $${params.length}`);
     };
     const map: [keyof typeof patch, string][] = [
-      ["name", "name"], ["relationship", "relationship"], ["gender", "gender"], ["dob", "dob"], ["expectedOn", "expected_on"],
-      ["bloodGroup", "blood_group"], ["fatherId", "father_id"], ["motherId", "mother_id"], ["spouseId", "spouse_id"],
-      ["userId", "user_id"], ["passportExpiry", "passport_expiry"], ["licenceExpiry", "licence_expiry"], ["notes", "notes"],
+      ["name", "name"],
+      ["relationship", "relationship"],
+      ["gender", "gender"],
+      ["dob", "dob"],
+      ["expectedOn", "expected_on"],
+      ["bloodGroup", "blood_group"],
+      ["fatherId", "father_id"],
+      ["motherId", "mother_id"],
+      ["spouseId", "spouse_id"],
+      ["userId", "user_id"],
+      ["passportExpiry", "passport_expiry"],
+      ["licenceExpiry", "licence_expiry"],
+      ["notes", "notes"],
     ];
     for (const [k, col] of map) if (patch[k] !== undefined) push(col, patch[k]);
     if (patch.details) {
       const d = patch.details as Details;
       const enc: [keyof Details, string, string][] = [
-        ["pan", "pan_enc", "pan"], ["aadhaarLast4", "aadhaar_last4_enc", "aadhaar_last4"], ["passportNo", "passport_no_enc", "passport_no"],
-        ["licenceNo", "licence_no_enc", "licence_no"], ["phone", "phone_enc", "phone"], ["address", "address_enc", "address"],
+        ["pan", "pan_enc", "pan"],
+        ["aadhaarLast4", "aadhaar_last4_enc", "aadhaar_last4"],
+        ["passportNo", "passport_no_enc", "passport_no"],
+        ["licenceNo", "licence_no_enc", "licence_no"],
+        ["phone", "phone_enc", "phone"],
+        ["address", "address_enc", "address"],
       ];
       for (const [k, col, ctx] of enc) if (d[k] !== undefined) push(col, seal(d[k] as string, ctx));
       if (d.otherIds !== undefined) {
-        push("other_ids_enc", Object.keys(d.otherIds).length > 0 ? cipher.encrypt(JSON.stringify(d.otherIds), "person.other_ids") : null);
+        push(
+          "other_ids_enc",
+          Object.keys(d.otherIds).length > 0
+            ? cipher.encrypt(JSON.stringify(d.otherIds), "person.other_ids")
+            : null,
+        );
       }
     }
     if (sets.length === 0) return { ok: true };
     params.push(id, a.householdId);
-    await pool.query(`UPDATE people SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`, params);
+    await pool.query(
+      `UPDATE people SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`,
+      params,
+    );
     await audit(pool, request, "person.update", "person", id, { fields: Object.keys(patch) });
     return { ok: true };
   });
@@ -265,7 +370,11 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
     const a = requireRole(request, "owner", "admin");
     const id = Uuid.parse(request.params.id);
     const body = z.object({ active: z.boolean() }).parse(request.body);
-    const res = await pool.query("UPDATE people SET active = $1 WHERE id = $2 AND household_id = $3", [body.active, id, a.householdId]);
+    const res = await pool.query("UPDATE people SET active = $1 WHERE id = $2 AND household_id = $3", [
+      body.active,
+      id,
+      a.householdId,
+    ]);
     if (res.rowCount === 0) throw notFound("Person not found");
     await audit(pool, request, body.active ? "person.restore" : "person.archive", "person", id);
     return { ok: true };

@@ -73,9 +73,7 @@ export function Select({
           className="z-[60] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-card shadow-pop animate-pop-in"
         >
           <SelectPrimitive.Viewport className="p-1">
-            {allowEmpty ? (
-              <Item value={NONE} label={emptyLabel} muted />
-            ) : null}
+            {allowEmpty ? <Item value={NONE} label={emptyLabel} muted /> : null}
             {options.map((o) => (
               <Item key={o.value} value={o.value} label={o.label} adornment={o.adornment} />
             ))}
@@ -86,7 +84,17 @@ export function Select({
   );
 }
 
-function Item({ value, label, adornment, muted }: { value: string; label: string; adornment?: ReactNode; muted?: boolean }) {
+function Item({
+  value,
+  label,
+  adornment,
+  muted,
+}: {
+  value: string;
+  label: string;
+  adornment?: ReactNode;
+  muted?: boolean;
+}) {
   return (
     <SelectPrimitive.Item
       value={value}

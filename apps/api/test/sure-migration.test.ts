@@ -27,14 +27,28 @@ const CAT_SALARY = "00000000-0000-0000-0000-0000000000c3";
 beforeAll(async () => {
   ({ app, close } = await freshApp());
   const c = new Client(app);
-  await c.req("POST", "/api/auth/register", { householdName: "T", name: "A", email: "owner@example.com", password: "correct-horse-battery" });
+  await c.req("POST", "/api/auth/register", {
+    householdName: "T",
+    name: "A",
+    email: "owner@example.com",
+    password: "correct-horse-battery",
+  });
   await app.pool.query(FAKE_SURE);
   const q = (sql: string, p: unknown[] = []) => app.pool.query(sql, p);
-  await q("INSERT INTO sure_fake.accounts (id,name,accountable_type,classification,currency,balance,institution_name) VALUES ($1,'Savings','Depository','asset','INR',1000.00,'HDFC')", [A_BANK]);
-  await q("INSERT INTO sure_fake.accounts (id,name,accountable_type,classification,currency,balance) VALUES ($1,'Card','CreditCard','liability','INR',250.50)", [A_CARD]);
+  await q(
+    "INSERT INTO sure_fake.accounts (id,name,accountable_type,classification,currency,balance,institution_name) VALUES ($1,'Savings','Depository','asset','INR',1000.00,'HDFC')",
+    [A_BANK],
+  );
+  await q(
+    "INSERT INTO sure_fake.accounts (id,name,accountable_type,classification,currency,balance) VALUES ($1,'Card','CreditCard','liability','INR',250.50)",
+    [A_CARD],
+  );
   await q("INSERT INTO sure_fake.categories (id,name,color) VALUES ($1,'Food','#ff0000')", [CAT_FOOD]);
   await q("INSERT INTO sure_fake.categories (id,name,color) VALUES ($1,'Salary','#00aa00')", [CAT_SALARY]);
-  await q("INSERT INTO sure_fake.categories (id,name,color,parent_id) VALUES ($1,'Swiggy','#ee0000',$2)", [CAT_SWIGGY, CAT_FOOD]);
+  await q("INSERT INTO sure_fake.categories (id,name,color,parent_id) VALUES ($1,'Swiggy','#ee0000',$2)", [
+    CAT_SWIGGY,
+    CAT_FOOD,
+  ]);
   // [id, account, amount (Sure: out is positive), date, name, category, transfer?]
   const rows: [string, string, string, string, string, string | null][] = [
     ["00000000-0000-0000-0000-000000000101", A_BANK, "450.50", "2026-04-01", "Swiggy order", CAT_SWIGGY],
@@ -45,16 +59,19 @@ beforeAll(async () => {
     ["00000000-0000-0000-0000-000000000106", A_CARD, "800.50", "2026-04-05", "Shopping", null],
   ];
   for (const [id, acct, amount, date, name, cat] of rows) {
-    await q("INSERT INTO sure_fake.transactions (id, category_id, kind) VALUES ($1,$2,'standard')", [id, cat]);
+    await q("INSERT INTO sure_fake.transactions (id, category_id, kind) VALUES ($1,$2,'standard')", [
+      id,
+      cat,
+    ]);
     await q(
       "INSERT INTO sure_fake.entries (id, account_id, amount, currency, date, name, entryable_id, entryable_type) VALUES (gen_random_uuid(),$1,$2,'INR',$3,$4,$5,'Transaction')",
       [acct, amount, date, name, id],
     );
   }
-  await q("INSERT INTO sure_fake.transfers (id, inflow_transaction_id, outflow_transaction_id) VALUES (gen_random_uuid(), $1, $2)", [
-    "00000000-0000-0000-0000-000000000105",
-    "00000000-0000-0000-0000-000000000104",
-  ]);
+  await q(
+    "INSERT INTO sure_fake.transfers (id, inflow_transaction_id, outflow_transaction_id) VALUES (gen_random_uuid(), $1, $2)",
+    ["00000000-0000-0000-0000-000000000105", "00000000-0000-0000-0000-000000000104"],
+  );
 });
 afterAll(async () => {
   await close();
@@ -75,7 +92,12 @@ describe("decimalToMinor", () => {
 });
 
 describe("migrateFromSure", () => {
-  const opts = () => ({ target: app.pool, source: app.pool, sureSchema: "sure_fake", email: "owner@example.com" });
+  const opts = () => ({
+    target: app.pool,
+    source: app.pool,
+    sureSchema: "sure_fake",
+    email: "owner@example.com",
+  });
 
   it("dry run reports counts and writes nothing", async () => {
     const s = await migrateFromSure({ ...opts(), dryRun: true });
@@ -103,9 +125,13 @@ describe("migrateFromSure", () => {
     expect(await bal("Savings")).toBe("100000"); // 1,000.00 asset
     expect(await bal("Card")).toBe("-25050"); // 250.50 owed -> negative
 
-    const spend = await app.pool.query<{ amount_minor: string }>("SELECT amount_minor::text FROM transactions WHERE payee = 'Swiggy order'");
+    const spend = await app.pool.query<{ amount_minor: string }>(
+      "SELECT amount_minor::text FROM transactions WHERE payee = 'Swiggy order'",
+    );
     expect(spend.rows[0]?.amount_minor).toBe("-45050");
-    const odd = await app.pool.query<{ amount_minor: string }>("SELECT amount_minor::text FROM transactions WHERE payee = 'Odd precision'");
+    const odd = await app.pool.query<{ amount_minor: string }>(
+      "SELECT amount_minor::text FROM transactions WHERE payee = 'Odd precision'",
+    );
     expect(odd.rows[0]?.amount_minor).toBe("-20000");
   });
 
@@ -131,6 +157,8 @@ describe("migrateFromSure", () => {
   });
 
   it("refuses an unknown household", async () => {
-    await expect(migrateFromSure({ ...opts(), email: "nobody@example.com" })).rejects.toThrow(/No Financer user/);
+    await expect(migrateFromSure({ ...opts(), email: "nobody@example.com" })).rejects.toThrow(
+      /No Financer user/,
+    );
   });
 });

@@ -52,7 +52,13 @@ export function TransactionsPage() {
   }, [searchText, setParams]);
 
   const filters = useMemo(
-    () => ({ accountId: accountId || undefined, categoryId: categoryId || undefined, from: from || undefined, to: to || undefined, q: q || undefined }),
+    () => ({
+      accountId: accountId || undefined,
+      categoryId: categoryId || undefined,
+      from: from || undefined,
+      to: to || undefined,
+      q: q || undefined,
+    }),
     [accountId, categoryId, from, to, q],
   );
 
@@ -81,11 +87,16 @@ export function TransactionsPage() {
     );
 
   const recategorize = useMoneyMutation(
-    (v: { ids: string[]; categoryId: string | null }) => api("/api/transactions/bulk-categorize", { method: "POST", body: v }),
+    (v: { ids: string[]; categoryId: string | null }) =>
+      api("/api/transactions/bulk-categorize", { method: "POST", body: v }),
     { success: "Category updated" },
   );
-  const remove = useMoneyMutation((id: string) => api(`/api/transactions/${id}`, { method: "DELETE" }), { success: "Transaction deleted" });
-  const applyRules = useMoneyMutation(() => api<{ categorized: number }>("/api/transactions/apply-rules", { method: "POST", body: {} }));
+  const remove = useMoneyMutation((id: string) => api(`/api/transactions/${id}`, { method: "DELETE" }), {
+    success: "Transaction deleted",
+  });
+  const applyRules = useMoneyMutation(() =>
+    api<{ categorized: number }>("/api/transactions/apply-rules", { method: "POST", body: {} }),
+  );
 
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
@@ -99,7 +110,13 @@ export function TransactionsPage() {
 
   const catOptions = (categories.data ?? [])
     .filter((c) => c.kind !== "transfer")
-    .map((c) => ({ value: c.id, label: c.name, adornment: <span className="size-2.5 rounded-full" style={{ background: c.color }} aria-hidden="true" /> }));
+    .map((c) => ({
+      value: c.id,
+      label: c.name,
+      adornment: (
+        <span className="size-2.5 rounded-full" style={{ background: c.color }} aria-hidden="true" />
+      ),
+    }));
 
   const exportParams = new URLSearchParams();
   if (accountId) exportParams.set("accountId", accountId);
@@ -117,7 +134,8 @@ export function TransactionsPage() {
               variant="secondary"
               onClick={() =>
                 applyRules.mutate(undefined, {
-                  onSuccess: (r) => toast.success(`${(r as { categorized: number }).categorized} categorised by your rules`),
+                  onSuccess: (r) =>
+                    toast.success(`${(r as { categorized: number }).categorized} categorised by your rules`),
                 })
               }
               loading={applyRules.isPending}
@@ -127,7 +145,10 @@ export function TransactionsPage() {
             <Button
               variant="secondary"
               onClick={() =>
-                void download(`/api/export/transactions.csv?${exportParams}`, "financer-transactions.csv").catch((e) => toast.error(errorMessage(e)))
+                void download(
+                  `/api/export/transactions.csv?${exportParams}`,
+                  "financer-transactions.csv",
+                ).catch((e) => toast.error(errorMessage(e)))
               }
             >
               <Download aria-hidden="true" /> Export
@@ -141,9 +162,17 @@ export function TransactionsPage() {
 
       {/* filters */}
       <Card className="mb-4 p-3">
-        <form role="search" aria-label="Filter transactions" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(e) => e.preventDefault()}>
+        <form
+          role="search"
+          aria-label="Filter transactions"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+          onSubmit={(e) => e.preventDefault()}
+        >
           <div className="relative lg:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
             <Input
               aria-label="Search payee or note"
               type="search"
@@ -172,22 +201,39 @@ export function TransactionsPage() {
             placeholder="All categories"
           />
           <div className="grid grid-cols-2 gap-2">
-            <Input aria-label="From date" type="date" value={from} onChange={(e) => setFilter("from", e.target.value)} />
-            <Input aria-label="To date" type="date" value={to} onChange={(e) => setFilter("to", e.target.value)} />
+            <Input
+              aria-label="From date"
+              type="date"
+              value={from}
+              onChange={(e) => setFilter("from", e.target.value)}
+            />
+            <Input
+              aria-label="To date"
+              type="date"
+              value={to}
+              onChange={(e) => setFilter("to", e.target.value)}
+            />
           </div>
         </form>
       </Card>
 
       {/* bulk bar */}
       {selected.size > 0 ? (
-        <div role="region" aria-label="Bulk actions" className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-primary-soft px-4 py-2.5">
+        <div
+          role="region"
+          aria-label="Bulk actions"
+          className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-primary-soft px-4 py-2.5"
+        >
           <span className="text-sm font-medium">{selected.size} selected</span>
           <div className="w-56">
             <Select
               aria-label="Set category for selected"
               value=""
               onValueChange={(v) =>
-                recategorize.mutate({ ids: [...selected], categoryId: v || null }, { onSuccess: () => setSelected(new Set()) })
+                recategorize.mutate(
+                  { ids: [...selected], categoryId: v || null },
+                  { onSuccess: () => setSelected(new Set()) },
+                )
               }
               options={catOptions}
               placeholder="Set category…"
@@ -216,7 +262,11 @@ export function TransactionsPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<Receipt />}
-            title={q || accountId || categoryId || from || to ? "No transactions match these filters" : "No transactions yet"}
+            title={
+              q || accountId || categoryId || from || to
+                ? "No transactions match these filters"
+                : "No transactions yet"
+            }
             description={
               q || accountId || categoryId || from || to
                 ? "Try clearing a filter."
@@ -235,20 +285,38 @@ export function TransactionsPage() {
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th scope="col" className="w-12 py-3 pl-4">
-                    <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all shown transactions" />
+                    <Checkbox
+                      checked={allSelected}
+                      onCheckedChange={toggleAll}
+                      aria-label="Select all shown transactions"
+                    />
                   </th>
-                  <th scope="col" className="py-3 pr-3 font-medium">Date</th>
-                  <th scope="col" className="py-3 pr-3 font-medium">Payee</th>
-                  <th scope="col" className="hidden py-3 pr-3 font-medium md:table-cell">Account</th>
-                  <th scope="col" className="py-3 pr-3 font-medium">Category</th>
-                  <th scope="col" className="py-3 pr-4 text-right font-medium">Amount</th>
+                  <th scope="col" className="py-3 pr-3 font-medium">
+                    Date
+                  </th>
+                  <th scope="col" className="py-3 pr-3 font-medium">
+                    Payee
+                  </th>
+                  <th scope="col" className="hidden py-3 pr-3 font-medium md:table-cell">
+                    Account
+                  </th>
+                  <th scope="col" className="py-3 pr-3 font-medium">
+                    Category
+                  </th>
+                  <th scope="col" className="py-3 pr-4 text-right font-medium">
+                    Amount
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((t) => {
                   const cat = t.categoryId ? catById.get(t.categoryId) : undefined;
                   return (
-                    <tr key={t.id} className="border-b border-border/60 last:border-0 hover:bg-accent/50" aria-selected={selected.has(t.id)}>
+                    <tr
+                      key={t.id}
+                      className="border-b border-border/60 last:border-0 hover:bg-accent/50"
+                      aria-selected={selected.has(t.id)}
+                    >
                       <td className="py-2 pl-4">
                         <Checkbox
                           checked={selected.has(t.id)}
@@ -257,7 +325,9 @@ export function TransactionsPage() {
                           disabled={t.isTransfer}
                         />
                       </td>
-                      <td className="tnum whitespace-nowrap py-2 pr-3 text-muted-foreground">{dateLabel(t.postedOn)}</td>
+                      <td className="tnum whitespace-nowrap py-2 pr-3 text-muted-foreground">
+                        {dateLabel(t.postedOn)}
+                      </td>
                       <td className="max-w-[16rem] py-2 pr-3">
                         <button
                           type="button"
@@ -266,9 +336,13 @@ export function TransactionsPage() {
                         >
                           {t.payee || "(no description)"}
                         </button>
-                        {t.memo ? <span className="block truncate text-xs text-muted-foreground">{t.memo}</span> : null}
+                        {t.memo ? (
+                          <span className="block truncate text-xs text-muted-foreground">{t.memo}</span>
+                        ) : null}
                       </td>
-                      <td className="hidden whitespace-nowrap py-2 pr-3 text-muted-foreground md:table-cell">{acctById.get(t.accountId)?.name}</td>
+                      <td className="hidden whitespace-nowrap py-2 pr-3 text-muted-foreground md:table-cell">
+                        {acctById.get(t.accountId)?.name}
+                      </td>
                       <td className="py-2 pr-3">
                         {t.isTransfer ? (
                           <Badge>
@@ -276,7 +350,11 @@ export function TransactionsPage() {
                           </Badge>
                         ) : cat ? (
                           <span className="inline-flex items-center gap-1.5">
-                            <span className="size-2.5 rounded-full" style={{ background: cat.color }} aria-hidden="true" />
+                            <span
+                              className="size-2.5 rounded-full"
+                              style={{ background: cat.color }}
+                              aria-hidden="true"
+                            />
                             {cat.name}
                             {t.categorizedBy === "rule" ? (
                               <span className="sr-only">(set by a rule)</span>
@@ -309,10 +387,17 @@ export function TransactionsPage() {
                     aria-label={`Select ${t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
                     disabled={t.isTransfer}
                   />
-                  <button type="button" onClick={() => setEditing(t)} className="min-w-0 flex-1 cursor-pointer text-left">
-                    <span className="block truncate text-sm font-medium">{t.payee || "(no description)"}</span>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(t)}
+                    className="min-w-0 flex-1 cursor-pointer text-left"
+                  >
+                    <span className="block truncate text-sm font-medium">
+                      {t.payee || "(no description)"}
+                    </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {dateLabel(t.postedOn)} · {t.isTransfer ? "Transfer" : (cat?.name ?? "Needs a category")}
+                      {dateLabel(t.postedOn)} ·{" "}
+                      {t.isTransfer ? "Transfer" : (cat?.name ?? "Needs a category")}
                     </span>
                   </button>
                   <MoneyText minor={t.amountMinor} currency={currencyOf(t)} showIcon />
@@ -323,7 +408,11 @@ export function TransactionsPage() {
         ) : null}
         {list.hasNextPage ? (
           <div className="flex justify-center border-t border-border p-3">
-            <Button variant="secondary" onClick={() => list.fetchNextPage()} loading={list.isFetchingNextPage}>
+            <Button
+              variant="secondary"
+              onClick={() => list.fetchNextPage()}
+              loading={list.isFetchingNextPage}
+            >
               Load more
             </Button>
           </div>
@@ -338,7 +427,11 @@ export function TransactionsPage() {
           if (!o && params.get("new")) setFilter("new", "");
         }}
       >
-        <DialogContent title="Add a transaction" description="Record money you spent or received." side="right">
+        <DialogContent
+          title="Add a transaction"
+          description="Record money you spent or received."
+          side="right"
+        >
           <TransactionForm defaultAccountId={accountId || undefined} onDone={() => setCreating(false)} />
         </DialogContent>
       </Dialog>

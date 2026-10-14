@@ -1,7 +1,7 @@
-import { RuleInput, Uuid, compileSafeRegex } from "@financer/core";
+import { compileSafeRegex, RuleInput, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
-import { audit } from "../audit.js";
 import { requireAuth, requireWriter } from "../app.js";
+import { audit } from "../audit.js";
 import { badRequest, notFound } from "../errors.js";
 import { assertOwnCategory } from "./categories.js";
 
@@ -18,10 +18,13 @@ interface RuleRow {
 function validateRule(input: ReturnType<typeof RuleInput.parse>): void {
   if (input.field === "amount") {
     if (!/^\d{1,16}$/.test(input.value)) throw badRequest("Amount rules need a whole number of minor units");
-    if (!["gt", "lt", "equals"].includes(input.op)) throw badRequest("Amount rules use greater-than, less-than or equals");
+    if (!["gt", "lt", "equals"].includes(input.op))
+      throw badRequest("Amount rules use greater-than, less-than or equals");
   } else {
-    if (["gt", "lt"].includes(input.op)) throw badRequest("Text rules use contains, equals, starts-with or regex");
-    if (input.op === "regex" && !compileSafeRegex(input.value)) throw badRequest("That pattern is not allowed or not valid");
+    if (["gt", "lt"].includes(input.op))
+      throw badRequest("Text rules use contains, equals, starts-with or regex");
+    if (input.op === "regex" && !compileSafeRegex(input.value))
+      throw badRequest("That pattern is not allowed or not valid");
   }
 }
 
@@ -81,7 +84,10 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string } }>("/:id", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
-    const res = await pool.query("DELETE FROM rules WHERE id = $1 AND household_id = $2", [id, a.householdId]);
+    const res = await pool.query("DELETE FROM rules WHERE id = $1 AND household_id = $2", [
+      id,
+      a.householdId,
+    ]);
     if (res.rowCount === 0) throw notFound("Rule not found");
     await audit(pool, request, "rule.delete", "rule", id);
     return { ok: true };

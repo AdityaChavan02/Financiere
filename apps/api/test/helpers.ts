@@ -3,7 +3,9 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createPool, migrate } from "../src/db.js";
 
-export async function freshApp(overrides: Record<string, string> = {}): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
+export async function freshApp(
+  overrides: Record<string, string> = {},
+): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
   const config = loadConfig({
     ...process.env,
     NODE_ENV: "test",
@@ -30,7 +32,12 @@ export class Client {
   cookie = "";
   constructor(private readonly app: FastifyInstance) {}
 
-  async req(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, body?: unknown, extra: { headers?: Record<string, string>; csrf?: boolean } = {}) {
+  async req(
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    url: string,
+    body?: unknown,
+    extra: { headers?: Record<string, string>; csrf?: boolean } = {},
+  ) {
     const res = await this.app.inject({
       method,
       url,
@@ -56,7 +63,11 @@ export class Client {
   }
 }
 
-export function multipart(filename: string, content: string | Buffer, contentType = "text/csv"): { body: Buffer; headers: Record<string, string> } {
+export function multipart(
+  filename: string,
+  content: string | Buffer,
+  contentType = "text/csv",
+): { body: Buffer; headers: Record<string, string> } {
   const boundary = "----financertest";
   const body = Buffer.concat([
     Buffer.from(
@@ -65,5 +76,8 @@ export function multipart(filename: string, content: string | Buffer, contentTyp
     typeof content === "string" ? Buffer.from(content) : content,
     Buffer.from(`\r\n--${boundary}--\r\n`),
   ]);
-  return { body, headers: { "content-type": `multipart/form-data; boundary=${boundary}`, "x-financer-csrf": "1" } };
+  return {
+    body,
+    headers: { "content-type": `multipart/form-data; boundary=${boundary}`, "x-financer-csrf": "1" },
+  };
 }

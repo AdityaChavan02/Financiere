@@ -311,7 +311,7 @@ describe("reports", () => {
   });
 });
 
-import { GST_RATES_BP, computeInvoice, parseQuantityMilli } from "../src/index.js";
+import { computeInvoice, GST_RATES_BP, parseQuantityMilli } from "../src/index.js";
 
 describe("invoice maths", () => {
   it("rounds per line and totals as the exact sum of lines", () => {
@@ -333,9 +333,15 @@ describe("invoice maths", () => {
   });
 
   it("uses integrated tax for interstate supply and splits odd paise without losing one", () => {
-    const inter = computeInvoice([{ description: "A", quantityMilli: 1000n, unitPriceMinor: 101n, taxRateBp: 1800 }], true);
+    const inter = computeInvoice(
+      [{ description: "A", quantityMilli: 1000n, unitPriceMinor: 101n, taxRateBp: 1800 }],
+      true,
+    );
     expect(inter.igstMinor).toBe(inter.taxMinor);
-    const intra = computeInvoice([{ description: "A", quantityMilli: 1000n, unitPriceMinor: 5n, taxRateBp: 1800 }], false);
+    const intra = computeInvoice(
+      [{ description: "A", quantityMilli: 1000n, unitPriceMinor: 5n, taxRateBp: 1800 }],
+      false,
+    );
     expect(intra.cgstMinor + intra.sgstMinor).toBe(intra.taxMinor);
   });
 
@@ -352,8 +358,12 @@ describe("invoice maths", () => {
       { rateBp: 0, taxableMinor: 1000n, taxMinor: 0n },
       { rateBp: 1800, taxableMinor: 20000n, taxMinor: 3600n },
     ]);
-    expect(() => computeInvoice([{ description: "x", quantityMilli: 0n, unitPriceMinor: 1n, taxRateBp: 0 }], false)).toThrow(RangeError);
-    expect(() => computeInvoice([{ description: "x", quantityMilli: 1n, unitPriceMinor: 1n, taxRateBp: 20000 }], false)).toThrow(RangeError);
+    expect(() =>
+      computeInvoice([{ description: "x", quantityMilli: 0n, unitPriceMinor: 1n, taxRateBp: 0 }], false),
+    ).toThrow(RangeError);
+    expect(() =>
+      computeInvoice([{ description: "x", quantityMilli: 1n, unitPriceMinor: 1n, taxRateBp: 20000 }], false),
+    ).toThrow(RangeError);
     expect(GST_RATES_BP).toContain(1800);
   });
 

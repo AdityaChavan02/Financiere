@@ -2,7 +2,19 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, api } from "./api";
-import type { Account, BudgetLine, Category, Dashboard, DocumentItem, ImportBatch, Me, Person, PersonDetails, Rule, Transaction } from "./types";
+import type {
+  Account,
+  BudgetLine,
+  Category,
+  Dashboard,
+  DocumentItem,
+  ImportBatch,
+  Me,
+  Person,
+  PersonDetails,
+  Rule,
+  Transaction,
+} from "./types";
 
 export const qk = {
   me: ["me"] as const,
@@ -52,7 +64,10 @@ export function useAuthStatus() {
 }
 
 export function useAccounts() {
-  return useQuery({ queryKey: qk.accounts, queryFn: async () => (await api<{ accounts: Account[] }>("/api/accounts")).accounts });
+  return useQuery({
+    queryKey: qk.accounts,
+    queryFn: async () => (await api<{ accounts: Account[] }>("/api/accounts")).accounts,
+  });
 }
 
 export function useCategories() {
@@ -63,7 +78,10 @@ export function useCategories() {
 }
 
 export function useRules() {
-  return useQuery({ queryKey: qk.rules, queryFn: async () => (await api<{ rules: Rule[] }>("/api/rules")).rules });
+  return useQuery({
+    queryKey: qk.rules,
+    queryFn: async () => (await api<{ rules: Rule[] }>("/api/rules")).rules,
+  });
 }
 
 export function useDashboard(months = 6) {
@@ -119,7 +137,10 @@ export function useMoneyMutation<TInput, TOutput = unknown>(
 }
 
 export function usePeople() {
-  return useQuery({ queryKey: qk.people, queryFn: async () => (await api<{ people: Person[] }>("/api/people")).people });
+  return useQuery({
+    queryKey: qk.people,
+    queryFn: async () => (await api<{ people: Person[] }>("/api/people")).people,
+  });
 }
 
 export function usePerson(id: string | undefined) {
@@ -138,17 +159,23 @@ export function usePerson(id: string | undefined) {
 export function useDocuments(personId?: string) {
   return useQuery({
     queryKey: qk.documents(personId),
-    queryFn: async () => (await api<{ documents: DocumentItem[] }>("/api/documents", { query: { personId } })).documents,
+    queryFn: async () =>
+      (await api<{ documents: DocumentItem[] }>("/api/documents", { query: { personId } })).documents,
   });
 }
 
 /** A mutation for family data: toasts the server's message on failure, refreshes people/documents on success. */
-export function useFamilyMutation<TInput, TOutput = unknown>(fn: (input: TInput) => Promise<TOutput>, success?: string) {
+export function useFamilyMutation<TInput, TOutput = unknown>(
+  fn: (input: TInput) => Promise<TOutput>,
+  success?: string,
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: async () => {
-      await Promise.all(["people", "person", "documents", "accounts"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      await Promise.all(
+        ["people", "person", "documents", "accounts"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
+      );
       if (success) toast.success(success);
     },
     onError: (err) => toast.error(errorMessage(err)),

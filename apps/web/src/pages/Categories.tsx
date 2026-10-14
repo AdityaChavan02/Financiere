@@ -12,7 +12,20 @@ import { api } from "@/lib/api";
 import { errorMessage, useCategories, useMoneyMutation, useRules } from "@/lib/queries";
 import type { Category, Rule } from "@/lib/types";
 
-const PALETTE = ["#16a34a", "#0d9488", "#2563eb", "#4f46e5", "#7c3aed", "#c026d3", "#db2777", "#dc2626", "#ea580c", "#ca8a04", "#65a30d", "#64748b"];
+const PALETTE = [
+  "#16a34a",
+  "#0d9488",
+  "#2563eb",
+  "#4f46e5",
+  "#7c3aed",
+  "#c026d3",
+  "#db2777",
+  "#dc2626",
+  "#ea580c",
+  "#ca8a04",
+  "#65a30d",
+  "#64748b",
+];
 const KIND_LABEL = { income: "Income", expense: "Spending", transfer: "Transfers" } as const;
 const OP_LABEL: Record<Rule["op"], string> = {
   contains: "contains",
@@ -27,7 +40,10 @@ export function CategoriesPage() {
   const [tab, setTab] = useState("categories");
   return (
     <>
-      <PageHeader title="Categories & rules" description="Group your spending, and let rules do the sorting for you." />
+      <PageHeader
+        title="Categories & rules"
+        description="Group your spending, and let rules do the sorting for you."
+      />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Section">
           <TabsTrigger value="categories">Categories</TabsTrigger>
@@ -50,7 +66,8 @@ function CategoryList() {
   const [deleting, setDeleting] = useState<Category | null>(null);
   const [moveTo, setMoveTo] = useState("");
   const remove = useMoneyMutation(
-    (v: { id: string; moveTo: string }) => api(`/api/categories/${v.id}${v.moveTo ? `?moveTo=${v.moveTo}` : ""}`, { method: "DELETE" }),
+    (v: { id: string; moveTo: string }) =>
+      api(`/api/categories/${v.id}${v.moveTo ? `?moveTo=${v.moveTo}` : ""}`, { method: "DELETE" }),
     { success: "Category deleted", extraInvalidate: ["rules"] },
   );
   const list = cats.data ?? [];
@@ -73,15 +90,34 @@ function CategoryList() {
                 {items.map((c) => (
                   <li key={c.id} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
                     <span className="flex min-w-0 items-center gap-3">
-                      <span className="size-3 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden="true" />
+                      <span
+                        className="size-3 shrink-0 rounded-full"
+                        style={{ background: c.color }}
+                        aria-hidden="true"
+                      />
                       <span className="truncate text-sm font-medium">{c.name}</span>
-                      <span className="text-xs text-muted-foreground">{c.transactionCount} transaction{c.transactionCount === 1 ? "" : "s"}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {c.transactionCount} transaction{c.transactionCount === 1 ? "" : "s"}
+                      </span>
                     </span>
                     <span className="flex shrink-0 gap-1">
-                      <Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Edit ${c.name}`}
+                        onClick={() => setEditing(c)}
+                      >
                         <Pencil />
                       </Button>
-                      <Button size="icon" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => { setMoveTo(""); setDeleting(c); }}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Delete ${c.name}`}
+                        onClick={() => {
+                          setMoveTo("");
+                          setDeleting(c);
+                        }}
+                      >
                         <Trash2 />
                       </Button>
                     </span>
@@ -95,7 +131,9 @@ function CategoryList() {
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent title={editing === "new" ? "Add a category" : "Edit category"} side="right">
-          {editing !== null ? <CategoryForm initial={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} /> : null}
+          {editing !== null ? (
+            <CategoryForm initial={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />
+          ) : null}
         </DialogContent>
       </Dialog>
 
@@ -116,7 +154,9 @@ function CategoryList() {
                     {...p}
                     value={moveTo}
                     onValueChange={setMoveTo}
-                    options={list.filter((c) => c.id !== deleting.id).map((c) => ({ value: c.id, label: c.name }))}
+                    options={list
+                      .filter((c) => c.id !== deleting.id)
+                      .map((c) => ({ value: c.id, label: c.name }))}
                     allowEmpty
                     emptyLabel="Leave uncategorised"
                     placeholder="Leave uncategorised"
@@ -131,7 +171,10 @@ function CategoryList() {
               <Button
                 variant="danger"
                 loading={remove.isPending}
-                onClick={() => deleting && remove.mutate({ id: deleting.id, moveTo }, { onSuccess: () => setDeleting(null) })}
+                onClick={() =>
+                  deleting &&
+                  remove.mutate({ id: deleting.id, moveTo }, { onSuccess: () => setDeleting(null) })
+                }
               >
                 Delete category
               </Button>
@@ -149,7 +192,10 @@ function CategoryForm({ initial, onDone }: { initial?: Category; onDone: () => v
   const [color, setColor] = useState(initial?.color ?? PALETTE[0] ?? "#64748b");
   const [error, setError] = useState<string | undefined>();
   const save = useMoneyMutation(
-    (body: object) => (initial ? api(`/api/categories/${initial.id}`, { method: "PATCH", body }) : api("/api/categories", { method: "POST", body })),
+    (body: object) =>
+      initial
+        ? api(`/api/categories/${initial.id}`, { method: "PATCH", body })
+        : api("/api/categories", { method: "POST", body }),
     { success: initial ? "Category updated" : "Category added" },
   );
   return (
@@ -160,11 +206,16 @@ function CategoryForm({ initial, onDone }: { initial?: Category; onDone: () => v
         e.preventDefault();
         if (!name.trim()) return setError("Give it a name");
         setError(undefined);
-        save.mutate({ name: name.trim(), kind, color }, { onSuccess: onDone, onError: (err) => setError(errorMessage(err)) });
+        save.mutate(
+          { name: name.trim(), kind, color },
+          { onSuccess: onDone, onError: (err) => setError(errorMessage(err)) },
+        );
       }}
     >
       <Field label="Name" required error={error}>
-        {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />}
+        {(p) => (
+          <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
+        )}
       </Field>
       <Field label="Type">
         {(p) => (
@@ -214,12 +265,17 @@ function RuleList() {
   const cats = useCategories();
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
   const catName = new Map((cats.data ?? []).map((c) => [c.id, c]));
-  const remove = useMoneyMutation((id: string) => api(`/api/rules/${id}`, { method: "DELETE" }), { success: "Rule deleted", extraInvalidate: ["rules"] });
+  const remove = useMoneyMutation((id: string) => api(`/api/rules/${id}`, { method: "DELETE" }), {
+    success: "Rule deleted",
+    extraInvalidate: ["rules"],
+  });
   const toggle = useMoneyMutation(
     (r: Rule) => api(`/api/rules/${r.id}`, { method: "PUT", body: { ...r, active: !r.active } }),
     { extraInvalidate: ["rules"] },
   );
-  const apply = useMoneyMutation(() => api<{ categorized: number }>("/api/transactions/apply-rules", { method: "POST", body: {} }));
+  const apply = useMoneyMutation(() =>
+    api<{ categorized: number }>("/api/transactions/apply-rules", { method: "POST", body: {} }),
+  );
   const [confirm, setConfirm] = useState<Rule | null>(null);
   const list = rules.data ?? [];
 
@@ -229,7 +285,12 @@ function RuleList() {
         <Button
           variant="secondary"
           loading={apply.isPending}
-          onClick={() => apply.mutate(undefined, { onSuccess: (r) => toast.success(`${(r as { categorized: number }).categorized} transactions categorised`) })}
+          onClick={() =>
+            apply.mutate(undefined, {
+              onSuccess: (r) =>
+                toast.success(`${(r as { categorized: number }).categorized} transactions categorised`),
+            })
+          }
         >
           <Sparkles aria-hidden="true" /> Apply to uncategorised
         </Button>
@@ -243,27 +304,45 @@ function RuleList() {
             icon={<Sparkles />}
             title="No rules yet"
             description="A rule says: when a payee contains “swiggy”, file it under Food. Rules run on every new transaction and import."
-            action={<Button variant="primary" onClick={() => setEditing("new")}>Add your first rule</Button>}
+            action={
+              <Button variant="primary" onClick={() => setEditing("new")}>
+                Add your first rule
+              </Button>
+            }
           />
         ) : (
           <ul className="divide-y divide-border">
             {list.map((r) => {
               const c = catName.get(r.categoryId);
               return (
-                <li key={r.id} className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                <li
+                  key={r.id}
+                  className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2.5"
+                >
                   <span className="min-w-0 text-sm">
-                    <span className="text-muted-foreground">When {r.field === "amount" ? "the amount" : `the ${r.field}`} {OP_LABEL[r.op]} </span>
+                    <span className="text-muted-foreground">
+                      When {r.field === "amount" ? "the amount" : `the ${r.field}`} {OP_LABEL[r.op]}{" "}
+                    </span>
                     <strong className="font-medium">“{r.value}”</strong>
                     <span className="text-muted-foreground"> → </span>
                     <Badge tone="primary">{c?.name ?? "Deleted category"}</Badge>
                     {!r.active ? <Badge className="ml-2">Paused</Badge> : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
-                    <Switch checked={r.active} onCheckedChange={() => toggle.mutate(r)} aria-label={`Rule for ${r.value} is ${r.active ? "on" : "paused"}`} />
+                    <Switch
+                      checked={r.active}
+                      onCheckedChange={() => toggle.mutate(r)}
+                      aria-label={`Rule for ${r.value} is ${r.active ? "on" : "paused"}`}
+                    />
                     <Button size="icon" variant="ghost" aria-label="Edit rule" onClick={() => setEditing(r)}>
                       <Pencil />
                     </Button>
-                    <Button size="icon" variant="ghost" aria-label="Delete rule" onClick={() => setConfirm(r)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Delete rule"
+                      onClick={() => setConfirm(r)}
+                    >
                       <Trash2 />
                     </Button>
                   </span>
@@ -276,7 +355,9 @@ function RuleList() {
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent title={editing === "new" ? "Add a rule" : "Edit rule"} side="right">
-          {editing !== null ? <RuleForm initial={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} /> : null}
+          {editing !== null ? (
+            <RuleForm initial={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />
+          ) : null}
         </DialogContent>
       </Dialog>
       <ConfirmDialog
@@ -302,7 +383,10 @@ function RuleForm({ initial, onDone }: { initial?: Rule; onDone: () => void }) {
   const [error, setError] = useState<string | undefined>();
   const isAmount = field === "amount";
   const save = useMoneyMutation(
-    (body: object) => (initial ? api(`/api/rules/${initial.id}`, { method: "PUT", body }) : api("/api/rules", { method: "POST", body })),
+    (body: object) =>
+      initial
+        ? api(`/api/rules/${initial.id}`, { method: "PUT", body })
+        : api("/api/rules", { method: "POST", body }),
     { success: initial ? "Rule updated" : "Rule added", extraInvalidate: ["rules"] },
   );
   const textOps: Rule["op"][] = ["contains", "equals", "starts_with", "regex"];
@@ -325,7 +409,14 @@ function RuleForm({ initial, onDone }: { initial?: Rule; onDone: () => void }) {
         }
         setError(undefined);
         save.mutate(
-          { field, op, value: v, categoryId, priority: Number(priority) || 100, active: initial?.active ?? true },
+          {
+            field,
+            op,
+            value: v,
+            categoryId,
+            priority: Number(priority) || 100,
+            active: initial?.active ?? true,
+          },
           { onSuccess: onDone, onError: (err) => setError(errorMessage(err)) },
         );
       }}
@@ -349,11 +440,29 @@ function RuleForm({ initial, onDone }: { initial?: Rule; onDone: () => void }) {
       </Field>
       <Field label="Condition">
         {(p) => (
-          <Select {...p} value={op} onValueChange={(v) => setOp(v as Rule["op"])} options={(isAmount ? amountOps : textOps).map((o) => ({ value: o, label: OP_LABEL[o] }))} />
+          <Select
+            {...p}
+            value={op}
+            onValueChange={(v) => setOp(v as Rule["op"])}
+            options={(isAmount ? amountOps : textOps).map((o) => ({ value: o, label: OP_LABEL[o] }))}
+          />
         )}
       </Field>
-      <Field label={isAmount ? "Amount" : "Text"} required error={error} help={isAmount ? "In rupees, for example 5000. Compared without the sign." : "Not case-sensitive."}>
-        {(p) => <Input {...p} value={value} onChange={(e) => setValue(e.target.value)} inputMode={isAmount ? "decimal" : "text"} maxLength={200} />}
+      <Field
+        label={isAmount ? "Amount" : "Text"}
+        required
+        error={error}
+        help={isAmount ? "In rupees, for example 5000. Compared without the sign." : "Not case-sensitive."}
+      >
+        {(p) => (
+          <Input
+            {...p}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            inputMode={isAmount ? "decimal" : "text"}
+            maxLength={200}
+          />
+        )}
       </Field>
       <Field label="Then use category" required>
         {(p) => (
@@ -361,13 +470,22 @@ function RuleForm({ initial, onDone }: { initial?: Rule; onDone: () => void }) {
             {...p}
             value={categoryId}
             onValueChange={setCategoryId}
-            options={(cats.data ?? []).filter((c) => c.kind !== "transfer").map((c) => ({ value: c.id, label: c.name }))}
+            options={(cats.data ?? [])
+              .filter((c) => c.kind !== "transfer")
+              .map((c) => ({ value: c.id, label: c.name }))}
             placeholder="Choose a category"
           />
         )}
       </Field>
       <Field label="Priority" help="Lower numbers are checked first. Most people leave this alone.">
-        {(p) => <Input {...p} inputMode="numeric" value={priority} onChange={(e) => setPriority(e.target.value.replace(/\D/g, ""))} />}
+        {(p) => (
+          <Input
+            {...p}
+            inputMode="numeric"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value.replace(/\D/g, ""))}
+          />
+        )}
       </Field>
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>

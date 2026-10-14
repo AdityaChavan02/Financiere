@@ -21,28 +21,32 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   // E2E_BASE_URL: test an already-running (throw-away!) stack, for example the Docker one, instead of starting dev servers
-  webServer: process.env.E2E_BASE_URL ? undefined : [
-    {
-      command: "pnpm --filter @financer/api dev:reset && pnpm --filter @financer/api exec tsx src/server.ts",
-      cwd: "../..",
-      port: API_PORT,
-      reuseExistingServer: false,
-      timeout: 60_000,
-      env: {
-        NODE_ENV: "development",
-        PORT: String(API_PORT),
-        HOST: "127.0.0.1",
-        DATABASE_URL: process.env.DATABASE_URL ?? "postgres://financer:dev-only-password@127.0.0.1:55433/financer",
-        LOG_LEVEL: "warn",
-      },
-    },
-    {
-      command: `pnpm --filter @financer/web exec vite preview --port ${WEB_PORT} --host 127.0.0.1`,
-      cwd: "../..",
-      port: WEB_PORT,
-      reuseExistingServer: false,
-      timeout: 60_000,
-      env: { API_URL: `http://127.0.0.1:${API_PORT}` },
-    },
-  ],
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : [
+        {
+          command:
+            "pnpm --filter @financer/api dev:reset && pnpm --filter @financer/api exec tsx src/server.ts",
+          cwd: "../..",
+          port: API_PORT,
+          reuseExistingServer: false,
+          timeout: 60_000,
+          env: {
+            NODE_ENV: "development",
+            PORT: String(API_PORT),
+            HOST: "127.0.0.1",
+            DATABASE_URL:
+              process.env.DATABASE_URL ?? "postgres://financer:dev-only-password@127.0.0.1:55433/financer",
+            LOG_LEVEL: "warn",
+          },
+        },
+        {
+          command: `pnpm --filter @financer/web exec vite preview --port ${WEB_PORT} --host 127.0.0.1`,
+          cwd: "../..",
+          port: WEB_PORT,
+          reuseExistingServer: false,
+          timeout: 60_000,
+          env: { API_URL: `http://127.0.0.1:${API_PORT}` },
+        },
+      ],
 });

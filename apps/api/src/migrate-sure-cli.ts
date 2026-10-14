@@ -16,7 +16,9 @@ function arg(name: string): string | undefined {
 const email = arg("email");
 const sourceUrl = arg("source") ?? process.env.SURE_DATABASE_URL;
 if (!email || !sourceUrl) {
-  console.error("Need --email <your Financer login> and --source <Sure database URL> (or SURE_DATABASE_URL).");
+  console.error(
+    "Need --email <your Financer login> and --source <Sure database URL> (or SURE_DATABASE_URL).",
+  );
   process.exit(2);
 }
 const config = loadConfig();

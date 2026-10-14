@@ -70,7 +70,10 @@ export const MoneyInput = forwardRef<
 
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground" aria-hidden="true">
+      <span
+        className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
+        aria-hidden="true"
+      >
         {currencySymbol(currency)}
       </span>
       <Input

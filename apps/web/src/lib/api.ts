@@ -57,9 +57,18 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
   const text = await res.text();
   const data = text ? (JSON.parse(text) as unknown) : undefined;
   if (!res.ok) {
-    const e = (data as { error?: { code?: string; message?: string; details?: { path: string; message: string }[] } } | undefined)?.error;
+    const e = (
+      data as
+        | { error?: { code?: string; message?: string; details?: { path: string; message: string }[] } }
+        | undefined
+    )?.error;
     if (res.status === 401 && !path.startsWith("/api/auth/")) for (const l of unauthorizedListeners) l();
-    throw new ApiError(res.status, e?.code ?? "error", e?.message ?? `Request failed (${res.status})`, e?.details ?? []);
+    throw new ApiError(
+      res.status,
+      e?.code ?? "error",
+      e?.message ?? `Request failed (${res.status})`,
+      e?.details ?? [],
+    );
   }
   return data as T;
 }
@@ -68,7 +77,12 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
 export async function upload<T>(path: string, file: File): Promise<T> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(path, { method: "POST", body: form, headers: { "X-Financer-CSRF": "1" }, credentials: "same-origin" });
+  const res = await fetch(path, {
+    method: "POST",
+    body: form,
+    headers: { "X-Financer-CSRF": "1" },
+    credentials: "same-origin",
+  });
   const text = await res.text();
   const data = text ? (JSON.parse(text) as unknown) : undefined;
   if (!res.ok) {

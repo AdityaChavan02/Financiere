@@ -13,11 +13,24 @@ import { useFamilyMutation, useMe, usePeople } from "@/lib/queries";
 import type { Person } from "@/lib/types";
 
 export const RELATIONSHIPS: [string, string][] = [
-  ["self", "Myself"], ["spouse", "Spouse"], ["partner", "Partner"], ["son", "Son"], ["daughter", "Daughter"],
-  ["father", "Father"], ["mother", "Mother"], ["brother", "Brother"], ["sister", "Sister"],
-  ["grandfather", "Grandfather"], ["grandmother", "Grandmother"], ["grandson", "Grandson"], ["granddaughter", "Granddaughter"],
-  ["father_in_law", "Father-in-law"], ["mother_in_law", "Mother-in-law"], ["son_in_law", "Son-in-law"],
-  ["daughter_in_law", "Daughter-in-law"], ["other", "Other"],
+  ["self", "Myself"],
+  ["spouse", "Spouse"],
+  ["partner", "Partner"],
+  ["son", "Son"],
+  ["daughter", "Daughter"],
+  ["father", "Father"],
+  ["mother", "Mother"],
+  ["brother", "Brother"],
+  ["sister", "Sister"],
+  ["grandfather", "Grandfather"],
+  ["grandmother", "Grandmother"],
+  ["grandson", "Grandson"],
+  ["granddaughter", "Granddaughter"],
+  ["father_in_law", "Father-in-law"],
+  ["mother_in_law", "Mother-in-law"],
+  ["son_in_law", "Son-in-law"],
+  ["daughter_in_law", "Daughter-in-law"],
+  ["other", "Other"],
 ];
 
 export function ageLabel(p: Pick<Person, "dob" | "expectedOn">): string {
@@ -41,7 +54,10 @@ function buildTree(people: Person[]): Node[] {
   const byId = new Map(people.map((p) => [p.id, { person: p, children: [] as Node[] }]));
   const roots: Node[] = [];
   for (const n of byId.values()) {
-    const parent = (n.person.fatherId && byId.get(n.person.fatherId)) || (n.person.motherId && byId.get(n.person.motherId)) || null;
+    const parent =
+      (n.person.fatherId && byId.get(n.person.fatherId)) ||
+      (n.person.motherId && byId.get(n.person.motherId)) ||
+      null;
     if (parent && parent !== n) parent.children.push(n);
     else roots.push(n);
   }
@@ -62,7 +78,10 @@ export function PeoplePage() {
   const list = people.data ?? [];
   const tree = useMemo(() => buildTree(list.filter((p) => p.active)), [list]);
   const byId = new Map(list.map((p) => [p.id, p]));
-  const sync = useFamilyMutation(() => api<{ created: number }>("/api/people/sync-logins", { method: "POST", body: {} }), "Logins added to the family");
+  const sync = useFamilyMutation(
+    () => api<{ created: number }>("/api/people/sync-logins", { method: "POST", body: {} }),
+    "Logins added to the family",
+  );
 
   return (
     <>
@@ -138,7 +157,10 @@ function TreeNode({ node, byId, depth }: { node: Node; byId: Map<string, Person>
           to={`/people/${p.id}`}
           className="group flex min-h-12 min-w-0 items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 hover:bg-accent"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary" aria-hidden="true">
+          <span
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"
+            aria-hidden="true"
+          >
             <UserRound className="size-5" />
           </span>
           <span className="min-w-0">
@@ -156,7 +178,9 @@ function TreeNode({ node, byId, depth }: { node: Node; byId: Map<string, Person>
         </Link>
         {spouse ? (
           <>
-            <span className="text-xs text-muted-foreground" aria-hidden="true">+</span>
+            <span className="text-xs text-muted-foreground" aria-hidden="true">
+              +
+            </span>
             <Link
               to={`/people/${spouse.id}`}
               className="flex min-h-12 items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm hover:bg-accent"
@@ -201,7 +225,13 @@ function AddPersonForm({ people, onDone }: { people: Person[]; onDone: () => voi
         if (!name.trim()) return setError("Enter a name");
         setError(undefined);
         save.mutate(
-          { name: name.trim(), relationship, dob: dob || null, fatherId: fatherId || null, motherId: motherId || null },
+          {
+            name: name.trim(),
+            relationship,
+            dob: dob || null,
+            fatherId: fatherId || null,
+            motherId: motherId || null,
+          },
           {
             onSuccess: (r) => {
               onDone();
@@ -213,20 +243,49 @@ function AddPersonForm({ people, onDone }: { people: Person[]; onDone: () => voi
       }}
     >
       <Field label="Name" required error={error}>
-        {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />}
+        {(p) => (
+          <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
+        )}
       </Field>
       <Field label="Relationship to you">
-        {(p) => <Select {...p} value={relationship} onValueChange={setRelationship} options={RELATIONSHIPS.map(([value, label]) => ({ value, label }))} />}
+        {(p) => (
+          <Select
+            {...p}
+            value={relationship}
+            onValueChange={setRelationship}
+            options={RELATIONSHIPS.map(([value, label]) => ({ value, label }))}
+          />
+        )}
       </Field>
       <Field label="Date of birth" help="Leave empty if unknown.">
         {(p) => <Input {...p} type="date" value={dob} onChange={(e) => setDob(e.target.value)} />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Father">
-          {(p) => <Select {...p} value={fatherId} onValueChange={setFatherId} options={options} allowEmpty emptyLabel="Not in the family" placeholder="Not in the family" />}
+          {(p) => (
+            <Select
+              {...p}
+              value={fatherId}
+              onValueChange={setFatherId}
+              options={options}
+              allowEmpty
+              emptyLabel="Not in the family"
+              placeholder="Not in the family"
+            />
+          )}
         </Field>
         <Field label="Mother">
-          {(p) => <Select {...p} value={motherId} onValueChange={setMotherId} options={options} allowEmpty emptyLabel="Not in the family" placeholder="Not in the family" />}
+          {(p) => (
+            <Select
+              {...p}
+              value={motherId}
+              onValueChange={setMotherId}
+              options={options}
+              allowEmpty
+              emptyLabel="Not in the family"
+              placeholder="Not in the family"
+            />
+          )}
         </Field>
       </div>
       <div className="flex justify-end gap-2 pt-2">

@@ -17,7 +17,13 @@ afterAll(async () => {
   await close();
 });
 
-const CREDS = { householdName: "Test Home", name: "Asha", email: "asha@example.com", password: "correct-horse-battery", currency: "INR" };
+const CREDS = {
+  householdName: "Test Home",
+  name: "Asha",
+  email: "asha@example.com",
+  password: "correct-horse-battery",
+  currency: "INR",
+};
 
 describe("setup and sessions", () => {
   it("reports that setup is needed, then creates the household and signs in", async () => {
@@ -26,7 +32,9 @@ describe("setup and sessions", () => {
     const res = await owner.req("POST", "/api/auth/register", CREDS);
     expect(res.statusCode).toBe(201);
     expect(res.headers["set-cookie"]).toContain("HttpOnly");
-    const me = owner.json<{ user: { role: string }; household: { currency: string } }>(await owner.req("GET", "/api/auth/me"));
+    const me = owner.json<{ user: { role: string }; household: { currency: string } }>(
+      await owner.req("GET", "/api/auth/me"),
+    );
     expect(me.user.role).toBe("owner");
     expect(me.household.currency).toBe("INR");
   });
@@ -41,8 +49,14 @@ describe("setup and sessions", () => {
     const c = new Client(app);
     const weak = await c.req("POST", "/api/auth/register", { ...CREDS, password: "short" });
     expect(weak.statusCode).toBe(400);
-    const bad = await c.req("POST", "/api/auth/login", { email: CREDS.email, password: "wrong-password-123" });
-    const unknown = await c.req("POST", "/api/auth/login", { email: "nobody@example.com", password: "wrong-password-123" });
+    const bad = await c.req("POST", "/api/auth/login", {
+      email: CREDS.email,
+      password: "wrong-password-123",
+    });
+    const unknown = await c.req("POST", "/api/auth/login", {
+      email: "nobody@example.com",
+      password: "wrong-password-123",
+    });
     expect(bad.statusCode).toBe(401);
     expect(unknown.statusCode).toBe(401);
     expect(bad.body).toBe(unknown.body);
@@ -70,19 +84,33 @@ describe("accounts, transactions, transfers", () => {
   it("creates accounts with exact balances", async () => {
     const a = owner.json<{ account: { id: string; balanceMinor: string } }>(
       await owner.req("POST", "/api/accounts", {
-        name: "HDFC Savings", kind: "bank", currency: "INR", openingBalanceMinor: "1000000", openingDate: "2026-01-01",
+        name: "HDFC Savings",
+        kind: "bank",
+        currency: "INR",
+        openingBalanceMinor: "1000000",
+        openingDate: "2026-01-01",
       }),
     );
     accountId = a.account.id;
     expect(a.account.balanceMinor).toBe("1000000");
     const b = owner.json<{ account: { id: string } }>(
-      await owner.req("POST", "/api/accounts", { name: "Cash", kind: "cash", currency: "INR", openingDate: "2026-01-01" }),
+      await owner.req("POST", "/api/accounts", {
+        name: "Cash",
+        kind: "cash",
+        currency: "INR",
+        openingDate: "2026-01-01",
+      }),
     );
     account2Id = b.account.id;
   });
 
   it("validates input and reports field errors", async () => {
-    const res = await owner.req("POST", "/api/accounts", { name: "", kind: "nope", currency: "inr", openingDate: "2026-13-01" });
+    const res = await owner.req("POST", "/api/accounts", {
+      name: "",
+      kind: "nope",
+      currency: "inr",
+      openingDate: "2026-13-01",
+    });
     expect(res.statusCode).toBe(400);
     const body = owner.json<{ error: { code: string; details: unknown[] } }>(res);
     expect(body.error.code).toBe("validation_failed");
@@ -90,27 +118,42 @@ describe("accounts, transactions, transfers", () => {
   });
 
   it("books a transaction and updates the balance", async () => {
-    const cats = owner.json<{ categories: { id: string; name: string }[] }>(await owner.req("GET", "/api/categories"));
+    const cats = owner.json<{ categories: { id: string; name: string }[] }>(
+      await owner.req("GET", "/api/categories"),
+    );
     foodId = cats.categories.find((c) => c.name === "Food & dining")?.id as string;
     expect(foodId).toBeTruthy();
     const res = await owner.req("POST", "/api/transactions", {
-      accountId, postedOn: "2026-04-02", amountMinor: "-45000", payee: "Swiggy", categoryId: foodId,
+      accountId,
+      postedOn: "2026-04-02",
+      amountMinor: "-45000",
+      payee: "Swiggy",
+      categoryId: foodId,
     });
     expect(res.statusCode).toBe(201);
-    const list = owner.json<{ accounts: { id: string; balanceMinor: string }[] }>(await owner.req("GET", "/api/accounts"));
+    const list = owner.json<{ accounts: { id: string; balanceMinor: string }[] }>(
+      await owner.req("GET", "/api/accounts"),
+    );
     expect(list.accounts.find((a) => a.id === accountId)?.balanceMinor).toBe("955000");
   });
 
   it("rejects amounts that are not integer strings", async () => {
     for (const amountMinor of ["12.50", "1e5", "abc", "99999999999999999"]) {
-      const res = await owner.req("POST", "/api/transactions", { accountId, postedOn: "2026-04-02", amountMinor });
+      const res = await owner.req("POST", "/api/transactions", {
+        accountId,
+        postedOn: "2026-04-02",
+        amountMinor,
+      });
       expect(res.statusCode).toBe(400);
     }
   });
 
   it("makes a transfer as two linked legs that cancel out and leaves income/expense alone", async () => {
     const res = await owner.req("POST", "/api/transactions/transfers", {
-      fromAccountId: accountId, toAccountId: account2Id, postedOn: "2026-04-03", amountMinor: "200000",
+      fromAccountId: accountId,
+      toAccountId: account2Id,
+      postedOn: "2026-04-03",
+      amountMinor: "200000",
     });
     expect(res.statusCode).toBe(201);
     const dash = owner.json<{ cashflow: { month: string; expenseMinor: string }[] }>(
@@ -128,44 +171,78 @@ describe("accounts, transactions, transfers", () => {
 
   it("paginates with a keyset cursor", async () => {
     for (let i = 1; i <= 5; i++) {
-      await owner.req("POST", "/api/transactions", { accountId, postedOn: `2026-03-0${i}`, amountMinor: "-100", payee: `P${i}` });
+      await owner.req("POST", "/api/transactions", {
+        accountId,
+        postedOn: `2026-03-0${i}`,
+        amountMinor: "-100",
+        payee: `P${i}`,
+      });
     }
     const p1 = owner.json<{ transactions: { payee: string }[]; nextCursor: string | null }>(
       await owner.req("GET", "/api/transactions?limit=3&to=2026-03-31"),
     );
     expect(p1.transactions.map((t) => t.payee)).toEqual(["P5", "P4", "P3"]);
     const p2 = owner.json<{ transactions: { payee: string }[]; nextCursor: string | null }>(
-      await owner.req("GET", `/api/transactions?limit=3&to=2026-03-31&cursor=${encodeURIComponent(p1.nextCursor as string)}`),
+      await owner.req(
+        "GET",
+        `/api/transactions?limit=3&to=2026-03-31&cursor=${encodeURIComponent(p1.nextCursor as string)}`,
+      ),
     );
     expect(p2.transactions.map((t) => t.payee)).toEqual(["P2", "P1"]);
     expect(p2.nextCursor).toBeNull();
   });
 
   it("searches safely (wildcards typed by the user are literal)", async () => {
-    await owner.req("POST", "/api/transactions", { accountId, postedOn: "2026-04-05", amountMinor: "-1", payee: "50% off store" });
+    await owner.req("POST", "/api/transactions", {
+      accountId,
+      postedOn: "2026-04-05",
+      amountMinor: "-1",
+      payee: "50% off store",
+    });
     const hit = owner.json<{ transactions: unknown[] }>(await owner.req("GET", "/api/transactions?q=50%25"));
     expect(hit.transactions).toHaveLength(1);
-    const none = owner.json<{ transactions: unknown[] }>(await owner.req("GET", "/api/transactions?q=%25%25%25"));
+    const none = owner.json<{ transactions: unknown[] }>(
+      await owner.req("GET", "/api/transactions?q=%25%25%25"),
+    );
     expect(none.transactions).toHaveLength(0);
   });
 });
 
 describe("rules and categorisation", () => {
   it("auto-categorises new transactions and re-applies to old ones", async () => {
-    const r = await owner.req("POST", "/api/rules", { field: "payee", op: "contains", value: "zomato", categoryId: foodId });
+    const r = await owner.req("POST", "/api/rules", {
+      field: "payee",
+      op: "contains",
+      value: "zomato",
+      categoryId: foodId,
+    });
     expect(r.statusCode).toBe(201);
     const t = owner.json<{ transaction: { categoryId: string; categorizedBy: string } }>(
-      await owner.req("POST", "/api/transactions", { accountId, postedOn: "2026-04-06", amountMinor: "-30000", payee: "ZOMATO ORDER" }),
+      await owner.req("POST", "/api/transactions", {
+        accountId,
+        postedOn: "2026-04-06",
+        amountMinor: "-30000",
+        payee: "ZOMATO ORDER",
+      }),
     );
     expect(t.transaction.categoryId).toBe(foodId);
     expect(t.transaction.categorizedBy).toBe("rule");
-    await app.pool.query("UPDATE transactions SET category_id = NULL, categorized_by = '' WHERE payee = 'ZOMATO ORDER'");
-    const applied = owner.json<{ categorized: number }>(await owner.req("POST", "/api/transactions/apply-rules", {}));
+    await app.pool.query(
+      "UPDATE transactions SET category_id = NULL, categorized_by = '' WHERE payee = 'ZOMATO ORDER'",
+    );
+    const applied = owner.json<{ categorized: number }>(
+      await owner.req("POST", "/api/transactions/apply-rules", {}),
+    );
     expect(applied.categorized).toBe(1);
   });
 
   it("refuses dangerous regex rules", async () => {
-    const r = await owner.req("POST", "/api/rules", { field: "payee", op: "regex", value: "(a+)+$", categoryId: foodId });
+    const r = await owner.req("POST", "/api/rules", {
+      field: "payee",
+      op: "regex",
+      value: "(a+)+$",
+      categoryId: foodId,
+    });
     expect(r.statusCode).toBe(400);
   });
 });
@@ -180,7 +257,12 @@ describe("import", () => {
 
   it("parses a CSV statement into a table", async () => {
     const m = multipart("statement.csv", csv);
-    const res = await app.inject({ method: "POST", url: "/api/import/parse", headers: { ...m.headers, cookie: owner.cookie }, payload: m.body });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/import/parse",
+      headers: { ...m.headers, cookie: owner.cookie },
+      payload: m.body,
+    });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body) as { rows: string[][] };
     expect(body.rows).toHaveLength(4);
@@ -207,8 +289,17 @@ describe("import", () => {
   });
 
   it("rejects legacy .xls with a helpful message", async () => {
-    const m = multipart("old.xls", Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), "application/vnd.ms-excel");
-    const res = await app.inject({ method: "POST", url: "/api/import/parse", headers: { ...m.headers, cookie: owner.cookie }, payload: m.body });
+    const m = multipart(
+      "old.xls",
+      Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+      "application/vnd.ms-excel",
+    );
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/import/parse",
+      headers: { ...m.headers, cookie: owner.cookie },
+      payload: m.body,
+    });
     expect(res.statusCode).toBe(400);
     expect(res.body).toContain("Save As");
   });
@@ -216,7 +307,12 @@ describe("import", () => {
 
 describe("export", () => {
   it("neutralises spreadsheet formulas in CSV", async () => {
-    await owner.req("POST", "/api/transactions", { accountId, postedOn: "2026-05-10", amountMinor: "-1", payee: '=HYPERLINK("http://x","click")' });
+    await owner.req("POST", "/api/transactions", {
+      accountId,
+      postedOn: "2026-05-10",
+      amountMinor: "-1",
+      payee: '=HYPERLINK("http://x","click")',
+    });
     const res = await owner.req("GET", "/api/export/transactions.csv");
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain("'=HYPERLINK");
@@ -240,7 +336,9 @@ describe("export", () => {
 
 describe("tenant isolation and roles", () => {
   it("never reveals another household's records", async () => {
-    const h = await app.pool.query<{ id: string }>("INSERT INTO households (name) VALUES ('Other') RETURNING id");
+    const h = await app.pool.query<{ id: string }>(
+      "INSERT INTO households (name) VALUES ('Other') RETURNING id",
+    );
     const hid = h.rows[0]?.id as string;
     const a = await app.pool.query<{ id: string }>(
       "INSERT INTO accounts (household_id, name, kind, currency, opening_date) VALUES ($1,'Secret','bank','INR','2026-01-01') RETURNING id",
@@ -250,7 +348,13 @@ describe("tenant isolation and roles", () => {
     expect((await owner.req("PATCH", `/api/accounts/${foreign}`, { name: "hacked" })).statusCode).toBe(404);
     expect((await owner.req("DELETE", `/api/accounts/${foreign}`)).statusCode).toBe(404);
     expect(
-      (await owner.req("POST", "/api/transactions", { accountId: foreign, postedOn: "2026-01-01", amountMinor: "1" })).statusCode,
+      (
+        await owner.req("POST", "/api/transactions", {
+          accountId: foreign,
+          postedOn: "2026-01-01",
+          amountMinor: "1",
+        })
+      ).statusCode,
     ).toBe(400);
     const list = owner.json<{ accounts: { name: string }[] }>(await owner.req("GET", "/api/accounts"));
     expect(list.accounts.map((x) => x.name)).not.toContain("Secret");
@@ -264,9 +368,21 @@ describe("tenant isolation and roles", () => {
       [me.household.id, await hashPassword("viewer-password-123")],
     );
     const v = new Client(app);
-    expect((await v.req("POST", "/api/auth/login", { email: "view@example.com", password: "viewer-password-123" })).statusCode).toBe(200);
+    expect(
+      (await v.req("POST", "/api/auth/login", { email: "view@example.com", password: "viewer-password-123" }))
+        .statusCode,
+    ).toBe(200);
     expect((await v.req("GET", "/api/accounts")).statusCode).toBe(200);
-    expect((await v.req("POST", "/api/accounts", { name: "x", kind: "cash", currency: "INR", openingDate: "2026-01-01" })).statusCode).toBe(403);
+    expect(
+      (
+        await v.req("POST", "/api/accounts", {
+          name: "x",
+          kind: "cash",
+          currency: "INR",
+          openingDate: "2026-01-01",
+        })
+      ).statusCode,
+    ).toBe(403);
     expect((await v.req("GET", "/api/export/backup.json")).statusCode).toBe(403);
   });
 

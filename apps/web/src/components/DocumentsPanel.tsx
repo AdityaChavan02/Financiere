@@ -36,7 +36,10 @@ export function DocumentsPanel({ personId }: { personId?: string }) {
   const docs = useDocuments(personId);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<DocumentItem | null>(null);
-  const remove = useFamilyMutation((id: string) => api(`/api/documents/${id}`, { method: "DELETE" }), "Document deleted");
+  const remove = useFamilyMutation(
+    (id: string) => api(`/api/documents/${id}`, { method: "DELETE" }),
+    "Document deleted",
+  );
   const list = docs.data ?? [];
 
   return (
@@ -49,7 +52,11 @@ export function DocumentsPanel({ personId }: { personId?: string }) {
       {docs.isPending ? (
         <Skeleton className="h-24" />
       ) : list.length === 0 ? (
-        <EmptyState icon={<FileText />} title="No documents yet" description="Store IDs, statements, policies and bills here. Files are encrypted on your server." />
+        <EmptyState
+          icon={<FileText />}
+          title="No documents yet"
+          description="Store IDs, statements, policies and bills here. Files are encrypted on your server."
+        />
       ) : (
         <ul className="divide-y divide-border">
           {list.map((d) => {
@@ -63,7 +70,15 @@ export function DocumentsPanel({ personId }: { personId?: string }) {
                     <span>{size(d.sizeBytes)}</span>
                     <span>Added {dateLabel(d.createdAt.slice(0, 10))}</span>
                     {d.expiryOn ? (
-                      <Badge tone={soon !== null && soon < 0 ? "danger" : soon !== null && soon < 60 ? "warning" : "neutral"}>
+                      <Badge
+                        tone={
+                          soon !== null && soon < 0
+                            ? "danger"
+                            : soon !== null && soon < 60
+                              ? "warning"
+                              : "neutral"
+                        }
+                      >
                         {soon !== null && soon < 0 ? "Expired " : "Expires "}
                         {dateLabel(d.expiryOn)}
                       </Badge>
@@ -75,11 +90,20 @@ export function DocumentsPanel({ personId }: { personId?: string }) {
                     size="icon"
                     variant="ghost"
                     aria-label={`Download ${d.title}`}
-                    onClick={() => void download(`/api/documents/${d.id}/download`, d.title).catch((e) => toast.error(errorMessage(e)))}
+                    onClick={() =>
+                      void download(`/api/documents/${d.id}/download`, d.title).catch((e) =>
+                        toast.error(errorMessage(e)),
+                      )
+                    }
                   >
                     <Download />
                   </Button>
-                  <Button size="icon" variant="ghost" aria-label={`Delete ${d.title}`} onClick={() => setDeleting(d)}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Delete ${d.title}`}
+                    onClick={() => setDeleting(d)}
+                  >
                     <Trash2 />
                   </Button>
                 </span>
@@ -90,7 +114,11 @@ export function DocumentsPanel({ personId }: { personId?: string }) {
       )}
 
       <Dialog open={uploading} onOpenChange={setUploading}>
-        <DialogContent title="Add a document" description="PDF, photo, Word or Excel, up to 25 MB." side="right">
+        <DialogContent
+          title="Add a document"
+          description="PDF, photo, Word or Excel, up to 25 MB."
+          side="right"
+        >
           <UploadForm personId={personId} onDone={() => setUploading(false)} />
         </DialogContent>
       </Dialog>
@@ -123,7 +151,12 @@ function UploadForm({ personId, onDone }: { personId?: string; onDone: () => voi
     if (personId) form.append("personId", personId);
     if (expiryOn) form.append("expiryOn", expiryOn);
     form.append("file", file);
-    const res = await fetch("/api/documents", { method: "POST", body: form, headers: { "X-Financer-CSRF": "1" }, credentials: "same-origin" });
+    const res = await fetch("/api/documents", {
+      method: "POST",
+      body: form,
+      headers: { "X-Financer-CSRF": "1" },
+      credentials: "same-origin",
+    });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       throw new ApiError(res.status, "upload_failed", body.error?.message ?? "Upload failed");
@@ -163,7 +196,14 @@ function UploadForm({ personId, onDone }: { personId?: string; onDone: () => voi
         {(p) => <Input {...p} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />}
       </Field>
       <Field label="Type">
-        {(p) => <Select {...p} value={docType} onValueChange={setDocType} options={TYPES.map(([value, label]) => ({ value, label }))} />}
+        {(p) => (
+          <Select
+            {...p}
+            value={docType}
+            onValueChange={setDocType}
+            options={TYPES.map(([value, label]) => ({ value, label }))}
+          />
+        )}
       </Field>
       <Field label="Expiry date" help="Optional. We will flag it before it runs out.">
         {(p) => <Input {...p} type="date" value={expiryOn} onChange={(e) => setExpiryOn(e.target.value)} />}

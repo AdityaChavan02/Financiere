@@ -12,10 +12,12 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import type pg from "pg";
 import type { Config } from "./config.js";
 import { errorHandler, forbidden, unauthorized } from "./errors.js";
-import { hashToken } from "./security.js";
+import { FieldCipher, hashToken } from "./security.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { authRoutes } from "./routes/auth.js";
 import { budgetRoutes } from "./routes/budgets.js";
+import { documentRoutes } from "./routes/documents.js";
+import { peopleRoutes } from "./routes/people.js";
 import { categoryRoutes } from "./routes/categories.js";
 import { exportRoutes } from "./routes/export.js";
 import { healthRoutes } from "./routes/health.js";
@@ -37,6 +39,7 @@ declare module "fastify" {
   interface FastifyInstance {
     pool: pg.Pool;
     config: Config;
+    cipher: FieldCipher;
   }
   interface FastifyRequest {
     auth: AuthContext | null;
@@ -81,6 +84,8 @@ export async function buildApp(deps: { config: Config; pool: pg.Pool }): Promise
 
   app.decorate("pool", pool);
   app.decorate("config", config);
+  // production requires a real key (config.ts); development/test fall back to a fixed, clearly non-secret key
+  app.decorate("cipher", new FieldCipher(config.FIELD_ENCRYPTION_KEY ?? "0".repeat(63) + "1"));
   app.decorateRequest("auth", null);
   app.setErrorHandler(errorHandler);
 
@@ -140,6 +145,8 @@ export async function buildApp(deps: { config: Config; pool: pg.Pool }): Promise
   await app.register(reportRoutes, { prefix: "/api/reports" });
   await app.register(importRoutes, { prefix: "/api/import" });
   await app.register(exportRoutes, { prefix: "/api/export" });
+  await app.register(peopleRoutes, { prefix: "/api/people" });
+  await app.register(documentRoutes, { prefix: "/api/documents" });
 
   return app;
 }

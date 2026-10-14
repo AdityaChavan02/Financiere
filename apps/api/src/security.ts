@@ -67,6 +67,23 @@ export class FieldCipher {
     return `v1.${Buffer.concat([nonce, tag, body]).toString("base64url")}`;
   }
 
+  /** Binary variant for files: nonce(12) | tag(16) | ciphertext. `context` binds the blob to one record. */
+  encryptBuffer(plain: Buffer, context: string): Buffer {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", this.key, nonce);
+    cipher.setAAD(Buffer.from(context, "utf8"));
+    const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+    return Buffer.concat([nonce, cipher.getAuthTag(), body]);
+  }
+
+  decryptBuffer(sealed: Buffer, context: string): Buffer {
+    if (sealed.length < 28) throw new Error("Ciphertext too short");
+    const decipher = createDecipheriv("aes-256-gcm", this.key, sealed.subarray(0, 12));
+    decipher.setAAD(Buffer.from(context, "utf8"));
+    decipher.setAuthTag(sealed.subarray(12, 28));
+    return Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]);
+  }
+
   decrypt(sealed: string, context: string): string {
     if (!sealed.startsWith("v1.")) throw new Error("Unsupported ciphertext version");
     const data = Buffer.from(sealed.slice(3), "base64url");

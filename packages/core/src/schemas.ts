@@ -65,6 +65,8 @@ export const AccountInput = z.object({
     .default(""),
   openingBalanceMinor: MinorString.default("0"),
   openingDate: IsoDateString,
+  /** The family member this account belongs to (optional). */
+  ownerPersonId: Uuid.nullable().default(null),
 });
 export type AccountInput = z.infer<typeof AccountInput>;
 

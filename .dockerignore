@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/coverage
+**/test-results
+.git
+deploy/.env
+*.log
+storage

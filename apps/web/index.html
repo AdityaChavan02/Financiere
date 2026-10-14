@@ -9,15 +9,7 @@
     <meta name="description" content="Financer: personal, family and business money, in one calm place." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Financer</title>
-    <script>
-      // apply the saved theme before first paint so there is no light/dark flash
-      try {
-        var t = localStorage.getItem("financer.theme");
-        var dark = t === "dark" || ((!t || t === "system") && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.toggle("dark", dark);
-        document.documentElement.style.colorScheme = dark ? "dark" : "light";
-      } catch (e) {}
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

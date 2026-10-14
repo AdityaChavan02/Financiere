@@ -6,7 +6,8 @@ import { AccountInput, AccountPatch, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { audit } from "../audit.js";
 import { requireAuth, requireWriter } from "../app.js";
-import { conflict, notFound } from "../errors.js";
+import { badRequest, conflict, notFound } from "../errors.js";
+import type { Queryable } from "../db.js";
 
 interface AccountRow {
   id: string;
@@ -21,6 +22,7 @@ interface AccountRow {
   balance_minor: string;
   transaction_count: string;
   last_activity: string | null;
+  owner_person_id: string | null;
 }
 
 const SELECT_WITH_BALANCE = `
@@ -28,7 +30,8 @@ const SELECT_WITH_BALANCE = `
          a.opening_balance_minor::text, to_char(a.opening_date, 'YYYY-MM-DD') AS opening_date, a.archived,
          (a.opening_balance_minor + COALESCE(t.total, 0))::text AS balance_minor,
          COALESCE(t.n, 0)::text AS transaction_count,
-         to_char(t.last_on, 'YYYY-MM-DD') AS last_activity
+         to_char(t.last_on, 'YYYY-MM-DD') AS last_activity,
+         a.owner_person_id
     FROM accounts a
     LEFT JOIN LATERAL (
       SELECT sum(amount_minor) AS total, count(*) AS n, max(posted_on) AS last_on
@@ -49,6 +52,7 @@ function present(r: AccountRow) {
     balanceMinor: r.balance_minor,
     transactionCount: Number(r.transaction_count),
     lastActivity: r.last_activity,
+    ownerPersonId: r.owner_person_id,
   };
 }
 
@@ -67,10 +71,11 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   app.post("/", async (request, reply) => {
     const a = requireWriter(request);
     const input = AccountInput.parse(request.body);
+    await assertOwnPerson(pool, a.householdId, input.ownerPersonId);
     const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [a.householdId, input.name, input.kind, input.currency, input.institution, input.last4, input.openingBalanceMinor, input.openingDate],
+      `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date, owner_person_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [a.householdId, input.name, input.kind, input.currency, input.institution, input.last4, input.openingBalanceMinor, input.openingDate, input.ownerPersonId],
     );
     const id = rows[0]?.id as string;
     await audit(pool, request, "account.create", "account", id);
@@ -93,7 +98,9 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       openingBalanceMinor: "opening_balance_minor",
       openingDate: "opening_date",
       archived: "archived",
+      ownerPersonId: "owner_person_id",
     };
+    if (patch.ownerPersonId !== undefined) await assertOwnPerson(pool, a.householdId, patch.ownerPersonId);
     for (const [k, v] of Object.entries(patch)) {
       if (v === undefined) continue;
       const column = col[k];
@@ -127,4 +134,10 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     await audit(pool, request, "account.delete", "account", id);
     return { ok: true };
   });
+}
+
+async function assertOwnPerson(db: Queryable, householdId: string, personId: string | null | undefined): Promise<void> {
+  if (!personId) return;
+  const { rowCount } = await db.query("SELECT 1 FROM people WHERE id = $1 AND household_id = $2", [personId, householdId]);
+  if (!rowCount) throw badRequest("That person does not exist");
 }

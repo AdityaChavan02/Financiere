@@ -16,6 +16,7 @@ import { FieldCipher, hashToken } from "./security.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { authRoutes } from "./routes/auth.js";
 import { budgetRoutes } from "./routes/budgets.js";
+import { bookRoutes } from "./routes/books.js";
 import { documentRoutes } from "./routes/documents.js";
 import { peopleRoutes } from "./routes/people.js";
 import { categoryRoutes } from "./routes/categories.js";
@@ -147,6 +148,7 @@ export async function buildApp(deps: { config: Config; pool: pg.Pool }): Promise
   await app.register(exportRoutes, { prefix: "/api/export" });
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
+  await app.register(bookRoutes, { prefix: "/api/businesses" });
 
   return app;
 }

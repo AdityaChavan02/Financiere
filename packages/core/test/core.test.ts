@@ -310,3 +310,59 @@ describe("reports", () => {
     ).toEqual({ assetsMinor: 100000n, liabilitiesMinor: 41000n, netMinor: 59000n });
   });
 });
+
+import { GST_RATES_BP, computeInvoice, parseQuantityMilli } from "../src/index.js";
+
+describe("invoice maths", () => {
+  it("rounds per line and totals as the exact sum of lines", () => {
+    const r = computeInvoice(
+      [
+        { description: "A", quantityMilli: 3000n, unitPriceMinor: 3333n, taxRateBp: 1800 }, // 99.99 -> tax 18.00 (17.9982)
+        { description: "B", quantityMilli: 1500n, unitPriceMinor: 10000n, taxRateBp: 500 }, // 150.00 -> tax 7.50
+      ],
+      false,
+    );
+    expect(r.lines[0]?.amountMinor).toBe(9999n);
+    expect(r.lines[0]?.taxMinor).toBe(1800n);
+    expect(r.lines[1]?.amountMinor).toBe(15000n);
+    expect(r.subtotalMinor).toBe(24999n);
+    expect(r.taxMinor).toBe(2550n);
+    expect(r.totalMinor).toBe(27549n);
+    expect(r.cgstMinor + r.sgstMinor).toBe(2550n);
+    expect(r.igstMinor).toBe(0n);
+  });
+
+  it("uses integrated tax for interstate supply and splits odd paise without losing one", () => {
+    const inter = computeInvoice([{ description: "A", quantityMilli: 1000n, unitPriceMinor: 101n, taxRateBp: 1800 }], true);
+    expect(inter.igstMinor).toBe(inter.taxMinor);
+    const intra = computeInvoice([{ description: "A", quantityMilli: 1000n, unitPriceMinor: 5n, taxRateBp: 1800 }], false);
+    expect(intra.cgstMinor + intra.sgstMinor).toBe(intra.taxMinor);
+  });
+
+  it("groups tax by rate and validates input", () => {
+    const r = computeInvoice(
+      [
+        { description: "A", quantityMilli: 1000n, unitPriceMinor: 10000n, taxRateBp: 1800 },
+        { description: "B", quantityMilli: 2000n, unitPriceMinor: 5000n, taxRateBp: 1800 },
+        { description: "C", quantityMilli: 1000n, unitPriceMinor: 1000n, taxRateBp: 0 },
+      ],
+      false,
+    );
+    expect(r.byRate).toEqual([
+      { rateBp: 0, taxableMinor: 1000n, taxMinor: 0n },
+      { rateBp: 1800, taxableMinor: 20000n, taxMinor: 3600n },
+    ]);
+    expect(() => computeInvoice([{ description: "x", quantityMilli: 0n, unitPriceMinor: 1n, taxRateBp: 0 }], false)).toThrow(RangeError);
+    expect(() => computeInvoice([{ description: "x", quantityMilli: 1n, unitPriceMinor: 1n, taxRateBp: 20000 }], false)).toThrow(RangeError);
+    expect(GST_RATES_BP).toContain(1800);
+  });
+
+  it("parses quantities", () => {
+    expect(parseQuantityMilli("2")).toBe(2000n);
+    expect(parseQuantityMilli("1.5")).toBe(1500n);
+    expect(parseQuantityMilli("0.001")).toBe(1n);
+    expect(parseQuantityMilli("0")).toBeNull();
+    expect(parseQuantityMilli("1.2345")).toBeNull();
+    expect(parseQuantityMilli("-1")).toBeNull();
+  });
+});

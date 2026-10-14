@@ -1,0 +1,37 @@
+{
+  "name": "@financer/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Financer API: Fastify + PostgreSQL. All business rules that matter live in @financer/core; this package is transport, storage, auth and security.",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsup",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "migrate": "tsx src/migrate-cli.ts"
+  },
+  "dependencies": {
+    "@financer/core": "workspace:*",
+    "@fastify/cookie": "^11.0.0",
+    "@fastify/helmet": "^13.0.0",
+    "@fastify/multipart": "^9.0.0",
+    "@fastify/rate-limit": "^10.0.0",
+    "@node-rs/argon2": "^2.0.0",
+    "exceljs": "^4.4.0",
+    "fastify": "^5.2.0",
+    "papaparse": "^5.5.0",
+    "pg": "^8.13.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/papaparse": "^5.3.0",
+    "@types/pg": "^8.11.0",
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

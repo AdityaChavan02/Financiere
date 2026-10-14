@@ -1,0 +1,130 @@
+/**
+ * Accounts and their balances. Balance = opening balance + sum of the account's transactions.
+ * All SQL filters on the caller's household_id: an id from another household simply does not exist.
+ */
+import { AccountInput, AccountPatch, Uuid } from "@financer/core";
+import type { FastifyInstance } from "fastify";
+import { audit } from "../audit.js";
+import { requireAuth, requireWriter } from "../app.js";
+import { conflict, notFound } from "../errors.js";
+
+interface AccountRow {
+  id: string;
+  name: string;
+  kind: string;
+  currency: string;
+  institution: string;
+  last4: string;
+  opening_balance_minor: string;
+  opening_date: string;
+  archived: boolean;
+  balance_minor: string;
+  transaction_count: string;
+  last_activity: string | null;
+}
+
+const SELECT_WITH_BALANCE = `
+  SELECT a.id, a.name, a.kind, trim(a.currency) AS currency, a.institution, a.last4,
+         a.opening_balance_minor::text, to_char(a.opening_date, 'YYYY-MM-DD') AS opening_date, a.archived,
+         (a.opening_balance_minor + COALESCE(t.total, 0))::text AS balance_minor,
+         COALESCE(t.n, 0)::text AS transaction_count,
+         to_char(t.last_on, 'YYYY-MM-DD') AS last_activity
+    FROM accounts a
+    LEFT JOIN LATERAL (
+      SELECT sum(amount_minor) AS total, count(*) AS n, max(posted_on) AS last_on
+        FROM transactions WHERE account_id = a.id
+    ) t ON true`;
+
+function present(r: AccountRow) {
+  return {
+    id: r.id,
+    name: r.name,
+    kind: r.kind,
+    currency: r.currency,
+    institution: r.institution,
+    last4: r.last4,
+    openingBalanceMinor: r.opening_balance_minor,
+    openingDate: r.opening_date,
+    archived: r.archived,
+    balanceMinor: r.balance_minor,
+    transactionCount: Number(r.transaction_count),
+    lastActivity: r.last_activity,
+  };
+}
+
+export async function accountRoutes(app: FastifyInstance): Promise<void> {
+  const { pool } = app;
+
+  app.get("/", async (request) => {
+    const a = requireAuth(request);
+    const { rows } = await pool.query<AccountRow>(
+      `${SELECT_WITH_BALANCE} WHERE a.household_id = $1 ORDER BY a.archived, a.kind, lower(a.name)`,
+      [a.householdId],
+    );
+    return { accounts: rows.map(present) };
+  });
+
+  app.post("/", async (request, reply) => {
+    const a = requireWriter(request);
+    const input = AccountInput.parse(request.body);
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [a.householdId, input.name, input.kind, input.currency, input.institution, input.last4, input.openingBalanceMinor, input.openingDate],
+    );
+    const id = rows[0]?.id as string;
+    await audit(pool, request, "account.create", "account", id);
+    const created = await pool.query<AccountRow>(`${SELECT_WITH_BALANCE} WHERE a.id = $1`, [id]);
+    return reply.status(201).send({ account: present(created.rows[0] as AccountRow) });
+  });
+
+  app.patch<{ Params: { id: string } }>("/:id", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const patch = AccountPatch.parse(request.body);
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    const col: Record<string, string> = {
+      name: "name",
+      kind: "kind",
+      currency: "currency",
+      institution: "institution",
+      last4: "last4",
+      openingBalanceMinor: "opening_balance_minor",
+      openingDate: "opening_date",
+      archived: "archived",
+    };
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) continue;
+      const column = col[k];
+      if (!column) continue;
+      params.push(v);
+      sets.push(`${column} = $${params.length}`);
+    }
+    if (sets.length === 0) return { ok: true };
+    params.push(id, a.householdId);
+    const res = await pool.query(
+      `UPDATE accounts SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`,
+      params,
+    );
+    if (res.rowCount === 0) throw notFound("Account not found");
+    await audit(pool, request, "account.update", "account", id, { fields: Object.keys(patch) });
+    const updated = await pool.query<AccountRow>(`${SELECT_WITH_BALANCE} WHERE a.id = $1`, [id]);
+    return { account: present(updated.rows[0] as AccountRow) };
+  });
+
+  /** Delete only when empty; otherwise the user archives it (history stays intact). */
+  app.delete<{ Params: { id: string } }>("/:id", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const used = await pool.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM transactions WHERE account_id = $1 AND household_id = $2",
+      [id, a.householdId],
+    );
+    if (Number(used.rows[0]?.n ?? 0) > 0) throw conflict("This account has transactions. Archive it instead.");
+    const res = await pool.query("DELETE FROM accounts WHERE id = $1 AND household_id = $2", [id, a.householdId]);
+    if (res.rowCount === 0) throw notFound("Account not found");
+    await audit(pool, request, "account.delete", "account", id);
+    return { ok: true };
+  });
+}

@@ -1,0 +1,153 @@
+/**
+ * Shared request/response shapes (zod). The API validates with these; the web client infers its
+ * types from them, so a field can never mean one thing on the server and another in the UI.
+ *
+ * Money on the wire is `{ minor: "12345", currency: "INR" }`-style: an integer STRING in minor
+ * units. JSON numbers are doubles; money never rides in one.
+ */
+import { z } from "zod";
+import { isIsoDate } from "./dates.js";
+import { MAX_MINOR } from "./money.js";
+
+/** BigInt(text) that returns null instead of throwing (zod runs refinements even after a regex failed). */
+export function safeBigInt(text: string): bigint | null {
+  return /^-?\d{1,20}$/.test(text) ? BigInt(text) : null;
+}
+
+export const MinorString = z
+  .string()
+  .regex(/^-?\d{1,16}$/, "Amount must be a whole number of minor units")
+  .refine((s) => {
+    const v = safeBigInt(s);
+    return v !== null && v <= MAX_MINOR && v >= -MAX_MINOR;
+  }, "Amount is too large");
+
+export const CurrencyCode = z.string().regex(/^[A-Z]{3}$/, "Use a 3-letter currency code, e.g. INR");
+export const IsoDateString = z.string().refine(isIsoDate, "Use a valid date, YYYY-MM-DD");
+export const Uuid = z.string().uuid();
+
+export const AccountKind = z.enum(["cash", "bank", "credit_card", "loan", "investment", "property", "other"]);
+export type AccountKind = z.infer<typeof AccountKind>;
+/** Account kinds whose balance is something the household owes. */
+export const LIABILITY_KINDS: readonly AccountKind[] = ["credit_card", "loan"];
+
+export const CategoryKind = z.enum(["income", "expense", "transfer"]);
+export type CategoryKind = z.infer<typeof CategoryKind>;
+
+export const Role = z.enum(["owner", "admin", "member", "viewer"]);
+export type Role = z.infer<typeof Role>;
+
+// ---------------------------------------------------------------- auth
+export const RegisterInput = z.object({
+  householdName: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(80),
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(12, "Use at least 12 characters").max(200),
+  currency: CurrencyCode.default("INR"),
+});
+export type RegisterInput = z.infer<typeof RegisterInput>;
+
+export const LoginInput = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(1).max(200),
+});
+export type LoginInput = z.infer<typeof LoginInput>;
+
+// ---------------------------------------------------------------- accounts
+export const AccountInput = z.object({
+  name: z.string().trim().min(1).max(80),
+  kind: AccountKind,
+  currency: CurrencyCode,
+  institution: z.string().trim().max(80).default(""),
+  last4: z
+    .string()
+    .regex(/^\d{0,4}$/)
+    .default(""),
+  openingBalanceMinor: MinorString.default("0"),
+  openingDate: IsoDateString,
+});
+export type AccountInput = z.infer<typeof AccountInput>;
+
+export const AccountPatch = AccountInput.partial().extend({ archived: z.boolean().optional() });
+export type AccountPatch = z.infer<typeof AccountPatch>;
+
+// ---------------------------------------------------------------- categories
+export const CategoryInput = z.object({
+  name: z.string().trim().min(1).max(60),
+  kind: CategoryKind,
+  parentId: Uuid.nullable().default(null),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .default("#64748b"),
+  icon: z.string().max(40).default("tag"),
+});
+export type CategoryInput = z.infer<typeof CategoryInput>;
+
+// ---------------------------------------------------------------- transactions
+export const TransactionInput = z.object({
+  accountId: Uuid,
+  postedOn: IsoDateString,
+  amountMinor: MinorString,
+  payee: z.string().trim().max(200).default(""),
+  memo: z.string().trim().max(500).default(""),
+  categoryId: Uuid.nullable().default(null),
+});
+export type TransactionInput = z.infer<typeof TransactionInput>;
+
+export const TransactionPatch = z.object({
+  postedOn: IsoDateString.optional(),
+  amountMinor: MinorString.optional(),
+  payee: z.string().trim().max(200).optional(),
+  memo: z.string().trim().max(500).optional(),
+  categoryId: Uuid.nullable().optional(),
+});
+export type TransactionPatch = z.infer<typeof TransactionPatch>;
+
+export const TransactionQuery = z.object({
+  accountId: Uuid.optional(),
+  categoryId: z.union([Uuid, z.literal("none")]).optional(),
+  from: IsoDateString.optional(),
+  to: IsoDateString.optional(),
+  q: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+  cursor: z.string().max(200).optional(),
+});
+export type TransactionQuery = z.infer<typeof TransactionQuery>;
+
+// ---------------------------------------------------------------- rules
+export const RuleInput = z.object({
+  field: z.enum(["payee", "memo", "amount"]),
+  op: z.enum(["contains", "equals", "starts_with", "regex", "gt", "lt"]),
+  value: z.string().trim().min(1).max(200),
+  categoryId: Uuid,
+  priority: z.number().int().min(0).max(10000).default(100),
+  active: z.boolean().default(true),
+});
+export type RuleInput = z.infer<typeof RuleInput>;
+
+// ---------------------------------------------------------------- budgets
+export const BudgetInput = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  categoryId: Uuid,
+  amountMinor: MinorString.refine((s) => (safeBigInt(s) ?? -1n) >= 0n, "Budget cannot be negative"),
+});
+export type BudgetInput = z.infer<typeof BudgetInput>;
+
+// ---------------------------------------------------------------- import
+export const ImportCommit = z.object({
+  accountId: Uuid,
+  rows: z
+    .array(
+      z.object({
+        date: IsoDateString,
+        description: z.string().max(500),
+        reference: z.string().max(200).default(""),
+        amountMinor: MinorString,
+      }),
+    )
+    .min(1)
+    .max(20000),
+  filename: z.string().max(200).default(""),
+});
+export type ImportCommit = z.infer<typeof ImportCommit>;

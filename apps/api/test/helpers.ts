@@ -1,0 +1,69 @@
+import type { FastifyInstance } from "fastify";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import { createPool, migrate } from "../src/db.js";
+
+export async function freshApp(overrides: Record<string, string> = {}): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
+  const config = loadConfig({
+    ...process.env,
+    NODE_ENV: "test",
+    LOG_LEVEL: "silent",
+    ...overrides,
+  } as NodeJS.ProcessEnv);
+  const pool = createPool(config.DATABASE_URL);
+  // every test file starts from an empty database with the real migrations applied
+  await pool.query("DROP SCHEMA public CASCADE");
+  await pool.query("CREATE SCHEMA public");
+  await migrate(pool);
+  const app = await buildApp({ config, pool });
+  return {
+    app,
+    close: async () => {
+      await app.close();
+      await pool.end();
+    },
+  };
+}
+
+/** A tiny cookie-aware client over fastify.inject. */
+export class Client {
+  cookie = "";
+  constructor(private readonly app: FastifyInstance) {}
+
+  async req(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, body?: unknown, extra: { headers?: Record<string, string>; csrf?: boolean } = {}) {
+    const res = await this.app.inject({
+      method,
+      url,
+      headers: {
+        ...(this.cookie ? { cookie: this.cookie } : {}),
+        ...(extra.csrf === false ? {} : { "x-financer-csrf": "1" }),
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(extra.headers ?? {}),
+      },
+      payload: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const set = res.headers["set-cookie"];
+    const first = Array.isArray(set) ? set[0] : set;
+    if (first) {
+      const pair = first.split(";")[0] ?? "";
+      this.cookie = pair.endsWith("=") ? "" : pair;
+    }
+    return res;
+  }
+
+  json<T = Record<string, unknown>>(res: { body: string }): T {
+    return JSON.parse(res.body) as T;
+  }
+}
+
+export function multipart(filename: string, content: string | Buffer, contentType = "text/csv"): { body: Buffer; headers: Record<string, string> } {
+  const boundary = "----financertest";
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${contentType}\r\n\r\n`,
+    ),
+    typeof content === "string" ? Buffer.from(content) : content,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  return { body, headers: { "content-type": `multipart/form-data; boundary=${boundary}`, "x-financer-csrf": "1" } };
+}

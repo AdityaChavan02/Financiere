@@ -1,0 +1,45 @@
+/**
+ * Runtime configuration, read once from the environment and validated. The process refuses to start
+ * on bad configuration rather than limping along with a default that is unsafe in production.
+ */
+import { z } from "zod";
+
+const Env = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3201),
+  HOST: z.string().default("0.0.0.0"),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  /** 32 random bytes, hex or base64. Used to encrypt sensitive fields (identity numbers, etc.). */
+  FIELD_ENCRYPTION_KEY: z.string().optional(),
+  /** "open": anyone can create the first household; "closed": registration disabled. */
+  REGISTRATION: z.enum(["open", "closed"]).default("open"),
+  SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** Directory for uploaded documents. */
+  STORAGE_DIR: z.string().default("./storage"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  /** Set when TLS terminates in front of the API so cookies are marked Secure. */
+  COOKIE_SECURE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  /** Max request body in MB (uploads). */
+  MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export type Config = z.infer<typeof Env>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = Env.safeParse(env);
+  if (!parsed.success) {
+    const msg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid configuration: ${msg}`);
+  }
+  const cfg = parsed.data;
+  if (cfg.NODE_ENV === "production") {
+    if (!cfg.FIELD_ENCRYPTION_KEY) throw new Error("FIELD_ENCRYPTION_KEY is required in production");
+    if (/dev-only|password|changeme/i.test(cfg.DATABASE_URL)) {
+      throw new Error("DATABASE_URL looks like a development credential; refusing to start in production");
+    }
+  }
+  return cfg;
+}

@@ -1,0 +1,12 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+# Supply-chain hygiene (see docs/SECURITY.md):
+#  - a new release must be at least 3 days old before we will install it
+#  - dependency build scripts are denied unless listed here
+minimumReleaseAge: 4320
+onlyBuiltDependencies:
+  - esbuild
+  - "@node-rs/argon2"
+  - "@biomejs/biome"

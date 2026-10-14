@@ -1,0 +1,231 @@
+/**
+ * Transactions: list (filters + keyset pagination), create, edit, delete, transfers, bulk actions.
+ * Every statement is scoped by household_id. Amounts travel as integer strings in minor units.
+ */
+import { IsoDateString, TransactionInput, TransactionPatch, TransactionQuery, Uuid, safeBigInt } from "@financer/core";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { audit } from "../audit.js";
+import { requireAuth, requireWriter } from "../app.js";
+import { withTransaction } from "../db.js";
+import { badRequest, notFound } from "../errors.js";
+import { applyRulesToUncategorized, loadRules, pickCategory } from "../rules-service.js";
+
+interface TxRow {
+  id: string;
+  account_id: string;
+  posted_on: string;
+  amount_minor: string;
+  payee: string;
+  memo: string;
+  category_id: string | null;
+  is_transfer: boolean;
+  transfer_group: string | null;
+  categorized_by: string;
+}
+
+function present(r: TxRow) {
+  return {
+    id: r.id,
+    accountId: r.account_id,
+    postedOn: r.posted_on,
+    amountMinor: r.amount_minor,
+    payee: r.payee,
+    memo: r.memo,
+    categoryId: r.category_id,
+    isTransfer: r.is_transfer,
+    transferGroup: r.transfer_group,
+    categorizedBy: r.categorized_by,
+  };
+}
+
+const TX_COLUMNS = `t.id, t.account_id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text,
+  t.payee, t.memo, t.category_id, t.is_transfer, t.transfer_group, t.categorized_by`;
+
+const CURSOR_RE = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f-]{36})$/;
+
+export async function transactionRoutes(app: FastifyInstance): Promise<void> {
+  const { pool } = app;
+
+  app.get("/", async (request) => {
+    const a = requireAuth(request);
+    const q = TransactionQuery.parse(request.query);
+    const where: string[] = ["t.household_id = $1"];
+    const params: unknown[] = [a.householdId];
+    const add = (sql: string, value: unknown) => {
+      params.push(value);
+      where.push(sql.replace("?", `$${params.length}`));
+    };
+    if (q.accountId) add("t.account_id = ?", q.accountId);
+    if (q.categoryId === "none") where.push("t.category_id IS NULL AND NOT t.is_transfer");
+    else if (q.categoryId) add("t.category_id = ?", q.categoryId);
+    if (q.from) add("t.posted_on >= ?", q.from);
+    if (q.to) add("t.posted_on <= ?", q.to);
+    if (q.q) {
+      // substring search; the pattern is a bound parameter and wildcards typed by the user are escaped
+      const like = `%${q.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      params.push(like);
+      where.push(`(t.payee ILIKE $${params.length} OR t.memo ILIKE $${params.length})`);
+    }
+    if (q.cursor) {
+      const m = CURSOR_RE.exec(q.cursor);
+      if (!m) throw badRequest("Invalid cursor");
+      params.push(m[1], m[2]);
+      where.push(`(t.posted_on, t.id) < ($${params.length - 1}::date, $${params.length}::uuid)`);
+    }
+    params.push(q.limit + 1);
+    const { rows } = await pool.query<TxRow>(
+      `SELECT ${TX_COLUMNS} FROM transactions t WHERE ${where.join(" AND ")}
+        ORDER BY t.posted_on DESC, t.id DESC LIMIT $${params.length}`,
+      params,
+    );
+    const page = rows.slice(0, q.limit);
+    const last = page[page.length - 1];
+    return {
+      transactions: page.map(present),
+      nextCursor: rows.length > q.limit && last ? `${last.posted_on}|${last.id}` : null,
+    };
+  });
+
+  app.post("/", async (request, reply) => {
+    const a = requireWriter(request);
+    const input = TransactionInput.parse(request.body);
+    const account = await pool.query("SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2", [input.accountId, a.householdId]);
+    if (!account.rowCount) throw badRequest("That account does not exist");
+    let categoryId = input.categoryId;
+    let by = categoryId ? "user" : "";
+    if (categoryId) {
+      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [categoryId, a.householdId]);
+      if (!c.rowCount) throw badRequest("That category does not exist");
+    } else {
+      categoryId = pickCategory(await loadRules(pool, a.householdId), input.payee, input.memo, BigInt(input.amountMinor));
+      if (categoryId) by = "rule";
+    }
+    const { rows } = await pool.query<TxRow>(
+      `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id, categorized_by, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id, account_id, to_char(posted_on,'YYYY-MM-DD') AS posted_on, amount_minor::text, payee, memo,
+                 category_id, is_transfer, transfer_group, categorized_by`,
+      [a.householdId, input.accountId, input.postedOn, input.amountMinor, input.payee, input.memo, categoryId, by, a.userId],
+    );
+    const row = rows[0] as TxRow;
+    await audit(pool, request, "transaction.create", "transaction", row.id);
+    return reply.status(201).send({ transaction: present(row) });
+  });
+
+  app.patch<{ Params: { id: string } }>("/:id", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const patch = TransactionPatch.parse(request.body);
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    const push = (col: string, v: unknown) => {
+      params.push(v);
+      sets.push(`${col} = $${params.length}`);
+    };
+    if (patch.postedOn !== undefined) push("posted_on", patch.postedOn);
+    if (patch.amountMinor !== undefined) push("amount_minor", patch.amountMinor);
+    if (patch.payee !== undefined) push("payee", patch.payee);
+    if (patch.memo !== undefined) push("memo", patch.memo);
+    if (patch.categoryId !== undefined) {
+      if (patch.categoryId) {
+        const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [patch.categoryId, a.householdId]);
+        if (!c.rowCount) throw badRequest("That category does not exist");
+      }
+      push("category_id", patch.categoryId);
+      sets.push(`categorized_by = '${patch.categoryId ? "user" : ""}'`);
+    }
+    if (sets.length === 0) return { ok: true };
+    sets.push("updated_at = now()");
+    params.push(id, a.householdId);
+    const res = await pool.query(
+      `UPDATE transactions SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`,
+      params,
+    );
+    if (res.rowCount === 0) throw notFound("Transaction not found");
+    await audit(pool, request, "transaction.update", "transaction", id, { fields: Object.keys(patch) });
+    return { ok: true };
+  });
+
+  app.delete<{ Params: { id: string } }>("/:id", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    // deleting one leg of a transfer removes both legs, so the books never hold half a transfer
+    const res = await pool.query(
+      `DELETE FROM transactions
+        WHERE household_id = $2 AND (id = $1 OR transfer_group = (SELECT transfer_group FROM transactions WHERE id = $1 AND household_id = $2))`,
+      [id, a.householdId],
+    );
+    if (res.rowCount === 0) throw notFound("Transaction not found");
+    await audit(pool, request, "transaction.delete", "transaction", id, { removed: res.rowCount });
+    return { ok: true, removed: res.rowCount };
+  });
+
+  /** Move money between two of the household's own accounts: two linked legs, excluded from income/expense. */
+  app.post("/transfers", async (request, reply) => {
+    const a = requireWriter(request);
+    const input = z
+      .object({
+        fromAccountId: Uuid,
+        toAccountId: Uuid,
+        postedOn: IsoDateString,
+        amountMinor: z.string().regex(/^\d{1,16}$/).refine((s) => (safeBigInt(s) ?? 0n) > 0n, "Amount must be positive"),
+        memo: z.string().max(500).default(""),
+      })
+      .parse(request.body);
+    if (input.fromAccountId === input.toAccountId) throw badRequest("Choose two different accounts");
+    const found = await pool.query<{ id: string }>(
+      "SELECT id FROM accounts WHERE household_id = $1 AND id = ANY($2::uuid[])",
+      [a.householdId, [input.fromAccountId, input.toAccountId]],
+    );
+    if (found.rowCount !== 2) throw badRequest("One of those accounts does not exist");
+    const group = await withTransaction(pool, async (client) => {
+      const g = await client.query<{ g: string }>("SELECT gen_random_uuid() AS g");
+      const gid = g.rows[0]?.g as string;
+      const cat = await client.query<{ id: string }>(
+        "SELECT id FROM categories WHERE household_id = $1 AND kind = 'transfer' ORDER BY created_at LIMIT 1",
+        [a.householdId],
+      );
+      const categoryId = cat.rows[0]?.id ?? null;
+      for (const [accountId, amount] of [
+        [input.fromAccountId, `-${input.amountMinor}`],
+        [input.toAccountId, input.amountMinor],
+      ] as const) {
+        await client.query(
+          `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id,
+                                     is_transfer, transfer_group, categorized_by, created_by)
+           VALUES ($1,$2,$3,$4,'Transfer',$5,$6,true,$7,'user',$8)`,
+          [a.householdId, accountId, input.postedOn, amount, input.memo, categoryId, gid, a.userId],
+        );
+      }
+      return gid;
+    });
+    await audit(pool, request, "transfer.create", "transfer", group);
+    return reply.status(201).send({ transferGroup: group });
+  });
+
+  app.post("/bulk-categorize", async (request) => {
+    const a = requireWriter(request);
+    const input = z
+      .object({ ids: z.array(Uuid).min(1).max(500), categoryId: Uuid.nullable() })
+      .parse(request.body);
+    if (input.categoryId) {
+      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [input.categoryId, a.householdId]);
+      if (!c.rowCount) throw badRequest("That category does not exist");
+    }
+    const res = await pool.query(
+      `UPDATE transactions SET category_id = $1, categorized_by = $2, updated_at = now()
+        WHERE household_id = $3 AND id = ANY($4::uuid[]) AND NOT is_transfer`,
+      [input.categoryId, input.categoryId ? "user" : "", a.householdId, input.ids],
+    );
+    await audit(pool, request, "transaction.bulk_categorize", "transaction", "", { count: res.rowCount });
+    return { updated: res.rowCount };
+  });
+
+  app.post("/apply-rules", async (request) => {
+    const a = requireWriter(request);
+    const changed = await applyRulesToUncategorized(pool, a.householdId);
+    await audit(pool, request, "rules.apply", "rule", "", { changed });
+    return { categorized: changed };
+  });
+}

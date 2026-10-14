@@ -1,0 +1,22 @@
+import { buildApp } from "./app.js";
+import { loadConfig } from "./config.js";
+import { createPool, migrate } from "./db.js";
+
+const config = loadConfig();
+const pool = createPool(config.DATABASE_URL);
+
+// the schema is part of the release: migrate before accepting traffic
+const result = await migrate(pool);
+const app = await buildApp({ config, pool });
+if (result.applied.length > 0) app.log.info({ applied: result.applied }, "migrations applied");
+
+const shutdown = async (signal: string) => {
+  app.log.info({ signal }, "shutting down");
+  await app.close();
+  await pool.end();
+  process.exit(0);
+};
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
+
+await app.listen({ port: config.PORT, host: config.HOST });

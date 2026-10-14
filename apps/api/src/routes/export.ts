@@ -12,6 +12,7 @@ import { audit } from "../audit.js";
 
 /** Neutralise cells that spreadsheets would interpret as formulas. */
 export function safeCell(value: string): string {
+  if (/^-?\d+(\.\d+)?$/.test(value)) return value; // plain numbers, negatives included, cannot be formulas
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 

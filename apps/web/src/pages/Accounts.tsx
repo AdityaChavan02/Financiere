@@ -11,7 +11,7 @@ import { Field, Input } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
-import { errorMessage, useAccounts, useMe, useMoneyMutation } from "@/lib/queries";
+import { errorMessage, useAccounts, useMe, useMoneyMutation, usePeople } from "@/lib/queries";
 import type { Account } from "@/lib/types";
 
 const KINDS: { value: Account["kind"]; label: string; icon: typeof Landmark }[] = [
@@ -170,6 +170,8 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
   const [negative, setNegative] = useState(initial ? BigInt(initial.openingBalanceMinor) < 0n : false);
   const [openingDate, setOpeningDate] = useState(initial?.openingDate ?? new Date().toLocaleDateString("en-CA"));
   const [archived, setArchived] = useState(initial?.archived ?? false);
+  const people = usePeople();
+  const [ownerPersonId, setOwnerPersonId] = useState(initial?.ownerPersonId ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | undefined>();
 
@@ -191,6 +193,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
       last4,
       openingBalanceMinor: (signed ?? 0n).toString(),
       openingDate,
+      ownerPersonId: ownerPersonId || null,
       ...(initial ? { archived } : {}),
     };
     const parsed = AccountInput.safeParse(body);
@@ -237,6 +240,21 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
         <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={negative} onChange={(e) => setNegative(e.target.checked)} />
         This balance is owed or overdrawn (negative)
       </label>
+      {(people.data ?? []).length > 0 ? (
+        <Field label="Belongs to" help="Optional. Shows this account on that person’s page.">
+          {(p) => (
+            <Select
+              {...p}
+              value={ownerPersonId}
+              onValueChange={setOwnerPersonId}
+              options={(people.data ?? []).filter((x) => x.active).map((x) => ({ value: x.id, label: x.name }))}
+              allowEmpty
+              emptyLabel="Shared / not set"
+              placeholder="Shared / not set"
+            />
+          )}
+        </Field>
+      ) : null}
       <Field label="Start date" required error={errors.openingDate} help="The balance above is as of this day.">
         {(p) => <Input {...p} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />}
       </Field>

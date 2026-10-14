@@ -139,8 +139,44 @@ test("budgets: set a budget and see progress with a text status", async ({ page 
   }
 });
 
+test("family: add a person with private details, reveal them, store a document", async ({ page }) => {
+  await page.goto("/people");
+  await expect(page.getByRole("heading", { name: "Add your family" })).toBeVisible();
+  await expectNoA11yViolations(page, "family (empty)");
+  await page.getByRole("button", { name: "Add the first person" }).click();
+  await page.getByLabel(/^Name/).fill("Aarav Test");
+  await page.getByRole("combobox", { name: "Relationship to you" }).click();
+  await page.getByRole("option", { name: "Son", exact: true }).click();
+  await page.getByLabel("Date of birth").fill("2025-06-01");
+  await page.getByRole("button", { name: "Add person" }).click();
+  await expect(page.getByRole("heading", { name: "Aarav Test" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("PAN").fill("ABCDE1234F");
+  await page.getByLabel("Passport number").fill("Z1234567");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved")).toBeVisible();
+
+  // masked by default, revealed on request
+  await expect(page.getByText("ABCDE1234F")).toHaveCount(0);
+  await page.getByRole("button", { name: "Show PAN" }).click();
+  await expect(page.getByText("ABCDE1234F")).toBeVisible();
+  await expectNoA11yViolations(page, "person page");
+
+  // a document
+  const pdf = join(tmpdir(), "financer-e2e-doc.pdf");
+  writeFileSync(pdf, ["%PDF-1.4", "1 0 obj<<>>endobj", "%%EOF"].join("\n"));
+  await page.getByRole("button", { name: "Add document" }).click();
+  await page.locator('input[type="file"]').setInputFiles(pdf);
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText("Document added")).toBeVisible();
+  await expect(page.getByText("financer-e2e-doc")).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download financer-e2e-doc/ }).click()]);
+  expect(dl.suggestedFilename()).toContain("financer-e2e-doc");
+});
+
 test("every main page passes the accessibility scan in light and dark", async ({ page }) => {
-  const pages = ["/", "/transactions", "/accounts", "/budgets", "/reports", "/import", "/categories", "/settings"];
+  const pages = ["/", "/transactions", "/accounts", "/budgets", "/reports", "/import", "/categories", "/people", "/documents", "/settings"];
   for (const theme of ["light", "dark"] as const) {
     for (const path of pages) {
       await page.goto(path);

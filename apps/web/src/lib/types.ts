@@ -17,6 +17,7 @@ export interface Account {
   balanceMinor: string;
   transactionCount: number;
   lastActivity: string | null;
+  ownerPersonId: string | null;
 }
 
 export interface Category {
@@ -79,5 +80,46 @@ export interface ImportBatch {
   rowCount: number;
   importedCount: number;
   skippedCount: number;
+  createdAt: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  relationship: string;
+  gender: string;
+  dob: string | null;
+  expectedOn: string | null;
+  bloodGroup: string;
+  fatherId: string | null;
+  motherId: string | null;
+  spouseId: string | null;
+  userId: string | null;
+  hasLogin: boolean;
+  active: boolean;
+  canSeeDetails: boolean;
+  passportExpiry: string | null;
+  licenceExpiry: string | null;
+}
+
+export interface PersonDetails {
+  pan: string;
+  aadhaarLast4: string;
+  passportNo: string;
+  licenceNo: string;
+  phone: string;
+  address: string;
+  otherIds: Record<string, string>;
+  notes: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  personId: string | null;
+  title: string;
+  docType: string;
+  mime: string;
+  sizeBytes: number;
+  expiryOn: string | null;
   createdAt: string;
 }

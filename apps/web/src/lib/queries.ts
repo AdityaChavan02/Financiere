@@ -2,7 +2,7 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, api } from "./api";
-import type { Account, BudgetLine, Category, Dashboard, ImportBatch, Me, Rule, Transaction } from "./types";
+import type { Account, BudgetLine, Category, Dashboard, DocumentItem, ImportBatch, Me, Person, PersonDetails, Rule, Transaction } from "./types";
 
 export const qk = {
   me: ["me"] as const,
@@ -14,6 +14,9 @@ export const qk = {
   transactions: (filters: object) => ["transactions", filters] as const,
   budgets: (month: string) => ["budgets", month] as const,
   batches: ["import-batches"] as const,
+  people: ["people"] as const,
+  person: (id: string) => ["person", id] as const,
+  documents: (personId?: string) => ["documents", personId ?? "all"] as const,
 };
 
 /** After any change to money data, everything derived from it must refetch. */
@@ -110,6 +113,43 @@ export function useMoneyMutation<TInput, TOutput = unknown>(
       await invalidateMoney(qc);
       for (const k of opts.extraInvalidate ?? []) await qc.invalidateQueries({ queryKey: [k] });
       if (opts.success) toast.success(opts.success);
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+}
+
+export function usePeople() {
+  return useQuery({ queryKey: qk.people, queryFn: async () => (await api<{ people: Person[] }>("/api/people")).people });
+}
+
+export function usePerson(id: string | undefined) {
+  return useQuery({
+    queryKey: qk.person(id ?? ""),
+    enabled: !!id,
+    queryFn: () =>
+      api<{
+        person: Person;
+        details: PersonDetails | null;
+        accounts: { id: string; name: string; kind: string; currency: string; balanceMinor: string }[];
+      }>(`/api/people/${id}`),
+  });
+}
+
+export function useDocuments(personId?: string) {
+  return useQuery({
+    queryKey: qk.documents(personId),
+    queryFn: async () => (await api<{ documents: DocumentItem[] }>("/api/documents", { query: { personId } })).documents,
+  });
+}
+
+/** A mutation for family data: toasts the server's message on failure, refreshes people/documents on success. */
+export function useFamilyMutation<TInput, TOutput = unknown>(fn: (input: TInput) => Promise<TOutput>, success?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: async () => {
+      await Promise.all(["people", "person", "documents", "accounts"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      if (success) toast.success(success);
     },
     onError: (err) => toast.error(errorMessage(err)),
   });

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Command,
   LogOut,
+  Menu,
   Monitor,
   Moon,
   Settings,
@@ -27,7 +28,10 @@ import {
   Tooltip,
 } from "./ui/menu";
 
-const MOBILE_NAV = NAV.filter((n) => ["/", "/transactions", "/accounts", "/budgets", "/import"].includes(n.to));
+// phones: four primary destinations + a "More" menu with the rest (a bottom bar holds at most five items)
+const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/people"];
+const MOBILE_NAV = NAV.filter((n) => MOBILE_PRIMARY.includes(n.to));
+const MOBILE_MORE = NAV.filter((n) => !MOBILE_PRIMARY.includes(n.to));
 
 export function ThemeMenu() {
   const { choice, setChoice, resolved } = useTheme();
@@ -226,6 +230,25 @@ export function AppShell() {
             {item.label}
           </NavLink>
         ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground"
+            >
+              <Menu className="size-5" aria-hidden="true" />
+              More
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" className="mb-2">
+            {MOBILE_MORE.map((item) => (
+              <DropdownMenuItem key={item.to} onSelect={() => navigate(item.to)}>
+                <item.icon aria-hidden="true" />
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </nav>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onLogout={logout} />

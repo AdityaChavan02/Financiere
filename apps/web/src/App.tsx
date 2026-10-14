@@ -15,6 +15,9 @@ const ImportPage = lazy(() => import("./pages/Import").then((m) => ({ default: m
 const CategoriesPage = lazy(() => import("./pages/Categories").then((m) => ({ default: m.CategoriesPage })));
 const BudgetsPage = lazy(() => import("./pages/Budgets").then((m) => ({ default: m.BudgetsPage })));
 const ReportsPage = lazy(() => import("./pages/Reports").then((m) => ({ default: m.ReportsPage })));
+const PeoplePage = lazy(() => import("./pages/People").then((m) => ({ default: m.PeoplePage })));
+const PersonPage = lazy(() => import("./pages/Person").then((m) => ({ default: m.PersonPage })));
+const DocumentsPage = lazy(() => import("./pages/Documents").then((m) => ({ default: m.DocumentsPage })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
 
 function PageFallback() {
@@ -66,6 +69,9 @@ export function App() {
         <Route path="reports" element={<Lazy><ReportsPage /></Lazy>} />
         <Route path="import" element={<Lazy><ImportPage /></Lazy>} />
         <Route path="categories" element={<Lazy><CategoriesPage /></Lazy>} />
+        <Route path="people" element={<Lazy><PeoplePage /></Lazy>} />
+        <Route path="people/:id" element={<Lazy><PersonPage /></Lazy>} />
+        <Route path="documents" element={<Lazy><DocumentsPage /></Lazy>} />
         <Route path="settings" element={<Lazy><SettingsPage /></Lazy>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

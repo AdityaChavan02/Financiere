@@ -1,0 +1,181 @@
+import { Download, FileText, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge, EmptyState, Skeleton } from "@/components/ui/card";
+import { ConfirmDialog, Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
+import { Field, Input } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
+import { ApiError, api, download } from "@/lib/api";
+import { dateLabel } from "@/lib/money";
+import { errorMessage, useDocuments, useFamilyMutation } from "@/lib/queries";
+import type { DocumentItem } from "@/lib/types";
+
+const TYPES = [
+  ["identity", "Identity (PAN, passport, licence…)"],
+  ["statement", "Bank statement"],
+  ["invoice", "Invoice or bill"],
+  ["insurance", "Insurance"],
+  ["tax", "Tax"],
+  ["agreement", "Agreement"],
+  ["medical", "Medical"],
+  ["education", "Education"],
+  ["other", "Other"],
+] as const;
+
+const typeLabel = (t: string) => TYPES.find(([v]) => v === t)?.[1].split(" (")[0] ?? t;
+
+function size(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Documents for one person (personId given) or the whole household. Upload, download, delete. */
+export function DocumentsPanel({ personId }: { personId?: string }) {
+  const docs = useDocuments(personId);
+  const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState<DocumentItem | null>(null);
+  const remove = useFamilyMutation((id: string) => api(`/api/documents/${id}`, { method: "DELETE" }), "Document deleted");
+  const list = docs.data ?? [];
+
+  return (
+    <div>
+      <div className="mb-3 flex justify-end">
+        <Button variant="secondary" onClick={() => setUploading(true)}>
+          <Upload aria-hidden="true" /> Add document
+        </Button>
+      </div>
+      {docs.isPending ? (
+        <Skeleton className="h-24" />
+      ) : list.length === 0 ? (
+        <EmptyState icon={<FileText />} title="No documents yet" description="Store IDs, statements, policies and bills here. Files are encrypted on your server." />
+      ) : (
+        <ul className="divide-y divide-border">
+          {list.map((d) => {
+            const soon = d.expiryOn ? (new Date(d.expiryOn).getTime() - Date.now()) / 86_400_000 : null;
+            return (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{d.title}</span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <Badge>{typeLabel(d.docType)}</Badge>
+                    <span>{size(d.sizeBytes)}</span>
+                    <span>Added {dateLabel(d.createdAt.slice(0, 10))}</span>
+                    {d.expiryOn ? (
+                      <Badge tone={soon !== null && soon < 0 ? "danger" : soon !== null && soon < 60 ? "warning" : "neutral"}>
+                        {soon !== null && soon < 0 ? "Expired " : "Expires "}
+                        {dateLabel(d.expiryOn)}
+                      </Badge>
+                    ) : null}
+                  </span>
+                </span>
+                <span className="flex shrink-0 gap-1">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Download ${d.title}`}
+                    onClick={() => void download(`/api/documents/${d.id}/download`, d.title).catch((e) => toast.error(errorMessage(e)))}
+                  >
+                    <Download />
+                  </Button>
+                  <Button size="icon" variant="ghost" aria-label={`Delete ${d.title}`} onClick={() => setDeleting(d)}>
+                    <Trash2 />
+                  </Button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Dialog open={uploading} onOpenChange={setUploading}>
+        <DialogContent title="Add a document" description="PDF, photo, Word or Excel, up to 25 MB." side="right">
+          <UploadForm personId={personId} onDone={() => setUploading(false)} />
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Delete “${deleting?.title ?? ""}”?`}
+        description="The file is removed from your server. This cannot be undone."
+        confirmLabel="Delete document"
+        loading={remove.isPending}
+        onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+      />
+    </div>
+  );
+}
+
+function UploadForm({ personId, onDone }: { personId?: string; onDone: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [docType, setDocType] = useState<string>(personId ? "identity" : "other");
+  const [expiryOn, setExpiryOn] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const save = useFamilyMutation(async () => {
+    if (!file) throw new Error("Choose a file");
+    const form = new FormData();
+    form.append("title", title.trim() || file.name.replace(/\.[^.]+$/, ""));
+    form.append("docType", docType);
+    if (personId) form.append("personId", personId);
+    if (expiryOn) form.append("expiryOn", expiryOn);
+    form.append("file", file);
+    const res = await fetch("/api/documents", { method: "POST", body: form, headers: { "X-Financer-CSRF": "1" }, credentials: "same-origin" });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      throw new ApiError(res.status, "upload_failed", body.error?.message ?? "Upload failed");
+    }
+  }, "Document added");
+
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!file) return setError("Choose a file to upload");
+        setError(undefined);
+        save.mutate(undefined, { onSuccess: onDone, onError: (err) => setError(errorMessage(err)) });
+      }}
+    >
+      <Field label="File" required error={error}>
+        {(p) => (
+          <div>
+            <input
+              {...p}
+              ref={input}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.docx,.xlsx"
+              className="block w-full text-sm file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-card file:px-3 file:text-sm file:font-medium"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setFile(f);
+                if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, ""));
+              }}
+            />
+          </div>
+        )}
+      </Field>
+      <Field label="Title" required>
+        {(p) => <Input {...p} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />}
+      </Field>
+      <Field label="Type">
+        {(p) => <Select {...p} value={docType} onValueChange={setDocType} options={TYPES.map(([value, label]) => ({ value, label }))} />}
+      </Field>
+      <Field label="Expiry date" help="Optional. We will flag it before it runs out.">
+        {(p) => <Input {...p} type="date" value={expiryOn} onChange={(e) => setExpiryOn(e.target.value)} />}
+      </Field>
+      <div className="flex justify-end gap-2 pt-2">
+        <DialogClose asChild>
+          <Button variant="secondary">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" variant="primary" loading={save.isPending}>
+          Upload
+        </Button>
+      </div>
+    </form>
+  );
+}

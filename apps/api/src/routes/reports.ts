@@ -55,8 +55,8 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         [a.householdId],
       ),
       pool.query<{ id: string; posted_on: string; amount_minor: string; payee: string; category_id: string | null; account_id: string }>(
-        `SELECT id, to_char(posted_on,'YYYY-MM-DD') AS posted_on, amount_minor::text, payee, category_id, account_id
-           FROM transactions WHERE household_id = $1 ORDER BY posted_on DESC, id DESC LIMIT 8`,
+        `SELECT t.id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text, t.payee, t.category_id, t.account_id
+           FROM transactions t WHERE t.household_id = $1 ORDER BY t.posted_on DESC, t.id DESC LIMIT 8`,
         [a.householdId],
       ),
     ]);

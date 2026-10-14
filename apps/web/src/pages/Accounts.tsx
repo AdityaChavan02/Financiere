@@ -1,0 +1,313 @@
+import { AccountInput } from "@financer/core";
+import { Archive, ArrowLeftRight, Banknote, CreditCard, Home, Landmark, LineChart, Plus, Wallet } from "lucide-react";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { MoneyInput, MoneyText } from "@/components/money";
+import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
+import { Field, Input } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
+import { api } from "@/lib/api";
+import { dateLabel } from "@/lib/money";
+import { errorMessage, useAccounts, useMe, useMoneyMutation } from "@/lib/queries";
+import type { Account } from "@/lib/types";
+
+const KINDS: { value: Account["kind"]; label: string; icon: typeof Landmark }[] = [
+  { value: "bank", label: "Bank account", icon: Landmark },
+  { value: "cash", label: "Cash", icon: Banknote },
+  { value: "credit_card", label: "Credit card", icon: CreditCard },
+  { value: "loan", label: "Loan", icon: Wallet },
+  { value: "investment", label: "Investment", icon: LineChart },
+  { value: "property", label: "Property", icon: Home },
+  { value: "other", label: "Other", icon: Wallet },
+];
+const kindMeta = (k: string) => KINDS.find((x) => x.value === k) ?? (KINDS[KINDS.length - 1] as (typeof KINDS)[number]);
+
+export function AccountsPage() {
+  const accounts = useAccounts();
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Account | null>(null);
+  const [transfer, setTransfer] = useState(false);
+  const creating = params.get("new") === "1";
+  const list = accounts.data ?? [];
+  const active = list.filter((a) => !a.archived);
+  const archived = list.filter((a) => a.archived);
+
+  return (
+    <>
+      <PageHeader
+        title="Accounts"
+        description="Everywhere your money lives."
+        actions={
+          <>
+            {active.length >= 2 ? (
+              <Button variant="secondary" onClick={() => setTransfer(true)}>
+                <ArrowLeftRight aria-hidden="true" /> Transfer
+              </Button>
+            ) : null}
+            <Button variant="primary" onClick={() => setParams({ new: "1" })}>
+              <Plus aria-hidden="true" /> Add account
+            </Button>
+          </>
+        }
+      />
+
+      {accounts.isPending ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading accounts">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-32" />
+          ))}
+        </div>
+      ) : list.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Landmark />}
+            title="No accounts yet"
+            description="Add a bank account, a card or cash to start tracking."
+            action={
+              <Button variant="primary" onClick={() => setParams({ new: "1" })}>
+                <Plus aria-hidden="true" /> Add your first account
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {active.map((a) => (
+              <AccountCard key={a.id} account={a} onEdit={() => setEditing(a)} />
+            ))}
+          </ul>
+          {archived.length > 0 ? (
+            <section aria-label="Archived accounts" className="mt-8">
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Archived</h2>
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {archived.map((a) => (
+                  <AccountCard key={a.id} account={a} onEdit={() => setEditing(a)} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
+
+      <Dialog open={creating} onOpenChange={(o) => !o && setParams({}, { replace: true })}>
+        <DialogContent title="Add an account" description="You can change any of this later." side="right">
+          <AccountForm onDone={() => setParams({}, { replace: true })} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent title="Edit account" side="right">
+          {editing ? <AccountForm initial={editing} onDone={() => setEditing(null)} /> : null}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={transfer} onOpenChange={setTransfer}>
+        <DialogContent title="Transfer between accounts" description="Moves money without counting it as income or spending." side="right">
+          <TransferForm accounts={active} onDone={() => setTransfer(false)} />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function AccountCard({ account: a, onEdit }: { account: Account; onEdit: () => void }) {
+  const meta = kindMeta(a.kind);
+  const liability = a.kind === "credit_card" || a.kind === "loan";
+  return (
+    <li>
+      <Card className="flex h-full flex-col p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary" aria-hidden="true">
+              <meta.icon className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-semibold">{a.name}</h3>
+              <p className="truncate text-xs text-muted-foreground">
+                {a.institution || meta.label}
+                {a.last4 ? ` ····${a.last4}` : ""}
+              </p>
+            </div>
+          </div>
+          {a.archived ? (
+            <Badge>
+              <Archive className="size-3" aria-hidden="true" /> Archived
+            </Badge>
+          ) : null}
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">{liability ? "Owed" : "Balance"}</p>
+        <p className="tnum text-xl font-semibold tracking-tight">
+          <MoneyText minor={a.balanceMinor} currency={a.currency} tone="plain" className="font-semibold" />
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {a.transactionCount} transaction{a.transactionCount === 1 ? "" : "s"}
+          {a.lastActivity ? ` · last ${dateLabel(a.lastActivity)}` : ""}
+        </p>
+        <div className="mt-4 flex gap-2 pt-1">
+          <Button asChild size="sm" variant="secondary" className="flex-1">
+            <Link to={`/transactions?account=${a.id}`}>View activity</Link>
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${a.name}`}>
+            Edit
+          </Button>
+        </div>
+      </Card>
+    </li>
+  );
+}
+
+function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => void }) {
+  const me = useMe();
+  const home = me.data?.household.currency ?? "INR";
+  const [name, setName] = useState(initial?.name ?? "");
+  const [kind, setKind] = useState<Account["kind"]>(initial?.kind ?? "bank");
+  const [currency, setCurrency] = useState(initial?.currency ?? home);
+  const [institution, setInstitution] = useState(initial?.institution ?? "");
+  const [last4, setLast4] = useState(initial?.last4 ?? "");
+  const [opening, setOpening] = useState<bigint | null>(initial ? BigInt(initial.openingBalanceMinor) : 0n);
+  const [negative, setNegative] = useState(initial ? BigInt(initial.openingBalanceMinor) < 0n : false);
+  const [openingDate, setOpeningDate] = useState(initial?.openingDate ?? new Date().toLocaleDateString("en-CA"));
+  const [archived, setArchived] = useState(initial?.archived ?? false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | undefined>();
+
+  const save = useMoneyMutation(
+    (body: Record<string, unknown>) =>
+      initial ? api(`/api/accounts/${initial.id}`, { method: "PATCH", body }) : api("/api/accounts", { method: "POST", body }),
+    { success: initial ? "Account updated" : "Account added" },
+  );
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const abs = opening === null ? null : opening < 0n ? -opening : opening;
+    const signed = abs === null ? null : negative ? -abs : abs;
+    const body = {
+      name,
+      kind,
+      currency,
+      institution,
+      last4,
+      openingBalanceMinor: (signed ?? 0n).toString(),
+      openingDate,
+      ...(initial ? { archived } : {}),
+    };
+    const parsed = AccountInput.safeParse(body);
+    if (!parsed.success) {
+      const next: Record<string, string> = {};
+      for (const i of parsed.error.issues) next[String(i.path[0])] ??= i.message;
+      setErrors(next);
+      return;
+    }
+    if (opening === null) {
+      setErrors({ opening: "Enter an amount, or 0" });
+      return;
+    }
+    setErrors({});
+    setFormError(undefined);
+    save.mutate(body, { onSuccess: onDone, onError: (err) => setFormError(errorMessage(err)) });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <Field label="Name" required error={errors.name} help="For example: HDFC Savings, Wallet, ICICI Amazon card.">
+        {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={80} />}
+      </Field>
+      <Field label="Type" required>
+        {(p) => <Select {...p} value={kind} onValueChange={(v) => setKind(v as Account["kind"])} options={KINDS.map((k) => ({ value: k.value, label: k.label }))} />}
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Bank or provider">
+          {(p) => <Input {...p} value={institution} onChange={(e) => setInstitution(e.target.value)} maxLength={80} />}
+        </Field>
+        <Field label="Last 4 digits" error={errors.last4}>
+          {(p) => <Input {...p} inputMode="numeric" maxLength={4} value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, ""))} />}
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Currency" required error={errors.currency}>
+          {(p) => <Input {...p} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} disabled={!!initial && initial.transactionCount > 0} />}
+        </Field>
+        <Field label="Balance on the start date" error={errors.opening ?? errors.openingBalanceMinor} help={kind === "credit_card" || kind === "loan" ? "Enter what you owe as a positive number and tick “owed”." : undefined}>
+          {(p) => <MoneyInput {...p} valueMinor={opening === null ? null : opening < 0n ? -opening : opening} currency={currency} onChange={setOpening} />}
+        </Field>
+      </div>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+        <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={negative} onChange={(e) => setNegative(e.target.checked)} />
+        This balance is owed or overdrawn (negative)
+      </label>
+      <Field label="Start date" required error={errors.openingDate} help="The balance above is as of this day.">
+        {(p) => <Input {...p} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />}
+      </Field>
+      {initial ? (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+          Archive this account (hide it, keep its history)
+        </label>
+      ) : null}
+      {formError ? (
+        <p role="alert" className="text-sm text-danger">
+          {formError}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-2 pt-2">
+        <DialogClose asChild>
+          <Button variant="secondary">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" variant="primary" loading={save.isPending}>
+          {initial ? "Save changes" : "Add account"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function TransferForm({ accounts, onDone }: { accounts: Account[]; onDone: () => void }) {
+  const [from, setFrom] = useState(accounts[0]?.id ?? "");
+  const [to, setTo] = useState(accounts[1]?.id ?? "");
+  const [amount, setAmount] = useState<bigint | null>(null);
+  const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const [error, setError] = useState<string | undefined>();
+  const currency = accounts.find((a) => a.id === from)?.currency ?? "INR";
+  const save = useMoneyMutation(
+    (body: object) => api("/api/transactions/transfers", { method: "POST", body }),
+    { success: "Transfer recorded" },
+  );
+  const options = accounts.map((a) => ({ value: a.id, label: a.name }));
+
+  return (
+    <form
+      className="space-y-4"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!from || !to || from === to) return setError("Choose two different accounts");
+        if (!amount || amount <= 0n) return setError("Enter an amount greater than zero");
+        setError(undefined);
+        save.mutate(
+          { fromAccountId: from, toAccountId: to, postedOn: date, amountMinor: amount.toString() },
+          { onSuccess: onDone, onError: (err) => setError(errorMessage(err)) },
+        );
+      }}
+    >
+      <Field label="From" required>{(p) => <Select {...p} value={from} onValueChange={setFrom} options={options} />}</Field>
+      <Field label="To" required>{(p) => <Select {...p} value={to} onValueChange={setTo} options={options} />}</Field>
+      <Field label="Amount" required>{(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}</Field>
+      <Field label="Date" required>{(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <DialogClose asChild>
+          <Button variant="secondary">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" variant="primary" loading={save.isPending}>
+          Record transfer
+        </Button>
+      </div>
+    </form>
+  );
+}

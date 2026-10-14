@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "migrate": "tsx src/migrate-cli.ts"
+    "migrate": "tsx src/migrate-cli.ts",
+    "dev:reset": "tsx src/dev-reset.ts"
   },
   "dependencies": {
     "@financer/core": "workspace:*",

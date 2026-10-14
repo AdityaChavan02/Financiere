@@ -1,0 +1,185 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Dark mode is driven by a class on <html> (set before first paint by index.html). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * DESIGN TOKENS
+ * Semantic names only; components never use raw colours. Every text/background pair below was
+ * chosen to meet WCAG AA (4.5:1 for text, 3:1 for UI), checked separately for light and dark.
+ *
+ *   --background  page            --card        raised surface      --muted     quiet surface
+ *   --foreground  body text       --muted-foreground  secondary text (>= 4.5:1 on background AND card)
+ *   --primary     brand action    --accent      hover/selected wash
+ *   --success / --danger / --warning  status colours (always paired with an icon or text, never colour alone)
+ */
+:root {
+  --background: #fafaf9;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --muted: #f2f1ee;
+  --muted-foreground: #57534e;
+  --border: #e4e2dd;
+  --input: #c9c5bd;
+  --ring: #2f4fdd;
+  --primary: #2f4fdd;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e8ecff;
+  --accent: #eef0f7;
+  --accent-foreground: #1c1917;
+  --success: #166534;
+  --success-soft: #e3f5e9;
+  --danger: #b91c1c;
+  --danger-soft: #fdeaea;
+  --warning: #92400e;
+  --warning-soft: #fdf1d8;
+  --chart-1: #3b5bdb;
+  --chart-2: #0b8f6a;
+  --chart-3: #c77700;
+  --chart-4: #c2255c;
+  --chart-5: #7048e8;
+  --chart-6: #0c8599;
+  --chart-7: #d9480f;
+  --chart-8: #5c940d;
+  --shadow: 0 1px 2px rgb(28 25 23 / 0.06), 0 1px 3px rgb(28 25 23 / 0.08);
+  --shadow-lg: 0 10px 30px rgb(28 25 23 / 0.14);
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: #0b0d12;
+  --foreground: #e9ebf1;
+  --card: #12151c;
+  --card-foreground: #e9ebf1;
+  --muted: #181c25;
+  --muted-foreground: #a3abbd;
+  --border: #272c38;
+  --input: #3a4151;
+  --ring: #8c9bff;
+  --primary: #8c9bff;
+  --primary-foreground: #0b0d12;
+  --primary-soft: #1d2340;
+  --accent: #1b202b;
+  --accent-foreground: #e9ebf1;
+  --success: #4ade80;
+  --success-soft: #11291b;
+  --danger: #f87171;
+  --danger-soft: #331517;
+  --warning: #fbbf24;
+  --warning-soft: #2e2410;
+  --chart-1: #8c9bff;
+  --chart-2: #34d399;
+  --chart-3: #fbbf24;
+  --chart-4: #f472b6;
+  --chart-5: #a78bfa;
+  --chart-6: #22d3ee;
+  --chart-7: #fb923c;
+  --chart-8: #a3e635;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 16px; /* never smaller: avoids mobile zoom-on-focus and keeps text readable */
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+  /* money and other figures line up in columns */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum", "cv11";
+  }
+  /* one visible, high-contrast focus style everywhere */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 25%, transparent);
+  }
+  /* respect the operating-system motion preference */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* entry animations for overlays; short and purposeful (see ui-ux guidelines: 150-250ms) */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes slide-in-right {
+  from { transform: translateX(16px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.animate-fade-in { animation: fade-in 160ms ease-out; }
+.animate-pop-in { animation: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+.animate-slide-in { animation: slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* thin, unobtrusive scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+/* our own show/hide-password button replaces the browser's built-in reveal icon (no double eyes) */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

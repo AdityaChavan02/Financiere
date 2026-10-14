@@ -1,0 +1,116 @@
+/** Server state: React Query hooks. Mutations invalidate exactly what they change. */
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ApiError, api } from "./api";
+import type { Account, BudgetLine, Category, Dashboard, ImportBatch, Me, Rule, Transaction } from "./types";
+
+export const qk = {
+  me: ["me"] as const,
+  authStatus: ["auth-status"] as const,
+  accounts: ["accounts"] as const,
+  categories: ["categories"] as const,
+  rules: ["rules"] as const,
+  dashboard: (months: number) => ["dashboard", months] as const,
+  transactions: (filters: object) => ["transactions", filters] as const,
+  budgets: (month: string) => ["budgets", month] as const,
+  batches: ["import-batches"] as const,
+};
+
+/** After any change to money data, everything derived from it must refetch. */
+export function invalidateMoney(qc: QueryClient): Promise<void> {
+  return Promise.all(
+    ["accounts", "transactions", "dashboard", "budgets", "categories", "import-batches"].map((k) =>
+      qc.invalidateQueries({ queryKey: [k] }),
+    ),
+  ).then(() => undefined);
+}
+
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error) return err.message;
+  return "Something went wrong";
+}
+
+export function useMe() {
+  return useQuery({
+    queryKey: qk.me,
+    queryFn: () => api<Me>("/api/auth/me"),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useAuthStatus() {
+  return useQuery({
+    queryKey: qk.authStatus,
+    queryFn: () => api<{ needsSetup: boolean; registrationOpen: boolean }>("/api/auth/status"),
+    staleTime: 60_000,
+  });
+}
+
+export function useAccounts() {
+  return useQuery({ queryKey: qk.accounts, queryFn: async () => (await api<{ accounts: Account[] }>("/api/accounts")).accounts });
+}
+
+export function useCategories() {
+  return useQuery({
+    queryKey: qk.categories,
+    queryFn: async () => (await api<{ categories: Category[] }>("/api/categories")).categories,
+  });
+}
+
+export function useRules() {
+  return useQuery({ queryKey: qk.rules, queryFn: async () => (await api<{ rules: Rule[] }>("/api/rules")).rules });
+}
+
+export function useDashboard(months = 6) {
+  return useQuery({
+    queryKey: qk.dashboard(months),
+    queryFn: () => api<Dashboard>("/api/reports/dashboard", { query: { months } }),
+  });
+}
+
+export function useBudgets(month: string) {
+  return useQuery({
+    queryKey: qk.budgets(month),
+    queryFn: async () => (await api<{ lines: BudgetLine[] }>("/api/budgets", { query: { month } })).lines,
+  });
+}
+
+export function useImportBatches() {
+  return useQuery({
+    queryKey: qk.batches,
+    queryFn: async () => (await api<{ batches: ImportBatch[] }>("/api/import/batches")).batches,
+  });
+}
+
+export interface TxFilters {
+  accountId?: string;
+  categoryId?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+}
+
+export async function fetchTransactions(filters: TxFilters, cursor?: string, limit = 50) {
+  return api<{ transactions: Transaction[]; nextCursor: string | null }>("/api/transactions", {
+    query: { ...filters, cursor, limit },
+  });
+}
+
+/** A mutation that toasts the server's message on failure and refreshes money data on success. */
+export function useMoneyMutation<TInput, TOutput = unknown>(
+  fn: (input: TInput) => Promise<TOutput>,
+  opts: { success?: string; extraInvalidate?: string[] } = {},
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: async () => {
+      await invalidateMoney(qc);
+      for (const k of opts.extraInvalidate ?? []) await qc.invalidateQueries({ queryKey: [k] });
+      if (opts.success) toast.success(opts.success);
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+}

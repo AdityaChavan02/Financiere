@@ -1,0 +1,389 @@
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, Download, Plus, Receipt, Search, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { MoneyText } from "@/components/money";
+import { PageHeader } from "@/components/PageHeader";
+import { TransactionForm } from "@/components/TransactionForm";
+import { Button } from "@/components/ui/button";
+import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/card";
+import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/form";
+import { Checkbox } from "@/components/ui/menu";
+import { Select } from "@/components/ui/select";
+import { ApiError, api, download } from "@/lib/api";
+import { dateLabel } from "@/lib/money";
+import { errorMessage, fetchTransactions, useAccounts, useCategories, useMoneyMutation } from "@/lib/queries";
+import type { Transaction } from "@/lib/types";
+
+export function TransactionsPage() {
+  const [params, setParams] = useSearchParams();
+  const accounts = useAccounts();
+  const categories = useCategories();
+  const qc = useQueryClient();
+
+  const accountId = params.get("account") ?? "";
+  const categoryId = params.get("category") ?? "";
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
+  const [searchText, setSearchText] = useState(params.get("q") ?? "");
+  const q = params.get("q") ?? "";
+
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [creating, setCreating] = useState(params.get("new") === "1");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmDelete, setConfirmDelete] = useState<Transaction | null>(null);
+
+  // debounce the search box so we do not query on every keystroke
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (searchText) next.set("q", searchText);
+          else next.delete("q");
+          return next;
+        },
+        { replace: true },
+      );
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchText, setParams]);
+
+  const filters = useMemo(
+    () => ({ accountId: accountId || undefined, categoryId: categoryId || undefined, from: from || undefined, to: to || undefined, q: q || undefined }),
+    [accountId, categoryId, from, to, q],
+  );
+
+  const list = useInfiniteQuery({
+    queryKey: ["transactions", filters],
+    queryFn: ({ pageParam }) => fetchTransactions(filters, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+
+  const rows = list.data?.pages.flatMap((p) => p.transactions) ?? [];
+  const catById = new Map((categories.data ?? []).map((c) => [c.id, c]));
+  const acctById = new Map((accounts.data ?? []).map((a) => [a.id, a]));
+  const currencyOf = (t: Transaction) => acctById.get(t.accountId)?.currency ?? "INR";
+
+  const setFilter = (key: string, value: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        next.delete("new");
+        return next;
+      },
+      { replace: true },
+    );
+
+  const recategorize = useMoneyMutation(
+    (v: { ids: string[]; categoryId: string | null }) => api("/api/transactions/bulk-categorize", { method: "POST", body: v }),
+    { success: "Category updated" },
+  );
+  const remove = useMoneyMutation((id: string) => api(`/api/transactions/${id}`, { method: "DELETE" }), { success: "Transaction deleted" });
+  const applyRules = useMoneyMutation(() => api<{ categorized: number }>("/api/transactions/apply-rules", { method: "POST", body: {} }));
+
+  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  const catOptions = (categories.data ?? [])
+    .filter((c) => c.kind !== "transfer")
+    .map((c) => ({ value: c.id, label: c.name, adornment: <span className="size-2.5 rounded-full" style={{ background: c.color }} aria-hidden="true" /> }));
+
+  const exportParams = new URLSearchParams();
+  if (accountId) exportParams.set("accountId", accountId);
+  if (from) exportParams.set("from", from);
+  if (to) exportParams.set("to", to);
+
+  return (
+    <>
+      <PageHeader
+        title="Transactions"
+        description={rows.length > 0 ? `${rows.length}${list.hasNextPage ? "+" : ""} shown` : undefined}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                applyRules.mutate(undefined, {
+                  onSuccess: (r) => toast.success(`${(r as { categorized: number }).categorized} categorised by your rules`),
+                })
+              }
+              loading={applyRules.isPending}
+            >
+              <Sparkles aria-hidden="true" /> Apply rules
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void download(`/api/export/transactions.csv?${exportParams}`, "financer-transactions.csv").catch((e) => toast.error(errorMessage(e)))
+              }
+            >
+              <Download aria-hidden="true" /> Export
+            </Button>
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus aria-hidden="true" /> Add
+            </Button>
+          </>
+        }
+      />
+
+      {/* filters */}
+      <Card className="mb-4 p-3">
+        <form role="search" aria-label="Filter transactions" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(e) => e.preventDefault()}>
+          <div className="relative lg:col-span-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              aria-label="Search payee or note"
+              type="search"
+              placeholder="Search payee or note"
+              className="pl-9"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+            />
+          </div>
+          <Select
+            aria-label="Account"
+            value={accountId}
+            onValueChange={(v) => setFilter("account", v)}
+            options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
+            allowEmpty
+            emptyLabel="All accounts"
+            placeholder="All accounts"
+          />
+          <Select
+            aria-label="Category"
+            value={categoryId}
+            onValueChange={(v) => setFilter("category", v)}
+            options={[{ value: "none", label: "Needs a category" }, ...catOptions]}
+            allowEmpty
+            emptyLabel="All categories"
+            placeholder="All categories"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <Input aria-label="From date" type="date" value={from} onChange={(e) => setFilter("from", e.target.value)} />
+            <Input aria-label="To date" type="date" value={to} onChange={(e) => setFilter("to", e.target.value)} />
+          </div>
+        </form>
+      </Card>
+
+      {/* bulk bar */}
+      {selected.size > 0 ? (
+        <div role="region" aria-label="Bulk actions" className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-primary-soft px-4 py-2.5">
+          <span className="text-sm font-medium">{selected.size} selected</span>
+          <div className="w-56">
+            <Select
+              aria-label="Set category for selected"
+              value=""
+              onValueChange={(v) =>
+                recategorize.mutate({ ids: [...selected], categoryId: v || null }, { onSuccess: () => setSelected(new Set()) })
+              }
+              options={catOptions}
+              placeholder="Set category…"
+            />
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </Button>
+        </div>
+      ) : null}
+
+      <Card>
+        {list.isPending ? (
+          <div className="space-y-2 p-4" role="status" aria-label="Loading transactions">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className="h-12" />
+            ))}
+          </div>
+        ) : list.isError ? (
+          <EmptyState
+            icon={<Receipt />}
+            title="Could not load transactions"
+            description={errorMessage(list.error)}
+            action={<Button onClick={() => list.refetch()}>Try again</Button>}
+          />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={<Receipt />}
+            title={q || accountId || categoryId || from || to ? "No transactions match these filters" : "No transactions yet"}
+            description={
+              q || accountId || categoryId || from || to
+                ? "Try clearing a filter."
+                : "Add one by hand, or import a bank statement to bring in months at once."
+            }
+            action={
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" /> Add a transaction
+              </Button>
+            }
+          />
+        ) : (
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[640px] text-sm">
+              <caption className="sr-only">Transactions, newest first</caption>
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th scope="col" className="w-12 py-3 pl-4">
+                    <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all shown transactions" />
+                  </th>
+                  <th scope="col" className="py-3 pr-3 font-medium">Date</th>
+                  <th scope="col" className="py-3 pr-3 font-medium">Payee</th>
+                  <th scope="col" className="hidden py-3 pr-3 font-medium md:table-cell">Account</th>
+                  <th scope="col" className="py-3 pr-3 font-medium">Category</th>
+                  <th scope="col" className="py-3 pr-4 text-right font-medium">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((t) => {
+                  const cat = t.categoryId ? catById.get(t.categoryId) : undefined;
+                  return (
+                    <tr key={t.id} className="border-b border-border/60 last:border-0 hover:bg-accent/50" aria-selected={selected.has(t.id)}>
+                      <td className="py-2 pl-4">
+                        <Checkbox
+                          checked={selected.has(t.id)}
+                          onCheckedChange={() => toggle(t.id)}
+                          aria-label={`Select ${t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
+                          disabled={t.isTransfer}
+                        />
+                      </td>
+                      <td className="tnum whitespace-nowrap py-2 pr-3 text-muted-foreground">{dateLabel(t.postedOn)}</td>
+                      <td className="max-w-[16rem] py-2 pr-3">
+                        <button
+                          type="button"
+                          onClick={() => setEditing(t)}
+                          className="block max-w-full cursor-pointer truncate text-left font-medium hover:underline"
+                        >
+                          {t.payee || "(no description)"}
+                        </button>
+                        {t.memo ? <span className="block truncate text-xs text-muted-foreground">{t.memo}</span> : null}
+                      </td>
+                      <td className="hidden whitespace-nowrap py-2 pr-3 text-muted-foreground md:table-cell">{acctById.get(t.accountId)?.name}</td>
+                      <td className="py-2 pr-3">
+                        {t.isTransfer ? (
+                          <Badge>
+                            <ArrowLeftRight className="size-3" aria-hidden="true" /> Transfer
+                          </Badge>
+                        ) : cat ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="size-2.5 rounded-full" style={{ background: cat.color }} aria-hidden="true" />
+                            {cat.name}
+                            {t.categorizedBy === "rule" ? (
+                              <span className="sr-only">(set by a rule)</span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          <Badge tone="warning">Needs a category</Badge>
+                        )}
+                      </td>
+                      <td className="py-2 pr-4 text-right">
+                        <MoneyText minor={t.amountMinor} currency={currencyOf(t)} showIcon />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {/* phones: a plain list, amount always visible, no sideways scrolling */}
+        {rows.length > 0 ? (
+          <ul className="divide-y divide-border md:hidden" aria-label="Transactions, newest first">
+            {rows.map((t) => {
+              const cat = t.categoryId ? catById.get(t.categoryId) : undefined;
+              return (
+                <li key={`m-${t.id}`} className="flex items-center gap-3 px-4 py-3">
+                  <Checkbox
+                    checked={selected.has(t.id)}
+                    onCheckedChange={() => toggle(t.id)}
+                    aria-label={`Select ${t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
+                    disabled={t.isTransfer}
+                  />
+                  <button type="button" onClick={() => setEditing(t)} className="min-w-0 flex-1 cursor-pointer text-left">
+                    <span className="block truncate text-sm font-medium">{t.payee || "(no description)"}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {dateLabel(t.postedOn)} · {t.isTransfer ? "Transfer" : (cat?.name ?? "Needs a category")}
+                    </span>
+                  </button>
+                  <MoneyText minor={t.amountMinor} currency={currencyOf(t)} showIcon />
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        {list.hasNextPage ? (
+          <div className="flex justify-center border-t border-border p-3">
+            <Button variant="secondary" onClick={() => list.fetchNextPage()} loading={list.isFetchingNextPage}>
+              Load more
+            </Button>
+          </div>
+        ) : null}
+      </Card>
+
+      {/* create */}
+      <Dialog
+        open={creating}
+        onOpenChange={(o) => {
+          setCreating(o);
+          if (!o && params.get("new")) setFilter("new", "");
+        }}
+      >
+        <DialogContent title="Add a transaction" description="Record money you spent or received." side="right">
+          <TransactionForm defaultAccountId={accountId || undefined} onDone={() => setCreating(false)} />
+        </DialogContent>
+      </Dialog>
+
+      {/* edit */}
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent title="Edit transaction" side="right">
+          {editing ? (
+            <>
+              <TransactionForm initial={editing} onDone={() => setEditing(null)} />
+              <div className="mt-6 border-t border-border pt-4">
+                <Button variant="ghost" className="text-danger" onClick={() => setConfirmDelete(editing)}>
+                  <Trash2 aria-hidden="true" /> Delete this transaction
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => !o && setConfirmDelete(null)}
+        title="Delete this transaction?"
+        description={
+          confirmDelete?.isTransfer
+            ? "This is part of a transfer, so both sides will be deleted. This cannot be undone."
+            : "It will be removed from your accounts and reports. This cannot be undone."
+        }
+        confirmLabel="Delete"
+        loading={remove.isPending}
+        onConfirm={() =>
+          confirmDelete &&
+          remove.mutate(confirmDelete.id, {
+            onSuccess: () => {
+              setConfirmDelete(null);
+              setEditing(null);
+              void qc.invalidateQueries({ queryKey: ["transactions"] });
+            },
+          })
+        }
+      />
+    </>
+  );
+}
+
+// ApiError re-exported for tests that assert on message handling
+export { ApiError };

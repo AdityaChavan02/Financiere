@@ -207,7 +207,7 @@ describe("import", () => {
   });
 
   it("rejects legacy .xls with a helpful message", async () => {
-    const m = multipart("old.xls", "\xD0\xCF\x11\xE0 rest of file", "application/vnd.ms-excel");
+    const m = multipart("old.xls", Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), "application/vnd.ms-excel");
     const res = await app.inject({ method: "POST", url: "/api/import/parse", headers: { ...m.headers, cookie: owner.cookie }, payload: m.body });
     expect(res.statusCode).toBe(400);
     expect(res.body).toContain("Save As");

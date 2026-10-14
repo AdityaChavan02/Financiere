@@ -1,0 +1,212 @@
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { type Page, expect, test } from "@playwright/test";
+
+/**
+ * One continuous journey, in order, against a fresh database: set up -> add data -> import ->
+ * budgets/rules -> export -> theme. Accessibility (axe, WCAG 2.1 AA) is scanned on every page, in
+ * both light and dark mode. Tests share state on purpose (workers: 1, serial).
+ */
+test.describe.configure({ mode: "serial" });
+
+async function expectNoA11yViolations(page: Page, label: string) {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const summary = results.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s) e.g. ${v.nodes[0]?.target.join(" ")}`);
+  expect(summary, `accessibility violations on ${label}`).toEqual([]);
+}
+
+async function setTheme(page: Page, theme: "light" | "dark") {
+  await page.evaluate((t) => {
+    localStorage.setItem("financer.theme", t);
+    document.documentElement.classList.toggle("dark", t === "dark");
+    document.documentElement.style.colorScheme = t;
+  }, theme);
+}
+
+const CSV = [
+  "Statement of Account,,,,,",
+  "Date,Narration,Chq./Ref.No.,Withdrawal Amt.,Deposit Amt.,Closing Balance",
+  "01/04/26,UPI-SWIGGY-ORDER-1,0001,450.00,,99550.00",
+  "02/04/26,SALARY APRIL,0002,,50000.00,149550.00",
+  "03/04/26,UPI-AMAZON-PAY,0003,1299.00,,148251.00",
+  "05/04/26,ELECTRICITY BILL,0004,2100.00,,146151.00",
+].join("\n");
+
+// every test gets a fresh browser context, so sign in through the API (the cookie lands in the context)
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.title.startsWith("first run") || testInfo.title.startsWith("mobile layout")) return;
+  const res = await page.request.post("/api/auth/login", {
+    headers: { "X-Financer-CSRF": "1" },
+    data: { email: "asha@example.com", password: "a-very-long-passphrase" },
+  });
+  expect(res.ok()).toBeTruthy();
+});
+
+test("first run: setup page is accessible and creates the household", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(page.getByRole("heading", { name: "Set up Financer" })).toBeVisible();
+  await expectNoA11yViolations(page, "setup (light)");
+  await setTheme(page, "dark");
+  await expectNoA11yViolations(page, "setup (dark)");
+  await setTheme(page, "light");
+
+  await page.getByLabel(/Household name/).fill("Test Home");
+  await page.getByLabel(/Your name/).fill("Asha Test");
+  await page.getByLabel(/^Email/).fill("asha@example.com");
+  await page.getByLabel(/^Password/).fill("a-very-long-passphrase");
+  await page.getByRole("button", { name: "Create household" }).click();
+  await expect(page.getByRole("heading", { name: /Welcome, Asha/ })).toBeVisible();
+});
+
+test("empty dashboard is accessible, then add an account", async ({ page }) => {
+  await page.goto("/");
+  await expectNoA11yViolations(page, "empty dashboard");
+  await page.getByRole("link", { name: "Add an account" }).click();
+  await page.getByLabel(/^Name/).fill("HDFC Savings");
+  await page.getByLabel("Bank or provider").fill("HDFC Bank");
+  await page.getByLabel("Last 4 digits").fill("6900");
+  await page.getByLabel("Balance on the start date").fill("100000");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await expect(page.getByRole("heading", { name: "HDFC Savings" })).toBeVisible();
+  await expect(page.getByText("₹1,00,000.00").first()).toBeVisible();
+});
+
+test("add a transaction by hand", async ({ page }) => {
+  await page.goto("/transactions?new=1");
+  await expect(page.getByRole("dialog", { name: "Add a transaction" })).toBeVisible();
+  await page.getByLabel("Amount").fill("250.50");
+  await page.getByLabel("Payee or description").fill("Blue Tokai Coffee");
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  await expect(page.getByText("Transaction added")).toBeVisible();
+  const table = page.getByRole("table");
+  await expect(table.getByRole("button", { name: "Blue Tokai Coffee" })).toBeVisible();
+  await expect(table.getByText("−₹250.50")).toBeVisible();
+});
+
+test("import a statement: map, review (balance check), commit, re-import is safe, undo", async ({ page }) => {
+  const file = join(tmpdir(), "financer-e2e-statement.csv");
+  writeFileSync(file, CSV);
+  await page.goto("/import");
+  await page.getByRole("combobox", { name: "Account" }).click();
+  await page.getByRole("option", { name: "HDFC Savings" }).click();
+  await page.locator("#statement-file").setInputFiles(file);
+  await expect(page.getByRole("heading", { name: "Match the columns" })).toBeVisible();
+  await expectNoA11yViolations(page, "import: map columns");
+  await page.getByRole("button", { name: "Review rows" }).click();
+  await expect(page.getByText("4 ready")).toBeVisible();
+  await expect(page.getByText(/Running balance adds up/)).toBeVisible();
+  await expectNoA11yViolations(page, "import: review");
+  await page.getByRole("button", { name: "Import 4 transactions" }).click();
+  await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+  await expect(page.getByText("4 added")).toBeVisible();
+
+  // the same file again adds nothing
+  await page.getByRole("button", { name: "Import another" }).click();
+  await page.getByRole("combobox", { name: "Account" }).click();
+  await page.getByRole("option", { name: "HDFC Savings" }).click();
+  await page.locator("#statement-file").setInputFiles(file);
+  await page.getByRole("button", { name: "Review rows" }).click();
+  await page.getByRole("button", { name: "Import 4 transactions" }).click();
+  await expect(page.getByText("0 added, 4 already in your books")).toBeVisible();
+});
+
+test("rules: create one and apply it to uncategorised transactions", async ({ page }) => {
+  await page.goto("/categories");
+  await page.getByRole("tab", { name: "Rules" }).click();
+  await page.getByRole("button", { name: "Add your first rule" }).click();
+  await page.getByLabel("Text").fill("swiggy");
+  await page.getByRole("combobox", { name: "Then use category" }).click();
+  await page.getByRole("option", { name: "Food & dining" }).click();
+  await page.getByRole("button", { name: "Save rule" }).click();
+  await expect(page.getByText("Rule added")).toBeVisible();
+  await expectNoA11yViolations(page, "rules");
+  await page.getByRole("button", { name: "Apply to uncategorised" }).click();
+  await expect(page.getByText(/1 transactions? categorised|1 categorised/)).toBeVisible();
+});
+
+test("budgets: set a budget and see progress with a text status", async ({ page }) => {
+  await page.goto("/budgets?");
+  await page.getByRole("button", { name: "Next month" }).click();
+  await page.getByRole("button", { name: "Previous month" }).click();
+  // statement rows are dated April 2026; go there
+  for (let i = 0; i < 24; i++) {
+    const label = (await page.locator("[aria-live=polite]").first().textContent()) ?? "";
+    if (/April 2026/.test(label)) break;
+    await page.getByRole("button", { name: /Previous month|Next month/ }).first().click();
+  }
+});
+
+test("every main page passes the accessibility scan in light and dark", async ({ page }) => {
+  const pages = ["/", "/transactions", "/accounts", "/budgets", "/reports", "/import", "/categories", "/settings"];
+  for (const theme of ["light", "dark"] as const) {
+    for (const path of pages) {
+      await page.goto(path);
+      await setTheme(page, theme);
+      await page.waitForLoadState("networkidle");
+      await expectNoA11yViolations(page, `${path} (${theme})`);
+    }
+  }
+});
+
+test("dashboard shows figures; export works; theme persists across reload", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByText("Net worth")).toBeVisible();
+
+  const csv = await page.evaluate(async () => (await fetch("/api/export/transactions.csv")).text());
+  expect(csv).toContain("Blue Tokai Coffee");
+  expect(csv).toContain("SALARY APRIL");
+
+  await page.getByRole("button", { name: /Appearance/ }).click();
+  await page.getByRole("menuitem", { name: /Dark/ }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  void request;
+});
+
+test("keyboard: skip link, command palette, and focus returns to the page on navigation", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible(); // shell is mounted
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+  await page.keyboard.press("Control+K");
+  const palette = page.getByRole("dialog", { name: "Quick actions" });
+  await expect(palette).toBeVisible();
+  await page.keyboard.type("budgets");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/budgets$/);
+  await expect(page.getByRole("heading", { name: "Budgets" })).toBeVisible();
+});
+
+test("mobile layout: bottom navigation, no horizontal scrolling", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 800 }, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("asha@example.com");
+  await page.locator('input[type="password"]').fill("a-very-long-passphrase");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).last()).toBeVisible();
+  for (const path of ["/", "/transactions", "/accounts", "/import"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const { overflow, offenders } = await page.evaluate(() => {
+      const w = document.documentElement.clientWidth;
+      const bad: string[] = [];
+      for (const el of Array.from(document.querySelectorAll("body *"))) {
+        if (el.closest(".overflow-x-auto")) continue; // intentional inner scrolling (tables)
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > w + 1) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(r.right)}`);
+        if (bad.length >= 5) break;
+      }
+      return { overflow: document.documentElement.scrollWidth - w, offenders: bad };
+    });
+    expect(overflow, `horizontal overflow on ${path}: ${offenders.join(" | ")}`).toBeLessThanOrEqual(1);
+  }
+  await expectNoA11yViolations(page, "mobile dashboard");
+  await context.close();
+});

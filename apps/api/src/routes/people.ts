@@ -165,8 +165,9 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
     const see = canSeeDetails(a, r, await viewerPersonId(pool, a));
     const accounts = await pool.query<{ id: string; name: string; kind: string; currency: string; balance: string }>(
       `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency,
-              (a.opening_balance_minor + COALESCE((SELECT sum(amount_minor) FROM transactions t WHERE t.account_id = a.id), 0))::text AS balance
-         FROM accounts a WHERE a.household_id = $1 AND a.owner_person_id = $2 AND NOT a.archived ORDER BY a.name`,
+              (a.opening_balance_minor + COALESCE(t.total_minor, 0))::text AS balance
+         FROM accounts a LEFT JOIN account_totals t ON t.account_id = a.id
+        WHERE a.household_id = $1 AND a.owner_person_id = $2 AND NOT a.archived ORDER BY a.name`,
       [a.householdId, id],
     );
     if (see) await audit(pool, request, "person.view_details", "person", id);

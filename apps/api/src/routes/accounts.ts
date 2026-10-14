@@ -28,15 +28,13 @@ interface AccountRow {
 const SELECT_WITH_BALANCE = `
   SELECT a.id, a.name, a.kind, trim(a.currency) AS currency, a.institution, a.last4,
          a.opening_balance_minor::text, to_char(a.opening_date, 'YYYY-MM-DD') AS opening_date, a.archived,
-         (a.opening_balance_minor + COALESCE(t.total, 0))::text AS balance_minor,
-         COALESCE(t.n, 0)::text AS transaction_count,
-         to_char(t.last_on, 'YYYY-MM-DD') AS last_activity,
+         (a.opening_balance_minor + COALESCE(t.total_minor, 0))::text AS balance_minor,
+         COALESCE(t.tx_count, 0)::text AS transaction_count,
+         (SELECT to_char(x.posted_on, 'YYYY-MM-DD') FROM transactions x WHERE x.account_id = a.id
+           ORDER BY x.posted_on DESC, x.id DESC LIMIT 1) AS last_activity,
          a.owner_person_id
     FROM accounts a
-    LEFT JOIN LATERAL (
-      SELECT sum(amount_minor) AS total, count(*) AS n, max(posted_on) AS last_on
-        FROM transactions WHERE account_id = a.id
-    ) t ON true`;
+    LEFT JOIN account_totals t ON t.account_id = a.id`;
 
 function present(r: AccountRow) {
   return {

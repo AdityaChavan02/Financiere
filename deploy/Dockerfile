@@ -33,16 +33,16 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 FROM node:24-bookworm-slim AS api
 ENV NODE_ENV=production PORT=3201 HOST=0.0.0.0
-RUN groupadd -r app && useradd -r -g app -d /app app && mkdir -p /app /data && chown -R app:app /app /data
-WORKDIR /app
-COPY --from=api-deps --chown=app:app /repo/node_modules ./node_modules
-COPY --from=api-deps --chown=app:app /repo/apps/api/node_modules ./apps/api/node_modules
+RUN groupadd -r app && useradd -r -g app -d /app app && mkdir -p /app/apps/api /data && chown -R app:app /app /data
+# keep the workspace layout so Node resolves packages through apps/api/node_modules -> /app/node_modules/.pnpm
+WORKDIR /app/apps/api
+COPY --from=api-deps --chown=app:app /repo/node_modules /app/node_modules
+COPY --from=api-deps --chown=app:app /repo/apps/api/node_modules ./node_modules
 COPY --from=build --chown=app:app /repo/apps/api/dist ./dist
 COPY --from=build --chown=app:app /repo/apps/api/migrations ./migrations
 USER app
 EXPOSE 3201
-HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3201)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3201)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "--enable-source-maps", "dist/server.js"]
 
 ############################ web runtime: static files behind nginx, which also proxies /api

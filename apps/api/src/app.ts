@@ -91,7 +91,7 @@ export async function buildApp(deps: { config: Config; pool: pg.Pool }): Promise
 
   await app.register(helmet, { contentSecurityPolicy: false }); // CSP is set by the web server, which serves the HTML
   await app.register(cookie);
-  await app.register(rateLimit, { global: true, max: 600, timeWindow: "1 minute" });
+  await app.register(rateLimit, { global: true, max: config.RATE_LIMIT_PER_MINUTE, timeWindow: "1 minute" });
   await app.register(multipart, { limits: { fileSize: config.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
 
   // --- session -> request.auth ---------------------------------------------------------------

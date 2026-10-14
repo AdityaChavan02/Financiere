@@ -15,12 +15,13 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: {
-    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    baseURL: process.env.E2E_BASE_URL ?? `http://127.0.0.1:${WEB_PORT}`,
     channel: process.env.E2E_CHANNEL ?? "msedge",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  webServer: [
+  // E2E_BASE_URL: test an already-running (throw-away!) stack, for example the Docker one, instead of starting dev servers
+  webServer: process.env.E2E_BASE_URL ? undefined : [
     {
       command: "pnpm --filter @financer/api dev:reset && pnpm --filter @financer/api exec tsx src/server.ts",
       cwd: "../..",

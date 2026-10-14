@@ -22,6 +22,8 @@ const Env = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  /** Requests per client per minute across the API (login/import have their own, stricter limits). */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(1_000_000).default(600),
   /** Max request body in MB (uploads). */
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
 });

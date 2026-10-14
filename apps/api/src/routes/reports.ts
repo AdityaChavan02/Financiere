@@ -23,54 +23,48 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
     const months = lastMonths(today, q.months);
     const firstDay = `${months[0]}-01`;
 
-    const flow = await pool.query<{ month: string; income: string; expense: string }>(
-      `SELECT to_char(posted_on,'YYYY-MM') AS month,
-              COALESCE(sum(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS income,
-              COALESCE(-sum(amount_minor) FILTER (WHERE amount_minor < 0), 0)::text AS expense
-         FROM transactions
-        WHERE household_id = $1 AND NOT is_transfer AND posted_on >= $2 AND posted_on <= $3
-        GROUP BY 1`,
-      [a.householdId, firstDay, today],
-    );
-    const flowBy = new Map(flow.rows.map((r) => [r.month, r]));
-
     const thisMonth = months[months.length - 1] as string;
-    const cats = await pool.query<{ category_id: string | null; total: string; n: string }>(
-      `SELECT category_id, (-sum(amount_minor))::text AS total, count(*)::text AS n
-         FROM transactions
-        WHERE household_id = $1 AND NOT is_transfer AND amount_minor < 0
-          AND to_char(posted_on,'YYYY-MM') = $2
-        GROUP BY category_id ORDER BY sum(amount_minor) ASC LIMIT 12`,
-      [a.householdId, thisMonth],
-    );
-
-    const balances = await pool.query<{ id: string; name: string; kind: string; currency: string; balance: string }>(
-      `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency,
-              (a.opening_balance_minor + COALESCE((SELECT sum(amount_minor) FROM transactions t WHERE t.account_id = a.id), 0))::text AS balance
-         FROM accounts a WHERE a.household_id = $1 AND NOT a.archived`,
-      [a.householdId],
-    );
+    // independent reads run together on separate connections
+    const [flow, cats, balances, uncategorized, recent] = await Promise.all([
+      pool.query<{ month: string; income: string; expense: string }>(
+        `SELECT to_char(posted_on,'YYYY-MM') AS month,
+                COALESCE(sum(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS income,
+                COALESCE(-sum(amount_minor) FILTER (WHERE amount_minor < 0), 0)::text AS expense
+           FROM transactions
+          WHERE household_id = $1 AND NOT is_transfer AND posted_on >= $2 AND posted_on <= $3
+          GROUP BY 1`,
+        [a.householdId, firstDay, today],
+      ),
+      pool.query<{ category_id: string | null; total: string; n: string }>(
+        `SELECT category_id, (-sum(amount_minor))::text AS total, count(*)::text AS n
+           FROM transactions
+          WHERE household_id = $1 AND NOT is_transfer AND amount_minor < 0
+            AND posted_on >= $2::date AND posted_on <= ($2::date + interval '1 month' - interval '1 day')
+          GROUP BY category_id ORDER BY sum(amount_minor) ASC LIMIT 12`,
+        [a.householdId, `${thisMonth}-01`],
+      ),
+      pool.query<{ id: string; name: string; kind: string; currency: string; balance: string }>(
+        `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency,
+                (a.opening_balance_minor + COALESCE(t.total_minor, 0))::text AS balance
+           FROM accounts a LEFT JOIN account_totals t ON t.account_id = a.id
+          WHERE a.household_id = $1 AND NOT a.archived`,
+        [a.householdId],
+      ),
+      pool.query<{ n: string }>(
+        "SELECT count(*)::text AS n FROM transactions WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer",
+        [a.householdId],
+      ),
+      pool.query<{ id: string; posted_on: string; amount_minor: string; payee: string; category_id: string | null; account_id: string }>(
+        `SELECT id, to_char(posted_on,'YYYY-MM-DD') AS posted_on, amount_minor::text, payee, category_id, account_id
+           FROM transactions WHERE household_id = $1 ORDER BY posted_on DESC, id DESC LIMIT 8`,
+        [a.householdId],
+      ),
+    ]);
+    const flowBy = new Map(flow.rows.map((r) => [r.month, r]));
     // net worth is only meaningful within one currency; we report the household currency and flag the rest
     const home = balances.rows.filter((b) => b.currency === a.currency);
     const nw = netWorth(
       home.map((b) => ({ balanceMinor: BigInt(b.balance), isLiability: LIABILITY_KINDS.includes(b.kind as never) })),
-    );
-
-    const uncategorized = await pool.query<{ n: string }>(
-      "SELECT count(*)::text AS n FROM transactions WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer",
-      [a.householdId],
-    );
-    const recent = await pool.query<{
-      id: string;
-      posted_on: string;
-      amount_minor: string;
-      payee: string;
-      category_id: string | null;
-      account_id: string;
-    }>(
-      `SELECT id, to_char(posted_on,'YYYY-MM-DD') AS posted_on, amount_minor::text, payee, category_id, account_id
-         FROM transactions WHERE household_id = $1 ORDER BY posted_on DESC, id DESC LIMIT 8`,
-      [a.householdId],
     );
 
     return {

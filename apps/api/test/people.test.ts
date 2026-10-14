@@ -138,7 +138,7 @@ describe("documents", () => {
   }
 
   it("stores a PDF encrypted at rest and returns it byte-for-byte to an allowed viewer", async () => {
-    const res = await upload(owner, pdf, { title: "Kid birth certificate", docType: "identity", personId: ids.kid });
+    const res = await upload(owner, pdf, { title: "Kid birth certificate", docType: "identity", personId: ids.kid as string });
     expect(res.statusCode).toBe(201);
     docId = JSON.parse(res.body).id as string;
     const onDisk = readFileSync(join(storage, householdId, `${docId}.bin`));
@@ -162,7 +162,7 @@ describe("documents", () => {
 
   it("refuses files that are not on the allowlist, whatever they are called", async () => {
     const exe = Buffer.concat([Buffer.from("MZ"), Buffer.alloc(100, 1)]);
-    expect((await upload(owner, exe, { title: "tool", personId: ids.kid }, "report.pdf")).statusCode).toBe(400);
+    expect((await upload(owner, exe, { title: "tool", personId: ids.kid as string }, "report.pdf")).statusCode).toBe(400);
     expect((await upload(owner, Buffer.from("just some text"), { title: "note" }, "note.pdf")).statusCode).toBe(400);
     expect((await upload(owner, Buffer.from("<script>alert(1)</script>"), { title: "xss" }, "x.html")).statusCode).toBe(400);
   });

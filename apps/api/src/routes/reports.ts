@@ -2,7 +2,15 @@
  * Read-only aggregates for the dashboard and reports. Heavy lifting is done in SQL (GROUP BY on
  * indexed columns); the shaping/percent logic is the shared core code so web and API agree.
  */
-import { convertMinor, LIABILITY_KINDS, lastMonths, netWorth, pickRate, todayIn } from "@financer/core";
+import {
+  cleanPayee,
+  convertMinor,
+  LIABILITY_KINDS,
+  lastMonths,
+  netWorth,
+  pickRate,
+  todayIn,
+} from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
@@ -149,6 +157,7 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         postedOn: r.posted_on,
         amountMinor: r.amount_minor,
         payee: r.payee,
+        payeeClean: cleanPayee(r.payee),
         categoryId: r.category_id,
         accountId: r.account_id,
       })),

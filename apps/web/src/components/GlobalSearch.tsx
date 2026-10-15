@@ -16,6 +16,7 @@ import { useNavigate } from "react-router";
 import { api } from "@/lib/api";
 import { NAV } from "@/lib/nav";
 import { useSimpleMode } from "@/lib/simple-mode";
+import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 import { MoneyText } from "./money";
 
@@ -40,15 +41,6 @@ const TYPE: Record<string, { label: string; icon: LucideIcon }> = {
   merchant: { label: "Payees", icon: Store },
   category: { label: "Categories", icon: Tags },
 };
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 export interface GlobalSearchHandle {
   focus: () => void;
@@ -209,7 +201,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
                       ) : null}
                     </span>
                     {hit.amountMinor && hit.currency ? (
-                      <MoneyText minor={hit.amountMinor} currency={hit.currency} />
+                      <MoneyText minor={hit.amountMinor} currency={hit.currency} tone="plain" />
                     ) : null}
                   </div>
                 </div>

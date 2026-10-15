@@ -1,5 +1,8 @@
 import { IsoDateString } from "@financer/core";
+import { useQuery } from "@tanstack/react-query";
+import { Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { CategorySelect } from "@/components/CategorySelect";
 import { MoneyInput } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
@@ -17,6 +20,7 @@ import {
   useTags,
 } from "@/lib/queries";
 import type { Transaction } from "@/lib/types";
+import { useDebounced } from "@/lib/use-debounced";
 
 /**
  * Create or edit one transaction. The user picks "Money out" / "Money in" and types a positive
@@ -53,6 +57,17 @@ export function TransactionForm({
   const [memo, setMemo] = useState(initial?.memo ?? "");
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
   const tags = useTags();
+  const debouncedPayee = useDebounced(payee, 350);
+  const suggestions = useQuery({
+    queryKey: ["suggest", debouncedPayee],
+    queryFn: () =>
+      api<{
+        categories: { id: string; path: string; name: string; reason: string }[];
+        tags: { id: string; name: string; reason: string }[];
+      }>("/api/suggest", { query: { payee: debouncedPayee } }),
+    enabled: debouncedPayee.trim().length >= 2 && !initial?.categoryId,
+    staleTime: 60_000,
+  });
   const merchants = useMerchants();
   const [merchantId, setMerchantId] = useState(initial?.merchantId ?? "");
   const [tagIds, setTagIds] = useState<string[]>(initial?.tagIds ?? []);
@@ -152,16 +167,6 @@ export function TransactionForm({
     );
   }
 
-  const catOptions = (categories.data ?? [])
-    .filter((c) => c.kind !== "transfer")
-    .map((c) => ({
-      value: c.id,
-      label: c.name,
-      adornment: (
-        <span className="size-2.5 rounded-full" style={{ background: c.color }} aria-hidden="true" />
-      ),
-    }));
-
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Account" required error={errors.accountId}>
@@ -218,11 +223,11 @@ export function TransactionForm({
         </Field>
         <Field label="Category">
           {(p) => (
-            <Select
+            <CategorySelect
               {...p}
               value={categoryId}
               onValueChange={setCategoryId}
-              options={catOptions}
+              kinds={direction === "in" ? ["income", "transfer"] : ["expense", "transfer"]}
               allowEmpty
               emptyLabel="Uncategorised"
               placeholder="Uncategorised"
@@ -242,6 +247,40 @@ export function TransactionForm({
           />
         )}
       </Field>
+      {suggestions.data && (suggestions.data.categories.length > 0 || suggestions.data.tags.length > 0) ? (
+        <div className="-mt-2 space-y-1.5" role="group" aria-label="Suggestions">
+          {suggestions.data.categories
+            .filter((c) => c.id !== categoryId)
+            .slice(0, 3)
+            .map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategoryId(c.id)}
+                className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-2.5 text-left text-sm hover:bg-accent"
+              >
+                <Sparkles className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
+                <span className="min-w-0 truncate">
+                  Use <strong className="font-medium">{c.path}</strong>
+                  <span className="text-muted-foreground"> · {c.reason}</span>
+                </span>
+              </button>
+            ))}
+          {suggestions.data.tags
+            .filter((t) => !tagIds.includes(t.id))
+            .map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTagIds((ids) => [...ids, t.id])}
+                className="mr-1.5 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 text-xs hover:bg-accent"
+              >
+                <Plus className="size-3" aria-hidden="true" /> Tag {t.name}
+                <span className="text-muted-foreground">({t.reason})</span>
+              </button>
+            ))}
+        </div>
+      ) : null}
       <Field label="Note" help="Optional. Only you and your household see it.">
         {(p) => <Input {...p} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={500} />}
       </Field>

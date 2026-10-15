@@ -44,6 +44,7 @@ import { securityRoutes } from "./routes/security.js";
 import { sharingRoutes } from "./routes/sharing.js";
 import { ssoRoutes } from "./routes/sso.js";
 import { stagingRoutes } from "./routes/staging.js";
+import { suggestRoutes } from "./routes/suggest.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { transferRoutes } from "./routes/transfers.js";
 import { valuationRoutes } from "./routes/valuations.js";
@@ -251,6 +252,7 @@ export async function buildApp(deps: {
   await app.register(homeRoutes);
   await app.register(ledgerRoutes);
   await app.register(boardRoutes);
+  await app.register(suggestRoutes);
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });

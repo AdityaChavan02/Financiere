@@ -1,5 +1,6 @@
 export * from "./accountTypes.js";
 export * from "./budgeting.js";
+export * from "./categoryCatalogue.js";
 export * from "./dates.js";
 export * from "./formats.js";
 export * from "./fx.js";
@@ -8,6 +9,7 @@ export * from "./importing.js";
 export * from "./invoicing.js";
 export * from "./loans.js";
 export * from "./money.js";
+export * from "./payee.js";
 export * from "./portfolio.js";
 export * from "./recurring.js";
 export * from "./reports.js";

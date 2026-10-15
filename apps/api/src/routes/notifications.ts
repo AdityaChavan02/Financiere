@@ -6,7 +6,7 @@
  * stored (`notification_state`). Everything is filtered with `acct_visible`, so a private account never leaks
  * into someone else's bell or search box.
  */
-import { IsoDateString, todayIn, Uuid } from "@financer/core";
+import { cleanPayee, IsoDateString, todayIn, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { type AuthContext, requireAuth, requireWriter } from "../app.js";
@@ -599,7 +599,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       ...tx.rows.map((r) => ({
         type: "transaction",
         id: r.id,
-        title: r.payee || r.memo || "Transaction",
+        title: cleanPayee(r.payee) || r.memo || "Transaction",
         subtitle: `${r.posted_on} · ${r.account}`,
         amountMinor: r.amount_minor,
         currency: r.currency,

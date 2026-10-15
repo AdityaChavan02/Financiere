@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { CategorySelect } from "@/components/CategorySelect";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -208,19 +209,16 @@ export function BudgetsPage() {
                 >
                   <Field label="Category" required>
                     {(p) => (
-                      <Select
+                      <CategorySelect
                         {...p}
                         value={addCat}
+                        kinds={["expense"]}
                         onValueChange={(v) => {
                           setAddCat(v);
                           const typical = suggest.data?.suggestions.find((x) => x.categoryId === v);
                           if (typical && addAmount === null) setAddAmount(BigInt(typical.typicalMinor));
                         }}
                         placeholder="Choose a category"
-                        options={expenseCats.map((c) => ({
-                          value: c.id,
-                          label: lineBy.has(c.id) ? `${c.name} (already has a budget)` : c.name,
-                        }))}
                       />
                     )}
                   </Field>

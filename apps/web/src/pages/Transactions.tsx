@@ -3,6 +3,8 @@ import { ArrowLeftRight, Download, Plus, Receipt, Search, Sparkles, Trash2 } fro
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { CategorySelect } from "@/components/CategorySelect";
+import { CatIcon } from "@/components/CatIcon";
 import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { TransactionExtras } from "@/components/TransactionExtras";
@@ -15,6 +17,7 @@ import { Input } from "@/components/ui/form";
 import { Checkbox } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { ApiError, api, download } from "@/lib/api";
+import { buildTree } from "@/lib/category-tree";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, fetchTransactions, useAccounts, useCategories, useMoneyMutation } from "@/lib/queries";
 import type { Transaction } from "@/lib/types";
@@ -77,7 +80,8 @@ export function TransactionsPage() {
   });
 
   const rows = list.data?.pages.flatMap((p) => p.transactions) ?? [];
-  const catById = new Map((categories.data ?? []).map((c) => [c.id, c]));
+  const tree = useMemo(() => buildTree(categories.data ?? []), [categories.data]);
+  const catById = tree.byId;
   const acctById = new Map((accounts.data ?? []).map((a) => [a.id, a]));
   const currencyOf = (t: Transaction) => acctById.get(t.accountId)?.currency ?? "INR";
 
@@ -114,16 +118,6 @@ export function TransactionsPage() {
       else n.add(id);
       return n;
     });
-
-  const catOptions = (categories.data ?? [])
-    .filter((c) => c.kind !== "transfer")
-    .map((c) => ({
-      value: c.id,
-      label: c.name,
-      adornment: (
-        <span className="size-2.5 rounded-full" style={{ background: c.color }} aria-hidden="true" />
-      ),
-    }));
 
   const exportParams = new URLSearchParams();
   if (accountId) exportParams.set("accountId", accountId);
@@ -212,11 +206,11 @@ export function TransactionsPage() {
             emptyLabel="All accounts"
             placeholder="All accounts"
           />
-          <Select
+          <CategorySelect
             aria-label="Category"
             value={categoryId}
             onValueChange={(v) => setFilter("category", v)}
-            options={[{ value: "none", label: "Needs a category" }, ...catOptions]}
+            extra={[{ value: "none", label: "Needs a category" }]}
             allowEmpty
             emptyLabel="All categories"
             placeholder="All categories"
@@ -247,7 +241,7 @@ export function TransactionsPage() {
         >
           <span className="text-sm font-medium">{selected.size} selected</span>
           <div className="w-56">
-            <Select
+            <CategorySelect
               aria-label="Set category for selected"
               value=""
               onValueChange={(v) =>
@@ -256,7 +250,7 @@ export function TransactionsPage() {
                   { onSuccess: () => setSelected(new Set()) },
                 )
               }
-              options={catOptions}
+              kinds={["income", "expense"]}
               placeholder="Set category…"
             />
           </div>
@@ -342,7 +336,7 @@ export function TransactionsPage() {
                         <Checkbox
                           checked={selected.has(t.id)}
                           onCheckedChange={() => toggle(t.id)}
-                          aria-label={`Select ${t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
+                          aria-label={`Select ${t.payeeClean || t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
                           disabled={t.isTransfer}
                         />
                       </td>
@@ -355,9 +349,13 @@ export function TransactionsPage() {
                           onClick={() => setEditing(t)}
                           className="block max-w-full cursor-pointer truncate text-left font-medium hover:underline"
                         >
-                          {t.payee || "(no description)"}
+                          {t.payeeClean || t.payee || "(no description)"}
                         </button>
-                        {t.memo ? (
+                        {t.payeeClean && t.payee && t.payeeClean !== t.payee ? (
+                          <span className="block truncate text-xs text-muted-foreground" title={t.payee}>
+                            {t.payee}
+                          </span>
+                        ) : t.memo ? (
                           <span className="block truncate text-xs text-muted-foreground">{t.memo}</span>
                         ) : null}
                       </td>
@@ -370,12 +368,14 @@ export function TransactionsPage() {
                             <ArrowLeftRight className="size-3" aria-hidden="true" /> Transfer
                           </Badge>
                         ) : cat ? (
-                          <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-2" title={cat.path}>
                             <span
-                              className="size-2.5 rounded-full"
+                              className="flex size-6 shrink-0 items-center justify-center rounded-md text-white"
                               style={{ background: cat.color }}
                               aria-hidden="true"
-                            />
+                            >
+                              <CatIcon icon={cat.icon} />
+                            </span>
                             {cat.name}
                             {t.categorizedBy === "rule" ? (
                               <span className="sr-only">(set by a rule)</span>
@@ -386,7 +386,7 @@ export function TransactionsPage() {
                         )}
                       </td>
                       <td className="py-2 pr-4 text-right">
-                        <MoneyText minor={t.amountMinor} currency={currencyOf(t)} showIcon />
+                        <MoneyText minor={t.amountMinor} currency={currencyOf(t)} noSign />
                       </td>
                     </tr>
                   );
@@ -405,7 +405,7 @@ export function TransactionsPage() {
                   <Checkbox
                     checked={selected.has(t.id)}
                     onCheckedChange={() => toggle(t.id)}
-                    aria-label={`Select ${t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
+                    aria-label={`Select ${t.payeeClean || t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
                     disabled={t.isTransfer}
                   />
                   <button
@@ -414,14 +414,14 @@ export function TransactionsPage() {
                     className="min-w-0 flex-1 cursor-pointer text-left"
                   >
                     <span className="block truncate text-sm font-medium">
-                      {t.payee || "(no description)"}
+                      {t.payeeClean || t.payee || "(no description)"}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {dateLabel(t.postedOn)} ·{" "}
                       {t.isTransfer ? "Transfer" : (cat?.name ?? "Needs a category")}
                     </span>
                   </button>
-                  <MoneyText minor={t.amountMinor} currency={currencyOf(t)} showIcon />
+                  <MoneyText minor={t.amountMinor} currency={currencyOf(t)} noSign />
                 </li>
               );
             })}

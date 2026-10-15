@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Paperclip, Plus, Split, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { CategorySelect } from "@/components/CategorySelect";
 import { MoneyInput } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -132,13 +133,12 @@ function SplitPanel({ tx, currency }: { tx: Transaction; currency: string }) {
           // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional drafts
           <div key={i} className="grid gap-2 sm:grid-cols-12">
             <div className="sm:col-span-6">
-              <Select
+              <CategorySelect
                 aria-label={`Part ${i + 1} category`}
                 value={r.categoryId}
                 onValueChange={(v) =>
                   setRows((rs) => rs.map((x, k) => (k === i ? { ...x, categoryId: v } : x)))
                 }
-                options={options}
                 allowEmpty
                 emptyLabel="Uncategorised"
                 placeholder="Category"

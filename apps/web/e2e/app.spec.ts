@@ -91,7 +91,7 @@ test("add a transaction by hand", async ({ page }) => {
   await expect(page.getByText("Transaction added")).toBeVisible();
   const table = page.getByRole("table");
   await expect(table.getByRole("button", { name: "Blue Tokai Coffee" })).toBeVisible();
-  await expect(table.getByText("−₹250.50")).toBeVisible();
+  await expect(table.getByText("Money out: ₹250.50")).toBeVisible();
 });
 
 test("import a statement: map, review (balance check), commit, re-import is safe, undo", async ({ page }) => {
@@ -99,7 +99,7 @@ test("import a statement: map, review (balance check), commit, re-import is safe
   writeFileSync(file, CSV);
   await page.goto("/import");
   await page.getByRole("combobox", { name: "Account" }).click();
-  await page.getByRole("option", { name: "HDFC Savings" }).click();
+  await page.getByRole("option", { name: "HDFC Savings", exact: true }).click();
   await page.locator("#statement-file").setInputFiles(file);
   await expect(page.getByRole("heading", { name: "Match the columns" })).toBeVisible();
   await expectNoA11yViolations(page, "import: map columns");
@@ -114,7 +114,7 @@ test("import a statement: map, review (balance check), commit, re-import is safe
   // the same file again adds nothing
   await page.getByRole("button", { name: "Import another" }).click();
   await page.getByRole("combobox", { name: "Account" }).click();
-  await page.getByRole("option", { name: "HDFC Savings" }).click();
+  await page.getByRole("option", { name: "HDFC Savings", exact: true }).click();
   await page.locator("#statement-file").setInputFiles(file);
   await page.getByRole("button", { name: "Review rows" }).click();
   await page.getByRole("button", { name: "Import 4 transactions" }).click();
@@ -128,12 +128,12 @@ test("rules: build one with two conditions, preview it, and run it", async ({ pa
   await page.getByLabel("Condition 1 value").fill("swiggy");
   await page.getByRole("button", { name: "Add a condition" }).click();
   await page.getByRole("combobox", { name: "Condition 2 field" }).click();
-  await page.getByRole("option", { name: "Amount" }).click();
+  await page.getByRole("option", { name: "Amount", exact: true }).click();
   await page.getByRole("combobox", { name: "Condition 2 comparison" }).click();
-  await page.getByRole("option", { name: "is less than" }).click();
+  await page.getByRole("option", { name: "is less than", exact: true }).click();
   await page.getByLabel("Condition 2 value").fill("5000");
   await page.getByRole("combobox", { name: "Action 1 value" }).click();
-  await page.getByRole("option", { name: "Food & dining" }).click();
+  await page.getByRole("option", { name: "Food & dining", exact: true }).click();
   await page.getByRole("button", { name: "Save rule" }).click();
   await expect(page.getByText("Rule saved")).toBeVisible();
   await expectNoA11yViolations(page, "rules");
@@ -330,7 +330,7 @@ test("business books: add business, customer, invoice, receipt, reports", async 
   await page.getByRole("tab", { name: "Sales" }).click();
   await page.getByRole("button", { name: "New invoice" }).first().click();
   await page.getByRole("combobox", { name: /Customer/ }).click();
-  await page.getByRole("option", { name: "Blue Star Ltd" }).click();
+  await page.getByRole("option", { name: "Blue Star Ltd", exact: true }).click();
   await page.getByLabel("Item 1 description").fill("Consulting");
   await page.getByLabel("Item 1 unit price").fill("1000");
   await expect(page.getByText("1,180.00").first()).toBeVisible();
@@ -356,7 +356,7 @@ test("organise: create a tag, tag a transaction, split it across categories", as
 
   await page.goto("/transactions");
   await page
-    .getByRole("button", { name: /SWIGGY/ })
+    .getByRole("button", { name: /swiggy/i })
     .first()
     .click();
   await page.getByRole("button", { name: /More details/ }).click();
@@ -365,7 +365,7 @@ test("organise: create a tag, tag a transaction, split it across categories", as
   await expect(page.getByText("Transaction updated")).toBeVisible();
 
   await page
-    .getByRole("button", { name: /SWIGGY/ })
+    .getByRole("button", { name: /swiggy/i })
     .first()
     .click();
   await page.getByRole("button", { name: "Split this payment" }).click();
@@ -398,7 +398,7 @@ test("accounts by type: loan plan, property value, and a foreign account that ne
   await page.goto("/accounts?new=1");
   await page.getByLabel(/^Name/).fill("Flat");
   await page.getByRole("combobox", { name: /^Type/ }).click();
-  await page.getByRole("option", { name: "Property" }).click();
+  await page.getByRole("option", { name: "Property", exact: true }).click();
   await page.getByLabel("Balance on the start date").fill("0");
   await page.getByRole("button", { name: "Add account" }).click();
   await expect(page.getByText("Account added")).toBeVisible();
@@ -894,7 +894,7 @@ test("plan: add a budget from the header", async ({ page }) => {
   await page.goto("/plan");
   await page.getByRole("button", { name: "Add a budget" }).click();
   await page.getByRole("combobox", { name: /Category/ }).click();
-  await page.getByRole("option", { name: "Groceries" }).click();
+  await page.getByRole("option", { name: "Groceries", exact: true }).click();
   await page.getByLabel(/Amount for the month/).fill("5000");
   await page.getByRole("button", { name: "Save budget" }).click();
   await expect(page.getByRole("button", { name: "Change budget for Groceries" })).toBeVisible();

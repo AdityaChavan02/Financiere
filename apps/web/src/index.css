@@ -33,9 +33,13 @@
   --primary-text: #171715;
   --accent: #ecece7;
   --accent-foreground: #171715;
-  --success: #166534;
+  --success: #098634;
+  --money-in: #098634;
+  --money-out: #d91f26;
+  --success-ink: #0a6b2a;
+  --danger-ink: #b91c1c;
   --success-soft: #e3f5e9;
-  --danger: #b91c1c;
+  --danger: #d91f26;
   --danger-soft: #fdeaea;
   --warning: #92400e;
   --warning-soft: #fdf1d8;
@@ -69,9 +73,13 @@
   --primary-text: #ecece7;
   --accent: #262722;
   --accent-foreground: #ecece7;
-  --success: #4ade80;
+  --success: #34d058;
+  --money-in: #34d058;
+  --money-out: #ff5a5f;
+  --success-ink: #34d058;
+  --danger-ink: #ff5a5f;
   --success-soft: #11291b;
-  --danger: #f87171;
+  --danger: #ff5a5f;
   --danger-soft: #331517;
   --warning: #fbbf24;
   --warning-soft: #2e2410;
@@ -108,6 +116,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-money-in: var(--money-in);
+  --color-success-ink: var(--success-ink);
+  --color-danger-ink: var(--danger-ink);
+  --color-money-out: var(--money-out);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
@@ -229,4 +241,14 @@ input[type="password"]::-ms-clear {
   * {
     box-shadow: none !important;
   }
+}
+
+/* Bright money colours read well on the page; on a tinted badge they need a deeper ink to stay readable. */
+.bg-success-soft.text-success,
+.bg-success-soft .text-success {
+  color: var(--success-ink);
+}
+.bg-danger-soft.text-danger,
+.bg-danger-soft .text-danger {
+  color: var(--danger-ink);
 }

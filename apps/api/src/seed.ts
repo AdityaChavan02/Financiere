@@ -1,3 +1,4 @@
+import { applyCatalogue } from "./category-catalogue-service.js";
 import type { Queryable } from "./db.js";
 
 interface SeedCategory {
@@ -39,16 +40,5 @@ export const DEFAULT_CATEGORIES: readonly SeedCategory[] = [
 ];
 
 export async function seedDefaultCategories(db: Queryable, householdId: string): Promise<void> {
-  const values: string[] = [];
-  const params: unknown[] = [householdId];
-  for (const c of DEFAULT_CATEGORIES) {
-    params.push(c.name, c.kind, c.color, c.icon);
-    const n = params.length;
-    values.push(`($1, $${n - 3}, $${n - 2}, $${n - 1}, $${n})`);
-  }
-  await db.query(
-    `INSERT INTO categories (household_id, name, kind, color, icon) VALUES ${values.join(",")}
-     ON CONFLICT (household_id, name) DO NOTHING`,
-    params,
-  );
+  await applyCatalogue(db, householdId);
 }

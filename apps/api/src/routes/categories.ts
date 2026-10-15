@@ -1,8 +1,9 @@
-import { CategoryInput, Uuid } from "@financer/core";
+import { CategoryInput, iconFor, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
+import { applyCatalogue } from "../category-catalogue-service.js";
 import { badRequest, notFound } from "../errors.js";
 
 const CategoryPatch = CategoryInput.partial();
@@ -14,6 +15,7 @@ interface CategoryRow {
   parent_id: string | null;
   color: string;
   icon: string;
+  system_key: string | null;
   transaction_count: string;
 }
 
@@ -23,7 +25,7 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const { rows } = await pool.query<CategoryRow>(
-      `SELECT c.id, c.name, c.kind, c.parent_id, c.color, c.icon,
+      `SELECT c.id, c.name, c.kind, c.parent_id, c.color, c.icon, c.system_key,
               (SELECT count(*) FROM transactions t
                 WHERE t.category_id = c.id AND acct_visible(t.account_id, $2))::text AS transaction_count
          FROM categories c WHERE c.household_id = $1 ORDER BY c.kind, lower(c.name)`,
@@ -37,6 +39,7 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
         parentId: r.parent_id,
         color: r.color,
         icon: r.icon,
+        systemKey: r.system_key,
         transactionCount: Number(r.transaction_count),
       })),
     };
@@ -49,11 +52,27 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO categories (household_id, name, kind, parent_id, color, icon)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-      [a.householdId, input.name, input.kind, input.parentId, input.color, input.icon],
+      [
+        a.householdId,
+        input.name,
+        input.kind,
+        input.parentId,
+        input.color,
+        // nobody should have to pick an icon: choose one from the name unless they did
+        input.icon && input.icon !== "tag" ? input.icon : iconFor(input.name, input.kind),
+      ],
     );
     const id = rows[0]?.id as string;
     await audit(pool, request, "category.create", "category", id);
     return reply.status(201).send({ id });
+  });
+
+  /** Add the full built-in tree, adopting what already exists. Safe to run again. */
+  app.post("/catalogue", async (request) => {
+    const a = requireWriter(request);
+    const r = await applyCatalogue(pool, a.householdId);
+    await audit(pool, request, "category.catalogue", "category", "", r);
+    return r;
   });
 
   app.patch<{ Params: { id: string } }>("/:id", async (request) => {
@@ -63,6 +82,18 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
     if (patch.parentId) {
       if (patch.parentId === id) throw badRequest("A category cannot be its own parent");
       await assertOwnCategory(app, a.householdId, patch.parentId);
+      // moving a category under one of its own descendants would make a loop
+      const { rows: chain } = await pool.query<{ id: string }>(
+        `WITH RECURSIVE up AS (
+           SELECT id, parent_id, 1 AS d FROM categories WHERE id = $1 AND household_id = $2
+           UNION ALL
+           SELECT c.id, c.parent_id, up.d + 1 FROM categories c JOIN up ON c.id = up.parent_id WHERE up.d < 12
+         ) SELECT id FROM up`,
+        [patch.parentId, a.householdId],
+      );
+      if (chain.some((r) => r.id === id))
+        throw badRequest("A category cannot go inside one of its own sub-categories");
+      if (chain.length >= 8) throw badRequest("Categories can be nested up to eight levels deep");
     }
     const col: Record<string, string> = {
       name: "name",

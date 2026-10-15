@@ -256,14 +256,14 @@ export function DashboardPage() {
                 <li key={t.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">
-                      {t.payee || "(no description)"}
+                      {t.payeeClean || t.payee || "(no description)"}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {dateLabel(t.postedOn)} · {acctName.get(t.accountId) ?? "Account"}
                       {t.categoryId ? ` · ${catName.get(t.categoryId)?.name ?? ""}` : ""}
                     </span>
                   </span>
-                  <MoneyText minor={t.amountMinor} currency={currency} showIcon />
+                  <MoneyText minor={t.amountMinor} currency={currency} noSign />
                 </li>
               ))}
             </ul>

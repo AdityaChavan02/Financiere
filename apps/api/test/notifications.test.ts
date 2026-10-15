@@ -213,7 +213,8 @@ describe("global search", () => {
 
   it("never returns anything from a private account to someone who cannot see it", async () => {
     expect((await search(owner, "jeweller")).some((x) => x.title === "Hidden jeweller")).toBe(true);
-    expect(await search(member, "jeweller")).toEqual([]);
+    // the shared category tree may legitimately match the word; private data may not
+    expect((await search(member, "jeweller")).filter((x) => x.type !== "category")).toEqual([]);
     expect((await search(member, "vault")).some((x) => x.type === "account")).toBe(false);
     expect((await search(member, "locker")).length).toBe(0);
   });

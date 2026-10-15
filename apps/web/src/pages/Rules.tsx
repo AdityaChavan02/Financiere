@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Eye, History, Play, Plus, Trash2, Workflow } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CategorySelect } from "@/components/CategorySelect";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
@@ -622,11 +623,10 @@ function ActionValue({
   switch (action.type) {
     case "set_category":
       return (
-        <Select
+        <CategorySelect
           aria-label={label}
           value={action.categoryId}
           onValueChange={(v) => onChange({ type: "set_category", categoryId: v })}
-          options={(cats.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
           placeholder="Choose a category"
         />
       );

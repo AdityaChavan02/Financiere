@@ -3,6 +3,7 @@
  * Every statement is scoped by household_id. Amounts travel as integer strings in minor units.
  */
 import {
+  cleanPayee,
   IsoDateString,
   safeBigInt,
   TransactionInput,
@@ -45,6 +46,7 @@ function present(r: TxRow) {
     postedOn: r.posted_on,
     amountMinor: r.amount_minor,
     payee: r.payee,
+    payeeClean: cleanPayee(r.payee),
     memo: r.memo,
     categoryId: r.category_id,
     isTransfer: r.is_transfer,
@@ -103,7 +105,16 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     };
     if (q.accountId) add("t.account_id = ?", q.accountId);
     if (q.categoryId === "none") where.push("t.category_id IS NULL AND NOT t.is_transfer");
-    else if (q.categoryId) add("t.category_id = ?", q.categoryId);
+    else if (q.categoryId) {
+      // a category includes everything inside it
+      add(
+        `t.category_id IN (WITH RECURSIVE sub AS (
+           SELECT id FROM categories WHERE id = ? AND household_id = t.household_id
+           UNION ALL SELECT c.id FROM categories c JOIN sub ON c.parent_id = sub.id)
+           SELECT id FROM sub)`,
+        q.categoryId,
+      );
+    }
     if (q.from) add("t.posted_on >= ?", q.from);
     if (q.to) add("t.posted_on <= ?", q.to);
     if (q.tagId === "none")

@@ -745,8 +745,8 @@ export function ensureContrast(p: ThemePalette): ThemePalette {
 
 /** Status colours: each mode has its own, tuned to read on the theme's card. */
 function status(p: ThemePalette, dark: boolean) {
-  const success = nudge(dark ? "#4ade80" : "#166534", p.card);
-  const danger = nudge(p.destructive ?? (dark ? "#f87171" : "#b91c1c"), p.card);
+  const success = nudge(dark ? "#34d058" : "#098634", p.card);
+  const danger = nudge(p.destructive ?? (dark ? "#ff5a5f" : "#d91f26"), p.card);
   const warning = nudge(dark ? "#fbbf24" : "#92400e", p.card);
   return { success, danger, warning };
 }
@@ -778,6 +778,10 @@ export function paletteVars(raw: ThemePalette, dark: boolean): Record<string, st
     "--accent-foreground": p.accentForeground,
     "--success": s.success,
     "--success-soft": soft(s.success),
+    "--success-ink": nudge(s.success, mixHex(p.card, s.success, dark ? 0.18 : 0.12)),
+    "--danger-ink": nudge(s.danger, mixHex(p.card, s.danger, dark ? 0.18 : 0.12)),
+    "--money-in": s.success,
+    "--money-out": s.danger,
     "--danger": s.danger,
     "--danger-soft": soft(s.danger),
     "--warning": s.warning,

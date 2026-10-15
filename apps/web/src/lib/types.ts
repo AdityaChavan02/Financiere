@@ -45,6 +45,7 @@ export interface Category {
   parentId: string | null;
   color: string;
   icon: string;
+  systemKey: string | null;
   transactionCount: number;
 }
 
@@ -54,6 +55,8 @@ export interface Transaction {
   postedOn: string;
   amountMinor: string;
   payee: string;
+  /** the person-friendly name: "Zomato Ltd" rather than the bank's UPI string */
+  payeeClean: string;
   memo: string;
   categoryId: string | null;
   isTransfer: boolean;
@@ -142,6 +145,7 @@ export interface Dashboard {
     postedOn: string;
     amountMinor: string;
     payee: string;
+    payeeClean: string;
     categoryId: string | null;
     accountId: string;
   }[];

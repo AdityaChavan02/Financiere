@@ -108,3 +108,34 @@ export async function download(path: string, fallbackName: string): Promise<void
   a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 5000);
 }
+
+/** Download a file produced by a POST (the body carries something that must not sit in a URL). */
+export async function downloadPost(path: string, body: unknown, fallbackName: string): Promise<void> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "X-Financer-CSRF": "1", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    credentials: "same-origin",
+  });
+  if (!res.ok) {
+    let message = "The download failed";
+    try {
+      const data = (await res.json()) as { error?: { message?: string } };
+      message = data.error?.message ?? message;
+    } catch {
+      /* keep the generic message */
+    }
+    throw new ApiError(res.status, "download_failed", message);
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName;
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 5000);
+}

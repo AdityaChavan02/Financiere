@@ -1,12 +1,86 @@
-import { Download, Monitor, Moon, Sun } from "lucide-react";
+import { Download, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
-import { download } from "@/lib/api";
+import { Field, Input } from "@/components/ui/form";
+import { download, downloadPost } from "@/lib/api";
 import { errorMessage, useMe } from "@/lib/queries";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+
+function BackupCard() {
+  const [passphrase, setPassphrase] = useState("");
+  const [files, setFiles] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader
+        title="Backup"
+        description="One sealed file with everything: accounts, transactions, goals, books, family details and documents. You choose the passphrase; without it the file is unreadable, and nobody (including us) can recover it."
+      />
+      <CardBody>
+        <form
+          noValidate
+          className="grid gap-4 sm:grid-cols-12"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (passphrase.length < 10)
+              return setError("Use at least 10 characters. A few random words works well.");
+            setError(undefined);
+            setBusy(true);
+            try {
+              await downloadPost(
+                "/api/export/backup",
+                { passphrase, includeFiles: files },
+                "financer-backup.fncrbak",
+              );
+              toast.success("Backup downloaded. Keep it and the passphrase somewhere safe.");
+              setPassphrase("");
+            } catch (err) {
+              setError(errorMessage(err));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div className="sm:col-span-6">
+            <Field label="Passphrase" required help="Write it down: it cannot be reset." error={error}>
+              {(p) => (
+                <Input
+                  {...p}
+                  type="password"
+                  autoComplete="new-password"
+                  value={passphrase}
+                  onChange={(e) => setPassphrase(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end text-sm sm:col-span-4">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--primary)]"
+              checked={files}
+              onChange={(e) => setFiles(e.target.checked)}
+            />
+            Include documents and receipts
+          </label>
+          <div className="flex items-end sm:col-span-2">
+            <Button type="submit" variant="primary" className="w-full" loading={busy}>
+              <ShieldCheck aria-hidden="true" /> Back up
+            </Button>
+          </div>
+        </form>
+        <p className="mt-3 text-xs text-muted-foreground">
+          To restore, install Financer fresh, and on the first screen choose “Restore from a backup”.
+        </p>
+      </CardBody>
+    </Card>
+  );
+}
 
 export function SettingsPage() {
   const me = useMe();
@@ -74,32 +148,34 @@ export function SettingsPage() {
           </CardBody>
         </Card>
 
+        <BackupCard />
+
         <Card className="lg:col-span-2">
           <CardHeader
-            title="Your data"
-            description="Everything is stored on your own server. Export it whenever you like."
+            title="Export your data"
+            description="Everything is stored on your own server. Take any part of it, in formats other tools understand."
           />
           <CardBody className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              onClick={() =>
-                void download("/api/export/backup.json", "financer-backup.json").catch((e) =>
-                  toast.error(errorMessage(e)),
-                )
-              }
-            >
-              <Download aria-hidden="true" /> Download full backup (JSON)
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                void download("/api/export/transactions.xlsx", "financer-transactions.xlsx").catch((e) =>
-                  toast.error(errorMessage(e)),
-                )
-              }
-            >
-              <Download aria-hidden="true" /> Transactions (Excel)
-            </Button>
+            {(
+              [
+                ["/api/export/transactions.xlsx", "financer-transactions.xlsx", "Transactions (Excel)"],
+                ["/api/export/transactions.csv", "financer-transactions.csv", "Transactions (CSV)"],
+                ["/api/export/transactions.qif", "financer-transactions.qif", "Transactions (QIF)"],
+                ["/api/export/accounts.csv", "financer-accounts.csv", "Accounts"],
+                ["/api/export/categories.csv", "financer-categories.csv", "Categories"],
+                ["/api/export/merchants.csv", "financer-merchants.csv", "Merchants"],
+                ["/api/export/rules.csv", "financer-rules.csv", "Rules"],
+                ["/api/export/trades.csv", "financer-trades.csv", "Trades"],
+              ] as const
+            ).map(([url, name, label]) => (
+              <Button
+                key={url}
+                variant="secondary"
+                onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}
+              >
+                <Download aria-hidden="true" /> {label}
+              </Button>
+            ))}
           </CardBody>
         </Card>
       </div>

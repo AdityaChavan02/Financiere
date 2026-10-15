@@ -232,6 +232,97 @@ export function SetupPage() {
           Create household
         </Button>
       </form>
+      <RestorePanel />
     </AuthFrame>
+  );
+}
+
+/** Disaster recovery: a fresh install can take a sealed backup instead of starting empty. */
+function RestorePanel() {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [passphrase, setPassphrase] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  async function restore(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return setError("Choose the backup file");
+    if (!passphrase) return setError("Enter the passphrase you chose when you made the backup");
+    setBusy(true);
+    setError(undefined);
+    try {
+      const form = new FormData();
+      form.append("passphrase", passphrase);
+      form.append("file", file);
+      const res = await fetch("/api/restore", {
+        method: "POST",
+        body: form,
+        headers: { "X-Financer-CSRF": "1" },
+        credentials: "same-origin",
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok)
+        throw new ApiError(res.status, "restore_failed", data.error?.message ?? "The restore failed");
+      await qc.invalidateQueries();
+      navigate("/login", { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The restore failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 border-t border-border pt-4">
+      {!open ? (
+        <button
+          type="button"
+          className="min-h-11 cursor-pointer text-sm font-medium text-primary underline-offset-4 hover:underline"
+          onClick={() => setOpen(true)}
+        >
+          Restore from a backup instead
+        </button>
+      ) : (
+        <form onSubmit={restore} className="space-y-4" noValidate>
+          <p className="text-sm text-muted-foreground">
+            Choose the backup file and its passphrase. Your accounts, people and documents come back exactly
+            as they were, and you sign in with your old email and password.
+          </p>
+          <Field label="Backup file" required>
+            {(p) => (
+              <input
+                {...p}
+                type="file"
+                accept=".fncrbak"
+                className="block w-full text-sm"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            )}
+          </Field>
+          <Field label="Passphrase" required error={error}>
+            {(p) => (
+              <Input
+                {...p}
+                type="password"
+                autoComplete="off"
+                value={passphrase}
+                onChange={(e) => setPassphrase(e.target.value)}
+              />
+            )}
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" loading={busy}>
+              Restore
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

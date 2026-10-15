@@ -1,0 +1,338 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, FileInput, TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
+import { api, download, upload } from "@/lib/api";
+import { dateLabel, fmt } from "@/lib/money";
+import { errorMessage, invalidateMoney, useAccounts } from "@/lib/queries";
+
+interface Summary {
+  format: string;
+  counts: {
+    transactions: number;
+    trades: number;
+    accounts: number;
+    categories: number;
+    merchants: number;
+    rules: number;
+  };
+  dateFrom: string | null;
+  dateTo: string | null;
+  inMinor: string;
+  outMinor: string;
+  currency: string;
+  accountNames: { name: string; existingId: string | null; transactions: number; trades: number }[];
+  newCategories: string[];
+  tags: string[];
+  transferLikeCount: number;
+  warnings: string[];
+}
+interface Result {
+  batchId: string;
+  transactions: number;
+  duplicates: number;
+  trades: number;
+  accountsCreated: number;
+  categoriesCreated: number;
+  merchantsCreated: number;
+  rulesCreated: number;
+  transfersFound: number;
+}
+
+const FORMAT_LABEL: Record<string, string> = {
+  qif: "QIF (Quicken and others)",
+  ofx: "OFX / QFX bank file",
+  mint: "Mint export",
+  ynab: "YNAB export",
+  actual: "Actual Budget export",
+  pdf: "PDF statement",
+  trades: "List of trades",
+  accounts: "List of accounts",
+  categories: "List of categories",
+  merchants: "List of merchants",
+  rules: "List of rules",
+};
+
+const TEMPLATES = [
+  ["accounts", "Accounts"],
+  ["categories", "Categories"],
+  ["merchants", "Merchants"],
+  ["trades", "Trades"],
+  ["rules", "Rules"],
+  ["transactions", "Transactions"],
+] as const;
+
+/** Everything that is not a plain bank-statement CSV: detected from the file, reviewed, then imported. */
+export function ImportOther() {
+  const qc = useQueryClient();
+  const accounts = useAccounts();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const [session, setSession] = useState<{ id: string; filename: string; summary: Summary } | null>(null);
+  const [choices, setChoices] = useState<Record<string, string>>({}); // name -> accountId | "__create__"
+  const [done, setDone] = useState<Result | null>(null);
+
+  async function pick(file: File) {
+    setError(undefined);
+    setBusy(true);
+    try {
+      const r = await upload<{ sessionId: string; filename: string; summary: Summary }>(
+        "/api/import/stage",
+        file,
+      );
+      const initial: Record<string, string> = {};
+      for (const a of r.summary.accountNames) initial[a.name] = a.existingId ?? (a.name ? "__create__" : "");
+      setChoices(initial);
+      setSession({ id: r.sessionId, filename: r.filename, summary: r.summary });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function commit() {
+    if (!session) return;
+    const accountMap: Record<string, { accountId: string } | { create: true }> = {};
+    for (const a of session.summary.accountNames) {
+      if (a.transactions + a.trades === 0 && !choices[a.name]) continue;
+      const c = choices[a.name];
+      if (!c) {
+        setError(a.name ? `Choose an account for “${a.name}”` : "Choose the account this file is for");
+        return;
+      }
+      accountMap[a.name] = c === "__create__" ? { create: true } : { accountId: c };
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await api<Result>(`/api/import/sessions/${session.id}/commit`, {
+        method: "POST",
+        body: { accountMap, createCategories: true },
+      });
+      await invalidateMoney(qc);
+      await qc.invalidateQueries({ queryKey: ["import-batches"] });
+      setDone(r);
+      setSession(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const s = session?.summary;
+  const acctOptions = (accounts.data ?? [])
+    .filter((a) => !a.archived)
+    .map((a) => ({ value: a.id, label: a.name }));
+
+  return (
+    <>
+      <Card className="mt-6">
+        <CardHeader
+          title="Other kinds of file"
+          description="QIF, OFX, exports from Mint, YNAB or Actual, PDF statements, and lists of trades, accounts, categories, merchants or rules. The type is recognised for you."
+        />
+        <CardBody className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" loading={busy} onClick={() => input.current?.click()}>
+              <FileInput aria-hidden="true" /> Choose a file
+            </Button>
+            <input
+              ref={input}
+              type="file"
+              className="sr-only"
+              aria-label="Choose a file to import"
+              accept=".qif,.ofx,.qfx,.csv,.xlsx,.pdf"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void pick(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          {error && !session ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+          <p className="text-sm text-muted-foreground">
+            Need a starting file?{" "}
+            {TEMPLATES.map(([k, label], i) => (
+              <span key={k}>
+                <button
+                  type="button"
+                  className="cursor-pointer text-primary underline-offset-2 hover:underline"
+                  onClick={() =>
+                    void download(`/api/import/templates/${k}`, `financer-${k}-template.csv`).catch((e) =>
+                      toast.error(errorMessage(e)),
+                    )
+                  }
+                >
+                  {label}
+                </button>
+                {i < TEMPLATES.length - 1 ? ", " : ""}
+              </span>
+            ))}
+            .
+          </p>
+          {done ? (
+            <div role="status" className="rounded-lg bg-success-soft px-4 py-3 text-sm text-success">
+              <p className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="size-4" aria-hidden="true" /> Imported
+              </p>
+              <p className="mt-1">
+                {done.transactions} transaction{done.transactions === 1 ? "" : "s"}
+                {done.trades ? `, ${done.trades} trade${done.trades === 1 ? "" : "s"}` : ""}
+                {done.duplicates ? `, ${done.duplicates} already there` : ""}
+                {done.accountsCreated
+                  ? `, ${done.accountsCreated} new account${done.accountsCreated === 1 ? "" : "s"}`
+                  : ""}
+                {done.categoriesCreated
+                  ? `, ${done.categoriesCreated} new categor${done.categoriesCreated === 1 ? "y" : "ies"}`
+                  : ""}
+                {done.rulesCreated ? `, ${done.rulesCreated} rule${done.rulesCreated === 1 ? "" : "s"}` : ""}
+                {done.transfersFound
+                  ? `. ${done.transfersFound} possible transfer${done.transfersFound === 1 ? "" : "s"} to confirm in Transactions`
+                  : ""}
+                .
+              </p>
+            </div>
+          ) : null}
+        </CardBody>
+      </Card>
+
+      <Dialog open={!!session} onOpenChange={(o) => !o && setSession(null)}>
+        <DialogContent
+          title="Review before importing"
+          description={session ? `${session.filename} · ${FORMAT_LABEL[s?.format ?? ""] ?? s?.format}` : ""}
+          side="right"
+          className="max-w-xl"
+        >
+          {s ? (
+            <div className="space-y-5">
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                {s.counts.transactions > 0 ? (
+                  <div className="rounded-lg bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">Transactions</dt>
+                    <dd className="tnum text-base font-semibold">{s.counts.transactions}</dd>
+                    <dd className="text-xs text-muted-foreground">
+                      {s.dateFrom ? `${dateLabel(s.dateFrom)} to ${dateLabel(s.dateTo ?? s.dateFrom)}` : ""}
+                    </dd>
+                  </div>
+                ) : null}
+                {s.counts.transactions > 0 ? (
+                  <div className="rounded-lg bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">In / out</dt>
+                    <dd className="tnum text-base font-semibold">
+                      {fmt(BigInt(s.inMinor), s.currency)} / {fmt(BigInt(s.outMinor), s.currency)}
+                    </dd>
+                  </div>
+                ) : null}
+                {s.counts.trades > 0 ? (
+                  <div className="rounded-lg bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">Trades</dt>
+                    <dd className="tnum text-base font-semibold">{s.counts.trades}</dd>
+                  </div>
+                ) : null}
+                {s.counts.accounts + s.counts.categories + s.counts.merchants + s.counts.rules > 0 ? (
+                  <div className="rounded-lg bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">Records</dt>
+                    <dd className="text-sm">
+                      {[
+                        s.counts.accounts ? `${s.counts.accounts} accounts` : "",
+                        s.counts.categories ? `${s.counts.categories} categories` : "",
+                        s.counts.merchants ? `${s.counts.merchants} merchants` : "",
+                        s.counts.rules ? `${s.counts.rules} rules` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              {s.accountNames.some((a) => a.transactions + a.trades > 0) ? (
+                <fieldset className="space-y-3">
+                  <legend className="mb-1 text-sm font-medium">Which account is each one?</legend>
+                  {s.accountNames
+                    .filter((a) => a.transactions + a.trades > 0)
+                    .map((a) => (
+                      <Field
+                        key={a.name}
+                        label={
+                          a.name
+                            ? `“${a.name}” (${a.transactions + a.trades} rows)`
+                            : `This file (${a.transactions + a.trades} rows)`
+                        }
+                      >
+                        {(p) => (
+                          <Select
+                            {...p}
+                            value={choices[a.name] ?? ""}
+                            onValueChange={(v) => setChoices((c) => ({ ...c, [a.name]: v }))}
+                            options={[
+                              ...(a.name
+                                ? [{ value: "__create__", label: `Create “${a.name}” as a new account` }]
+                                : []),
+                              ...acctOptions,
+                            ]}
+                            placeholder="Choose an account"
+                          />
+                        )}
+                      </Field>
+                    ))}
+                </fieldset>
+              ) : null}
+
+              {s.newCategories.length > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  New categories will be created: {s.newCategories.slice(0, 8).join(", ")}
+                  {s.newCategories.length > 8 ? ` and ${s.newCategories.length - 8} more` : ""}.
+                </p>
+              ) : null}
+              {s.transferLikeCount > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {s.transferLikeCount} entries are marked as transfers between accounts. They will be paired
+                  for you to confirm.
+                </p>
+              ) : null}
+              {s.warnings.length > 0 ? (
+                <div role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+                  <p className="flex items-center gap-2 font-medium">
+                    <TriangleAlert className="size-4" aria-hidden="true" /> Please check
+                  </p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {s.warnings.slice(0, 6).map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                    {s.warnings.length > 6 ? <li>and {s.warnings.length - 6} more</li> : null}
+                  </ul>
+                </div>
+              ) : null}
+              {error ? (
+                <p role="alert" className="text-sm text-danger">
+                  {error}
+                </p>
+              ) : null}
+              <div className="flex justify-end gap-2">
+                <DialogClose asChild>
+                  <Button variant="secondary">Cancel</Button>
+                </DialogClose>
+                <Button variant="primary" loading={busy} onClick={() => void commit()}>
+                  Import
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

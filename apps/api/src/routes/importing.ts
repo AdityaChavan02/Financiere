@@ -4,7 +4,7 @@
  *                 (header detection, column mapping, normalisation, balance check) and shows a preview.
  *   POST /commit  normalised rows -> stored, de-duplicated, auto-categorised, recorded as a batch.
  */
-import { ImportCommit, type ImportRow, rowKeys } from "@financer/core";
+import { ImportCommit, type ImportRow, rowKeys, todayIn } from "@financer/core";
 import ExcelJS from "exceljs";
 import type { FastifyInstance } from "fastify";
 import Papa from "papaparse";
@@ -12,6 +12,7 @@ import { requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, HttpError } from "../errors.js";
+import { refreshHoldings } from "../investments-service.js";
 import { loadRules, pickCategory, runRules } from "../rules-service.js";
 
 const MAX_ROWS = 20_000;
@@ -31,7 +32,7 @@ function cellToJson(v: ExcelJS.CellValue): Cell {
   return v as string | number;
 }
 
-async function readXlsx(buffer: Buffer): Promise<{ sheetNames: string[]; table: Cell[][] }> {
+export async function readXlsx(buffer: Buffer): Promise<{ sheetNames: string[]; table: Cell[][] }> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer as unknown as ArrayBuffer);
   const sheets = wb.worksheets;
@@ -48,7 +49,7 @@ async function readXlsx(buffer: Buffer): Promise<{ sheetNames: string[]; table: 
   return { sheetNames: sheets.map((s) => s.name), table };
 }
 
-function readCsv(buffer: Buffer): { sheetNames: string[]; table: Cell[][] } {
+export function readCsv(buffer: Buffer): { sheetNames: string[]; table: Cell[][] } {
   let text = buffer.toString("utf8");
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   const parsed = Papa.parse<string[]>(text, {
@@ -217,6 +218,13 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       "DELETE FROM transactions WHERE import_batch_id = $1 AND household_id = $2",
       [id, a.householdId],
     );
+    const trades = await pool.query<{ account_id: string }>(
+      "DELETE FROM trades WHERE import_batch_id = $1 AND household_id = $2 RETURNING account_id",
+      [id, a.householdId],
+    );
+    for (const accountId of new Set(trades.rows.map((r) => r.account_id))) {
+      await refreshHoldings(pool, a.householdId, accountId, todayIn());
+    }
     await pool.query("DELETE FROM import_batches WHERE id = $1 AND household_id = $2", [id, a.householdId]);
     await audit(pool, request, "import.undo", "import_batch", id, { removed: del.rowCount });
     return { removed: del.rowCount };

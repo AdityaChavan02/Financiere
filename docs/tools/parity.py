@@ -54,10 +54,10 @@ F = {
 ],
 "Import": [
  ("CSV transactions import with mapping, dedupe, undo", D, "imports import_sessions mappings rows", ""),
- ("Trade / account / category / rule / merchant imports", M, "", ""),
- ("Mint, QIF, YNAB, Actual imports", M, "qif_category_selection", ""),
- ("PDF statement import", M, "", ""),
- ("Family export/import (full backup restore)", P, "family_exports archived_exports", "JSON backup out exists; restore missing"),
+ ("Trade / account / category / rule / merchant imports", D, "", ""),
+ ("Mint, QIF, YNAB, Actual imports", D, "qif_category_selection", "plus OFX/QFX"),
+ ("PDF statement import", P, "", "text-layer PDFs done; scans need OCR (next step)"),
+ ("Family export/import (full backup restore)", D, "family_exports archived_exports", "sealed backup + restore into a fresh install"),
 ],
 "Export & data": [
  ("CSV / XLSX / JSON export", D, "family_exports", ""),

@@ -475,3 +475,44 @@ test("investments: add a security, record a buy, set a price, see the gain", asy
   await page.getByRole("tab", { name: "Holdings" }).click();
   await expect(page.getByText("16,500.00").first()).toBeVisible();
 });
+
+test("other formats: a QIF file is recognised, reviewed and imported; a sealed backup downloads", async ({
+  page,
+}) => {
+  await page.goto("/import");
+  const qif = [
+    "!Account",
+    "NQIF Checking",
+    "TBank",
+    "^",
+    "!Type:Bank",
+    "D3/1/2026",
+    "T-120.00",
+    "PQIF Cafe",
+    "LFood:Dining",
+    "^",
+    "D3/2/2026",
+    "T-80.00",
+    "PQIF Bus",
+    "LTransport",
+    "^",
+  ].join("\n");
+  await page.locator('input[aria-label="Choose a file to import"]').setInputFiles({
+    name: "export.qif",
+    mimeType: "application/x-qif",
+    buffer: Buffer.from(qif),
+  });
+  await expect(page.getByRole("heading", { name: "Review before importing" })).toBeVisible();
+  await expect(page.getByText(/QIF/).first()).toBeVisible();
+  await expectNoA11yViolations(page, "import review");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByText("Imported", { exact: true })).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByLabel("Passphrase").fill("a long passphrase 123");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Back up" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.fncrbak$/);
+});

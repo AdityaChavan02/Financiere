@@ -13,6 +13,7 @@ import { CheckCircle2, FileSpreadsheet, TriangleAlert, Undo2, Upload } from "luc
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { ImportOther } from "@/components/ImportOther";
 import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -576,6 +577,7 @@ export function ImportPage() {
           </CardBody>
         </Card>
       ) : null}
+      <ImportOther />
     </>
   );
 }

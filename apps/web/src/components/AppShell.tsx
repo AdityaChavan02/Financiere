@@ -1,14 +1,28 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Command, LogOut, Menu, Monitor, Moon, Settings, Sun } from "lucide-react";
+import {
+  ChevronRight,
+  Command,
+  LogOut,
+  Menu,
+  Monitor,
+  Moon,
+  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  Sun,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { NAV } from "@/lib/nav";
+import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { qk, useMe } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./CommandPalette";
+import { GlobalSearch, type GlobalSearchHandle } from "./GlobalSearch";
+import { Notifications } from "./Notifications";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -27,6 +41,7 @@ const MOBILE_MORE = NAV.filter((n) => !MOBILE_PRIMARY.includes(n.to));
 
 export function ThemeMenu() {
   const { choice, setChoice, resolved } = useTheme();
+  const navigate = useNavigate();
   return (
     <DropdownMenu>
       <Tooltip content="Appearance">
@@ -51,9 +66,36 @@ export function ThemeMenu() {
             {choice === value ? <span className="ml-auto text-xs text-muted-foreground">Current</span> : null}
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate("/settings#appearance")}>
+          <Palette aria-hidden="true" />
+          Colour themes
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+const SIDEBAR_KEY = "financer.sidebar";
+
+/** Sidebar open or closed, remembered on this device. */
+function useSidebarCollapsed(): [boolean, (v: boolean) => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === "collapsed";
+    } catch {
+      return false;
+    }
+  });
+  const set = (v: boolean) => {
+    setCollapsed(v);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, v ? "collapsed" : "open");
+    } catch {
+      /* storage blocked: it still works for this visit */
+    }
+  };
+  return [collapsed, set];
 }
 
 export function AppShell() {
@@ -63,18 +105,26 @@ export function AppShell() {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const searchRef = useRef<GlobalSearchHandle>(null);
 
-  // keyboard: Ctrl/Cmd+K opens the command palette from anywhere
+  // keyboard: Ctrl/Cmd+K jumps to search, +Shift opens quick actions, Ctrl/Cmd+B toggles the sidebar
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === "k") {
         e.preventDefault();
-        setPaletteOpen((o) => !o);
+        if (e.shiftKey) setPaletteOpen((o) => !o);
+        else searchRef.current?.focus();
+      } else if (k === "b" && !e.shiftKey) {
+        e.preventDefault();
+        setCollapsed(!collapsed);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [collapsed, setCollapsed]);
 
   // After navigating, move focus to the page so keyboard and screen-reader users start at the top.
   // Not on the very first render: there the skip link must be the first Tab stop.
@@ -100,6 +150,11 @@ export function AppShell() {
     navigate("/login");
   }
 
+  const here =
+    [...NAV]
+      .filter((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)))
+      .sort((a, b) => b.to.length - a.to.length)[0] ?? null;
+
   const name = me.data?.user.name ?? "";
   const initials = name
     .split(/\s+/)
@@ -117,69 +172,133 @@ export function AppShell() {
         Skip to main content
       </a>
 
-      {/* desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-card lg:flex">
-        <div className="flex h-16 items-center gap-2.5 px-5">
+      {/* desktop sidebar: full, or a 64px icon rail; remembered per device */}
+      <aside
+        aria-label="Sidebar"
+        data-collapsed={collapsed}
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+          collapsed ? "w-16" : "w-60",
+        )}
+      >
+        <div className={cn("flex h-14 items-center gap-2.5", collapsed ? "justify-center" : "px-4")}>
           <Logo />
-          <span className="text-lg font-semibold tracking-tight">Financer</span>
+          {collapsed ? null : <span className="text-lg font-semibold tracking-tight">Financer</span>}
         </div>
-        <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={"end" in item ? item.end : false}
-              className={({ isActive }) =>
-                cn(
-                  "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary-soft text-primary"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                )
-              }
-            >
-              <item.icon className="size-[18px]" aria-hidden="true" />
-              {item.label}
-            </NavLink>
-          ))}
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
+          {[...NAV_GROUPS, "Account" as const].map((group) => {
+            const items = NAV.filter((n) => n.group === group);
+            if (items.length === 0) return null;
+            return (
+              <div key={group} className="mt-3 first:mt-1">
+                {collapsed ? (
+                  <div className="mx-3 mb-1 h-px bg-border" aria-hidden="true" />
+                ) : (
+                  <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {group}
+                  </p>
+                )}
+                <div className="space-y-0.5">
+                  {items.map((item) => {
+                    const link = (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end ?? false}
+                        aria-label={collapsed ? item.label : undefined}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex min-h-10 items-center gap-3 rounded-md text-sm font-medium transition-colors",
+                            collapsed ? "justify-center" : "px-3",
+                            isActive
+                              ? "bg-primary-soft text-primary-text"
+                              : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                          )
+                        }
+                      >
+                        <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
+                        {collapsed ? null : item.label}
+                      </NavLink>
+                    );
+                    return collapsed ? (
+                      <Tooltip key={item.to} content={item.label}>
+                        {link}
+                      </Tooltip>
+                    ) : (
+                      link
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </nav>
-        <div className="border-t border-border p-3">
+        <div className="border-t border-border p-2">
           <button
             type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-testid="sidebar-toggle"
+            className={cn(
+              "flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-foreground",
+              collapsed ? "justify-center" : "px-3",
+            )}
           >
-            <Command className="size-[18px]" aria-hidden="true" />
-            Quick actions
-            <kbd className="ml-auto rounded border border-border px-1.5 py-0.5 text-xs">Ctrl K</kbd>
+            {collapsed ? (
+              <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="size-[18px]" aria-hidden="true" />
+            )}
+            {collapsed ? null : (
+              <>
+                Collapse
+                <kbd className="ml-auto rounded border border-border px-1.5 py-0.5 text-xs">Ctrl B</kbd>
+              </>
+            )}
           </button>
         </div>
       </aside>
 
-      <div className="lg:pl-64">
-        {/* top bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur sm:px-6">
+      <div
+        className={cn(
+          "transition-[padding] duration-200 motion-reduce:transition-none",
+          collapsed ? "lg:pl-16" : "lg:pl-60",
+        )}
+      >
+        {/* top bar: where you are, search, alerts, appearance, account */}
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-4 lg:px-5">
           <div className="flex items-center gap-2 lg:hidden">
-            <Logo />
-            <span className="font-semibold tracking-tight">Financer</span>
+            <Logo className="size-7" />
           </div>
-          <div className="hidden lg:block" />
-          <div className="flex items-center gap-1">
-            <Tooltip content="Quick actions (Ctrl K)">
+          {here ? (
+            <nav aria-label="You are here" className="hidden shrink-0 items-center gap-1 text-sm xl:flex">
+              <span className="text-muted-foreground">{here.group}</span>
+              <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span className="font-medium">{here.label}</span>
+            </nav>
+          ) : null}
+          <div className="flex min-w-0 flex-1 justify-center">
+            <GlobalSearch ref={searchRef} />
+          </div>
+          <div className="flex items-center gap-0.5">
+            <Tooltip content="Quick actions (Ctrl Shift K)">
               <Button
                 variant="ghost"
                 size="icon"
                 aria-label="Open quick actions"
+                className="hidden sm:inline-flex"
                 onClick={() => setPaletteOpen(true)}
               >
                 <Command />
               </Button>
             </Tooltip>
+            <Notifications />
             <ThemeMenu />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label={`Account menu for ${name || "you"}`}>
-                  <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
+                  <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary-text">
                     {initials || "?"}
                   </span>
                 </Button>
@@ -202,7 +321,7 @@ export function AppShell() {
           id="main"
           ref={mainRef}
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-6 lg:pb-12"
+          className="w-full px-3 pb-28 pt-4 outline-none sm:px-4 lg:px-5 lg:pb-8"
         >
           <Outlet />
         </main>
@@ -217,11 +336,11 @@ export function AppShell() {
           <NavLink
             key={item.to}
             to={item.to}
-            end={"end" in item ? item.end : false}
+            end={item.end ?? false}
             className={({ isActive }) =>
               cn(
                 "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium",
-                isActive ? "text-primary" : "text-muted-foreground",
+                isActive ? "text-primary-text" : "text-muted-foreground",
               )
             }
           >

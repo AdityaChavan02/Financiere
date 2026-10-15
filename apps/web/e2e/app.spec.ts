@@ -247,7 +247,7 @@ test("keyboard: skip link, command palette, and focus returns to the page on nav
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible(); // shell is mounted
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
-  await page.keyboard.press("Control+K");
+  await page.keyboard.press("Control+Shift+K");
   const palette = page.getByRole("dialog", { name: "Quick actions" });
   await expect(palette).toBeVisible();
   await page.keyboard.type("budgets");
@@ -625,4 +625,88 @@ test("access: invite someone, share an account privately, they sign in and see o
   await other.goto("/accounts");
   await expect(other.getByText(accountName, { exact: true })).toHaveCount(0);
   await ctx.close();
+});
+
+test("shell: full-width page, collapsible sidebar, search, reminders and alerts", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/transactions");
+  await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible();
+
+  // the page uses the whole main area: no centred column with wide empty margins
+  const main = page.locator("main#main");
+  const box = await main.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(1600 - 240 - 8);
+
+  // the sidebar collapses to icons and remembers it after a reload
+  const toggle = page.getByTestId("sidebar-toggle");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveAttribute(
+    "data-collapsed",
+    "true",
+  );
+  const wide = await main.boundingBox();
+  expect(wide?.width ?? 0).toBeGreaterThan((box?.width ?? 0) + 150);
+  await page.reload();
+  await expect(page.getByTestId("sidebar-toggle")).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Control+B");
+  await expect(page.getByTestId("sidebar-toggle")).toHaveAttribute("aria-expanded", "true");
+
+  // search: pages by name, then data; Enter opens the highlighted result
+  await page.keyboard.press("Control+K");
+  const search = page.getByTestId("global-search");
+  await expect(search).toBeFocused();
+  await search.fill("blue tokai");
+  await expect(page.getByRole("option", { name: /Blue Tokai Coffee/ }).first()).toBeVisible();
+  await expectNoA11yViolations(page, "search results");
+  await search.fill("budg");
+  await page
+    .getByRole("option", { name: /Budgets/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/budgets$/);
+
+  // reminders: add one for today, see it as an alert, mark it done
+  await page.getByTestId("notifications-button").click();
+  await page.getByRole("tab", { name: "Reminders" }).click();
+  await page.getByLabel("What should we remind you about?").fill("Renew the lease");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Renew the lease")).toBeVisible();
+  await page.getByRole("tab", { name: /Alerts/ }).click();
+  await expect(page.getByText("Renew the lease")).toBeVisible();
+  await expectNoA11yViolations(page, "notifications open");
+  await page.getByRole("button", { name: "Mark all read" }).click();
+  await expect(page.getByTestId("notifications-button")).toHaveAccessibleName("Notifications");
+  await page.keyboard.press("Escape");
+
+  // a colour theme re-colours the whole product and survives a reload
+  await page.goto("/settings#appearance");
+  await page.getByRole("radio", { name: /Nord/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "nord");
+  await expectNoA11yViolations(page, "settings with Nord");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "nord");
+  await page.getByRole("radio", { name: /^Financer/ }).click();
+});
+
+test("themes: every colour theme passes the accessibility scan in light and dark", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/settings#appearance");
+  await expect(page.locator("[data-theme-option]").first()).toBeVisible();
+  const ids = await page
+    .locator("[data-theme-option]")
+    .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.themeOption ?? ""));
+  expect(ids.length).toBeGreaterThanOrEqual(13);
+  for (const mode of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: mode, exact: true }).click();
+    for (const id of ids) {
+      await page.locator(`[data-theme-option="${id}"]`).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", id);
+      await expectNoA11yViolations(page, `settings with ${id} (${mode})`);
+    }
+  }
+  await page.locator('[data-theme-option="financer"]').click();
+  await page.getByRole("radio", { name: "Match my device", exact: true }).click();
 });

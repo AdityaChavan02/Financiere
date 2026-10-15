@@ -30,6 +30,7 @@
   --primary: #171715;
   --primary-foreground: #ffffff;
   --primary-soft: #e3f1ea;
+  --primary-text: #171715;
   --accent: #ecece7;
   --accent-foreground: #171715;
   --success: #166534;
@@ -65,6 +66,7 @@
   --primary: #ecece7;
   --primary-foreground: #10110f;
   --primary-soft: #14281f;
+  --primary-text: #ecece7;
   --accent: #262722;
   --accent-foreground: #ecece7;
   --success: #4ade80;
@@ -100,6 +102,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
+  --color-primary-text: var(--primary-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
   --color-accent: var(--accent);

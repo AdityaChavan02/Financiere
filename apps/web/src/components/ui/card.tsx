@@ -59,7 +59,7 @@ export function Badge({
     success: "bg-success-soft text-success",
     danger: "bg-danger-soft text-danger",
     warning: "bg-warning-soft text-warning",
-    primary: "bg-primary-soft text-primary",
+    primary: "bg-primary-soft text-primary-text",
   } as const;
   return (
     <span
@@ -88,7 +88,7 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
       <div
-        className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary [&_svg]:size-6"
+        className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary-text [&_svg]:size-6"
         aria-hidden="true"
       >
         {icon}

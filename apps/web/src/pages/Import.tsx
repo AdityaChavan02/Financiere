@@ -223,7 +223,7 @@ export function ImportPage() {
             {(accounts.data ?? []).length === 0 && !accounts.isPending ? (
               <p className="text-sm text-muted-foreground">
                 You need an account first.{" "}
-                <Link className="text-primary underline" to="/accounts?new=1">
+                <Link className="text-primary-text underline" to="/accounts?new=1">
                   Add one
                 </Link>
                 .

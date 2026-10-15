@@ -1,0 +1,554 @@
+/**
+ * Notifications, reminders and global search.
+ *
+ * The notification feed is derived on every request from the data itself (bills, trials, documents, goals,
+ * proposed changes, reminders), so it can never drift from the truth. Only what a person did with an item is
+ * stored (`notification_state`). Everything is filtered with `acct_visible`, so a private account never leaks
+ * into someone else's bell or search box.
+ */
+import { IsoDateString, todayIn, Uuid } from "@financer/core";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { type AuthContext, requireAuth, requireWriter } from "../app.js";
+import { badRequest, notFound } from "../errors.js";
+import { visiblePersonIds } from "../people-access.js";
+
+type Severity = "urgent" | "soon" | "info";
+
+interface FeedItem {
+  key: string;
+  kind: "bill" | "trial" | "document" | "person" | "goal" | "proposal" | "reminder";
+  severity: Severity;
+  title: string;
+  body: string;
+  link: string;
+  dueOn: string | null;
+  amountMinor: string | null;
+  currency: string | null;
+}
+
+const RANK: Record<Severity, number> = { urgent: 0, soon: 1, info: 2 };
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/** "Due today", "Due in 3 days", "Overdue by 2 days" for a whole-day difference (negative = past). */
+function when(days: number, past = "Overdue by", now = "Due today", future = "Due in"): string {
+  if (days < 0) return `${past} ${plural(-days, "day")}`;
+  if (days === 0) return now;
+  return `${future} ${plural(days, "day")}`;
+}
+
+const severityFor = (days: number): Severity => (days < 0 ? "urgent" : days <= 1 ? "soon" : "info");
+
+const StateBody = z.object({
+  key: z.string().min(1).max(200),
+  state: z.enum(["read", "unread", "dismissed", "snoozed"]),
+  days: z.number().int().min(1).max(30).optional(),
+});
+
+const ReminderInput = z.object({
+  title: z.string().trim().min(1).max(140),
+  note: z.string().trim().max(500).default(""),
+  dueOn: IsoDateString,
+  repeat: z.enum(["none", "weekly", "monthly", "yearly"]).default("none"),
+  /** true = everyone in the household sees it; false = only you */
+  shared: z.boolean().default(false),
+});
+
+function escapeLike(q: string): string {
+  return q.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/** "4,500" / "4500.50" -> minor units assuming two decimals; null when it is not a plain number. */
+function asMinor(q: string): string | null {
+  const t = q.replace(/[,\s]/g, "");
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(t)) return null;
+  const [whole = "0", frac = ""] = t.split(".");
+  return (BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0") || "0")).toString();
+}
+
+export async function notificationRoutes(app: FastifyInstance): Promise<void> {
+  const { pool } = app;
+
+  async function feed(a: AuthContext, today: string): Promise<FeedItem[]> {
+    const householdId = a.householdId;
+    const userId = a.userId;
+    const dayMs = 86_400_000;
+    const diff = (iso: string) =>
+      Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / dayMs);
+
+    const [bills, trials, docs, people, goals, proposals, reminders] = await Promise.all([
+      pool.query<{
+        id: string;
+        name: string;
+        due_on: string;
+        amount_minor: string;
+        currency: string;
+        notify_days: number;
+      }>(
+        `SELECT o.id, s.name, to_char(o.due_on,'YYYY-MM-DD') AS due_on, s.amount_minor::text,
+                trim(s.currency) AS currency, s.notify_days
+           FROM recurring_occurrences o
+           JOIN recurring_series s ON s.id = o.series_id
+          WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
+            AND s.kind <> 'income'
+            AND o.due_on <= $3::date + s.notify_days AND o.due_on >= $3::date - 60
+            AND (o.snoozed_until IS NULL OR o.snoozed_until <= $3::date)
+            AND acct_visible(s.account_id, $2)
+          ORDER BY o.due_on LIMIT 40`,
+        [householdId, userId, today],
+      ),
+      pool.query<{ id: string; name: string; day: string }>(
+        `SELECT s.id, s.name, to_char(s.trial_ends_on,'YYYY-MM-DD') AS day
+           FROM recurring_series s
+          WHERE s.household_id = $1 AND s.status = 'active'
+            AND s.trial_ends_on BETWEEN $3::date AND $3::date + 7
+            AND acct_visible(s.account_id, $2)`,
+        [householdId, userId, today],
+      ),
+      (async () => {
+        const visible = await visiblePersonIds(pool, a);
+        return pool.query<{ id: string; title: string; day: string }>(
+          `SELECT d.id, d.title, to_char(d.expiry_on,'YYYY-MM-DD') AS day
+             FROM documents d
+            WHERE d.household_id = $1 AND d.expiry_on IS NOT NULL
+              AND d.expiry_on BETWEEN $3::date - 30 AND $3::date + 30
+              AND acct_visible(d.account_id, $2)
+              AND ($4::uuid[] IS NULL OR d.person_id IS NULL OR d.person_id = ANY($4::uuid[]))
+            ORDER BY d.expiry_on LIMIT 20`,
+          [householdId, userId, today, visible === "all" ? null : visible],
+        );
+      })(),
+      (async () => {
+        const visible = await visiblePersonIds(pool, a);
+        return pool.query<{ id: string; name: string; what: string; day: string }>(
+          `SELECT p.id, p.name, x.what, to_char(x.day,'YYYY-MM-DD') AS day
+             FROM people p
+             CROSS JOIN LATERAL (VALUES ('passport', p.passport_expiry), ('licence', p.licence_expiry)) AS x(what, day)
+            WHERE p.household_id = $1 AND p.active AND x.day BETWEEN $2::date - 30 AND $2::date + 60
+              AND ($3::uuid[] IS NULL OR p.id = ANY($3::uuid[]))
+            ORDER BY x.day LIMIT 20`,
+          [householdId, today, visible === "all" ? null : visible],
+        );
+      })(),
+      pool.query<{ id: string; name: string; day: string; currency: string; target_minor: string }>(
+        `SELECT g.id, g.name, to_char(g.target_date,'YYYY-MM-DD') AS day, trim(g.currency) AS currency,
+                g.target_minor::text
+           FROM goals g
+          WHERE g.household_id = $1 AND g.state = 'active' AND g.target_date IS NOT NULL
+            AND g.target_date BETWEEN $3::date - 14 AND $3::date + 30
+            AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
+                             WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $2))`,
+        [householdId, userId, today],
+      ),
+      pool.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM action_runs
+          WHERE household_id = $1 AND user_id = $2 AND status = 'proposed'`,
+        [householdId, userId],
+      ),
+      pool.query<{ id: string; title: string; note: string; due_on: string }>(
+        `SELECT id, title, note, to_char(due_on,'YYYY-MM-DD') AS due_on FROM reminders
+          WHERE household_id = $1 AND done_at IS NULL AND due_on <= $3::date + 1
+            AND (user_id IS NULL OR user_id = $2 OR created_by = $2)
+          ORDER BY due_on LIMIT 40`,
+        [householdId, userId, today],
+      ),
+    ]);
+
+    const items: FeedItem[] = [];
+    for (const r of bills.rows) {
+      const d = diff(r.due_on);
+      items.push({
+        key: `bill:${r.id}:${d < 0 ? "overdue" : "due"}`,
+        kind: "bill",
+        severity: severityFor(d),
+        title: r.name,
+        body: when(d),
+        link: "/bills",
+        dueOn: r.due_on,
+        amountMinor: r.amount_minor,
+        currency: r.currency,
+      });
+    }
+    for (const r of trials.rows) {
+      const d = diff(r.day);
+      items.push({
+        key: `trial:${r.id}:${r.day}`,
+        kind: "trial",
+        severity: d <= 1 ? "soon" : "info",
+        title: `${r.name} free trial`,
+        body: when(d, "Ended", "Ends today", "Ends in"),
+        link: "/bills",
+        dueOn: r.day,
+        amountMinor: null,
+        currency: null,
+      });
+    }
+    for (const r of docs.rows) {
+      const d = diff(r.day);
+      items.push({
+        key: `doc:${r.id}:${r.day}`,
+        kind: "document",
+        severity: d < 0 ? "urgent" : d <= 7 ? "soon" : "info",
+        title: r.title,
+        body: when(d, "Expired", "Expires today", "Expires in"),
+        link: "/documents",
+        dueOn: r.day,
+        amountMinor: null,
+        currency: null,
+      });
+    }
+    for (const r of people.rows) {
+      const d = diff(r.day);
+      items.push({
+        key: `person:${r.id}:${r.what}:${r.day}`,
+        kind: "person",
+        severity: d < 0 ? "urgent" : d <= 14 ? "soon" : "info",
+        title: `${r.name}: ${r.what}`,
+        body: when(d, "Expired", "Expires today", "Expires in"),
+        link: `/people/${r.id}`,
+        dueOn: r.day,
+        amountMinor: null,
+        currency: null,
+      });
+    }
+    for (const r of goals.rows) {
+      const d = diff(r.day);
+      items.push({
+        key: `goal:${r.id}:${r.day}`,
+        kind: "goal",
+        severity: d < 0 ? "soon" : "info",
+        title: r.name,
+        body: when(d, "Target date passed", "Target date is today", "Target date in"),
+        link: "/goals",
+        dueOn: r.day,
+        amountMinor: r.target_minor,
+        currency: r.currency,
+      });
+    }
+    const waiting = Number(proposals.rows[0]?.n ?? 0);
+    if (waiting > 0) {
+      items.push({
+        key: `proposals:${waiting}`,
+        kind: "proposal",
+        severity: "soon",
+        title: `${plural(waiting, "change")} waiting for your yes`,
+        body: "The assistant proposed these. Nothing happens until you confirm.",
+        link: "/settings#assistant",
+        dueOn: null,
+        amountMinor: null,
+        currency: null,
+      });
+    }
+    for (const r of reminders.rows) {
+      const d = diff(r.due_on);
+      items.push({
+        key: `reminder:${r.id}:${r.due_on}`,
+        kind: "reminder",
+        severity: severityFor(d),
+        title: r.title,
+        body: r.note || when(d, "Was due", "Today", "Tomorrow"),
+        link: "#reminders",
+        dueOn: r.due_on,
+        amountMinor: null,
+        currency: null,
+      });
+    }
+    return items.sort(
+      (a, b) => RANK[a.severity] - RANK[b.severity] || (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"),
+    );
+  }
+
+  app.get("/api/notifications", async (request) => {
+    const a = requireAuth(request);
+    const today = todayIn();
+    const all = await feed(a, today);
+    const { rows: states } = await pool.query<{ key: string; state: string; until: string | null }>(
+      `SELECT key, state, until::text FROM notification_state WHERE user_id = $1`,
+      [a.userId],
+    );
+    const byKey = new Map(states.map((s) => [s.key, s]));
+    const now = Date.now();
+    const items = all
+      .map((i) => ({ item: i, st: byKey.get(i.key) }))
+      .filter(({ st }) => {
+        if (!st) return true;
+        if (st.state === "dismissed") return false;
+        if (st.state === "snoozed") return st.until !== null && Date.parse(st.until) <= now;
+        return true;
+      })
+      .map(({ item, st }) => ({ ...item, read: st?.state === "read" }));
+    return { items, unread: items.filter((i) => !i.read).length };
+  });
+
+  app.post("/api/notifications/state", async (request) => {
+    const a = requireAuth(request);
+    const body = StateBody.parse(request.body);
+    if (body.state === "unread") {
+      await pool.query(`DELETE FROM notification_state WHERE user_id = $1 AND key = $2`, [
+        a.userId,
+        body.key,
+      ]);
+      return { ok: true };
+    }
+    if (body.state === "snoozed" && !body.days) throw badRequest("Say how many days to snooze for");
+    await pool.query(
+      `INSERT INTO notification_state (user_id, key, state, until)
+       VALUES ($1, $2, $3, CASE WHEN $3 = 'snoozed' THEN now() + make_interval(days => $4::int) END)
+       ON CONFLICT (user_id, key) DO UPDATE
+         SET state = EXCLUDED.state, until = EXCLUDED.until, updated_at = now()`,
+      [a.userId, body.key, body.state, body.days ?? 0],
+    );
+    // keep the table small: states for things long gone are of no use
+    await pool.query(
+      `DELETE FROM notification_state WHERE user_id = $1 AND updated_at < now() - interval '120 days'`,
+      [a.userId],
+    );
+    return { ok: true };
+  });
+
+  app.post("/api/notifications/read-all", async (request) => {
+    const a = requireAuth(request);
+    const all = await feed(a, todayIn());
+    if (all.length > 0) {
+      await pool.query(
+        `INSERT INTO notification_state (user_id, key, state)
+         SELECT $1, k, 'read' FROM unnest($2::text[]) AS k
+         ON CONFLICT (user_id, key) DO UPDATE SET state = 'read', until = NULL, updated_at = now()
+           WHERE notification_state.state <> 'dismissed'`,
+        [a.userId, all.map((i) => i.key)],
+      );
+    }
+    return { ok: true, count: all.length };
+  });
+
+  // ---------------------------------------------------------------- reminders
+  type ReminderRow = {
+    id: string;
+    title: string;
+    note: string;
+    due_on: string;
+    repeat: string;
+    shared: boolean;
+    done_at: string | null;
+    mine: boolean;
+  };
+  const reminderOut = (r: ReminderRow) => ({
+    id: r.id,
+    title: r.title,
+    note: r.note,
+    dueOn: r.due_on,
+    repeat: r.repeat,
+    shared: r.shared,
+    doneAt: r.done_at,
+    mine: r.mine,
+  });
+  const REMINDER_COLS = `id, title, note, to_char(due_on,'YYYY-MM-DD') AS due_on, repeat,
+                         (user_id IS NULL) AS shared, done_at::text, (created_by = $2) AS mine`;
+
+  app.get("/api/reminders", async (request) => {
+    const a = requireAuth(request);
+    const { rows } = await pool.query<ReminderRow>(
+      `SELECT ${REMINDER_COLS} FROM reminders
+        WHERE household_id = $1 AND (user_id IS NULL OR user_id = $2 OR created_by = $2)
+          AND (done_at IS NULL OR done_at > now() - interval '7 days')
+        ORDER BY done_at IS NOT NULL, due_on LIMIT 200`,
+      [a.householdId, a.userId],
+    );
+    return { reminders: rows.map(reminderOut) };
+  });
+
+  app.post("/api/reminders", async (request, reply) => {
+    const a = requireWriter(request);
+    const b = ReminderInput.parse(request.body);
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO reminders (household_id, created_by, user_id, title, note, due_on, repeat)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [a.householdId, a.userId, b.shared ? null : a.userId, b.title, b.note, b.dueOn, b.repeat],
+    );
+    return reply.code(201).send({ id: rows[0]?.id });
+  });
+
+  app.patch<{ Params: { id: string } }>("/api/reminders/:id", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const b = ReminderInput.partial().parse(request.body);
+    const { rowCount } = await pool.query(
+      `UPDATE reminders SET
+          title = COALESCE($4, title), note = COALESCE($5, note),
+          due_on = COALESCE($6::date, due_on), repeat = COALESCE($7, repeat)
+        WHERE id = $1 AND household_id = $2 AND (created_by = $3 OR user_id = $3)`,
+      [id, a.householdId, a.userId, b.title ?? null, b.note ?? null, b.dueOn ?? null, b.repeat ?? null],
+    );
+    if (!rowCount) throw notFound("Reminder");
+    return { ok: true };
+  });
+
+  /** Done: a one-off is closed; a repeating one moves to its next date. */
+  app.post<{ Params: { id: string } }>("/api/reminders/:id/done", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const { rowCount } = await pool.query(
+      `UPDATE reminders SET
+          due_on  = CASE repeat WHEN 'weekly'  THEN due_on + 7
+                                WHEN 'monthly' THEN (due_on + interval '1 month')::date
+                                WHEN 'yearly'  THEN (due_on + interval '1 year')::date
+                                ELSE due_on END,
+          done_at = CASE WHEN repeat = 'none' THEN now() ELSE NULL END
+        WHERE id = $1 AND household_id = $2 AND done_at IS NULL
+          AND (user_id IS NULL OR user_id = $3 OR created_by = $3)`,
+      [id, a.householdId, a.userId],
+    );
+    if (!rowCount) throw notFound("Reminder");
+    return { ok: true };
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/reminders/:id", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const { rowCount } = await pool.query(
+      `DELETE FROM reminders WHERE id = $1 AND household_id = $2 AND (created_by = $3 OR user_id = $3)`,
+      [id, a.householdId, a.userId],
+    );
+    if (!rowCount) throw notFound("Reminder");
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- search
+  app.get("/api/search", async (request) => {
+    const a = requireAuth(request);
+    const { q: raw } = z.object({ q: z.string().trim().max(80).default("") }).parse(request.query);
+    if (raw.length < 2) return { q: raw, results: [] };
+    const like = `%${escapeLike(raw)}%`;
+    const minor = asMinor(raw);
+    const visible = await visiblePersonIds(pool, a);
+    const people = visible === "all" ? null : visible;
+    const h = a.householdId;
+    const u = a.userId;
+
+    const [tx, acc, bills, goals, ppl, docs, merch, cats] = await Promise.all([
+      pool.query<{
+        id: string;
+        payee: string;
+        memo: string;
+        posted_on: string;
+        amount_minor: string;
+        currency: string;
+        account: string;
+      }>(
+        `SELECT t.id, t.payee, t.memo, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text,
+                trim(a.currency) AS currency, a.name AS account
+           FROM transactions t JOIN accounts a ON a.id = t.account_id
+          WHERE t.household_id = $1 AND acct_visible(t.account_id, $2)
+            AND (t.payee ILIKE $3 OR t.memo ILIKE $3 OR t.notes ILIKE $3
+                 OR ($4::bigint IS NOT NULL AND abs(t.amount_minor) = $4::bigint))
+          ORDER BY t.posted_on DESC, t.id DESC LIMIT 6`,
+        [h, u, like, minor],
+      ),
+      pool.query<{ id: string; name: string; institution: string; kind: string }>(
+        `SELECT id, name, institution, kind FROM accounts
+          WHERE household_id = $1 AND acct_visible(id, $2) AND (name ILIKE $3 OR institution ILIKE $3)
+          ORDER BY archived, name LIMIT 5`,
+        [h, u, like],
+      ),
+      pool.query<{ id: string; name: string; kind: string; status: string }>(
+        `SELECT id, name, kind, status FROM recurring_series
+          WHERE household_id = $1 AND status <> 'ended' AND acct_visible(account_id, $2)
+            AND (name ILIKE $3 OR payee ILIKE $3)
+          ORDER BY name LIMIT 5`,
+        [h, u, like],
+      ),
+      pool.query<{ id: string; name: string; state: string }>(
+        `SELECT g.id, g.name, g.state FROM goals g
+          WHERE g.household_id = $1 AND g.name ILIKE $2
+            AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
+                             WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
+          ORDER BY g.name LIMIT 5`,
+        [h, like, u],
+      ),
+      pool.query<{ id: string; name: string; relationship: string }>(
+        `SELECT id, name, relationship FROM people
+          WHERE household_id = $1 AND name ILIKE $2 AND active ORDER BY name LIMIT 5`,
+        [h, like],
+      ),
+      pool.query<{ id: string; title: string; doc_type: string }>(
+        `SELECT id, title, doc_type FROM documents
+          WHERE household_id = $1 AND title ILIKE $2 AND acct_visible(account_id, $3)
+            AND ($4::uuid[] IS NULL OR person_id IS NULL OR person_id = ANY($4::uuid[]))
+          ORDER BY created_at DESC LIMIT 5`,
+        [h, like, u, people],
+      ),
+      pool.query<{ id: string; name: string }>(
+        `SELECT id, name FROM merchants WHERE household_id = $1 AND name ILIKE $2 ORDER BY name LIMIT 5`,
+        [h, like],
+      ),
+      pool.query<{ id: string; name: string; kind: string }>(
+        `SELECT id, name, kind FROM categories WHERE household_id = $1 AND name ILIKE $2 ORDER BY name LIMIT 5`,
+        [h, like],
+      ),
+    ]);
+
+    const enc = encodeURIComponent;
+    const results = [
+      ...tx.rows.map((r) => ({
+        type: "transaction",
+        id: r.id,
+        title: r.payee || r.memo || "Transaction",
+        subtitle: `${r.posted_on} · ${r.account}`,
+        amountMinor: r.amount_minor,
+        currency: r.currency,
+        link: `/transactions?q=${enc(r.payee || raw)}`,
+      })),
+      ...acc.rows.map((r) => ({
+        type: "account",
+        id: r.id,
+        title: r.name,
+        subtitle: [r.institution, r.kind.replace("_", " ")].filter(Boolean).join(" · "),
+        link: `/transactions?account=${r.id}`,
+      })),
+      ...bills.rows.map((r) => ({
+        type: "bill",
+        id: r.id,
+        title: r.name,
+        subtitle: `${r.kind}${r.status === "active" ? "" : ` · ${r.status}`}`,
+        link: "/bills",
+      })),
+      ...goals.rows.map((r) => ({
+        type: "goal",
+        id: r.id,
+        title: r.name,
+        subtitle: r.state,
+        link: "/goals",
+      })),
+      ...ppl.rows.map((r) => ({
+        type: "person",
+        id: r.id,
+        title: r.name,
+        subtitle: r.relationship.replace(/_/g, " "),
+        link: `/people/${r.id}`,
+      })),
+      ...docs.rows.map((r) => ({
+        type: "document",
+        id: r.id,
+        title: r.title,
+        subtitle: r.doc_type,
+        link: "/documents",
+      })),
+      ...merch.rows.map((r) => ({
+        type: "merchant",
+        id: r.id,
+        title: r.name,
+        subtitle: "Payee",
+        link: `/transactions?q=${enc(r.name)}`,
+      })),
+      ...cats.rows.map((r) => ({
+        type: "category",
+        id: r.id,
+        title: r.name,
+        subtitle: r.kind,
+        link: `/transactions?category=${r.id}`,
+      })),
+    ];
+    return { q: raw, results };
+  });
+}

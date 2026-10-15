@@ -249,7 +249,7 @@ export function TransactionForm({
       <div>
         <button
           type="button"
-          className="min-h-11 cursor-pointer text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="min-h-11 cursor-pointer text-sm font-medium text-primary-text underline-offset-4 hover:underline"
           aria-expanded={more}
           onClick={() => setMore((m) => !m)}
         >

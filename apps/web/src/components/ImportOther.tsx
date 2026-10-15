@@ -168,7 +168,7 @@ export function ImportOther() {
               <span key={k}>
                 <button
                   type="button"
-                  className="cursor-pointer text-primary underline-offset-2 hover:underline"
+                  className="cursor-pointer text-primary-text underline-offset-2 hover:underline"
                   onClick={() =>
                     void download(`/api/import/templates/${k}`, `financer-${k}-template.csv`).catch((e) =>
                       toast.error(errorMessage(e)),

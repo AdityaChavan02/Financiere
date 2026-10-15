@@ -30,6 +30,7 @@ import { healthRoutes } from "./routes/health.js";
 import { importRoutes } from "./routes/importing.js";
 import { investmentRoutes } from "./routes/investments.js";
 import { memberRoutes } from "./routes/members.js";
+import { notificationRoutes } from "./routes/notifications.js";
 import { merchantRoutes, tagRoutes, transactionExtraRoutes } from "./routes/organise.js";
 import { passkeyRoutes } from "./routes/passkeys.js";
 import { peopleRoutes } from "./routes/people.js";
@@ -243,6 +244,7 @@ export async function buildApp(deps: {
   await app.register(stagingRoutes, { prefix: "/api/import" });
   await app.register(exportRoutes, { prefix: "/api/export" });
   await app.register(backupRoutes);
+  await app.register(notificationRoutes);
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });

@@ -18,7 +18,7 @@ export const buttonVariants = cva(
         secondary: "bg-card text-foreground border border-input hover:bg-accent shadow-card",
         ghost: "text-foreground hover:bg-accent",
         danger: "bg-danger text-white hover:brightness-110 dark:text-[#0b0d12]",
-        link: "text-primary underline-offset-4 hover:underline px-0",
+        link: "text-primary-text underline-offset-4 hover:underline px-0",
       },
       size: {
         sm: "min-h-11 px-3 sm:min-h-8 sm:px-3 text-sm",

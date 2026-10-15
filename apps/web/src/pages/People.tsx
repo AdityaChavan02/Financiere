@@ -158,7 +158,7 @@ function TreeNode({ node, byId, depth }: { node: Node; byId: Map<string, Person>
           className="group flex min-h-12 min-w-0 items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 hover:bg-accent"
         >
           <span
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-text"
             aria-hidden="true"
           >
             <UserRound className="size-5" />

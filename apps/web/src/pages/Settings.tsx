@@ -1,9 +1,11 @@
 import { Download, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
 import { PageHeader } from "@/components/PageHeader";
 import { SecurityCards } from "@/components/SecuritySettings";
+import { ThemePicker } from "@/components/ThemePicker";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
@@ -87,6 +89,11 @@ function BackupCard() {
 export function SettingsPage() {
   const me = useMe();
   const { choice, setChoice } = useTheme();
+  const { hash } = useLocation();
+  // a link like /settings#appearance should land on that card
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [hash]);
   const options: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
     { value: "light", label: "Light", icon: Sun },
     { value: "dark", label: "Dark", icon: Moon },
@@ -124,10 +131,13 @@ export function SettingsPage() {
           </CardBody>
         </Card>
 
-        <Card>
-          <CardHeader title="Appearance" description="Applies on this device." />
-          <CardBody>
-            <div role="radiogroup" aria-label="Theme" className="grid gap-2 sm:grid-cols-3">
+        <Card id="appearance" className="scroll-mt-20 lg:col-span-2">
+          <CardHeader
+            title="Appearance"
+            description="Light, dark or match your device, then pick a colour theme. Applies on this device."
+          />
+          <CardBody className="space-y-5">
+            <div role="radiogroup" aria-label="Light or dark" className="grid gap-2 sm:grid-cols-3">
               {options.map((o) => (
                 <button
                   key={o.value}
@@ -138,7 +148,7 @@ export function SettingsPage() {
                   className={cn(
                     "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors",
                     choice === o.value
-                      ? "border-primary bg-primary-soft text-primary"
+                      ? "border-primary bg-primary-soft text-primary-text"
                       : "border-border hover:bg-accent",
                   )}
                 >
@@ -147,6 +157,7 @@ export function SettingsPage() {
                 </button>
               ))}
             </div>
+            <ThemePicker />
           </CardBody>
         </Card>
 

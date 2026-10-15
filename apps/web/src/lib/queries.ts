@@ -54,6 +54,7 @@ export function invalidateMoney(qc: QueryClient): Promise<void> {
       "bills",
       "loan",
       "valuations",
+      "notifications",
     ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
   ).then(() => undefined);
 }

@@ -757,6 +757,7 @@ export function paletteVars(raw: ThemePalette, dark: boolean): Record<string, st
   const s = status(p, dark);
   const soft = (c: string) => `color-mix(in srgb, ${c} ${dark ? 18 : 12}%, ${p.card})`;
   const chart = p.chart && p.chart.length > 0 ? p.chart : [p.primary, p.accent, p.ring];
+  const softHex = mixHex(p.card, p.ring, dark ? 0.2 : 0.12);
   const vars: Record<string, string> = {
     "--background": p.background,
     "--foreground": p.foreground,
@@ -770,7 +771,9 @@ export function paletteVars(raw: ThemePalette, dark: boolean): Record<string, st
     "--brand": p.ring,
     "--primary": p.primary,
     "--primary-foreground": p.primaryForeground,
-    "--primary-soft": `color-mix(in srgb, ${p.ring} ${dark ? 20 : 12}%, ${p.card})`,
+    "--primary-soft": softHex,
+    // the brand colour as TEXT: tuned to read on the card, the page, the soft wash and quiet surfaces
+    "--primary-text": nudge(p.primary, [p.card, p.background, softHex, p.accent, p.muted]),
     "--accent": p.accent,
     "--accent-foreground": p.accentForeground,
     "--success": s.success,
@@ -784,7 +787,7 @@ export function paletteVars(raw: ThemePalette, dark: boolean): Record<string, st
   return vars;
 }
 
-const TOUCHED = "financer-theme-touched";
+const TOUCHED = "financerThemeTouched";
 
 /** Write a theme's variables onto <html>; the default theme clears them so index.css shows through. */
 export function applyTheme(theme: AppTheme, dark: boolean): void {

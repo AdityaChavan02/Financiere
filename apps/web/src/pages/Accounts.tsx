@@ -226,7 +226,7 @@ function AccountCard({
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-text"
               aria-hidden="true"
             >
               <meta.icon className="size-5" />

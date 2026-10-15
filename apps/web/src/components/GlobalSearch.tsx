@@ -1,0 +1,229 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  CalendarClock,
+  FileText,
+  Landmark,
+  type LucideIcon,
+  Receipt,
+  Search,
+  Store,
+  Tags,
+  Target,
+  UserRound,
+} from "lucide-react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { api } from "@/lib/api";
+import { NAV } from "@/lib/nav";
+import { cn } from "@/lib/utils";
+import { MoneyText } from "./money";
+
+interface Hit {
+  type: string;
+  id: string;
+  title: string;
+  subtitle?: string;
+  amountMinor?: string;
+  currency?: string;
+  link: string;
+}
+
+const TYPE: Record<string, { label: string; icon: LucideIcon }> = {
+  page: { label: "Pages", icon: Search },
+  transaction: { label: "Transactions", icon: Receipt },
+  account: { label: "Accounts", icon: Landmark },
+  bill: { label: "Bills and subscriptions", icon: CalendarClock },
+  goal: { label: "Goals", icon: Target },
+  person: { label: "Family", icon: UserRound },
+  document: { label: "Documents", icon: FileText },
+  merchant: { label: "Payees", icon: Store },
+  category: { label: "Categories", icon: Tags },
+};
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+export interface GlobalSearchHandle {
+  focus: () => void;
+}
+
+/**
+ * The search bar in the top bar: pages by name, then your own data (transactions, accounts, bills, goals,
+ * people, documents, payees, categories). A real combobox: arrow keys move, Enter opens, Escape closes.
+ * Results come from the server already filtered to what this person may see.
+ */
+export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch(_, ref) {
+  const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  useImperativeHandle(ref, () => ({
+    focus: () => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    },
+  }));
+
+  const term = q.trim();
+  const debounced = useDebounced(term, 180);
+  const remote = useQuery({
+    queryKey: ["search", debounced],
+    queryFn: () => api<{ results: Hit[] }>("/api/search", { query: { q: debounced } }),
+    enabled: debounced.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+
+  const lower = term.toLowerCase();
+  const pages: Hit[] = NAV.filter((n) => (lower ? n.label.toLowerCase().includes(lower) : false))
+    .slice(0, 4)
+    .map((n) => ({ type: "page", id: n.to, title: n.label, link: n.to }));
+  const data = term.length >= 2 ? (remote.data?.results ?? []) : [];
+  const rows = [...pages, ...data];
+
+  // keep the highlighted row valid as results change
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on each new result set on purpose
+  useEffect(() => setActive(0), [rows.length, term]);
+
+  function choose(hit: Hit) {
+    setOpen(false);
+    setQ("");
+    inputRef.current?.blur();
+    navigate(hit.link);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") {
+      setOpen(false);
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((a) => Math.min(a + 1, Math.max(rows.length - 1, 0)));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === "Enter") {
+      const hit = rows[active];
+      if (hit) {
+        e.preventDefault();
+        choose(hit);
+      } else if (term.length >= 2) {
+        // nothing matched by name: fall back to the full transaction search
+        e.preventDefault();
+        setOpen(false);
+        navigate(`/transactions?q=${encodeURIComponent(term)}`);
+      }
+    }
+  }
+
+  const showPanel = open && term.length >= 1;
+  let lastGroup = "";
+
+  return (
+    <div
+      ref={boxRef}
+      className="relative w-full max-w-xl"
+      role="search"
+      onBlur={(e) => {
+        if (!boxRef.current?.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
+      <Search
+        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <input
+        ref={inputRef}
+        type="search"
+        role="combobox"
+        aria-label="Search everything"
+        aria-expanded={showPanel}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={showPanel && rows[active] ? `${listId}-${active}` : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="Search transactions, accounts, bills…"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={onKeyDown}
+        data-testid="global-search"
+        className="min-h-10 w-full rounded-md border border-input bg-card pl-9 pr-14 text-base text-foreground placeholder:text-muted-foreground transition-colors hover:border-foreground/40 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+      />
+      <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground sm:block">
+        Ctrl K
+      </kbd>
+
+      {showPanel ? (
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-card p-1.5 shadow-pop animate-pop-in">
+          <div id={listId} role="listbox" aria-label="Search results">
+            {rows.map((hit, i) => {
+              const meta = TYPE[hit.type] ?? TYPE.page;
+              const Icon = meta?.icon ?? Search;
+              const header = meta && meta.label !== lastGroup ? meta.label : null;
+              if (meta) lastGroup = meta.label;
+              return (
+                <div key={`${hit.type}:${hit.id}`} role="presentation">
+                  {header ? (
+                    <p className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">{header}</p>
+                  ) : null}
+                  <div
+                    id={`${listId}-${i}`}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={i === active}
+                    // mousedown, not click: the input must not lose focus first or the panel closes
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      choose(hit);
+                    }}
+                    onMouseMove={() => setActive(i)}
+                    className={cn(
+                      "flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-sm",
+                      i === active ? "bg-accent" : "",
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{hit.title}</span>
+                      {hit.subtitle ? (
+                        <span className="block truncate text-xs text-muted-foreground">{hit.subtitle}</span>
+                      ) : null}
+                    </span>
+                    {hit.amountMinor && hit.currency ? (
+                      <MoneyText minor={hit.amountMinor} currency={hit.currency} />
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {rows.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground" role="status">
+              {term.length < 2
+                ? "Keep typing…"
+                : remote.isFetching
+                  ? "Searching…"
+                  : `Nothing matches "${term}". Try a payee, an account, or an amount like 4,500.`}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+});

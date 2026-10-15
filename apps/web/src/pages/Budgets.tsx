@@ -463,7 +463,7 @@ export function BudgetsPage() {
                         {u.categoryId ? (
                           catName(u.categoryId)
                         ) : (
-                          <Link className="text-primary underline" to="/transactions?category=none">
+                          <Link className="text-primary-text underline" to="/transactions?category=none">
                             Uncategorised
                           </Link>
                         )}

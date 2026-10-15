@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool, migrate } from "./db.js";
+import { startWorker } from "./jobs.js";
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL);
@@ -10,8 +11,14 @@ const result = await migrate(pool);
 const app = await buildApp({ config, pool });
 if (result.applied.length > 0) app.log.info({ applied: result.applied }, "migrations applied");
 
+// background work (OCR, embeddings, reports...) registers its handlers here as features land
+const worker = config.RUN_WORKER
+  ? startWorker(pool, {}, { log: (msg, extra) => app.log.warn(extra ?? {}, msg) })
+  : null;
+
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");
+  await worker?.stop();
   await app.close();
   await pool.end();
   process.exit(0);

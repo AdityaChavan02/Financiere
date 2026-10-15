@@ -6,7 +6,7 @@ name: financer
 
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg18
     restart: unless-stopped
     environment:
       POSTGRES_USER: financer
@@ -14,7 +14,7 @@ services:
       POSTGRES_DB: financer
     command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=16MB", "-c", "random_page_cost=1.1", "-c", "jit=off"]
     volumes:
-      - financer-db:/var/lib/postgresql/data
+      - financer-db18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U financer -d financer"]
       interval: 5s
@@ -68,7 +68,8 @@ services:
     networks: [internal]
 
 volumes:
-  financer-db:
+  financer-db:        # old PostgreSQL 16 data, kept as a backup until you delete it
+  financer-db18:
   financer-files:
 
 networks:

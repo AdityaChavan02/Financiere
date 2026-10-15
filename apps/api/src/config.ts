@@ -26,6 +26,15 @@ const Env = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(1_000_000).default(600),
   /** Max request body in MB (uploads). */
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
+  /** OpenAI-compatible chat endpoint for the assistant (Ollama: http://host.docker.internal:11434/v1). Empty = assistant off. */
+  LLM_BASE_URL: z.string().default(""),
+  LLM_MODEL: z.string().default(""),
+  LLM_API_KEY: z.string().default(""),
+  /** Run the background job worker inside the API process. Set false to run it elsewhere. */
+  RUN_WORKER: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
 });
 
 export type Config = z.infer<typeof Env>;

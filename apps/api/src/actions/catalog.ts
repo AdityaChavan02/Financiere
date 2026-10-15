@@ -1,0 +1,218 @@
+/**
+ * The catalogue of actions. Each entry points at the route that implements it, so the registry adds
+ * policy (who, how risky, who must confirm) without duplicating business logic. When a route's logic is
+ * migrated into a service function, only `http` changes here: callers never notice.
+ */
+import {
+  AccountInput,
+  CategoryInput,
+  IsoDateString,
+  RuleInput,
+  TransactionInput,
+  TransactionPatch,
+  TransactionQuery,
+  Uuid,
+} from "@financer/core";
+import { z } from "zod";
+import { ActionRegistry, ROLES } from "./registry.js";
+
+const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
+const Empty = z.object({}).strict();
+
+export function buildRegistry(): ActionRegistry {
+  const r = new ActionRegistry();
+  const { ALL, WRITERS } = ROLES;
+
+  // ---- accounts
+  r.register({
+    name: "account.list",
+    version: 1,
+    description: "List the household's accounts with their current balances.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["accounts", "balance", "overview"],
+    http: { method: "GET", path: "/api/accounts" },
+  });
+  r.register({
+    name: "account.create",
+    version: 1,
+    description: "Create a new account (bank, cash, card, loan, investment, property).",
+    input: AccountInput,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["accounts"],
+    http: { method: "POST", path: "/api/accounts" },
+  });
+
+  // ---- transactions
+  r.register({
+    name: "transaction.search",
+    version: 1,
+    description: "Find transactions by account, category, date range or free text in payee/memo.",
+    input: TransactionQuery,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["transactions", "spending", "search"],
+    http: { method: "GET", path: "/api/transactions" },
+  });
+  r.register({
+    name: "transaction.create",
+    version: 1,
+    description:
+      "Record one transaction. Amounts are integer minor units (paise/cents); money out is negative.",
+    input: TransactionInput,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["transactions", "entry"],
+    http: { method: "POST", path: "/api/transactions" },
+  });
+  r.register({
+    name: "transaction.update",
+    version: 1,
+    description: "Change a transaction's date, amount, payee, memo or category.",
+    input: TransactionPatch.extend({ id: Uuid }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["transactions", "categorize"],
+    http: { method: "PATCH", path: "/api/transactions/{id}" },
+  });
+  r.register({
+    name: "transaction.delete",
+    version: 1,
+    description: "Delete a transaction (both legs if it is a transfer). Cannot be undone.",
+    input: z.object({ id: Uuid }),
+    riskClass: "high",
+    roles: WRITERS,
+    skillTags: ["transactions"],
+    http: { method: "DELETE", path: "/api/transactions/{id}" },
+  });
+  r.register({
+    name: "transaction.apply_rules",
+    version: 1,
+    description: "Run the categorisation rules over uncategorised transactions.",
+    input: Empty,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["categorize", "rules"],
+    http: { method: "POST", path: "/api/transactions/apply-rules" },
+  });
+
+  // ---- categories & rules
+  r.register({
+    name: "category.list",
+    version: 1,
+    description: "List categories.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["categories", "categorize", "transactions"],
+    http: { method: "GET", path: "/api/categories" },
+  });
+  r.register({
+    name: "category.create",
+    version: 1,
+    description: "Create a category.",
+    input: CategoryInput,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["categories"],
+    http: { method: "POST", path: "/api/categories" },
+  });
+  r.register({
+    name: "rule.list",
+    version: 1,
+    description: "List categorisation rules.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["rules", "categorize"],
+    http: { method: "GET", path: "/api/rules" },
+  });
+  r.register({
+    name: "rule.create",
+    version: 1,
+    description: "Create a rule that categorises matching transactions automatically.",
+    input: RuleInput,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["rules", "categorize"],
+    http: { method: "POST", path: "/api/rules" },
+  });
+
+  // ---- budgets & reports
+  r.register({
+    name: "budget.status",
+    version: 1,
+    description: "Budgets for a month with the amount spent against each.",
+    input: z.object({ month: Month }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["budgets", "spending"],
+    http: { method: "GET", path: "/api/budgets" },
+  });
+  r.register({
+    name: "report.dashboard",
+    version: 1,
+    description: "Net worth, income and spending summary and trends.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["reports", "overview", "spending", "networth"],
+    http: { method: "GET", path: "/api/reports/dashboard" },
+  });
+
+  // ---- business books
+  r.register({
+    name: "business.list",
+    version: 1,
+    description: "List the businesses whose books are kept here.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["business", "overview"],
+    http: { method: "GET", path: "/api/businesses" },
+  });
+  r.register({
+    name: "business.overview",
+    version: 1,
+    description: "Cash, receivables, payables, profit this month and overdue invoices.",
+    input: z.object({ id: Uuid }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["business", "overview", "invoices"],
+    http: { method: "GET", path: "/api/businesses/{id}/overview" },
+  });
+  r.register({
+    name: "invoice.list",
+    version: 1,
+    description: "List sales invoices or purchase bills for a business.",
+    input: z.object({ id: Uuid, kind: z.enum(["sale", "purchase"]).optional() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["business", "invoices"],
+    http: { method: "GET", path: "/api/businesses/{id}/invoices" },
+  });
+  r.register({
+    name: "business.profit_loss",
+    version: 1,
+    description: "Profit and loss for a business over a date range.",
+    input: z.object({ id: Uuid, from: IsoDateString, to: IsoDateString }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["business", "reports"],
+    http: { method: "GET", path: "/api/businesses/{id}/reports/profit-loss" },
+  });
+  r.register({
+    name: "business.receivables",
+    version: 1,
+    description: "Which customers owe money and how late it is.",
+    input: z.object({ id: Uuid }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["business", "invoices", "reports"],
+    http: { method: "GET", path: "/api/businesses/{id}/reports/receivables" },
+  });
+
+  return r;
+}

@@ -10,9 +10,13 @@ import rateLimit from "@fastify/rate-limit";
 import type { Role } from "@financer/core";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import type pg from "pg";
+import { buildRegistry } from "./actions/catalog.js";
+import type { ActionRegistry } from "./actions/registry.js";
+import { type LlmClient, OpenAiCompatibleClient } from "./agent/llm.js";
 import type { Config } from "./config.js";
 import { errorHandler, forbidden, unauthorized } from "./errors.js";
 import { accountRoutes } from "./routes/accounts.js";
+import { actionRoutes } from "./routes/actions.js";
 import { authRoutes } from "./routes/auth.js";
 import { bookRoutes } from "./routes/books.js";
 import { budgetRoutes } from "./routes/budgets.js";
@@ -67,8 +71,21 @@ export function requireWriter(request: FastifyRequest): AuthContext {
   return requireRole(request, "owner", "admin", "member");
 }
 
-export async function buildApp(deps: { config: Config; pool: pg.Pool }): Promise<FastifyInstance> {
+export async function buildApp(deps: {
+  config: Config;
+  pool: pg.Pool;
+  /** Override the assistant's model (tests pass a scripted one); `null` switches the assistant off. */
+  llm?: LlmClient | null;
+  registry?: ActionRegistry;
+}): Promise<FastifyInstance> {
   const { config, pool } = deps;
+  const registry = deps.registry ?? buildRegistry();
+  const llm: LlmClient | null =
+    deps.llm !== undefined
+      ? deps.llm
+      : config.LLM_BASE_URL && config.LLM_MODEL
+        ? new OpenAiCompatibleClient(config.LLM_BASE_URL, config.LLM_MODEL, config.LLM_API_KEY)
+        : null;
   const app = Fastify({
     logger:
       config.LOG_LEVEL === "silent"
@@ -150,6 +167,7 @@ export async function buildApp(deps: { config: Config; pool: pg.Pool }): Promise
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });
+  await app.register(actionRoutes(registry, llm), { prefix: "/api" });
 
   return app;
 }

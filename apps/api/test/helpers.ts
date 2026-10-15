@@ -1,10 +1,12 @@
 import type { FastifyInstance } from "fastify";
+import type { LlmClient } from "../src/agent/llm.js";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createPool, migrate } from "../src/db.js";
 
 export async function freshApp(
   overrides: Record<string, string> = {},
+  extra: { llm?: LlmClient | null } = {},
 ): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
   const config = loadConfig({
     ...process.env,
@@ -17,7 +19,7 @@ export async function freshApp(
   await pool.query("DROP SCHEMA public CASCADE");
   await pool.query("CREATE SCHEMA public");
   await migrate(pool);
-  const app = await buildApp({ config, pool });
+  const app = await buildApp({ config, pool, llm: extra.llm });
   return {
     app,
     close: async () => {

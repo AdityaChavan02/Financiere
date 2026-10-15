@@ -32,8 +32,18 @@ function size(n: number): string {
 }
 
 /** Documents for one person (personId given) or the whole household. Upload, download, delete. */
-export function DocumentsPanel({ personId }: { personId?: string }) {
-  const docs = useDocuments(personId);
+export function DocumentsPanel({
+  personId,
+  propertyId,
+  accountId,
+  defaultType,
+}: {
+  personId?: string;
+  propertyId?: string;
+  accountId?: string;
+  defaultType?: string;
+}) {
+  const docs = useDocuments(personId, { propertyId, accountId });
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<DocumentItem | null>(null);
   const remove = useFamilyMutation(
@@ -119,7 +129,13 @@ export function DocumentsPanel({ personId }: { personId?: string }) {
           description="PDF, photo, Word or Excel, up to 25 MB."
           side="right"
         >
-          <UploadForm personId={personId} onDone={() => setUploading(false)} />
+          <UploadForm
+            personId={personId}
+            propertyId={propertyId}
+            accountId={accountId}
+            defaultType={defaultType}
+            onDone={() => setUploading(false)}
+          />
         </DialogContent>
       </Dialog>
 
@@ -136,11 +152,23 @@ export function DocumentsPanel({ personId }: { personId?: string }) {
   );
 }
 
-function UploadForm({ personId, onDone }: { personId?: string; onDone: () => void }) {
+function UploadForm({
+  personId,
+  propertyId,
+  accountId,
+  defaultType,
+  onDone,
+}: {
+  personId?: string;
+  propertyId?: string;
+  accountId?: string;
+  defaultType?: string;
+  onDone: () => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [docType, setDocType] = useState<string>(personId ? "identity" : "other");
+  const [docType, setDocType] = useState<string>(defaultType ?? (personId ? "identity" : "other"));
   const [expiryOn, setExpiryOn] = useState("");
   const [error, setError] = useState<string | undefined>();
   const save = useFamilyMutation(async () => {
@@ -149,6 +177,8 @@ function UploadForm({ personId, onDone }: { personId?: string; onDone: () => voi
     form.append("title", title.trim() || file.name.replace(/\.[^.]+$/, ""));
     form.append("docType", docType);
     if (personId) form.append("personId", personId);
+    if (propertyId) form.append("propertyId", propertyId);
+    if (accountId) form.append("accountId", accountId);
     if (expiryOn) form.append("expiryOn", expiryOn);
     form.append("file", file);
     const res = await fetch("/api/documents", {

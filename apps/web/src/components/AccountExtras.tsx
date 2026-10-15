@@ -31,7 +31,7 @@ export const LIABILITY_KINDS = new Set(["credit_card", "loan", "other_liability"
 function percentToBp(text: string): number | null {
   const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!m) return null;
-  const bp = Number(m[1]) * 100 + Number(((m[2] ?? "") + "00").slice(0, 2));
+  const bp = Number(m[1]) * 100 + Number(`${m[2] ?? ""}00`.slice(0, 2));
   return bp <= 10000 ? bp : null;
 }
 const bpToPercent = (bp: unknown) => (typeof bp === "number" ? String(bp / 100) : "");

@@ -6,7 +6,10 @@ import {
   CalendarClock,
   Check,
   Clock,
+  Coins,
   FileText,
+  HandCoins,
+  ShieldCheck,
   Sparkles,
   Target,
   Trash2,
@@ -24,9 +27,19 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "./ui/menu";
 
-interface FeedItem {
+export interface FeedItem {
   key: string;
-  kind: "bill" | "trial" | "document" | "person" | "goal" | "proposal" | "reminder";
+  kind:
+    | "bill"
+    | "trial"
+    | "document"
+    | "person"
+    | "goal"
+    | "proposal"
+    | "reminder"
+    | "policy"
+    | "pending"
+    | "holding";
   severity: "urgent" | "soon" | "info";
   title: string;
   body: string;
@@ -47,7 +60,7 @@ interface Reminder {
   mine: boolean;
 }
 
-const ICONS = {
+export const ICONS = {
   bill: CalendarClock,
   trial: Clock,
   document: FileText,
@@ -55,14 +68,17 @@ const ICONS = {
   goal: Target,
   proposal: Sparkles,
   reminder: AlarmClock,
+  policy: ShieldCheck,
+  pending: HandCoins,
+  holding: Coins,
 } as const;
 
-const SEVERITY: Record<FeedItem["severity"], string> = {
+export const SEVERITY: Record<FeedItem["severity"], string> = {
   urgent: "bg-danger-soft text-danger",
   soon: "bg-warning-soft text-warning",
   info: "bg-primary-soft text-primary-text",
 };
-const SEVERITY_WORD: Record<FeedItem["severity"], string> = {
+export const SEVERITY_WORD: Record<FeedItem["severity"], string> = {
   urgent: "Needs attention",
   soon: "Coming up",
   info: "For your information",
@@ -181,7 +197,7 @@ export function Notifications() {
                   {items.map((item) => {
                     const Icon = ICONS[item.kind];
                     return (
-                      <li key={item.key} className={cn("flex gap-3 p-3", item.read && "opacity-70")}>
+                      <li key={item.key} className={cn("flex gap-3 p-3")}>
                         <span
                           className={cn(
                             "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full",

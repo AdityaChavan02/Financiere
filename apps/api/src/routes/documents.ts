@@ -64,6 +64,8 @@ interface DocRow {
   id: string;
   household_id: string;
   person_id: string | null;
+  property_id: string | null;
+  account_id: string | null;
   title: string;
   doc_type: string;
   mime: string;
@@ -73,7 +75,7 @@ interface DocRow {
   storage_key: string;
 }
 
-const DOC_COLUMNS = `d.id, d.household_id, d.person_id, d.title, d.doc_type, d.mime, d.size_bytes::text,
+const DOC_COLUMNS = `d.id, d.household_id, d.person_id, d.property_id, d.account_id, d.title, d.doc_type, d.mime, d.size_bytes::text,
   to_char(d.expiry_on,'YYYY-MM-DD') AS expiry_on, d.created_at::text, d.storage_key`;
 
 export async function documentRoutes(app: FastifyInstance): Promise<void> {
@@ -82,6 +84,8 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
   const present = (r: DocRow) => ({
     id: r.id,
     personId: r.person_id,
+    propertyId: r.property_id,
+    accountId: r.account_id,
     title: r.title,
     docType: r.doc_type,
     mime: r.mime,
@@ -106,8 +110,9 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
   async function load(request: Parameters<typeof requireAuth>[0], id: string): Promise<DocRow> {
     const a = requireAuth(request);
     const { rows } = await pool.query<DocRow>(
-      `SELECT ${DOC_COLUMNS} FROM documents d WHERE d.id = $1 AND d.household_id = $2`,
-      [id, a.householdId],
+      `SELECT ${DOC_COLUMNS} FROM documents d
+        WHERE d.id = $1 AND d.household_id = $2 AND acct_visible(d.account_id, $3)`,
+      [id, a.householdId, a.userId],
     );
     const doc = rows[0];
     // not found and not allowed look the same, so ids cannot be probed
@@ -117,7 +122,9 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/", async (request) => {
     const a = requireAuth(request);
-    const q = z.object({ personId: Uuid.optional() }).parse(request.query);
+    const q = z
+      .object({ personId: Uuid.optional(), propertyId: Uuid.optional(), accountId: Uuid.optional() })
+      .parse(request.query);
     const visible = await visiblePersonIds(pool, a);
     const params: unknown[] = [a.householdId];
     const where = ["d.household_id = $1"];
@@ -125,6 +132,16 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
       params.push(q.personId);
       where.push(`d.person_id = $${params.length}`);
     }
+    if (q.propertyId) {
+      params.push(q.propertyId);
+      where.push(`d.property_id = $${params.length}`);
+    }
+    if (q.accountId) {
+      params.push(q.accountId);
+      where.push(`d.account_id = $${params.length}`);
+    }
+    params.push(a.userId);
+    where.push(`acct_visible(d.account_id, $${params.length})`);
     if (visible !== "all") {
       params.push(visible);
       where.push(
@@ -158,9 +175,17 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
         title: z.string().trim().min(1).max(200),
         docType: z.enum(DOC_TYPES).default("other"),
         personId: Uuid.optional(),
+        propertyId: Uuid.optional(),
+        accountId: Uuid.optional(),
         expiryOn: IsoDateString.optional(),
       })
-      .parse({ ...fields, personId: fields.personId || undefined, expiryOn: fields.expiryOn || undefined });
+      .parse({
+        ...fields,
+        personId: fields.personId || undefined,
+        propertyId: fields.propertyId || undefined,
+        accountId: fields.accountId || undefined,
+        expiryOn: fields.expiryOn || undefined,
+      });
 
     const mime = sniffMime(file);
     if (!mime) throw badRequest("Only PDF, JPG, PNG, WEBP, HEIC, Word and Excel files can be stored");
@@ -178,6 +203,21 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
       throw forbidden("Identity documents must be attached to a person");
     }
 
+    if (meta.propertyId) {
+      const ok = await pool.query("SELECT 1 FROM properties WHERE id = $1 AND household_id = $2", [
+        meta.propertyId,
+        a.householdId,
+      ]);
+      if (!ok.rowCount) throw badRequest("That property does not exist");
+    }
+    if (meta.accountId) {
+      const ok = await pool.query(
+        "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_visible(id, $3)",
+        [meta.accountId, a.householdId, a.userId],
+      );
+      if (!ok.rowCount) throw badRequest("That account does not exist");
+    }
+
     const id = randomUUID();
     const sha = createHash("sha256").update(file).digest("hex");
     const dir = join(config.STORAGE_DIR, a.householdId);
@@ -186,8 +226,8 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
     await writeFile(join(dir, storageKey), cipher.encryptBuffer(file, `document.${id}`), { mode: 0o600 });
     try {
       await pool.query(
-        `INSERT INTO documents (id, household_id, person_id, title, doc_type, mime, size_bytes, sha256, storage_key, expiry_on, uploaded_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        `INSERT INTO documents (id, household_id, person_id, title, doc_type, mime, size_bytes, sha256, storage_key, expiry_on, uploaded_by, property_id, account_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           id,
           a.householdId,
@@ -200,6 +240,8 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
           storageKey,
           meta.expiryOn ?? null,
           a.userId,
+          meta.propertyId ?? null,
+          meta.accountId ?? null,
         ],
       );
     } catch (err) {

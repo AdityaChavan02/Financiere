@@ -94,6 +94,20 @@ export const TABLES: TableSpec[] = [
       "invoice_id IN (SELECT id FROM invoices WHERE business_id IN (SELECT id FROM businesses WHERE household_id = $1))",
   },
   { name: "payments", where: BIZ },
+  { name: "properties", where: HH },
+  { name: "property_costs", where: "property_id IN (SELECT id FROM properties WHERE household_id = $1)" },
+  { name: "holdings", where: HH },
+  { name: "holding_rates", where: HH },
+  { name: "policies", where: HH },
+  { name: "sinking_funds", where: HH },
+  {
+    name: "sinking_contributions",
+    where: "fund_id IN (SELECT id FROM sinking_funds WHERE household_id = $1)",
+  },
+  { name: "pending_items", where: HH },
+  { name: "pending_settlements", where: "item_id IN (SELECT id FROM pending_items WHERE household_id = $1)" },
+  { name: "reminders", where: HH },
+  { name: "notification_state", where: USR },
   { name: "documents", where: HH },
 ];
 

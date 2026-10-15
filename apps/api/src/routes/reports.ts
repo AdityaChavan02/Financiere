@@ -122,6 +122,12 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         totalMinor: c.total,
         count: Number(c.n),
       })),
+      // the list above is the largest 12; this is everything beyond it, so the parts always add up to the month
+      spendingOtherMinor: (() => {
+        const listed = cats.rows.reduce((t, c) => t + BigInt(c.total), 0n);
+        const total = BigInt(flowBy.get(thisMonth)?.expense ?? "0");
+        return (total > listed ? total - listed : 0n).toString();
+      })(),
       netWorth: {
         assetsMinor: nw.assetsMinor.toString(),
         liabilitiesMinor: nw.liabilitiesMinor.toString(),

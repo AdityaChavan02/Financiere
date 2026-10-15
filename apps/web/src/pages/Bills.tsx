@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Check, ExternalLink, MoreHorizontal, Plus, Repeat, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { BillsCalendar, IncomePlan } from "@/components/BillsViews";
+import { PendingMoney } from "@/components/ledger/FundsAndPending";
 import { MoneyInput } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -94,6 +97,9 @@ const STATE_BADGE: Record<
 export function BillsPage() {
   const qc = useQueryClient();
   const me = useMe();
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get("tab") ?? "due";
+  const tab = ["due", "calendar", "plan", "pending", "all"].includes(tabParam) ? tabParam : "due";
   const canWrite = me.data?.user.role !== "viewer";
   const summary = useQuery({
     queryKey: ["bills", "summary"],
@@ -255,9 +261,12 @@ export function BillsPage() {
         </Card>
       ) : null}
 
-      <Tabs defaultValue="due">
+      <Tabs value={tab} onValueChange={(v) => setParams(v === "due" ? {} : { tab: v }, { replace: true })}>
         <TabsList aria-label="Bills views">
           <TabsTrigger value="due">Due dates</TabsTrigger>
+          <TabsTrigger value="calendar">Calendar</TabsTrigger>
+          <TabsTrigger value="plan">Income plan</TabsTrigger>
+          <TabsTrigger value="pending">Owed to and by you</TabsTrigger>
           <TabsTrigger value="all">All recurring</TabsTrigger>
         </TabsList>
 
@@ -307,6 +316,18 @@ export function BillsPage() {
               />
             </>
           )}
+        </TabsContent>
+
+        <TabsContent value="calendar" className="mt-5 outline-none">
+          <BillsCalendar />
+        </TabsContent>
+
+        <TabsContent value="pending" className="mt-5 outline-none">
+          <PendingMoney />
+        </TabsContent>
+
+        <TabsContent value="plan" className="mt-5 outline-none">
+          <IncomePlan series={all.data ?? []} />
         </TabsContent>
 
         <TabsContent value="all" className="mt-5 outline-none">

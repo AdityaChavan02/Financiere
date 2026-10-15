@@ -126,7 +126,8 @@ describe("money overview", () => {
     expect(h.overview.savedMinor).toBe("80000");
     expect(h.overview.basis).toBe("budget");
     expect(h.overview.envelopeMinor).toBe("50000");
-    const hold = due.slice(0, 7) === month ? 4000n : 0n;
+    // last cycle's bill is still unpaid (overdue, owed now); this cycle's counts if it falls this month
+    const hold = 4000n + (due.slice(0, 7) === month ? 4000n : 0n);
     expect(h.overview.stillToPayMinor).toBe(hold.toString());
     expect(h.overview.leftToSpendMinor).toBe((50000n - 20000n - hold).toString());
   });
@@ -194,5 +195,25 @@ describe("setup checklist", () => {
 
   it("needs a signed-in person", async () => {
     expect((await new Client(app).req("GET", "/api/home")).statusCode).toBe(401);
+  });
+});
+
+describe("dashboard category totals", () => {
+  it("reports what lies beyond the largest twelve categories so the parts add up", async () => {
+    const cats = owner
+      .json<{ categories: { id: string; kind: string }[] }>(await owner.req("GET", "/api/categories"))
+      .categories.filter((c) => c.kind === "expense");
+    expect(cats.length).toBeGreaterThanOrEqual(14);
+    for (const [i, c] of cats.slice(0, 14).entries())
+      await tx(owner, shared, String(-(100 + i)), `Spread ${i}`, c.id);
+    const d = owner.json<{
+      cashflow: { month: string; expenseMinor: string }[];
+      spendingByCategory: { totalMinor: string }[];
+      spendingOtherMinor: string;
+    }>(await owner.req("GET", "/api/reports/dashboard"));
+    const listed = d.spendingByCategory.reduce((t, c) => t + BigInt(c.totalMinor), 0n);
+    const month = d.cashflow[d.cashflow.length - 1];
+    expect(listed + BigInt(d.spendingOtherMinor)).toBe(BigInt(month?.expenseMinor ?? "0"));
+    expect(BigInt(d.spendingOtherMinor)).toBeGreaterThan(0n);
   });
 });

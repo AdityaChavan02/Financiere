@@ -17,7 +17,17 @@ type Severity = "urgent" | "soon" | "info";
 
 interface FeedItem {
   key: string;
-  kind: "bill" | "trial" | "document" | "person" | "goal" | "proposal" | "reminder";
+  kind:
+    | "bill"
+    | "trial"
+    | "document"
+    | "person"
+    | "goal"
+    | "proposal"
+    | "reminder"
+    | "policy"
+    | "pending"
+    | "holding";
   severity: Severity;
   title: string;
   body: string;
@@ -77,16 +87,18 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const diff = (iso: string) =>
       Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / dayMs);
 
-    const [bills, trials, docs, people, goals, proposals, reminders] = await Promise.all([
-      pool.query<{
-        id: string;
-        name: string;
-        due_on: string;
-        amount_minor: string;
-        currency: string;
-        notify_days: number;
-      }>(
-        `SELECT o.id, s.name, to_char(o.due_on,'YYYY-MM-DD') AS due_on, s.amount_minor::text,
+    const visible = await visiblePersonIds(pool, a);
+    const [bills, trials, docs, people, goals, proposals, reminders, policies, pending, holdings] =
+      await Promise.all([
+        pool.query<{
+          id: string;
+          name: string;
+          due_on: string;
+          amount_minor: string;
+          currency: string;
+          notify_days: number;
+        }>(
+          `SELECT o.id, s.name, to_char(o.due_on,'YYYY-MM-DD') AS due_on, s.amount_minor::text,
                 trim(s.currency) AS currency, s.notify_days
            FROM recurring_occurrences o
            JOIN recurring_series s ON s.id = o.series_id
@@ -96,64 +108,99 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
             AND (o.snoozed_until IS NULL OR o.snoozed_until <= $3::date)
             AND acct_visible(s.account_id, $2)
           ORDER BY o.due_on LIMIT 40`,
-        [householdId, userId, today],
-      ),
-      pool.query<{ id: string; name: string; day: string }>(
-        `SELECT s.id, s.name, to_char(s.trial_ends_on,'YYYY-MM-DD') AS day
+          [householdId, userId, today],
+        ),
+        pool.query<{ id: string; name: string; day: string }>(
+          `SELECT s.id, s.name, to_char(s.trial_ends_on,'YYYY-MM-DD') AS day
            FROM recurring_series s
           WHERE s.household_id = $1 AND s.status = 'active'
             AND s.trial_ends_on BETWEEN $3::date AND $3::date + 7
             AND acct_visible(s.account_id, $2)`,
-        [householdId, userId, today],
-      ),
-      (async () => {
-        const visible = await visiblePersonIds(pool, a);
-        return pool.query<{ id: string; title: string; day: string }>(
-          `SELECT d.id, d.title, to_char(d.expiry_on,'YYYY-MM-DD') AS day
+          [householdId, userId, today],
+        ),
+        (async () => {
+          return pool.query<{ id: string; title: string; day: string }>(
+            `SELECT d.id, d.title, to_char(d.expiry_on,'YYYY-MM-DD') AS day
              FROM documents d
             WHERE d.household_id = $1 AND d.expiry_on IS NOT NULL
               AND d.expiry_on BETWEEN $3::date - 30 AND $3::date + 30
               AND acct_visible(d.account_id, $2)
               AND ($4::uuid[] IS NULL OR d.person_id IS NULL OR d.person_id = ANY($4::uuid[]))
             ORDER BY d.expiry_on LIMIT 20`,
-          [householdId, userId, today, visible === "all" ? null : visible],
-        );
-      })(),
-      (async () => {
-        const visible = await visiblePersonIds(pool, a);
-        return pool.query<{ id: string; name: string; what: string; day: string }>(
-          `SELECT p.id, p.name, x.what, to_char(x.day,'YYYY-MM-DD') AS day
+            [householdId, userId, today, visible === "all" ? null : visible],
+          );
+        })(),
+        (async () => {
+          return pool.query<{ id: string; name: string; what: string; day: string }>(
+            `SELECT p.id, p.name, x.what, to_char(x.day,'YYYY-MM-DD') AS day
              FROM people p
              CROSS JOIN LATERAL (VALUES ('passport', p.passport_expiry), ('licence', p.licence_expiry)) AS x(what, day)
             WHERE p.household_id = $1 AND p.active AND x.day BETWEEN $2::date - 30 AND $2::date + 60
               AND ($3::uuid[] IS NULL OR p.id = ANY($3::uuid[]))
             ORDER BY x.day LIMIT 20`,
-          [householdId, today, visible === "all" ? null : visible],
-        );
-      })(),
-      pool.query<{ id: string; name: string; day: string; currency: string; target_minor: string }>(
-        `SELECT g.id, g.name, to_char(g.target_date,'YYYY-MM-DD') AS day, trim(g.currency) AS currency,
+            [householdId, today, visible === "all" ? null : visible],
+          );
+        })(),
+        pool.query<{ id: string; name: string; day: string; currency: string; target_minor: string }>(
+          `SELECT g.id, g.name, to_char(g.target_date,'YYYY-MM-DD') AS day, trim(g.currency) AS currency,
                 g.target_minor::text
            FROM goals g
           WHERE g.household_id = $1 AND g.state = 'active' AND g.target_date IS NOT NULL
             AND g.target_date BETWEEN $3::date - 14 AND $3::date + 30
             AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
                              WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $2))`,
-        [householdId, userId, today],
-      ),
-      pool.query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM action_runs
+          [householdId, userId, today],
+        ),
+        pool.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM action_runs
           WHERE household_id = $1 AND user_id = $2 AND status = 'proposed'`,
-        [householdId, userId],
-      ),
-      pool.query<{ id: string; title: string; note: string; due_on: string }>(
-        `SELECT id, title, note, to_char(due_on,'YYYY-MM-DD') AS due_on FROM reminders
+          [householdId, userId],
+        ),
+        pool.query<{ id: string; title: string; note: string; due_on: string }>(
+          `SELECT id, title, note, to_char(due_on,'YYYY-MM-DD') AS due_on FROM reminders
           WHERE household_id = $1 AND done_at IS NULL AND due_on <= $3::date + 1
             AND (user_id IS NULL OR user_id = $2 OR created_by = $2)
           ORDER BY due_on LIMIT 40`,
-        [householdId, userId, today],
-      ),
-    ]);
+          [householdId, userId, today],
+        ),
+        pool.query<{
+          id: string;
+          name: string;
+          due: string | null;
+          ends: string | null;
+          premium: string | null;
+          currency: string;
+        }>(
+          `SELECT id, name, to_char(next_due_on,'YYYY-MM-DD') AS due, to_char(ends_on,'YYYY-MM-DD') AS ends,
+                premium_minor::text AS premium, trim(currency) AS currency
+           FROM policies
+          WHERE household_id = $1 AND status = 'active'
+            AND ((next_due_on BETWEEN $2::date - 14 AND $2::date + 30)
+                 OR (ends_on BETWEEN $2::date AND $2::date + 60))`,
+          [householdId, today],
+        ),
+        pool.query<{
+          id: string;
+          who: string;
+          direction: string;
+          due: string;
+          outstanding: string;
+          currency: string;
+        }>(
+          `SELECT i.id, i.counterparty AS who, i.direction, to_char(i.due_on,'YYYY-MM-DD') AS due,
+                (i.amount_minor - COALESCE((SELECT sum(amount_minor) FROM pending_settlements s WHERE s.item_id = i.id), 0))::text AS outstanding,
+                trim(i.currency) AS currency
+           FROM pending_items i
+          WHERE i.household_id = $1 AND i.status = 'open' AND i.due_on IS NOT NULL AND i.due_on <= $2::date + 7
+          ORDER BY i.due_on LIMIT 20`,
+          [householdId, today],
+        ),
+        pool.query<{ id: string; name: string; on: string }>(
+          `SELECT id, name, to_char(matures_on,'YYYY-MM-DD') AS "on" FROM holdings
+          WHERE household_id = $1 AND status IN ('held','pledged') AND matures_on BETWEEN $2::date - 7 AND $2::date + 30`,
+          [householdId, today],
+        ),
+      ]);
 
     const items: FeedItem[] = [];
     for (const r of bills.rows) {
@@ -224,6 +271,65 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         dueOn: r.day,
         amountMinor: r.target_minor,
         currency: r.currency,
+      });
+    }
+    for (const r of policies.rows) {
+      if (r.due) {
+        const d = diff(r.due);
+        if (d <= 30)
+          items.push({
+            key: `policy:${r.id}:due:${r.due}`,
+            kind: "policy",
+            severity: d < 0 ? "urgent" : d <= 7 ? "soon" : "info",
+            title: `${r.name} premium`,
+            body: when(d),
+            link: "/policies",
+            dueOn: r.due,
+            amountMinor: r.premium,
+            currency: r.premium ? r.currency : null,
+          });
+      }
+      if (r.ends) {
+        const d = diff(r.ends);
+        items.push({
+          key: `policy:${r.id}:end:${r.ends}`,
+          kind: "policy",
+          severity: d <= 14 ? "soon" : "info",
+          title: `${r.name} cover`,
+          body: when(d, "Ended", "Ends today", "Ends in"),
+          link: "/policies",
+          dueOn: r.ends,
+          amountMinor: null,
+          currency: null,
+        });
+      }
+    }
+    for (const r of pending.rows) {
+      const d = diff(r.due);
+      items.push({
+        key: `pending:${r.id}:${r.due}`,
+        kind: "pending",
+        severity: severityFor(d),
+        title: r.direction === "receivable" ? `${r.who} owes you` : `You owe ${r.who}`,
+        body: when(d),
+        link: "/bills?tab=pending",
+        dueOn: r.due,
+        amountMinor: r.outstanding,
+        currency: r.currency,
+      });
+    }
+    for (const r of holdings.rows) {
+      const d = diff(r.on);
+      items.push({
+        key: `holding:${r.id}:${r.on}`,
+        kind: "holding",
+        severity: d <= 7 ? "soon" : "info",
+        title: `${r.name} matures`,
+        body: when(d, "Matured", "Matures today", "Matures in"),
+        link: "/holdings",
+        dueOn: r.on,
+        amountMinor: null,
+        currency: null,
       });
     }
     const waiting = Number(proposals.rows[0]?.n ?? 0);

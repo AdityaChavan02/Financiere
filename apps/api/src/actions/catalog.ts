@@ -18,6 +18,13 @@ import {
   Uuid,
 } from "@financer/core";
 import { z } from "zod";
+import {
+  HoldingInput,
+  PendingInput,
+  PolicyInput,
+  PropertyInput,
+  SinkingFundInput,
+} from "../ledger-schemas.js";
 import { ActionRegistry, ROLES } from "./registry.js";
 
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
@@ -622,6 +629,156 @@ export function buildRegistry(): ActionRegistry {
     roles: ALL,
     skillTags: ["business", "invoices", "reports"],
     http: { method: "GET", path: "/api/businesses/{id}/reports/receivables" },
+  });
+
+  // ---- family ledger: properties, holdings, policies, sinking funds, pending
+  const reads: [string, string, string, string[]][] = [
+    [
+      "property.list",
+      "Properties with who pays what and how many documents each has.",
+      "/api/ledger/properties",
+      ["property", "family"],
+    ],
+    [
+      "holding.list",
+      "Gold, silver, bonds, deposits and other holdings with today's value and gain.",
+      "/api/ledger/holdings",
+      ["holdings", "gold", "wealth"],
+    ],
+    [
+      "policy.list",
+      "Insurance policies: cover, premium, next due date and status.",
+      "/api/ledger/policies",
+      ["insurance", "policy"],
+    ],
+    [
+      "sinking_fund.list",
+      "Sinking funds: money set aside for a known future expense, with progress.",
+      "/api/ledger/sinking-funds",
+      ["savings", "sinking"],
+    ],
+    [
+      "pending.list",
+      "Money owed to the household and money it owes, with what is still outstanding.",
+      "/api/ledger/pending",
+      ["pending", "owed", "receivable", "payable"],
+    ],
+    [
+      "notification.list",
+      "What needs attention now: bills, premiums, expiring documents, reminders.",
+      "/api/notifications",
+      ["alerts", "reminders"],
+    ],
+    [
+      "home.overview",
+      "This month at a glance: received, spent, left to spend, coming up, insights.",
+      "/api/home",
+      ["overview", "summary"],
+    ],
+  ];
+  for (const [name, description, path, skillTags] of reads) {
+    r.register({
+      name,
+      version: 1,
+      description,
+      input: Empty,
+      riskClass: "low",
+      roles: ALL,
+      skillTags,
+      http: { method: "GET", path },
+    });
+  }
+  const loose = z.object({}).passthrough();
+  const writes: [string, string, string, string[], z.ZodTypeAny][] = [
+    [
+      "property.create",
+      "Add a property (home, land, vehicle) to the register.",
+      "/api/ledger/properties",
+      ["property"],
+      PropertyInput,
+    ],
+    [
+      "holding.create",
+      "Add a holding such as gold, silver, a bond or a deposit.",
+      "/api/ledger/holdings",
+      ["holdings"],
+      HoldingInput,
+    ],
+    ["policy.create", "Add an insurance policy.", "/api/ledger/policies", ["insurance"], PolicyInput],
+    [
+      "sinking_fund.create",
+      "Start a sinking fund for a known future expense.",
+      "/api/ledger/sinking-funds",
+      ["savings"],
+      SinkingFundInput,
+    ],
+    [
+      "pending.create",
+      "Record money someone owes the household, or that it owes.",
+      "/api/ledger/pending",
+      ["pending"],
+      PendingInput,
+    ],
+    [
+      "reminder.create",
+      "Set a reminder for a date, once or repeating.",
+      "/api/reminders",
+      ["reminders"],
+      loose,
+    ],
+  ];
+  for (const [name, description, path, skillTags, input] of writes) {
+    r.register({
+      name,
+      version: 1,
+      description,
+      input,
+      riskClass: "medium",
+      roles: WRITERS,
+      skillTags,
+      http: { method: "POST", path },
+    });
+  }
+  r.register({
+    name: "holding.set_rate",
+    version: 1,
+    description:
+      "Set today's rate for a holding key (for example gold-24k) so every holding using it is revalued.",
+    input: z.object({ rateKey: z.string(), rateMinor: z.string(), onDate: IsoDateString.optional() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["holdings", "gold"],
+    http: { method: "PUT", path: "/api/ledger/holding-rates" },
+  });
+  r.register({
+    name: "pending.settle",
+    version: 1,
+    description: "Record a part or full payment against a pending receivable or payable.",
+    input: z.object({
+      id: Uuid,
+      amountMinor: z.string(),
+      onDate: IsoDateString.optional(),
+      note: z.string().optional(),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["pending"],
+    http: { method: "POST", path: "/api/ledger/pending/{id}/settle" },
+  });
+  r.register({
+    name: "sinking_fund.contribute",
+    version: 1,
+    description: "Add money to a sinking fund, or take some back out (negative).",
+    input: z.object({
+      id: Uuid,
+      amountMinor: z.string(),
+      onDate: IsoDateString.optional(),
+      note: z.string().optional(),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["savings", "sinking"],
+    http: { method: "POST", path: "/api/ledger/sinking-funds/{id}/contributions" },
   });
 
   return r;

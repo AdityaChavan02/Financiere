@@ -30,6 +30,7 @@ import {
   ValueDialogBody,
 } from "@/components/AccountExtras";
 import { AccountSharingBody } from "@/components/AccountSharing";
+import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,7 @@ export function AccountsPage() {
   const [valuing, setValuing] = useState<Account | null>(null);
   const [planning, setPlanning] = useState<Account | null>(null);
   const [sharing, setSharing] = useState<Account | null>(null);
+  const [statements, setStatements] = useState<Account | null>(null);
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
   const creating = params.get("new") === "1";
@@ -122,6 +124,7 @@ export function AccountsPage() {
                 onValue={() => setValuing(a)}
                 onPlan={() => setPlanning(a)}
                 onShare={() => setSharing(a)}
+                onStatements={() => setStatements(a)}
               />
             ))}
           </ul>
@@ -137,6 +140,7 @@ export function AccountsPage() {
                     onValue={() => setValuing(a)}
                     onPlan={() => setPlanning(a)}
                     onShare={() => setSharing(a)}
+                    onStatements={() => setStatements(a)}
                   />
                 ))}
               </ul>
@@ -159,6 +163,15 @@ export function AccountsPage() {
           side="right"
         >
           {valuing ? <ValueDialogBody account={valuing} onDone={() => setValuing(null)} /> : null}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!statements} onOpenChange={(o) => !o && setStatements(null)}>
+        <DialogContent
+          title={statements ? `Statements for ${statements.name}` : ""}
+          description="Keep the bank's statements with the account they belong to."
+          side="right"
+        >
+          {statements ? <DocumentsPanel accountId={statements.id} defaultType="statement" /> : null}
         </DialogContent>
       </Dialog>
       <Dialog open={!!sharing} onOpenChange={(o) => !o && setSharing(null)}>
@@ -208,12 +221,14 @@ function AccountCard({
   onValue,
   onPlan,
   onShare,
+  onStatements,
 }: {
   account: Account;
   onEdit: () => void;
   onValue: () => void;
   onPlan: () => void;
   onShare: () => void;
+  onStatements: () => void;
 }) {
   const meta = kindMeta(a.kind);
   const liability = LIABILITY_KINDS.has(a.kind);
@@ -291,6 +306,9 @@ function AccountCard({
           ) : null}
           <Button size="sm" variant="ghost" onClick={onShare} aria-label={`Who can see ${a.name}`}>
             Sharing
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onStatements} aria-label={`Statements for ${a.name}`}>
+            Statements
           </Button>
           {a.visibility === "private" && a.ownerUserId !== null && !a.canEdit ? null : (
             <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${a.name}`}>

@@ -201,6 +201,7 @@ test("family: add a person with private details, reveal them, store a document",
 });
 
 test("every main page passes the accessibility scan in light and dark", async ({ page }) => {
+  test.setTimeout(240_000);
   const pages = [
     "/",
     "/transactions",
@@ -211,6 +212,11 @@ test("every main page passes the accessibility scan in light and dark", async ({
     "/categories",
     "/people",
     "/documents",
+    "/properties",
+    "/holdings",
+    "/policies",
+    "/alerts",
+    "/bills",
     "/settings",
   ];
   for (const theme of ["light", "dark"] as const) {
@@ -265,7 +271,27 @@ test("mobile layout: bottom navigation, no horizontal scrolling", async ({ brows
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).last()).toBeVisible();
-  for (const path of ["/", "/transactions", "/accounts", "/import"]) {
+  for (const path of [
+    "/",
+    "/transactions",
+    "/accounts",
+    "/import",
+    "/plan",
+    "/bills",
+    "/reports",
+    "/people",
+    "/documents",
+    "/properties",
+    "/holdings",
+    "/policies",
+    "/alerts",
+    "/settings",
+    "/categories",
+    "/rules",
+    "/investments",
+    "/business",
+    "/organise",
+  ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const { overflow, offenders } = await page.evaluate(() => {
@@ -756,4 +782,108 @@ test("home: left to spend, coming up, insights; plan tabs; simple mode; print", 
   // reports can be printed
   await page.goto("/reports");
   await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
+});
+
+test("family ledger: property, holding, policy, sinking fund, pending money, alerts", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const inDays = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return d.toLocaleDateString("en-CA");
+  };
+  const dialog = () => page.getByRole("dialog");
+
+  // properties and who pays what
+  await page.goto("/properties");
+  await expect(page.getByRole("heading", { level: 1, name: "Properties" })).toBeVisible();
+  await page.getByRole("button", { name: "Add a property" }).first().click();
+  await dialog().getByRole("textbox", { name: /^Name/ }).fill("Flat in Pune");
+  await dialog().getByLabel("Worth today").fill("9000000");
+  await dialog().getByRole("button", { name: "Save" }).click();
+  const card = page.locator('[data-entity="property"]').filter({ hasText: "Flat in Pune" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog().getByLabel("What for").fill("Society maintenance");
+  await dialog().getByLabel("Amount").fill("4000");
+  await dialog().getByRole("button", { name: "Save" }).click();
+  await expect(card.getByText("Society maintenance")).toBeVisible();
+  await expect(card.getByText(/Costs about/)).toBeVisible();
+  await expectNoA11yViolations(page, "properties");
+
+  // holdings valued at a daily rate
+  await page.goto("/holdings");
+  await page.getByRole("button", { name: "Add a holding" }).first().click();
+  await dialog().getByRole("textbox", { name: /^Name/ }).fill("Wedding necklace");
+  await dialog().getByLabel("How much").fill("10");
+  await dialog().getByLabel("Daily rate name").fill("gold-24k");
+  await dialog().getByLabel("Paid in total").fill("500000");
+  await dialog().getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Wedding necklace")).toBeVisible();
+  await page.getByLabel("Rate for gold-24k").fill("7000");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("70,000.00").first()).toBeVisible();
+  await expectNoA11yViolations(page, "holdings");
+
+  // a policy with a premium due soon
+  await page.goto("/policies");
+  await page.getByRole("button", { name: "Add a policy" }).first().click();
+  await dialog().getByRole("textbox", { name: /^Name/ }).fill("Family health cover");
+  await dialog().getByLabel("Premium", { exact: true }).fill("25000");
+  await dialog().getByLabel("Next premium due").fill(inDays(5));
+  await dialog().getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Family health cover")).toBeVisible();
+  await expect(page.getByText("in 5 days")).toBeVisible();
+  await expectNoA11yViolations(page, "policies");
+
+  // sinking fund
+  await page.goto("/plan?tab=funds");
+  await page.getByRole("button", { name: "New fund" }).click();
+  await dialog().getByLabel("What is it for").fill("School fees");
+  await dialog().getByLabel("How much you will need").fill("120000");
+  await dialog().getByLabel("When you will need it").fill(inDays(180));
+  await dialog().getByRole("button", { name: "Save" }).click();
+  const fund = page.locator('[data-entity="sinking-fund"]').filter({ hasText: "School fees" });
+  await expect(fund).toBeVisible();
+  await fund.getByRole("button", { name: "Add money" }).click();
+  await dialog().getByLabel("Amount").fill("30000");
+  await dialog().getByRole("button", { name: "Save" }).click();
+  await expect(fund.getByRole("img", { name: "25% saved" })).toBeVisible();
+  await expect(fund.getByText(/a month to get there/)).toBeVisible();
+
+  // pending money: settle one, leave one open
+  await page.goto("/bills?tab=pending");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog().getByLabel("Who").fill("Ravi");
+  await dialog().getByLabel("Amount").fill("10000");
+  await dialog().getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Ravi")).toBeVisible();
+  await page.getByRole("button", { name: "Received" }).click();
+  await dialog().getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Nothing outstanding.").first()).toBeVisible();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog().getByLabel("Who").fill("Meera");
+  await dialog().getByLabel("Amount").fill("5000");
+  await dialog().getByLabel("Due by").fill(inDays(-1));
+  await dialog().getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Meera")).toBeVisible();
+
+  // alerts gather it, and the home screen shows pending and funds
+  await page.goto("/alerts");
+  await expect(page.getByRole("heading", { level: 1, name: "Alerts" })).toBeVisible();
+  await expect(page.getByText("Family health cover premium")).toBeVisible();
+  await expect(page.getByText("Meera owes you")).toBeVisible();
+  await expectNoA11yViolations(page, "alerts");
+  await page.goto("/");
+  await expect(page.locator('[data-section="pending"]')).toBeVisible();
+  await expect(page.locator('[data-section="sinking-funds"]')).toBeVisible();
+  await expectNoA11yViolations(page, "home with ledger");
+
+  // statements live with the account
+  await page.goto("/accounts");
+  await page
+    .getByRole("button", { name: /^Statements for / })
+    .first()
+    .click();
+  await expect(dialog().getByRole("button", { name: "Add document" })).toBeVisible();
 });

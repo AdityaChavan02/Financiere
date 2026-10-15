@@ -45,6 +45,15 @@ export interface Home {
     evidence: string;
     link: string;
   }[];
+  pending: { receivableMinor: string; payableMinor: string; count: number; overdue: number };
+  sinkingFunds: {
+    id: string;
+    name: string;
+    targetMinor: string;
+    savedMinor: string;
+    targetOn: string | null;
+    percent: number;
+  }[];
   setup: {
     steps: { id: string; done: boolean; title: string; link: string; optional?: boolean }[];
   };
@@ -330,6 +339,97 @@ export function GettingStarted({ home }: { home: Home }) {
             </li>
           ))}
         </ol>
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Money owed to the household and by it, in one glance. Hidden when there is none. */
+export function PendingBlock({ home }: { home: Home }) {
+  const p = home.pending;
+  if (p.count === 0) return null;
+  return (
+    <Card data-section="pending">
+      <CardHeader
+        title="Pending"
+        description="Money that is owed, and money you owe."
+        action={
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/bills?tab=pending">Open</Link>
+          </Button>
+        }
+      />
+      <CardBody>
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <div className="rounded-md bg-success-soft px-3 py-2">
+            <dt className="text-xs text-muted-foreground">To receive</dt>
+            <dd className="text-base font-semibold text-success">
+              <MoneyText
+                minor={p.receivableMinor}
+                currency={home.currency}
+                tone="plain"
+                className="text-success"
+              />
+            </dd>
+          </div>
+          <div className="rounded-md bg-muted px-3 py-2">
+            <dt className="text-xs text-muted-foreground">To pay</dt>
+            <dd className="text-base font-semibold">
+              <MoneyText minor={p.payableMinor} currency={home.currency} tone="plain" />
+            </dd>
+          </div>
+        </dl>
+        {p.overdue > 0 ? (
+          <p className="mt-3 text-sm text-danger" role="status">
+            {p.overdue} {p.overdue === 1 ? "item is" : "items are"} past due.
+          </p>
+        ) : null}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Up to four funds being built up for known costs. Hidden when there are none. */
+export function SinkingBlock({ home }: { home: Home }) {
+  if (home.sinkingFunds.length === 0) return null;
+  return (
+    <Card data-section="sinking-funds">
+      <CardHeader
+        title="Sinking funds"
+        description="Set aside for costs you know are coming."
+        action={
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/plan?tab=funds">Open</Link>
+          </Button>
+        }
+      />
+      <CardBody>
+        <ul className="space-y-4">
+          {home.sinkingFunds.map((f) => (
+            <li key={f.id}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate font-medium">{f.name}</span>
+                <span className="tnum shrink-0 text-muted-foreground">
+                  <MoneyText minor={f.savedMinor} currency={home.currency} tone="plain" /> of{" "}
+                  <MoneyText minor={f.targetMinor} currency={home.currency} tone="plain" />
+                </span>
+              </div>
+              <div
+                className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+                role="img"
+                aria-label={`${f.name}: ${f.percent.toFixed(0)}% saved`}
+              >
+                <div
+                  className="h-full rounded-full bg-brand"
+                  style={{ width: `${Math.max(f.percent, 2)}%` }}
+                />
+              </div>
+              {f.targetOn ? (
+                <p className="mt-1 text-xs text-muted-foreground">Needed by {dateLabel(f.targetOn)}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
       </CardBody>
     </Card>
   );

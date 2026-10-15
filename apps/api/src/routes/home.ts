@@ -42,7 +42,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const h = a.householdId;
     const u = a.userId;
 
-    const [flow, cats, budgets, bills, series, uncat, setup, goals] = await Promise.all([
+    const [flow, cats, budgets, bills, series, uncat, setup, goals, pend, funds] = await Promise.all([
       pool.query<{ inc: string; exp: string; pinc: string; pexp: string; pexp_full: string }>(
         `WITH m AS (SELECT date_trunc('month', $2::date)::date AS start)
          SELECT COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on >= m.start), 0)::text AS inc,
@@ -135,6 +135,24 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
           ORDER BY g.target_date LIMIT 1`,
         [h, today, u],
       ),
+      pool.query<{ direction: string; outstanding: string; n: string; overdue: string }>(
+        `SELECT i.direction,
+                COALESCE(sum(i.amount_minor - COALESCE((SELECT sum(amount_minor) FROM pending_settlements s WHERE s.item_id = i.id), 0)), 0)::text AS outstanding,
+                count(*)::text AS n,
+                count(*) FILTER (WHERE i.due_on < $2::date)::text AS overdue
+           FROM pending_items i
+          WHERE i.household_id = $1 AND i.status = 'open' AND trim(i.currency) = $3
+          GROUP BY i.direction`,
+        [h, today, a.currency],
+      ),
+      pool.query<{ id: string; name: string; target: string; saved: string; target_on: string | null }>(
+        `SELECT f.id, f.name, f.target_minor::text AS target, to_char(f.target_on,'YYYY-MM-DD') AS target_on,
+                COALESCE((SELECT sum(amount_minor) FROM sinking_contributions c WHERE c.fund_id = f.id), 0)::text AS saved
+           FROM sinking_funds f
+          WHERE f.household_id = $1 AND f.status = 'active' AND trim(f.currency) = $2
+          ORDER BY f.target_on NULLS LAST, lower(f.name) LIMIT 4`,
+        [h, a.currency],
+      ),
     ]);
 
     const f = flow.rows[0];
@@ -145,7 +163,6 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
 
     // bills, subscriptions and instalments still to pay this month (what "left to spend" must hold back)
     const payKinds = new Set(["bill", "subscription", "installment"]);
-    const monthEnd = `${month}-31`;
     let stillToPay = 0n;
     let overdueCount = 0;
     let overdueMinor = 0n;
@@ -174,12 +191,12 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         if (pays && home) {
           overdueCount++;
           overdueMinor += amt;
-          if (r.due_on.slice(0, 7) === month) stillToPay += amt;
+          stillToPay += amt; // overdue is owed now, whichever month it fell in
         }
         continue;
       }
       const d = daysFrom(r.due_on);
-      if (pays && home && r.due_on <= monthEnd && r.due_on.slice(0, 7) === month) stillToPay += amt;
+      if (pays && home && r.due_on.slice(0, 7) === month) stillToPay += amt;
       for (const [key, limit] of [
         ["d7", 7],
         ["d30", 30],
@@ -378,6 +395,20 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         items: upcoming.slice(0, 40),
       },
       insights: insights.slice(0, 6),
+      pending: {
+        receivableMinor: pend.rows.find((r) => r.direction === "receivable")?.outstanding ?? "0",
+        payableMinor: pend.rows.find((r) => r.direction === "payable")?.outstanding ?? "0",
+        count: pend.rows.reduce((n, r) => n + Number(r.n), 0),
+        overdue: pend.rows.reduce((n, r) => n + Number(r.overdue), 0),
+      },
+      sinkingFunds: funds.rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        targetMinor: r.target,
+        savedMinor: r.saved,
+        targetOn: r.target_on,
+        percent: Math.min(100, pct(BigInt(r.saved), BigInt(r.target))),
+      })),
       setup: {
         counts,
         steps: [

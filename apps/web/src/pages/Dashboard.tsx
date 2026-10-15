@@ -1,7 +1,16 @@
-import { ArrowRight, FileUp, Landmark, Plus, Printer, TriangleAlert } from "lucide-react";
+import { FileUp, Landmark, Plus, Printer, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { CashflowChart } from "@/components/charts";
-import { ComingUp, GettingStarted, Insights, LeftToSpend, useHome } from "@/components/home/HomeBlocks";
+import { CashflowSankey, SpendingDonut } from "@/components/charts-flow";
+import {
+  ComingUp,
+  GettingStarted,
+  Insights,
+  LeftToSpend,
+  PendingBlock,
+  SinkingBlock,
+  useHome,
+} from "@/components/home/HomeBlocks";
 import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -39,7 +48,18 @@ export function DashboardPage() {
   const saved = income - expense;
   const savingsPct = income > 0n ? Number((saved * 1000n) / income) / 10 : null;
   const empty = (accounts.data ?? []).length === 0;
-  const totalSpend = d.spendingByCategory.reduce((s, c) => s + BigInt(c.totalMinor), 0n);
+  const listedSlices = d.spendingByCategory.map((c, i) => ({
+    name: (c.categoryId ? catName.get(c.categoryId)?.name : undefined) ?? "Uncategorised",
+    valueMinor: c.totalMinor,
+    color: (c.categoryId ? catName.get(c.categoryId)?.color : undefined) ?? `var(--chart-${(i % 8) + 1})`,
+  }));
+  const spendSlices =
+    BigInt(d.spendingOtherMinor) > 0n
+      ? [
+          ...listedSlices,
+          { name: "Everything else", valueMinor: d.spendingOtherMinor, color: "var(--muted-foreground)" },
+        ]
+      : listedSlices;
 
   if (empty) {
     return (
@@ -126,6 +146,12 @@ export function DashboardPage() {
           <Insights home={home.data} />
         </div>
       ) : null}
+      {home.data && (home.data.pending.count > 0 || home.data.sinkingFunds.length > 0) ? (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <PendingBlock home={home.data} />
+          <SinkingBlock home={home.data} />
+        </div>
+      ) : null}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
@@ -149,43 +175,23 @@ export function DashboardPage() {
                 No spending recorded this month.
               </p>
             ) : (
-              <ul className="space-y-3">
-                {d.spendingByCategory.slice(0, 7).map((s, i) => {
-                  const c = s.categoryId ? catName.get(s.categoryId) : undefined;
-                  const pct = totalSpend > 0n ? Number((BigInt(s.totalMinor) * 1000n) / totalSpend) / 10 : 0;
-                  return (
-                    <li key={s.categoryId ?? "none"}>
-                      <div className="flex items-baseline justify-between gap-3 text-sm">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ background: c?.color ?? `var(--chart-${(i % 8) + 1})` }}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{c?.name ?? "Uncategorised"}</span>
-                        </span>
-                        <span className="tnum shrink-0 font-medium">
-                          <MoneyText minor={s.totalMinor} currency={currency} tone="plain" />
-                          <span className="ml-2 text-muted-foreground">{pct.toFixed(0)}%</span>
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.max(2, pct)}%`,
-                            background: c?.color ?? `var(--chart-${(i % 8) + 1})`,
-                          }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <SpendingDonut rows={spendSlices} currency={currency} />
             )}
           </CardBody>
         </Card>
       </div>
+
+      {d.spendingByCategory.length > 0 ? (
+        <Card className="mt-4">
+          <CardHeader
+            title="Where this month's money flowed"
+            description="What came in, and where it went or stayed."
+          />
+          <CardBody>
+            <CashflowSankey receivedMinor={income.toString()} rows={spendSlices} currency={currency} />
+          </CardBody>
+        </Card>
+      ) : null}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>

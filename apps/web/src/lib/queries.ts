@@ -190,11 +190,15 @@ export function usePerson(id: string | undefined) {
   });
 }
 
-export function useDocuments(personId?: string) {
+export function useDocuments(personId?: string, scope: { propertyId?: string; accountId?: string } = {}) {
   return useQuery({
-    queryKey: qk.documents(personId),
+    queryKey: [...qk.documents(personId), scope.propertyId ?? "", scope.accountId ?? ""],
     queryFn: async () =>
-      (await api<{ documents: DocumentItem[] }>("/api/documents", { query: { personId } })).documents,
+      (
+        await api<{ documents: DocumentItem[] }>("/api/documents", {
+          query: { personId, propertyId: scope.propertyId, accountId: scope.accountId },
+        })
+      ).documents,
   });
 }
 

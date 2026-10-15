@@ -127,6 +127,8 @@ export interface Dashboard {
   asOf: string;
   cashflow: { month: string; incomeMinor: string; expenseMinor: string; netMinor: string }[];
   spendingByCategory: { categoryId: string | null; totalMinor: string; count: number }[];
+  /** spending beyond the largest categories listed, so parts add up to the month */
+  spendingOtherMinor: string;
   netWorth: {
     assetsMinor: string;
     liabilitiesMinor: string;

@@ -142,3 +142,13 @@ browser; and brand-coloured text could fail contrast on the soft wash in some th
 
 Phase 2 leaves: a sankey cashflow and outflow donut (charts), Bills calendar and income-plan tabs, and a per-screen mobile pass
 beyond the overflow check (all go in as Phase 3 and Phase 5 touch those screens).
+
+| Phase | State |
+|---|---|
+| 2 leftovers | **Done 2026-10-15.** Outflow donut with weighted list and a one-month cashflow Sankey (both with a "Show as table" alternative); Bills calendar and Income plan tabs; every main page (19) checked for horizontal overflow on a phone, which found and fixed an overflowing tab bar. |
+| 3 Family Ledger extras | **Done 2026-10-15.** Migration 015. Properties (who pays what, yearly cost and rent, documents), Holdings (gold, silver, bonds and deposits valued by one daily rate per name, held / sold / pledged / gifted), Policies (cover, premium, next due, status), Sinking funds (monthly amount needed, locked withdrawals), Pending money (to receive / to pay, part payments), Alerts page, per-account Statements, home blocks for Pending and Sinking funds, alerts for premiums, owed money and maturities, all registered as assistant actions and included in the sealed backup. 15 new API tests. |
+
+Review passes run on Phase 2 leftovers and Phase 3: `/code-review` at high effort (10 findings; 9 fixed with tests, 1 skipped
+with a reason), code simplification, engineering code review (authorisation scoping and injection checked), UX review (long
+forms now fold secondary fields under "More details"), design-taste (scoped to marketing pages; only the copy and contrast
+rules apply to a product UI). Not run as separate passes: the other code-review skills restate the same checks, and hallmark.

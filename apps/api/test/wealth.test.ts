@@ -132,7 +132,7 @@ describe("one net worth", () => {
     const parts = Object.fromEntries(after.netWorth.breakdown.map((b) => [b.key, b.valueMinor]));
     expect(parts.holdings).toBe("6000000");
     expect(parts.properties).toBe("250000000");
-    expect(BigInt(parts.accounts)).toBe(501100000n);
+    expect(BigInt(parts.accounts ?? "0")).toBe(501100000n);
   });
 
   it("does not count a property twice once it is linked to the account that carries its value", async () => {

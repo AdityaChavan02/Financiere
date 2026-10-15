@@ -152,3 +152,12 @@ Review passes run on Phase 2 leftovers and Phase 3: `/code-review` at high effor
 with a reason), code simplification, engineering code review (authorisation scoping and injection checked), UX review (long
 forms now fold secondary fields under "More details"), design-taste (scoped to marketing pages; only the copy and contrast
 rules apply to a product UI). Not run as separate passes: the other code-review skills restate the same checks, and hallmark.
+
+| Phase | State |
+|---|---|
+| 4 Board | **Done 2026-10-15.** Migration 016. Boards with sticky notes (5 colours), text, flowchart shapes (step, decision, start or end), lines with labels, and cards from your own data (accounts, bills, goals, people, documents, payees) that open the real record. Notes can become reminders. Saved automatically; a second editor is refused instead of overwritten. Every board also reads as a plain list. Links are restricted to in-app paths. MIT library: React Flow (`@xyflow/react`). |
+| Dashboard configuration | **Done 2026-10-15.** The three-dot menu has Customise dashboard: show or hide each of 8 charts and numbers, set each one's width (small, medium, wide), reorder, and go back to the default. Saved per person on the server, so it follows you. Four optional metrics added: savings rate, due in 7 days, overdue, needs a category. |
+| Plan: Add a budget | **Done.** A primary "Add a budget" button picks a category and amount. |
+| Menu | Sections fold (remembered), tighter spacing, Alerts moved up, Tidy up folded on first visit, fade shows when more is below. |
+
+The full list of what is still open and why is in `docs/SKIPPED.md`.

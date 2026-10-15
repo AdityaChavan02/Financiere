@@ -76,6 +76,33 @@ export function ThemeMenu() {
 }
 
 const SIDEBAR_KEY = "financer.sidebar";
+const FOLD_KEY = "financer.sidebar.folded";
+
+/** Which menu sections are folded, remembered on this device. */
+function useFoldedGroups(): [Set<string>, (g: string) => void] {
+  const [folded, setFolded] = useState<Set<string>>(() => {
+    try {
+      const stored = localStorage.getItem(FOLD_KEY);
+      // first visit: the rarely used tidy-up tools start folded so everyday screens fit without scrolling
+      return new Set(stored === null ? ["Tidy up"] : (JSON.parse(stored) as string[]));
+    } catch {
+      return new Set(["Tidy up"]);
+    }
+  });
+  const toggle = (g: string) =>
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(g)) next.delete(g);
+      else next.add(g);
+      try {
+        localStorage.setItem(FOLD_KEY, JSON.stringify([...next]));
+      } catch {
+        /* still works for this visit */
+      }
+      return next;
+    });
+  return [folded, toggle];
+}
 
 /** Sidebar open or closed, remembered on this device. */
 function useSidebarCollapsed(): [boolean, (v: boolean) => void] {
@@ -105,6 +132,7 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const [foldedGroups, toggleGroup] = useFoldedGroups();
   const { simple } = useSimpleMode();
   const nav = NAV.filter((n) => !(simple && n.advanced));
   const mobileNav = nav.filter((n) => MOBILE_PRIMARY.includes(n.to));
@@ -158,6 +186,8 @@ export function AppShell() {
       .filter((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)))
       .sort((a, b) => b.to.length - a.to.length)[0] ?? null;
 
+  const isHere = (to: string) => (to === "/" ? location.pathname === "/" : location.pathname.startsWith(to));
+
   const name = me.data?.user.name ?? "";
   const initials = name
     .split(/\s+/)
@@ -188,20 +218,33 @@ export function AppShell() {
           <Logo />
           {collapsed ? null : <span className="text-lg font-semibold tracking-tight">Financer</span>}
         </div>
-        <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
+        <nav
+          aria-label="Main"
+          className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]"
+        >
           {[...NAV_GROUPS, "Account" as const].map((group) => {
             const items = nav.filter((n) => n.group === group);
             if (items.length === 0) return null;
+            const folded = !collapsed && foldedGroups.has(group) && !items.some((n) => isHere(n.to));
             return (
-              <div key={group} className="mt-3 first:mt-1">
+              <div key={group} className="mt-2 first:mt-1">
                 {collapsed ? (
                   <div className="mx-3 mb-1 h-px bg-border" aria-hidden="true" />
                 ) : (
-                  <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <button
+                    type="button"
+                    aria-expanded={!folded}
+                    onClick={() => toggleGroup(group)}
+                    className="flex w-full cursor-pointer items-center justify-between rounded px-3 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                  >
                     {group}
-                  </p>
+                    <ChevronRight
+                      className={cn("size-3 transition-transform", !folded && "rotate-90")}
+                      aria-hidden="true"
+                    />
+                  </button>
                 )}
-                <div className="space-y-0.5">
+                <div className={cn("space-y-0.5", folded && "hidden")}>
                   {items.map((item) => {
                     const link = (
                       <NavLink
@@ -211,7 +254,7 @@ export function AppShell() {
                         aria-label={collapsed ? item.label : undefined}
                         className={({ isActive }) =>
                           cn(
-                            "flex min-h-10 items-center gap-3 rounded-md text-sm font-medium transition-colors",
+                            "flex min-h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors",
                             collapsed ? "justify-center" : "px-3",
                             isActive
                               ? "bg-primary-soft text-primary-text"

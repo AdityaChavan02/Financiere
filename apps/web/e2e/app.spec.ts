@@ -770,6 +770,8 @@ test("home: left to spend, coming up, insights; plan tabs; simple mode; print", 
 
   // simple mode tucks advanced screens away and brings them back
   const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  // the rarely used tidy-up tools start folded; open them
+  await sidebar.getByRole("button", { name: "Tidy up" }).click();
   await expect(sidebar.getByRole("link", { name: "Rules" })).toBeVisible();
   await page.goto("/settings#appearance");
   await page.getByRole("switch", { name: "Simple mode" }).click();
@@ -886,4 +888,77 @@ test("family ledger: property, holding, policy, sinking fund, pending money, ale
     .first()
     .click();
   await expect(dialog().getByRole("button", { name: "Add document" })).toBeVisible();
+});
+
+test("plan: add a budget from the header", async ({ page }) => {
+  await page.goto("/plan");
+  await page.getByRole("button", { name: "Add a budget" }).click();
+  await page.getByRole("combobox", { name: /Category/ }).click();
+  await page.getByRole("option", { name: "Groceries" }).click();
+  await page.getByLabel(/Amount for the month/).fill("5000");
+  await page.getByRole("button", { name: "Save budget" }).click();
+  await expect(page.getByRole("button", { name: "Change budget for Groceries" })).toBeVisible();
+});
+
+test("dashboard: choose which charts and numbers to show, and it is remembered", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/");
+  await expect(page.locator('[data-widget="insights"]')).toBeVisible();
+  await expect(page.locator('[data-widget="kpi-savings-rate"]')).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Dashboard options" }).click();
+  await page.getByRole("menuitem", { name: /Customise dashboard/ }).click();
+  const panel = page.getByRole("dialog", { name: /Customise your dashboard/ });
+  await expect(panel.getByRole("heading", { name: "Charts" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Numbers and lists" })).toBeVisible();
+  await panel.getByRole("switch", { name: "Show Savings rate" }).click();
+  await panel.getByRole("switch", { name: "Show Insights" }).click();
+  await panel.getByRole("switch", { name: "Show Where the money flowed" }).click();
+  await panel.getByLabel("Width of Savings rate").selectOption("m");
+  await expectNoA11yViolations(page, "customise dashboard");
+  await panel.getByRole("button", { name: "Done" }).click();
+
+  await expect(page.locator('[data-widget="kpi-savings-rate"]')).toBeVisible();
+  await expect(page.locator('[data-widget="insights"]')).toHaveCount(0);
+  await expect(page.locator('[data-widget="flow-sankey"]')).toHaveCount(0);
+
+  // saved on the server for this person, so it survives a reload
+  await page.reload();
+  await expect(page.locator('[data-widget="kpi-savings-rate"]')).toBeVisible();
+  await expect(page.locator('[data-widget="insights"]')).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Dashboard options" }).click();
+  await page.getByRole("menuitem", { name: /Back to the default layout/ }).click();
+  await expect(page.locator('[data-widget="insights"]')).toBeVisible();
+  await expect(page.locator('[data-widget="kpi-savings-rate"]')).toHaveCount(0);
+});
+
+test("board: notes, flowchart shapes and a card from your data, saved and reloaded", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/board");
+  await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+  await page.getByRole("button", { name: "Create a board" }).click();
+  await expect(page.getByRole("toolbar", { name: "Board tools" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add a yellow sticky note" }).click();
+  await page.getByLabel("Sticky note text").fill("Save for the family trip");
+  await page.getByRole("button", { name: "Decision" }).click();
+  await page.getByLabel("Shape text").fill("Enough saved?");
+  await page.getByRole("button", { name: "From your data" }).click();
+  await page.getByLabel("Search your data").fill("HDFC");
+  await page
+    .getByRole("button", { name: /HDFC Savings/ })
+    .first()
+    .click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  // the same content as a readable list
+  await page.getByText("Read this board as a list").click();
+  await expect(page.getByText("Save for the family trip").last()).toBeVisible();
+  await expectNoA11yViolations(page, "board");
+
+  await page.reload();
+  await expect(page.getByLabel("Sticky note text")).toHaveValue("Save for the family trip");
+  await expect(page.getByLabel("Shape text")).toHaveValue("Enough saved?");
+  await expect(page.getByText("HDFC Savings").first()).toBeVisible();
 });

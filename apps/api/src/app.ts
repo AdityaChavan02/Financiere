@@ -19,6 +19,7 @@ import { accountRoutes } from "./routes/accounts.js";
 import { actionRoutes } from "./routes/actions.js";
 import { authRoutes } from "./routes/auth.js";
 import { backupRoutes } from "./routes/backup.js";
+import { boardRoutes } from "./routes/boards.js";
 import { bookRoutes } from "./routes/books.js";
 import { budgetRoutes } from "./routes/budgets.js";
 import { categoryRoutes } from "./routes/categories.js";
@@ -249,6 +250,7 @@ export async function buildApp(deps: {
   await app.register(notificationRoutes);
   await app.register(homeRoutes);
   await app.register(ledgerRoutes);
+  await app.register(boardRoutes);
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });

@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, ChevronLeft, ChevronRight, Copy, Lightbulb, PiggyBank, Repeat } from "lucide-react";
+import {
+  ArrowRightLeft,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Lightbulb,
+  PiggyBank,
+  Plus,
+  Repeat,
+} from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -85,6 +94,9 @@ export function BudgetsPage() {
   const [moving, setMoving] = useState<string | null>(null);
   const [incomeDraft, setIncomeDraft] = useState<bigint | null>(null);
   const [incomeEditing, setIncomeEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addCat, setAddCat] = useState("");
+  const [addAmount, setAddAmount] = useState<bigint | null>(null);
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ["budgets"] });
@@ -142,6 +154,11 @@ export function BudgetsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canWrite ? (
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                <Plus aria-hidden="true" /> Add a budget
+              </Button>
+            ) : null}
+            {canWrite ? (
               <Button variant="secondary" loading={copy.isPending} onClick={() => copy.mutate()}>
                 <Copy aria-hidden="true" /> Copy last month
               </Button>
@@ -167,6 +184,77 @@ export function BudgetsPage() {
                 <ChevronRight />
               </Button>
             </div>
+            <Dialog open={adding} onOpenChange={setAdding}>
+              <DialogContent
+                title={`Add a budget for ${monthLabel(month, "long")}`}
+                description="Choose a category and how much it may use this month."
+              >
+                <form
+                  className="space-y-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!addCat || addAmount === null) return;
+                    save.mutate(
+                      { categoryId: addCat, amountMinor: addAmount.toString() },
+                      {
+                        onSuccess: () => {
+                          setAdding(false);
+                          setAddCat("");
+                          setAddAmount(null);
+                        },
+                      },
+                    );
+                  }}
+                >
+                  <Field label="Category" required>
+                    {(p) => (
+                      <Select
+                        {...p}
+                        value={addCat}
+                        onValueChange={(v) => {
+                          setAddCat(v);
+                          const typical = suggest.data?.suggestions.find((x) => x.categoryId === v);
+                          if (typical && addAmount === null) setAddAmount(BigInt(typical.typicalMinor));
+                        }}
+                        placeholder="Choose a category"
+                        options={expenseCats.map((c) => ({
+                          value: c.id,
+                          label: lineBy.has(c.id) ? `${c.name} (already has a budget)` : c.name,
+                        }))}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    label="Amount for the month"
+                    required
+                    help={
+                      addCat && suggest.data?.suggestions.find((x) => x.categoryId === addCat)
+                        ? "Filled in from what you usually spend. Change it if you like."
+                        : undefined
+                    }
+                  >
+                    {(p) => (
+                      <MoneyInput {...p} valueMinor={addAmount} currency={currency} onChange={setAddAmount} />
+                    )}
+                  </Field>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <DialogClose asChild>
+                      <Button type="button" variant="secondary">
+                        Cancel
+                      </Button>
+                    </DialogClose>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      loading={save.isPending}
+                      disabled={!addCat || addAmount === null}
+                    >
+                      Save budget
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
           </div>
         }
       />

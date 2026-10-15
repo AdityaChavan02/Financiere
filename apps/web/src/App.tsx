@@ -30,6 +30,7 @@ const PropertiesPage = lazy(() => import("./pages/Properties").then((m) => ({ de
 const HoldingsPage = lazy(() => import("./pages/Holdings").then((m) => ({ default: m.HoldingsPage })));
 const PoliciesPage = lazy(() => import("./pages/Policies").then((m) => ({ default: m.PoliciesPage })));
 const AlertsPage = lazy(() => import("./pages/Alerts").then((m) => ({ default: m.AlertsPage })));
+const BoardPage = lazy(() => import("./pages/Board").then((m) => ({ default: m.BoardPage })));
 const PlanPage = lazy(() => import("./pages/Plan").then((m) => ({ default: m.PlanPage })));
 const BillsPage = lazy(() => import("./pages/Bills").then((m) => ({ default: m.BillsPage })));
 const RulesPage = lazy(() => import("./pages/Rules").then((m) => ({ default: m.RulesPage })));
@@ -112,6 +113,7 @@ export function App() {
             ["holdings", <HoldingsPage key="h" />],
             ["policies", <PoliciesPage key="o" />],
             ["alerts", <AlertsPage key="a" />],
+            ["board", <BoardPage key="b" />],
           ] as const
         ).map(([path, el]) => (
           <Route key={path} path={path} element={<Lazy>{el}</Lazy>} />

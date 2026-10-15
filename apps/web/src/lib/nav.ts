@@ -11,6 +11,7 @@ import {
   Landmark,
   LayoutDashboard,
   PiggyBank,
+  Presentation,
   Receipt,
   Settings,
   ShieldCheck,
@@ -35,6 +36,8 @@ export const NAV: readonly {
   advanced?: boolean;
 }[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, group: "Overview" },
+  { to: "/board", label: "Board", icon: Presentation, group: "Overview" },
+  { to: "/alerts", label: "Alerts", icon: BellRing, group: "Overview" },
   { to: "/transactions", label: "Transactions", icon: Receipt, group: "Money" },
   { to: "/accounts", label: "Accounts", icon: Landmark, group: "Money" },
   { to: "/bills", label: "Bills", icon: CalendarClock, group: "Money" },
@@ -46,7 +49,6 @@ export const NAV: readonly {
   { to: "/holdings", label: "Holdings", icon: Coins, group: "Family and business", advanced: true },
   { to: "/policies", label: "Policies", icon: ShieldCheck, group: "Family and business" },
   { to: "/documents", label: "Documents", icon: FileText, group: "Family and business" },
-  { to: "/alerts", label: "Alerts", icon: BellRing, group: "Family and business" },
   { to: "/business", label: "Business books", icon: Briefcase, group: "Family and business", advanced: true },
   { to: "/import", label: "Import", icon: FileUp, group: "Tidy up" },
   { to: "/categories", label: "Categories", icon: Tags, group: "Tidy up" },

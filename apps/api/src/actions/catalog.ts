@@ -781,5 +781,27 @@ export function buildRegistry(): ActionRegistry {
     http: { method: "POST", path: "/api/ledger/sinking-funds/{id}/contributions" },
   });
 
+  // ---- boards
+  r.register({
+    name: "board.list",
+    version: 1,
+    description: "List the household's whiteboards (ideas, flowcharts, notes).",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["board", "ideas", "planning"],
+    http: { method: "GET", path: "/api/boards" },
+  });
+  r.register({
+    name: "board.create",
+    version: 1,
+    description: "Create an empty whiteboard.",
+    input: z.object({ title: z.string().optional() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["board", "ideas"],
+    http: { method: "POST", path: "/api/boards" },
+  });
+
   return r;
 }

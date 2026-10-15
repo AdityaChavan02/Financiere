@@ -1,7 +1,18 @@
-import { FileUp, Landmark, Plus, Printer, TriangleAlert } from "lucide-react";
+import {
+  FileUp,
+  Landmark,
+  MoreVertical,
+  Palette,
+  Plus,
+  Printer,
+  RotateCcw,
+  TriangleAlert,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { CashflowChart } from "@/components/charts";
 import { CashflowSankey, SpendingDonut } from "@/components/charts-flow";
+import { CustomiseDashboard } from "@/components/home/CustomiseDashboard";
 import {
   ComingUp,
   GettingStarted,
@@ -15,6 +26,15 @@ import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Tooltip,
+} from "@/components/ui/menu";
+import { SIZE_CLASS, useDashboardLayout, widgetSize } from "@/lib/dashboard-layout";
 import { dateLabel, monthLabel } from "@/lib/money";
 import { useAccounts, useCategories, useDashboard, useMe } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -25,6 +45,8 @@ export function DashboardPage() {
   const accounts = useAccounts();
   const me = useMe();
   const home = useHome();
+  const { layout, save, reset } = useDashboardLayout();
+  const [customising, setCustomising] = useState(false);
 
   if (dash.isPending || cats.isPending || accounts.isPending) return <DashboardSkeleton />;
   if (dash.isError || !dash.data) {
@@ -86,6 +108,177 @@ export function DashboardPage() {
     );
   }
 
+  const h = home.data;
+  const month = monthLabel(thisMonth?.month ?? "", "long");
+
+  /** Each widget returns its content, or null when it has nothing to show (and then takes no space). */
+  const render: Record<string, () => ReactNode> = {
+    "getting-started": () => (h ? <GettingStarted home={h} /> : null),
+    "left-to-spend": () => (h ? <LeftToSpend home={h} /> : <Skeleton className="h-full min-h-48" />),
+    "kpi-networth": () => (
+      <Kpi
+        label="Net worth"
+        minor={d.netWorth.netMinor}
+        currency={currency}
+        hint={`Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`}
+      />
+    ),
+    "kpi-received": () => (
+      <Kpi label={`Received, ${month}`} minor={income} currency={currency} tone="positive" />
+    ),
+    "kpi-spent": () => <Kpi label="Spent this month" minor={expense} currency={currency} />,
+    "kpi-saved": () => (
+      <Kpi
+        label="Saved this month"
+        minor={saved}
+        currency={currency}
+        hint={savingsPct === null ? "No income recorded yet" : `${savingsPct.toFixed(0)}% of income`}
+        colored
+      />
+    ),
+    "kpi-savings-rate": () => (
+      <Kpi
+        label="Savings rate"
+        text={savingsPct === null ? "No income yet" : `${savingsPct.toFixed(0)}%`}
+        hint="Share of this month's income you kept"
+        tone={savingsPct !== null && savingsPct >= 20 ? "positive" : undefined}
+      />
+    ),
+    "kpi-due-week": () =>
+      h ? (
+        <Kpi
+          label="Due in 7 days"
+          minor={h.comingUp.windows.d7.payMinor}
+          currency={currency}
+          hint={`${h.comingUp.windows.d7.count} payment${h.comingUp.windows.d7.count === 1 ? "" : "s"}`}
+        />
+      ) : null,
+    "kpi-overdue": () =>
+      h ? (
+        <Kpi
+          label="Overdue"
+          minor={h.overview.overdueMinor}
+          currency={currency}
+          hint={h.overview.overdueCount === 0 ? "Nothing is late" : `${h.overview.overdueCount} late`}
+        />
+      ) : null,
+    "kpi-uncategorised": () => (
+      <Kpi
+        label="Needs a category"
+        text={String(d.uncategorizedCount)}
+        hint={d.uncategorizedCount === 0 ? "All sorted" : "Sort them for better reports"}
+      />
+    ),
+    "coming-up": () => (h ? <ComingUp home={h} /> : null),
+    insights: () => (h ? <Insights home={h} /> : null),
+    pending: () => (h ? <PendingBlock home={h} /> : null),
+    "sinking-funds": () => (h ? <SinkingBlock home={h} /> : null),
+    "cashflow-chart": () => (
+      <Card>
+        <CardHeader
+          title="Money in and out"
+          description="Last 6 months. Transfers between your own accounts are not counted."
+        />
+        <CardBody>
+          <CashflowChart data={d.cashflow} currency={currency} />
+        </CardBody>
+      </Card>
+    ),
+    "spending-donut": () => (
+      <Card>
+        <CardHeader title="Where it went" description={`${month}, by category`} />
+        <CardBody>
+          {d.spendingByCategory.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No spending recorded this month.</p>
+          ) : (
+            <SpendingDonut rows={spendSlices} currency={currency} />
+          )}
+        </CardBody>
+      </Card>
+    ),
+    "flow-sankey": () =>
+      d.spendingByCategory.length > 0 ? (
+        <Card>
+          <CardHeader
+            title="Where this month's money flowed"
+            description="What came in, and where it went or stayed."
+          />
+          <CardBody>
+            <CashflowSankey receivedMinor={income.toString()} rows={spendSlices} currency={currency} />
+          </CardBody>
+        </Card>
+      ) : null,
+    accounts: () => (
+      <Card>
+        <CardHeader
+          title="Accounts"
+          action={
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/accounts">All accounts</Link>
+            </Button>
+          }
+        />
+        <CardBody>
+          <ul className="divide-y divide-border">
+            {d.accounts.map((a) => (
+              <li key={a.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{a.name}</span>
+                  <span className="block text-xs capitalize text-muted-foreground">
+                    {a.kind.replace("_", " ")}
+                  </span>
+                </span>
+                <MoneyText minor={a.balanceMinor} currency={a.currency} tone="plain" />
+              </li>
+            ))}
+          </ul>
+        </CardBody>
+      </Card>
+    ),
+    "latest-activity": () => (
+      <Card>
+        <CardHeader
+          title="Latest activity"
+          action={
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/transactions">View all</Link>
+            </Button>
+          }
+        />
+        <CardBody>
+          {d.recent.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Nothing yet. Add a transaction or import a statement.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {d.recent.map((t) => (
+                <li key={t.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {t.payee || "(no description)"}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {dateLabel(t.postedOn)} · {acctName.get(t.accountId) ?? "Account"}
+                      {t.categoryId ? ` · ${catName.get(t.categoryId)?.name ?? ""}` : ""}
+                    </span>
+                  </span>
+                  <MoneyText minor={t.amountMinor} currency={currency} showIcon />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    ),
+  };
+
+  const hidden = new Set(layout.hidden);
+  const shown = layout.order
+    .filter((id) => !hidden.has(id) && render[id])
+    .map((id) => ({ id, node: render[id]?.() }))
+    .filter((w) => w.node !== null && w.node !== undefined);
+
   return (
     <>
       <PageHeader
@@ -93,9 +286,6 @@ export function DashboardPage() {
         description={`As of ${dateLabel(d.asOf)}`}
         actions={
           <>
-            <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => window.print()}>
-              <Printer aria-hidden="true" /> Print
-            </Button>
             <Button asChild variant="secondary">
               <Link to="/import">
                 <FileUp aria-hidden="true" /> Import statement
@@ -106,155 +296,65 @@ export function DashboardPage() {
                 <Plus aria-hidden="true" /> Add transaction
               </Link>
             </Button>
+            <DropdownMenu>
+              <Tooltip content="Dashboard options">
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" size="icon" aria-label="Dashboard options">
+                    <MoreVertical />
+                  </Button>
+                </DropdownMenuTrigger>
+              </Tooltip>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setCustomising(true)}>
+                  <Palette aria-hidden="true" /> Customise dashboard
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => reset()}>
+                  <RotateCcw aria-hidden="true" /> Back to the default layout
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => window.print()}>
+                  <Printer aria-hidden="true" /> Print
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
       />
 
-      {home.data ? <GettingStarted home={home.data} /> : null}
-
-      <section aria-label="Where you stand this month" className="grid gap-3 lg:grid-cols-5">
-        <div className="lg:col-span-2">
-          {home.data ? <LeftToSpend home={home.data} /> : <Skeleton className="h-full min-h-48" />}
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:col-span-3">
-          <Kpi
-            label="Net worth"
-            minor={d.netWorth.netMinor}
-            currency={currency}
-            hint={`Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`}
-          />
-          <Kpi
-            label={`Received, ${monthLabel(thisMonth?.month ?? "", "long")}`}
-            minor={income}
-            currency={currency}
-            tone="positive"
-          />
-          <Kpi label="Spent this month" minor={expense} currency={currency} signedTone="negative" />
-          <Kpi
-            label="Saved this month"
-            minor={saved}
-            currency={currency}
-            hint={savingsPct === null ? "No income recorded yet" : `${savingsPct.toFixed(0)}% of income`}
-            colored
-          />
-        </div>
-      </section>
-
-      {home.data ? (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <ComingUp home={home.data} />
-          <Insights home={home.data} />
-        </div>
-      ) : null}
-      {home.data && (home.data.pending.count > 0 || home.data.sinkingFunds.length > 0) ? (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <PendingBlock home={home.data} />
-          <SinkingBlock home={home.data} />
-        </div>
-      ) : null}
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
-          <CardHeader
-            title="Money in and out"
-            description="Last 6 months. Transfers between your own accounts are not counted."
-          />
-          <CardBody>
-            <CashflowChart data={d.cashflow} currency={currency} />
-          </CardBody>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Where it went"
-            description={`${monthLabel(thisMonth?.month ?? "", "long")}, by category`}
-          />
-          <CardBody>
-            {d.spendingByCategory.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No spending recorded this month.
-              </p>
-            ) : (
-              <SpendingDonut rows={spendSlices} currency={currency} />
-            )}
-          </CardBody>
-        </Card>
-      </div>
-
-      {d.spendingByCategory.length > 0 ? (
-        <Card className="mt-4">
-          <CardHeader
-            title="Where this month's money flowed"
-            description="What came in, and where it went or stayed."
-          />
-          <CardBody>
-            <CashflowSankey receivedMinor={income.toString()} rows={spendSlices} currency={currency} />
-          </CardBody>
-        </Card>
-      ) : null}
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {shown.length === 0 ? (
         <Card>
-          <CardHeader
-            title="Accounts"
+          <EmptyState
+            icon={<Palette />}
+            title="Your dashboard is empty"
+            description="You have hidden everything. Choose what you would like to see."
             action={
-              <Button asChild variant="ghost" size="sm">
-                <Link to="/accounts">All accounts</Link>
+              <Button variant="primary" onClick={() => setCustomising(true)}>
+                Customise dashboard
               </Button>
             }
           />
-          <CardBody>
-            <ul className="divide-y divide-border">
-              {d.accounts.map((a) => (
-                <li key={a.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{a.name}</span>
-                    <span className="block text-xs capitalize text-muted-foreground">
-                      {a.kind.replace("_", " ")}
-                    </span>
-                  </span>
-                  <MoneyText minor={a.balanceMinor} currency={a.currency} tone="plain" />
-                </li>
-              ))}
-            </ul>
-          </CardBody>
         </Card>
+      ) : (
+        <div className="grid grid-cols-12 gap-3 sm:gap-4" data-section="dashboard-widgets">
+          {shown.map((w) => (
+            <section
+              key={w.id}
+              data-widget={w.id}
+              className={cn("min-w-0", SIZE_CLASS[widgetSize(layout, w.id)])}
+            >
+              {w.node}
+            </section>
+          ))}
+        </div>
+      )}
 
-        <Card>
-          <CardHeader
-            title="Latest activity"
-            action={
-              <Button asChild variant="ghost" size="sm">
-                <Link to="/transactions">View all</Link>
-              </Button>
-            }
-          />
-          <CardBody>
-            {d.recent.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Nothing yet. Add a transaction or import a statement.
-              </p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {d.recent.map((t) => (
-                  <li key={t.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">
-                        {t.payee || "(no description)"}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {dateLabel(t.postedOn)} · {acctName.get(t.accountId) ?? "Account"}
-                        {t.categoryId ? ` · ${catName.get(t.categoryId)?.name ?? ""}` : ""}
-                      </span>
-                    </span>
-                    <MoneyText minor={t.amountMinor} currency={currency} showIcon />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardBody>
-        </Card>
-      </div>
+      <CustomiseDashboard
+        open={customising}
+        onOpenChange={setCustomising}
+        layout={layout}
+        onChange={(l) => save(l)}
+        onReset={() => reset()}
+      />
     </>
   );
 }
@@ -271,23 +371,24 @@ function shortFmt(minor: string, currency: string): string {
 function Kpi({
   label,
   minor,
+  text,
   currency,
   hint,
   tone,
-  signedTone,
   colored,
 }: {
   label: string;
-  minor: string | bigint;
-  currency: string;
+  minor?: string | bigint;
+  /** a plain value (a count or a percentage) instead of money */
+  text?: string;
+  currency?: string;
   hint?: string;
   tone?: "positive";
-  signedTone?: "negative";
   colored?: boolean;
 }) {
-  const v = BigInt(minor);
+  const v = minor === undefined ? 0n : BigInt(minor);
   return (
-    <Card className="p-4">
+    <Card className="h-full p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
@@ -297,10 +398,10 @@ function Kpi({
           colored && v > 0n && "text-success",
         )}
       >
-        {signedTone === "negative" ? (
-          <MoneyText minor={v} currency={currency} tone="plain" className="font-semibold" />
+        {text !== undefined ? (
+          text
         ) : (
-          <MoneyText minor={v} currency={currency} tone="plain" className="font-semibold" />
+          <MoneyText minor={v} currency={currency ?? "INR"} tone="plain" className="font-semibold" />
         )}
       </p>
       {hint ? <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p> : null}

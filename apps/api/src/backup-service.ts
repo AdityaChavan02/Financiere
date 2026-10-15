@@ -107,6 +107,8 @@ export const TABLES: TableSpec[] = [
   { name: "pending_items", where: HH },
   { name: "pending_settlements", where: "item_id IN (SELECT id FROM pending_items WHERE household_id = $1)" },
   { name: "reminders", where: HH },
+  { name: "boards", where: HH },
+  { name: "user_preferences", where: USR },
   { name: "notification_state", where: USR },
   { name: "documents", where: HH },
 ];

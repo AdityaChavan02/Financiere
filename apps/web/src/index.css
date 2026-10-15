@@ -1,5 +1,6 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 /* Dark mode is driven by a class on <html> (set before first paint by index.html). */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -15,76 +16,80 @@
  *   --success / --danger / --warning  status colours (always paired with an icon or text, never colour alone)
  */
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
+  /* Warm paper, ink, one emerald accent. Overridden live by lib/themes.ts when another theme is chosen. */
+  --background: #f7f7f4;
+  --foreground: #171715;
   --card: #ffffff;
-  --card-foreground: #1c1917;
-  --muted: #f2f1ee;
-  --muted-foreground: #57534e;
-  --border: #e4e2dd;
-  --input: #c9c5bd;
-  --ring: #2f4fdd;
-  --primary: #2f4fdd;
+  --card-foreground: #171715;
+  --muted: #efefeb;
+  --muted-foreground: #5a5a54;
+  --border: #e3e3dd;
+  --input: #c4c4bc;
+  --ring: #0b7a57;
+  --brand: #0b7a57;
+  --primary: #171715;
   --primary-foreground: #ffffff;
-  --primary-soft: #e8ecff;
-  --accent: #eef0f7;
-  --accent-foreground: #1c1917;
+  --primary-soft: #e3f1ea;
+  --accent: #ecece7;
+  --accent-foreground: #171715;
   --success: #166534;
   --success-soft: #e3f5e9;
   --danger: #b91c1c;
   --danger-soft: #fdeaea;
   --warning: #92400e;
   --warning-soft: #fdf1d8;
-  --chart-1: #3b5bdb;
-  --chart-2: #0b8f6a;
-  --chart-3: #c77700;
-  --chart-4: #c2255c;
-  --chart-5: #7048e8;
-  --chart-6: #0c8599;
-  --chart-7: #d9480f;
-  --chart-8: #5c940d;
-  --shadow: 0 1px 2px rgb(28 25 23 / 0.06), 0 1px 3px rgb(28 25 23 / 0.08);
-  --shadow-lg: 0 10px 30px rgb(28 25 23 / 0.14);
+  --chart-1: #0b7a57;
+  --chart-2: #2f5fd0;
+  --chart-3: #b36a00;
+  --chart-4: #b3305f;
+  --chart-5: #6a45c9;
+  --chart-6: #0b7f94;
+  --chart-7: #c2410c;
+  --chart-8: #4d7c0f;
+  --shadow: 0 1px 2px rgb(23 23 21 / 0.04), 0 1px 3px rgb(23 23 21 / 0.05);
+  --shadow-lg: 0 12px 32px rgb(23 23 21 / 0.12);
   --radius: 0.75rem;
 }
 
 .dark {
-  --background: #0b0d12;
-  --foreground: #e9ebf1;
-  --card: #12151c;
-  --card-foreground: #e9ebf1;
-  --muted: #181c25;
-  --muted-foreground: #a3abbd;
-  --border: #272c38;
-  --input: #3a4151;
-  --ring: #8c9bff;
-  --primary: #8c9bff;
-  --primary-foreground: #0b0d12;
-  --primary-soft: #1d2340;
-  --accent: #1b202b;
-  --accent-foreground: #e9ebf1;
+  --background: #10110f;
+  --foreground: #ecece7;
+  --card: #181916;
+  --card-foreground: #ecece7;
+  --muted: #20211d;
+  --muted-foreground: #a5a59c;
+  --border: #2b2c27;
+  --input: #464740;
+  --ring: #3ecb97;
+  --brand: #3ecb97;
+  --primary: #ecece7;
+  --primary-foreground: #10110f;
+  --primary-soft: #14281f;
+  --accent: #262722;
+  --accent-foreground: #ecece7;
   --success: #4ade80;
   --success-soft: #11291b;
   --danger: #f87171;
   --danger-soft: #331517;
   --warning: #fbbf24;
   --warning-soft: #2e2410;
-  --chart-1: #8c9bff;
-  --chart-2: #34d399;
-  --chart-3: #fbbf24;
-  --chart-4: #f472b6;
-  --chart-5: #a78bfa;
-  --chart-6: #22d3ee;
+  --chart-1: #3ecb97;
+  --chart-2: #7ea2ff;
+  --chart-3: #f0b44d;
+  --chart-4: #f07aa6;
+  --chart-5: #a58cf5;
+  --chart-6: #4cc9e0;
   --chart-7: #fb923c;
   --chart-8: #a3e635;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.5);
-  --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.6);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.55);
 }
 
 @theme inline {
   --font-sans:
-    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
+    "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --color-brand: var(--brand);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -126,14 +131,14 @@
     font-family: var(--font-sans);
     font-size: 16px; /* never smaller: avoids mobile zoom-on-focus and keeps text readable */
     line-height: 1.5;
-    font-feature-settings: "cv11", "ss01";
+    font-feature-settings: "ss01";
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
   }
   /* money and other figures line up in columns */
   .tnum {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum", "cv11";
+    font-feature-settings: "tnum";
   }
   /* one visible, high-contrast focus style everywhere */
   :focus-visible {

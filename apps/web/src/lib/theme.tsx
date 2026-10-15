@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { applyTheme, DEFAULT_THEME_ID, THEME_KEY, themeById } from "./themes";
 
 export type ThemeChoice = "light" | "dark" | "system";
 const KEY = "financer.theme";
@@ -8,6 +9,9 @@ interface ThemeContextValue {
   /** What is actually shown right now. */
   resolved: "light" | "dark";
   setChoice: (c: ThemeChoice) => void;
+  /** Which colour theme (Financer, Nord, Catppuccin ...). Independent of light/dark. */
+  themeId: string;
+  setThemeId: (id: string) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -28,6 +32,13 @@ function read(): ThemeChoice {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [choice, setChoiceState] = useState<ThemeChoice>(read);
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
+  const [themeId, setThemeIdState] = useState<string>(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) || DEFAULT_THEME_ID;
+    } catch {
+      return DEFAULT_THEME_ID;
+    }
+  });
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -41,7 +52,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", resolved === "dark");
     document.documentElement.style.colorScheme = resolved;
-  }, [resolved]);
+    applyTheme(themeById(themeId), resolved === "dark");
+  }, [resolved, themeId]);
+
+  const setThemeId = useCallback((id: string) => setThemeIdState(themeById(id).id), []);
 
   const setChoice = useCallback((c: ThemeChoice) => {
     setChoiceState(c);
@@ -52,7 +66,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ choice, resolved, setChoice }), [choice, resolved, setChoice]);
+  const value = useMemo(
+    () => ({ choice, resolved, setChoice, themeId, setThemeId }),
+    [choice, resolved, setChoice, themeId, setThemeId],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

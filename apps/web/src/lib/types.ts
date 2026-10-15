@@ -7,7 +7,18 @@ export interface Me {
 export interface Account {
   id: string;
   name: string;
-  kind: "cash" | "bank" | "credit_card" | "loan" | "investment" | "property" | "other";
+  kind:
+    | "cash"
+    | "bank"
+    | "credit_card"
+    | "loan"
+    | "investment"
+    | "crypto"
+    | "property"
+    | "vehicle"
+    | "other_asset"
+    | "other_liability"
+    | "other";
   currency: string;
   institution: string;
   last4: string;
@@ -18,6 +29,10 @@ export interface Account {
   transactionCount: number;
   lastActivity: string | null;
   ownerPersonId: string | null;
+  subtype: string;
+  details: Record<string, unknown>;
+  excludeFromReports: boolean;
+  notes: string;
 }
 
 export interface Category {
@@ -44,7 +59,13 @@ export interface Transaction {
   merchantId: string | null;
   notes: string;
   excluded: boolean;
-  kind: "standard" | "one_time" | "cc_payment" | "loan_payment" | "investment_contribution";
+  kind:
+    | "standard"
+    | "one_time"
+    | "cc_payment"
+    | "loan_payment"
+    | "investment_contribution"
+    | "reconciliation";
   isSplit: boolean;
   tagIds: string[];
 }

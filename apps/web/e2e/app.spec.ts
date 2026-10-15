@@ -334,3 +334,47 @@ test("organise: create a tag, tag a transaction, split it across categories", as
   await page.getByRole("button", { name: "Save split" }).click();
   await expect(page.getByText("Split saved")).toBeVisible();
 });
+
+test("accounts by type: loan plan, property value, and a foreign account that needs a rate", async ({
+  page,
+}) => {
+  await page.goto("/accounts?new=1");
+  await page.getByLabel(/^Name/).fill("Home loan");
+  await page.getByRole("combobox", { name: /^Type/ }).click();
+  await page.getByRole("option", { name: "Loan", exact: true }).click();
+  await page.getByLabel("Interest rate (% a year)").fill("8");
+  await page.getByLabel("Term (months)").fill("240");
+  await page.getByLabel("Original loan amount").fill("1000000");
+  await page.getByLabel(/Balance on the start date/).fill("1000000");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await expect(page.getByText("Account added")).toBeVisible();
+
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(page.getByText("8,364.40").first()).toBeVisible();
+  await expectNoA11yViolations(page, "loan plan");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/accounts?new=1");
+  await page.getByLabel(/^Name/).fill("Flat");
+  await page.getByRole("combobox", { name: /^Type/ }).click();
+  await page.getByRole("option", { name: "Property" }).click();
+  await page.getByLabel("Balance on the start date").fill("0");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await expect(page.getByText("Account added")).toBeVisible();
+  await page.getByRole("button", { name: "Update value" }).first().click();
+  await page.getByLabel(/^Value/).fill("5000000");
+  await page.getByRole("button", { name: "Save value" }).click();
+  await expect(page.getByText("Value updated")).toBeVisible();
+
+  await page.goto("/accounts?new=1");
+  await page.getByLabel(/^Name/).fill("US savings");
+  await page.getByLabel(/^Currency/).fill("USD");
+  await page.getByLabel("Balance on the start date").fill("1000");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await expect(page.getByText("Account added")).toBeVisible();
+  await expect(page.getByText(/No rate yet for USD/)).toBeVisible();
+  await page.getByLabel(/^Rate in/).fill("83.25");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Rate saved")).toBeVisible();
+  await expect(page.getByText(/No rate yet/)).toHaveCount(0);
+});

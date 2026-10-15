@@ -7,8 +7,8 @@ D, P, M, X = "Done", "Partial", "Missing", "External"   # X = needs a third-part
 F = {
 "Accounts": [
  ("Platform: Action Registry, job queue, pgvector, assistant with confirm-before-write", D, "", "Financer addition: not in Sure"),
- ("Account types: bank, credit card, loan, investment, crypto, property, vehicle, other asset/liability", P, "accounts depositories credit_cards loans investments cryptos properties vehicles other_assets other_liabilities", "bank/cash/card kinds exist; loan, property, vehicle, investment, crypto, other need the typed model"),
- ("Opening balance, reconciliation valuations, balance history", P, "valuations balances", "running balance + opening done; manual valuations missing"),
+ ("Account types: bank, credit card, loan, investment, crypto, property, vehicle, other asset/liability", D, "accounts depositories credit_cards loans investments cryptos properties vehicles other_assets other_liabilities", "bank/cash/card kinds exist; loan, property, vehicle, investment, crypto, other need the typed model"),
+ ("Opening balance, reconciliation valuations, balance history", P, "valuations balances", "valuations and reconciliation done; daily balance history chart pending"),
  ("Account sharing / per-account visibility", P, "account_sharings sharing", "per-person visibility exists for documents; account-level sharing missing"),
  ("Account statements (files per account)", M, "account_statements", ""),
  ("Archive / disable account", P, "accounts", ""),
@@ -45,7 +45,7 @@ F = {
 ],
 "Currency": [
  ("Multi-currency amounts per account", D, "currencies", ""),
- ("Exchange rates and conversion to a base currency", M, "", ""),
+ ("Exchange rates and conversion to a base currency", D, "", ""),
 ],
 "Reports & insights": [
  ("Net worth / balance sheet", P, "balance_sheet", ""),

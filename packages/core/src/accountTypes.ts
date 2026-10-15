@@ -97,7 +97,10 @@ const LoanDetails = z.object({
   startDate: IsoDate.optional(),
   originalPrincipalMinor: Minor.optional(),
   downPaymentMinor: Minor.optional(),
-  rateChanges: z.array(z.object({ from: IsoDate, rateBp: Bp })).max(60).default([]),
+  rateChanges: z
+    .array(z.object({ from: IsoDate, rateBp: Bp }))
+    .max(60)
+    .default([]),
 });
 
 const CreditCardDetails = z.object({
@@ -108,7 +111,10 @@ const CreditCardDetails = z.object({
   /** Day of month the statement closes / payment is due (1..28 keeps it valid every month). */
   statementDay: z.number().int().min(1).max(28).optional(),
   dueDay: z.number().int().min(1).max(28).optional(),
-  expiryMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+  expiryMonth: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
 });
 
 const PropertyDetails = z.object({
@@ -146,7 +152,10 @@ export type CreditCardDetails = z.infer<typeof CreditCardDetails>;
 export function parseAccountDetails(kind: string, raw: unknown): Record<string, unknown> {
   const schema = SCHEMAS[kind];
   if (!schema) {
-    const parsed = z.object({}).strict().safeParse(raw ?? {});
+    const parsed = z
+      .object({})
+      .strict()
+      .safeParse(raw ?? {});
     if (!parsed.success) throw new z.ZodError(parsed.error.issues);
     return {};
   }

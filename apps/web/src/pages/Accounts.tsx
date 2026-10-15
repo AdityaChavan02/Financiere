@@ -3,6 +3,10 @@ import {
   Archive,
   ArrowLeftRight,
   Banknote,
+  Bitcoin,
+  Car,
+  CircleMinus,
+  CirclePlus,
   CreditCard,
   Home,
   Landmark,
@@ -12,6 +16,18 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import {
+  detailsFromFacts,
+  ExchangeRatesCard,
+  type Facts,
+  factsFromDetails,
+  LIABILITY_KINDS,
+  LoanPlanBody,
+  SubtypeSelect,
+  TypeFields,
+  VALUATION_KINDS,
+  ValueDialogBody,
+} from "@/components/AccountExtras";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -30,7 +46,11 @@ const KINDS: { value: Account["kind"]; label: string; icon: typeof Landmark }[] 
   { value: "credit_card", label: "Credit card", icon: CreditCard },
   { value: "loan", label: "Loan", icon: Wallet },
   { value: "investment", label: "Investment", icon: LineChart },
+  { value: "crypto", label: "Crypto", icon: Bitcoin },
   { value: "property", label: "Property", icon: Home },
+  { value: "vehicle", label: "Vehicle", icon: Car },
+  { value: "other_asset", label: "Other asset", icon: CirclePlus },
+  { value: "other_liability", label: "Other debt", icon: CircleMinus },
   { value: "other", label: "Other", icon: Wallet },
 ];
 const kindMeta = (k: string) =>
@@ -41,6 +61,10 @@ export function AccountsPage() {
   const [params, setParams] = useSearchParams();
   const [editing, setEditing] = useState<Account | null>(null);
   const [transfer, setTransfer] = useState(false);
+  const [valuing, setValuing] = useState<Account | null>(null);
+  const [planning, setPlanning] = useState<Account | null>(null);
+  const me = useMe();
+  const canWrite = me.data?.user.role !== "viewer";
   const creating = params.get("new") === "1";
   const list = accounts.data ?? [];
   const active = list.filter((a) => !a.archived);
@@ -88,7 +112,13 @@ export function AccountsPage() {
         <>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {active.map((a) => (
-              <AccountCard key={a.id} account={a} onEdit={() => setEditing(a)} />
+              <AccountCard
+                key={a.id}
+                account={a}
+                onEdit={() => setEditing(a)}
+                onValue={() => setValuing(a)}
+                onPlan={() => setPlanning(a)}
+              />
             ))}
           </ul>
           {archived.length > 0 ? (
@@ -96,13 +126,45 @@ export function AccountsPage() {
               <h2 className="mb-3 text-sm font-medium text-muted-foreground">Archived</h2>
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {archived.map((a) => (
-                  <AccountCard key={a.id} account={a} onEdit={() => setEditing(a)} />
+                  <AccountCard
+                    key={a.id}
+                    account={a}
+                    onEdit={() => setEditing(a)}
+                    onValue={() => setValuing(a)}
+                    onPlan={() => setPlanning(a)}
+                  />
                 ))}
               </ul>
             </section>
           ) : null}
         </>
       )}
+
+      <ExchangeRatesCard canWrite={canWrite} />
+
+      <Dialog open={!!valuing} onOpenChange={(o) => !o && setValuing(null)}>
+        <DialogContent
+          title={
+            valuing
+              ? VALUATION_KINDS.has(valuing.kind)
+                ? `Update value: ${valuing.name}`
+                : `Reconcile: ${valuing.name}`
+              : ""
+          }
+          side="right"
+        >
+          {valuing ? <ValueDialogBody account={valuing} onDone={() => setValuing(null)} /> : null}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!planning} onOpenChange={(o) => !o && setPlanning(null)}>
+        <DialogContent
+          title={planning ? `Repayment plan: ${planning.name}` : ""}
+          side="right"
+          className="max-w-2xl"
+        >
+          {planning ? <LoanPlanBody account={planning} /> : null}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={creating} onOpenChange={(o) => !o && setParams({}, { replace: true })}>
         <DialogContent title="Add an account" description="You can change any of this later." side="right">
@@ -127,9 +189,22 @@ export function AccountsPage() {
   );
 }
 
-function AccountCard({ account: a, onEdit }: { account: Account; onEdit: () => void }) {
+function AccountCard({
+  account: a,
+  onEdit,
+  onValue,
+  onPlan,
+}: {
+  account: Account;
+  onEdit: () => void;
+  onValue: () => void;
+  onPlan: () => void;
+}) {
   const meta = kindMeta(a.kind);
-  const liability = a.kind === "credit_card" || a.kind === "loan";
+  const liability = LIABILITY_KINDS.has(a.kind);
+  const valued = VALUATION_KINDS.has(a.kind);
+  const limit = typeof a.details.creditLimitMinor === "string" ? BigInt(a.details.creditLimitMinor) : null;
+  const owedMinor = BigInt(a.balanceMinor) < 0n ? -BigInt(a.balanceMinor) : 0n;
   return (
     <li>
       <Card className="flex h-full flex-col p-4">
@@ -159,14 +234,39 @@ function AccountCard({ account: a, onEdit }: { account: Account; onEdit: () => v
         <p className="tnum text-xl font-semibold tracking-tight">
           <MoneyText minor={a.balanceMinor} currency={a.currency} tone="plain" className="font-semibold" />
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {a.transactionCount} transaction{a.transactionCount === 1 ? "" : "s"}
-          {a.lastActivity ? ` · last ${dateLabel(a.lastActivity)}` : ""}
-        </p>
-        <div className="mt-4 flex gap-2 pt-1">
-          <Button asChild size="sm" variant="secondary" className="flex-1">
-            <Link to={`/transactions?account=${a.id}`}>View activity</Link>
-          </Button>
+        {a.kind === "credit_card" && limit && limit > 0n ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {Math.min(100, Number((owedMinor * 100n) / limit))}% of the limit used
+          </p>
+        ) : null}
+        {valued ? (
+          <p className="mt-1 text-xs text-muted-foreground">Value you entered, not a running total</p>
+        ) : (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {a.transactionCount} transaction{a.transactionCount === 1 ? "" : "s"}
+            {a.lastActivity ? ` · last ${dateLabel(a.lastActivity)}` : ""}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2 pt-1">
+          {valued ? (
+            <Button size="sm" variant="secondary" className="flex-1" onClick={onValue}>
+              Update value
+            </Button>
+          ) : (
+            <Button asChild size="sm" variant="secondary" className="flex-1">
+              <Link to={`/transactions?account=${a.id}`}>View activity</Link>
+            </Button>
+          )}
+          {a.kind === "loan" ? (
+            <Button size="sm" variant="secondary" onClick={onPlan}>
+              Plan
+            </Button>
+          ) : null}
+          {!valued ? (
+            <Button size="sm" variant="ghost" onClick={onValue}>
+              Reconcile
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${a.name}`}>
             Edit
           </Button>
@@ -190,6 +290,11 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
     initial?.openingDate ?? new Date().toLocaleDateString("en-CA"),
   );
   const [archived, setArchived] = useState(initial?.archived ?? false);
+  const [subtype, setSubtype] = useState(initial?.subtype ?? "");
+  const [facts, setFacts] = useState<Facts>(
+    initial ? factsFromDetails(initial.kind, initial.details, initial.currency) : {},
+  );
+  const [excludeFromReports, setExcludeFromReports] = useState(initial?.excludeFromReports ?? false);
   const people = usePeople();
   const [ownerPersonId, setOwnerPersonId] = useState(initial?.ownerPersonId ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -207,7 +312,15 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
     e.preventDefault();
     const abs = opening === null ? null : opening < 0n ? -opening : opening;
     const signed = abs === null ? null : negative ? -abs : abs;
+    const built = detailsFromFacts(kind, facts, currency);
+    if ("error" in built) {
+      setFormError(built.error);
+      return;
+    }
     const body = {
+      subtype,
+      details: built.details,
+      excludeFromReports,
       name,
       kind,
       currency,
@@ -251,11 +364,18 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
           <Select
             {...p}
             value={kind}
-            onValueChange={(v) => setKind(v as Account["kind"])}
+            onValueChange={(v) => {
+              setKind(v as Account["kind"]);
+              setSubtype("");
+              setFacts({});
+              if (LIABILITY_KINDS.has(v)) setNegative(true);
+            }}
             options={KINDS.map((k) => ({ value: k.value, label: k.label }))}
           />
         )}
       </Field>
+      <SubtypeSelect kind={kind} value={subtype} onChange={setSubtype} />
+      <TypeFields kind={kind} facts={facts} setFacts={setFacts} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bank or provider">
           {(p) => (
@@ -295,9 +415,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
           label="Balance on the start date"
           error={errors.opening ?? errors.openingBalanceMinor}
           help={
-            kind === "credit_card" || kind === "loan"
-              ? "Enter what you owe as a positive number and tick “owed”."
-              : undefined
+            LIABILITY_KINDS.has(kind) ? "Enter what you owe as a positive number and tick “owed”." : undefined
           }
         >
           {(p) => (
@@ -346,6 +464,15 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
           <Input {...p} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />
         )}
       </Field>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          className="size-4 accent-[var(--primary)]"
+          checked={excludeFromReports}
+          onChange={(e) => setExcludeFromReports(e.target.checked)}
+        />
+        Leave out of net worth and reports (an account you only keep an eye on)
+      </label>
       {initial ? (
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
           <input

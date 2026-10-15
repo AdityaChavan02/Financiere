@@ -18,7 +18,12 @@ describe("loan maths", () => {
   });
 
   it("clears to exactly zero and totals reconcile", () => {
-    const s = amortize({ principalMinor: 100_000_000n, rateBp: 800, termMonths: 240, startDate: "2026-01-31" });
+    const s = amortize({
+      principalMinor: 100_000_000n,
+      rateBp: 800,
+      termMonths: 240,
+      startDate: "2026-01-31",
+    });
     expect(s.instalments).toHaveLength(240);
     expect(s.instalments.at(-1)?.balanceMinor).toBe(0n);
     const principal = s.instalments.reduce((a, i) => a + i.principalMinor, 0n);
@@ -36,7 +41,12 @@ describe("loan maths", () => {
   });
 
   it("re-levels the payment when the rate changes, and still ends at zero", () => {
-    const fixed = amortize({ principalMinor: 50_000_000n, rateBp: 800, termMonths: 120, startDate: "2026-01-01" });
+    const fixed = amortize({
+      principalMinor: 50_000_000n,
+      rateBp: 800,
+      termMonths: 120,
+      startDate: "2026-01-01",
+    });
     const variable = amortize({
       principalMinor: 50_000_000n,
       rateBp: 800,
@@ -50,9 +60,15 @@ describe("loan maths", () => {
   });
 
   it("refuses nonsense terms", () => {
-    expect(() => amortize({ principalMinor: 0n, rateBp: 800, termMonths: 12, startDate: "2026-01-01" })).toThrow();
-    expect(() => amortize({ principalMinor: 1n, rateBp: 800, termMonths: 0, startDate: "2026-01-01" })).toThrow();
-    expect(() => amortize({ principalMinor: 1n, rateBp: 20000, termMonths: 12, startDate: "2026-01-01" })).toThrow();
+    expect(() =>
+      amortize({ principalMinor: 0n, rateBp: 800, termMonths: 12, startDate: "2026-01-01" }),
+    ).toThrow();
+    expect(() =>
+      amortize({ principalMinor: 1n, rateBp: 800, termMonths: 0, startDate: "2026-01-01" }),
+    ).toThrow();
+    expect(() =>
+      amortize({ principalMinor: 1n, rateBp: 20000, termMonths: 12, startDate: "2026-01-01" }),
+    ).toThrow();
   });
 });
 

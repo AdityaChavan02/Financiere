@@ -78,8 +78,7 @@ export function pickRate(
     const inverse = r.from === to && r.to === from;
     if (!direct && !inverse) continue;
     // a later date wins; on the same date a direct quote beats an inverted one
-    const better =
-      !best || r.date > best.date || (r.date === best.date && best.inverted && direct);
+    const better = !best || r.date > best.date || (r.date === best.date && best.inverted && direct);
     if (better) best = { rate: direct ? r.rate : invertRate(r.rate), date: r.date, inverted: inverse };
   }
   return best;

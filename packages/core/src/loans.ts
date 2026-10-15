@@ -67,7 +67,7 @@ export function levelPayment(principalMinor: bigint, rateBp: number, months: num
 
 function addMonths(iso: string, months: number): string {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  const total = (y * 12 + (m - 1)) + months;
+  const total = y * 12 + (m - 1) + months;
   const ny = Math.floor(total / 12);
   const nm = (total % 12) + 1;
   const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
@@ -113,7 +113,15 @@ export function amortize(terms: LoanTerms): LoanSchedule {
     const paid = principal + interest;
     balance -= principal;
     interestTotal += interest;
-    instalments.push({ n, date, paymentMinor: paid, interestMinor: interest, principalMinor: principal, balanceMinor: balance, rateBp });
+    instalments.push({
+      n,
+      date,
+      paymentMinor: paid,
+      interestMinor: interest,
+      principalMinor: principal,
+      balanceMinor: balance,
+      rateBp,
+    });
   }
 
   const totalPaid = instalments.reduce((s, i) => s + i.paymentMinor, 0n);

@@ -27,6 +27,7 @@ import { exportRoutes } from "./routes/export.js";
 import { fxRoutes } from "./routes/fx.js";
 import { goalRoutes } from "./routes/goals.js";
 import { healthRoutes } from "./routes/health.js";
+import { homeRoutes } from "./routes/home.js";
 import { importRoutes } from "./routes/importing.js";
 import { investmentRoutes } from "./routes/investments.js";
 import { memberRoutes } from "./routes/members.js";
@@ -245,6 +246,7 @@ export async function buildApp(deps: {
   await app.register(exportRoutes, { prefix: "/api/export" });
   await app.register(backupRoutes);
   await app.register(notificationRoutes);
+  await app.register(homeRoutes);
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });

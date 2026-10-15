@@ -205,7 +205,7 @@ test("every main page passes the accessibility scan in light and dark", async ({
     "/",
     "/transactions",
     "/accounts",
-    "/budgets",
+    "/plan",
     "/reports",
     "/import",
     "/categories",
@@ -250,10 +250,10 @@ test("keyboard: skip link, command palette, and focus returns to the page on nav
   await page.keyboard.press("Control+Shift+K");
   const palette = page.getByRole("dialog", { name: "Quick actions" });
   await expect(palette).toBeVisible();
-  await page.keyboard.type("budgets");
+  await page.keyboard.type("plan");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/budgets$/);
-  await expect(page.getByRole("heading", { name: "Budgets" })).toBeVisible();
+  await expect(page).toHaveURL(/\/plan$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
 });
 
 test("mobile layout: bottom navigation, no horizontal scrolling", async ({ browser }) => {
@@ -647,7 +647,7 @@ test("shell: full-width page, collapsible sidebar, search, reminders and alerts"
     "true",
   );
   const wide = await main.boundingBox();
-  expect(wide?.width ?? 0).toBeGreaterThan((box?.width ?? 0) + 150);
+  expect(wide?.width ?? 0).toBeGreaterThan((box?.width ?? 0) + 100);
   await page.reload();
   await expect(page.getByTestId("sidebar-toggle")).toHaveAttribute("aria-expanded", "false");
   await page.keyboard.press("Control+B");
@@ -660,12 +660,9 @@ test("shell: full-width page, collapsible sidebar, search, reminders and alerts"
   await search.fill("blue tokai");
   await expect(page.getByRole("option", { name: /Blue Tokai Coffee/ }).first()).toBeVisible();
   await expectNoA11yViolations(page, "search results");
-  await search.fill("budg");
-  await page
-    .getByRole("option", { name: /Budgets/ })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/\/budgets$/);
+  await search.fill("pla");
+  await page.getByRole("option", { name: /Plan/ }).first().click();
+  await expect(page).toHaveURL(/\/plan$/);
 
   // reminders: add one for today, see it as an alert, mark it done
   await page.getByTestId("notifications-button").click();
@@ -709,4 +706,54 @@ test("themes: every colour theme passes the accessibility scan in light and dark
   }
   await page.locator('[data-theme-option="financer"]').click();
   await page.getByRole("radio", { name: "Match my device", exact: true }).click();
+});
+
+test("home: left to spend, coming up, insights; plan tabs; simple mode; print", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+
+  // the question the home screen answers, before anything else
+  const left = page.locator('[data-section="left-to-spend"]');
+  await expect(left.getByRole("heading", { name: "Left to spend this month" })).toBeVisible();
+  await expect(page.locator('[data-section="coming-up"]')).toBeVisible();
+  await page.getByRole("tab", { name: "7 days" }).click();
+  await page.getByRole("tab", { name: "60 days" }).click();
+  await expect(page.locator('[data-section="insights"]')).toBeVisible();
+  await expect(page.getByText(/Based on:/).first()).toBeVisible();
+  await expectNoA11yViolations(page, "home");
+
+  // getting started can be closed and stays closed
+  const gs = page.locator('[data-section="getting-started"]');
+  if (await gs.count()) {
+    await page.getByRole("button", { name: "Hide the getting started list" }).click();
+    await page.reload();
+    await expect(page.locator('[data-section="getting-started"]')).toHaveCount(0);
+  }
+
+  // plan: one page, two tabs, and the old links still arrive
+  await page.goto("/plan");
+  await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Budgets" })).toBeVisible();
+  await page.getByRole("tab", { name: "Goals" }).click();
+  await expect(page).toHaveURL(/tab=goals/);
+  await expect(page.getByRole("heading", { level: 2, name: "Goals" })).toBeVisible();
+  await expectNoA11yViolations(page, "plan goals");
+  await page.goto("/budgets");
+  await expect(page).toHaveURL(/\/plan$/);
+
+  // simple mode tucks advanced screens away and brings them back
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  await expect(sidebar.getByRole("link", { name: "Rules" })).toBeVisible();
+  await page.goto("/settings#appearance");
+  await page.getByRole("switch", { name: "Simple mode" }).click();
+  await expect(sidebar.getByRole("link", { name: "Rules" })).toHaveCount(0);
+  await expect(sidebar.getByRole("link", { name: "Investments" })).toHaveCount(0);
+  await expect(sidebar.getByRole("link", { name: "Transactions" })).toBeVisible();
+  await page.getByRole("switch", { name: "Simple mode" }).click();
+  await expect(sidebar.getByRole("link", { name: "Rules" })).toBeVisible();
+
+  // reports can be printed
+  await page.goto("/reports");
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
 });

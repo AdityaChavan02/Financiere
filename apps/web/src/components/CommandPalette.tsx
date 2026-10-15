@@ -4,6 +4,7 @@ import { Download, FileUp, LogOut, Moon, Plus, Search, Sun } from "lucide-react"
 import { useNavigate } from "react-router";
 import { download } from "@/lib/api";
 import { NAV } from "@/lib/nav";
+import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 
 /**
@@ -20,6 +21,7 @@ export function CommandPalette({
   onLogout: () => void;
 }) {
   const navigate = useNavigate();
+  const { simple } = useSimpleMode();
   const { setChoice, resolved } = useTheme();
   const run = (fn: () => void) => () => {
     onOpenChange(false);
@@ -51,7 +53,7 @@ export function CommandPalette({
                 heading="Go to"
                 className="text-xs font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5"
               >
-                {NAV.map((n) => (
+                {NAV.filter((n) => !(simple && n.advanced)).map((n) => (
                   <Item key={n.to} onSelect={run(() => navigate(n.to))}>
                     <n.icon className="size-4" aria-hidden="true" />
                     {n.label}

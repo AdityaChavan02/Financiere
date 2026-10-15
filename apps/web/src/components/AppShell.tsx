@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { qk, useMe } from "@/lib/queries";
+import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./CommandPalette";
@@ -35,9 +36,7 @@ import {
 } from "./ui/menu";
 
 // phones: four primary destinations + a "More" menu with the rest (a bottom bar holds at most five items)
-const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/people"];
-const MOBILE_NAV = NAV.filter((n) => MOBILE_PRIMARY.includes(n.to));
-const MOBILE_MORE = NAV.filter((n) => !MOBILE_PRIMARY.includes(n.to));
+const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/plan"];
 
 export function ThemeMenu() {
   const { choice, setChoice, resolved } = useTheme();
@@ -106,6 +105,10 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const { simple } = useSimpleMode();
+  const nav = NAV.filter((n) => !(simple && n.advanced));
+  const mobileNav = nav.filter((n) => MOBILE_PRIMARY.includes(n.to));
+  const mobileMore = nav.filter((n) => !MOBILE_PRIMARY.includes(n.to));
   const searchRef = useRef<GlobalSearchHandle>(null);
 
   // keyboard: Ctrl/Cmd+K jumps to search, +Shift opens quick actions, Ctrl/Cmd+B toggles the sidebar
@@ -177,7 +180,7 @@ export function AppShell() {
         aria-label="Sidebar"
         data-collapsed={collapsed}
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r print:hidden border-border bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex",
           collapsed ? "w-16" : "w-60",
         )}
       >
@@ -187,7 +190,7 @@ export function AppShell() {
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
           {[...NAV_GROUPS, "Account" as const].map((group) => {
-            const items = NAV.filter((n) => n.group === group);
+            const items = nav.filter((n) => n.group === group);
             if (items.length === 0) return null;
             return (
               <div key={group} className="mt-3 first:mt-1">
@@ -264,10 +267,11 @@ export function AppShell() {
         className={cn(
           "transition-[padding] duration-200 motion-reduce:transition-none",
           collapsed ? "lg:pl-16" : "lg:pl-60",
+          "print:pl-0",
         )}
       >
         {/* top bar: where you are, search, alerts, appearance, account */}
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-4 lg:px-5">
+        <header className="sticky top-0 z-20 flex h-14 print:hidden items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-4 lg:px-5">
           <div className="flex items-center gap-2 lg:hidden">
             <Logo className="size-7" />
           </div>
@@ -330,9 +334,9 @@ export function AppShell() {
       {/* mobile bottom navigation: five destinations, always icon + label */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 print:hidden border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {MOBILE_NAV.map((item) => (
+        {mobileNav.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -359,7 +363,7 @@ export function AppShell() {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end" className="mb-2">
-            {MOBILE_MORE.map((item) => (
+            {mobileMore.map((item) => (
               <DropdownMenuItem key={item.to} onSelect={() => navigate(item.to)}>
                 <item.icon aria-hidden="true" />
                 {item.label}

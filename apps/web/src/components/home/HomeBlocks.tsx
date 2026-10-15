@@ -1,0 +1,336 @@
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Check, CircleAlert, Lightbulb, ThumbsUp, X } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { MoneyText } from "@/components/money";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
+import { api } from "@/lib/api";
+import { dateLabel } from "@/lib/money";
+import { cn } from "@/lib/utils";
+
+export interface Home {
+  currency: string;
+  asOf: string;
+  month: string;
+  overview: {
+    receivedMinor: string;
+    spentMinor: string;
+    savedMinor: string;
+    stillToPayMinor: string;
+    basis: "budget" | "income";
+    envelopeMinor: string;
+    leftToSpendMinor: string;
+    overdueCount: number;
+    overdueMinor: string;
+  };
+  comingUp: {
+    windows: Record<"d7" | "d30" | "d60", { payMinor: string; receiveMinor: string; count: number }>;
+    items: {
+      id: string;
+      name: string;
+      kind: string;
+      dueOn: string;
+      amountMinor: string;
+      currency: string;
+      inDays: number;
+    }[];
+  };
+  insights: {
+    id: string;
+    tone: "good" | "watch" | "info";
+    title: string;
+    detail: string;
+    evidence: string;
+    link: string;
+  }[];
+  setup: {
+    steps: { id: string; done: boolean; title: string; link: string; optional?: boolean }[];
+  };
+}
+
+export function useHome() {
+  return useQuery({ queryKey: ["home"], queryFn: () => api<Home>("/api/home") });
+}
+
+/** The one number most people open the app for. */
+export function LeftToSpend({ home }: { home: Home }) {
+  const o = home.overview;
+  const left = BigInt(o.leftToSpendMinor);
+  const envelope = BigInt(o.envelopeMinor);
+  const used = BigInt(o.spentMinor) + BigInt(o.stillToPayMinor);
+  const usedPct = envelope > 0n ? Math.min(100, Number((used * 1000n) / envelope) / 10) : used > 0n ? 100 : 0;
+  const over = left < 0n;
+  return (
+    <section
+      aria-labelledby="left-to-spend-title"
+      data-section="left-to-spend"
+      className="flex h-full flex-col justify-between rounded-lg border border-border bg-card p-5 shadow-card"
+    >
+      <div>
+        <h2 id="left-to-spend-title" className="text-sm font-medium text-muted-foreground">
+          Left to spend this month
+        </h2>
+        <p
+          className={cn(
+            "tnum mt-2 text-4xl font-semibold tracking-tight sm:text-5xl",
+            over ? "text-danger" : "text-foreground",
+          )}
+        >
+          <MoneyText minor={left} currency={home.currency} tone="plain" className="font-semibold" />
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {over
+            ? "You are over for the month. Bills still to come are included."
+            : o.basis === "budget"
+              ? "Your budget, less what you have spent and the bills still to pay."
+              : "What came in this month, less what you have spent and the bills still to pay. Set a budget for a firmer number."}
+        </p>
+      </div>
+      <div className="mt-5">
+        <div
+          className="h-2 overflow-hidden rounded-full bg-muted"
+          role="img"
+          aria-label={`${usedPct.toFixed(0)}% of ${o.basis === "budget" ? "your budget" : "this month's income"} is spent or spoken for`}
+        >
+          <div
+            className={cn("h-full rounded-full", over ? "bg-danger" : "bg-brand")}
+            style={{ width: `${Math.max(usedPct, used > 0n ? 2 : 0)}%` }}
+          />
+        </div>
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">{o.basis === "budget" ? "Budget" : "Received"}</dt>
+            <dd>
+              <MoneyText minor={o.envelopeMinor} currency={home.currency} tone="plain" />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Spent</dt>
+            <dd>
+              <MoneyText minor={o.spentMinor} currency={home.currency} tone="plain" />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Bills to pay</dt>
+            <dd>
+              <MoneyText minor={o.stillToPayMinor} currency={home.currency} tone="plain" />
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+const KIND_WORD: Record<string, string> = {
+  bill: "Bill",
+  subscription: "Subscription",
+  installment: "Instalment",
+  income: "Income",
+};
+
+/** What is due, and what is expected, in the next 7, 30 or 60 days. */
+export function ComingUp({ home }: { home: Home }) {
+  const [tab, setTab] = useState<"d7" | "d30" | "d60">("d30");
+  const days = { d7: 7, d30: 30, d60: 60 } as const;
+  const w = home.comingUp.windows[tab];
+  const items = home.comingUp.items.filter((i) => i.inDays <= days[tab]);
+  const o = home.overview;
+  return (
+    <Card data-section="coming-up">
+      <CardHeader
+        title="Coming up"
+        description="Bills, subscriptions and expected income."
+        action={
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/bills">All bills</Link>
+          </Button>
+        }
+      />
+      <CardBody>
+        {o.overdueCount > 0 ? (
+          <p
+            role="status"
+            className="mb-3 flex items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger"
+          >
+            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+            {o.overdueCount} overdue,{" "}
+            <MoneyText minor={o.overdueMinor} currency={home.currency} tone="plain" className="text-danger" />
+            <Link to="/bills" className="ml-auto underline underline-offset-2">
+              Review
+            </Link>
+          </p>
+        ) : null}
+        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+          <TabsList aria-label="How far ahead">
+            <TabsTrigger value="d7">7 days</TabsTrigger>
+            <TabsTrigger value="d30">30 days</TabsTrigger>
+            <TabsTrigger value="d60">60 days</TabsTrigger>
+          </TabsList>
+          <TabsContent value={tab} className="mt-3 outline-none">
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-md bg-muted px-3 py-2">
+                <dt className="text-xs text-muted-foreground">To pay</dt>
+                <dd className="text-base font-semibold">
+                  <MoneyText minor={w.payMinor} currency={home.currency} tone="plain" />
+                </dd>
+              </div>
+              <div className="rounded-md bg-muted px-3 py-2">
+                <dt className="text-xs text-muted-foreground">Expected in</dt>
+                <dd className="text-base font-semibold">
+                  <MoneyText minor={w.receiveMinor} currency={home.currency} tone="plain" />
+                </dd>
+              </div>
+            </dl>
+            {items.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                Nothing due in the next {days[tab]} days.
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-border">
+                {items.slice(0, 8).map((i) => (
+                  <li key={i.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{i.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {KIND_WORD[i.kind] ?? i.kind} · {dateLabel(i.dueOn)} ·{" "}
+                        {i.inDays === 0 ? "today" : i.inDays === 1 ? "tomorrow" : `in ${i.inDays} days`}
+                      </span>
+                    </span>
+                    <MoneyText minor={i.amountMinor} currency={i.currency} tone="plain" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {items.length > 8 ? (
+              <p className="pt-2 text-center text-xs text-muted-foreground">
+                and {items.length - 8} more on the Bills page
+              </p>
+            ) : null}
+          </TabsContent>
+        </Tabs>
+      </CardBody>
+    </Card>
+  );
+}
+
+const TONE = {
+  good: { icon: ThumbsUp, box: "bg-success-soft text-success", word: "Good news" },
+  watch: { icon: CircleAlert, box: "bg-warning-soft text-warning", word: "Worth a look" },
+  info: { icon: Lightbulb, box: "bg-primary-soft text-primary-text", word: "Did you know" },
+} as const;
+
+/** Plain-language observations, each with the evidence it rests on. */
+export function Insights({ home }: { home: Home }) {
+  if (home.insights.length === 0) return null;
+  return (
+    <Card data-section="insights">
+      <CardHeader title="Insights" description="What stands out this month, and why we say so." />
+      <CardBody>
+        <ul className="divide-y divide-border">
+          {home.insights.map((i) => {
+            const t = TONE[i.tone];
+            return (
+              <li key={i.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                <span
+                  className={cn(
+                    "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full",
+                    t.box,
+                  )}
+                >
+                  <t.icon className="size-4" aria-hidden="true" />
+                  <span className="sr-only">{t.word}</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{i.title}</p>
+                  <p className="text-sm text-muted-foreground">{i.detail}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Based on: {i.evidence}</p>
+                </div>
+                <Button asChild variant="ghost" size="sm" className="shrink-0 self-center">
+                  <Link to={i.link} aria-label={`Open: ${i.title}`}>
+                    Open <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </CardBody>
+    </Card>
+  );
+}
+
+const DISMISS_KEY = "financer.gettingStarted.dismissed";
+
+/** A short checklist for a new household. Goes away when done, or when you close it. */
+export function GettingStarted({ home }: { home: Home }) {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(DISMISS_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const required = home.setup.steps.filter((s) => !s.optional);
+  const doneCount = home.setup.steps.filter((s) => s.done).length;
+  const allDone = required.every((s) => s.done);
+  if (hidden || allDone) return null;
+  const next = home.setup.steps.find((s) => !s.done);
+  return (
+    <Card data-section="getting-started" className="mb-4">
+      <CardHeader
+        title="Getting started"
+        description={`${doneCount} of ${home.setup.steps.length} done. Each step takes about a minute.`}
+        action={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Hide the getting started list"
+            onClick={() => {
+              setHidden(true);
+              try {
+                localStorage.setItem(DISMISS_KEY, "1");
+              } catch {
+                /* it just comes back next visit */
+              }
+            }}
+          >
+            <X />
+          </Button>
+        }
+      />
+      <CardBody>
+        <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {home.setup.steps.map((s) => (
+            <li key={s.id}>
+              <Link
+                to={s.link}
+                className={cn(
+                  "flex min-h-12 items-center gap-3 rounded-md border px-3 text-sm transition-colors hover:bg-accent",
+                  s.done ? "border-border text-muted-foreground" : "border-input font-medium",
+                  next?.id === s.id && "border-primary",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                    s.done ? "border-success bg-success-soft text-success" : "border-input",
+                  )}
+                >
+                  {s.done ? <Check className="size-3" aria-hidden="true" /> : null}
+                </span>
+                <span className={cn(s.done && "line-through")}>{s.title}</span>
+                {s.done ? <span className="sr-only">(done)</span> : null}
+                {s.optional && !s.done ? (
+                  <span className="ml-auto text-xs text-muted-foreground">optional</span>
+                ) : null}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </CardBody>
+    </Card>
+  );
+}

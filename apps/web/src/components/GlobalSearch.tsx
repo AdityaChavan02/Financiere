@@ -15,6 +15,7 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } f
 import { useNavigate } from "react-router";
 import { api } from "@/lib/api";
 import { NAV } from "@/lib/nav";
+import { useSimpleMode } from "@/lib/simple-mode";
 import { cn } from "@/lib/utils";
 import { MoneyText } from "./money";
 
@@ -60,6 +61,7 @@ export interface GlobalSearchHandle {
  */
 export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch(_, ref) {
   const navigate = useNavigate();
+  const { simple } = useSimpleMode();
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -84,7 +86,8 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
   });
 
   const lower = term.toLowerCase();
-  const pages: Hit[] = NAV.filter((n) => (lower ? n.label.toLowerCase().includes(lower) : false))
+  const pages: Hit[] = NAV.filter((n) => !(simple && n.advanced))
+    .filter((n) => (lower ? n.label.toLowerCase().includes(lower) : false))
     .slice(0, 4)
     .map((n) => ({ type: "page", id: n.to, title: n.label, link: n.to }));
   const data = term.length >= 2 ? (remote.data?.results ?? []) : [];

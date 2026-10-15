@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CashflowChart } from "@/components/charts";
@@ -28,19 +28,24 @@ export function ReportsPage() {
         title="Reports"
         description="Trends over time, and everything you can take out."
         actions={
-          <div className="w-44">
-            <Select
-              aria-label="Period"
-              value={months}
-              onValueChange={setMonths}
-              options={[
-                { value: "3", label: "Last 3 months" },
-                { value: "6", label: "Last 6 months" },
-                { value: "12", label: "Last 12 months" },
-                { value: "24", label: "Last 24 months" },
-              ]}
-            />
-          </div>
+          <>
+            <Button variant="secondary" onClick={() => window.print()}>
+              <Printer aria-hidden="true" /> Print or save as PDF
+            </Button>
+            <div className="w-44">
+              <Select
+                aria-label="Period"
+                value={months}
+                onValueChange={setMonths}
+                options={[
+                  { value: "3", label: "Last 3 months" },
+                  { value: "6", label: "Last 6 months" },
+                  { value: "12", label: "Last 12 months" },
+                  { value: "24", label: "Last 24 months" },
+                ]}
+              />
+            </div>
+          </>
         }
       />
 

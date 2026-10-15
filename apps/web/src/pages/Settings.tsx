@@ -9,8 +9,10 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
+import { Switch } from "@/components/ui/menu";
 import { download, downloadPost } from "@/lib/api";
 import { errorMessage, useMe } from "@/lib/queries";
+import { useSimpleMode } from "@/lib/simple-mode";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +91,7 @@ function BackupCard() {
 export function SettingsPage() {
   const me = useMe();
   const { choice, setChoice } = useTheme();
+  const { simple, setSimple } = useSimpleMode();
   const { hash } = useLocation();
   // a link like /settings#appearance should land on that card
   useEffect(() => {
@@ -158,6 +161,18 @@ export function SettingsPage() {
               ))}
             </div>
             <ThemePicker />
+            <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+              <div>
+                <p id="simple-mode-label" className="text-sm font-medium">
+                  Simple mode
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Hides investments, business books, rules and tags so the menu holds only the everyday
+                  screens. Nothing is deleted; turn it off any time.
+                </p>
+              </div>
+              <Switch aria-labelledby="simple-mode-label" checked={simple} onCheckedChange={setSimple} />
+            </div>
           </CardBody>
         </Card>
 

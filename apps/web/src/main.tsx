@@ -7,6 +7,7 @@ import "./index.css";
 import { App } from "./App";
 import { TooltipProvider } from "./components/ui/menu";
 import { ApiError } from "./lib/api";
+import { SimpleModeProvider } from "./lib/simple-mode";
 import { ThemeProvider, useTheme } from "./lib/theme";
 
 const queryClient = new QueryClient({
@@ -30,14 +31,16 @@ if (!root) throw new Error("#root missing");
 createRoot(root).render(
   <StrictMode>
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-          <ThemedToaster />
-        </TooltipProvider>
-      </QueryClientProvider>
+      <SimpleModeProvider>
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+            <ThemedToaster />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </SimpleModeProvider>
     </ThemeProvider>
   </StrictMode>,
 );

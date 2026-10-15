@@ -135,3 +135,10 @@ a trigram index on search (add when a household has more than about 100k transac
 
 Found and fixed on the way: the theme engine used an invalid DOM property name, so choosing a theme threw in the
 browser; and brand-coloured text could fail contrast on the soft wash in some themes. Both now have tests.
+
+| Phase | State |
+|---|---|
+| 2 Home that answers "where do I stand" | **Done 2026-10-15.** New `/api/home`. Dashboard now leads with **Left to spend this month** (budget, or income when there is no budget, less spent and bills still to pay), then net worth, received, spent, saved; **Coming up** over 7 / 30 / 60 days with what to pay and what to expect; **Insights**, each with a "Based on" line (savings kept, spending against the same days last month, biggest category rise, budgets over, overdue bills, subscriptions cost, uncategorised, goal dates); a **Getting started** checklist that disappears when done. **Plan** page puts budgets and goals under one menu entry (old links redirect). **Simple mode** (Settings) hides investments, business books, rules and tags. **Print or save as PDF** on Dashboard and Reports with menus hidden. 8 new API tests, 2 new browser tests. |
+
+Phase 2 leaves: a sankey cashflow and outflow donut (charts), Bills calendar and income-plan tabs, and a per-screen mobile pass
+beyond the overflow check (all go in as Phase 3 and Phase 5 touch those screens).

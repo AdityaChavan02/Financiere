@@ -15,7 +15,6 @@ const TransactionsPage = lazy(() =>
 const AccountsPage = lazy(() => import("./pages/Accounts").then((m) => ({ default: m.AccountsPage })));
 const ImportPage = lazy(() => import("./pages/Import").then((m) => ({ default: m.ImportPage })));
 const CategoriesPage = lazy(() => import("./pages/Categories").then((m) => ({ default: m.CategoriesPage })));
-const BudgetsPage = lazy(() => import("./pages/Budgets").then((m) => ({ default: m.BudgetsPage })));
 const ReportsPage = lazy(() => import("./pages/Reports").then((m) => ({ default: m.ReportsPage })));
 const PeoplePage = lazy(() => import("./pages/People").then((m) => ({ default: m.PeoplePage })));
 const PersonPage = lazy(() => import("./pages/Person").then((m) => ({ default: m.PersonPage })));
@@ -27,7 +26,7 @@ const BusinessBooksPage = lazy(() =>
   import("./pages/BusinessBooks").then((m) => ({ default: m.BusinessBooksPage })),
 );
 const OrganisePage = lazy(() => import("./pages/Organise").then((m) => ({ default: m.OrganisePage })));
-const GoalsPage = lazy(() => import("./pages/Goals").then((m) => ({ default: m.GoalsPage })));
+const PlanPage = lazy(() => import("./pages/Plan").then((m) => ({ default: m.PlanPage })));
 const BillsPage = lazy(() => import("./pages/Bills").then((m) => ({ default: m.BillsPage })));
 const RulesPage = lazy(() => import("./pages/Rules").then((m) => ({ default: m.RulesPage })));
 const InvestmentsPage = lazy(() =>
@@ -104,13 +103,15 @@ export function App() {
           }
         />
         <Route
-          path="budgets"
+          path="plan"
           element={
             <Lazy>
-              <BudgetsPage />
+              <PlanPage />
             </Lazy>
           }
         />
+        <Route path="budgets" element={<Navigate to="/plan" replace />} />
+        <Route path="goals" element={<Navigate to="/plan?tab=goals" replace />} />
         <Route
           path="reports"
           element={
@@ -180,14 +181,6 @@ export function App() {
           element={
             <Lazy>
               <InvestmentsPage />
-            </Lazy>
-          }
-        />
-        <Route
-          path="goals"
-          element={
-            <Lazy>
-              <GoalsPage />
             </Lazy>
           }
         />

@@ -1,6 +1,7 @@
-import { ArrowRight, FileUp, Landmark, Plus, TriangleAlert } from "lucide-react";
+import { ArrowRight, FileUp, Landmark, Plus, Printer, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { CashflowChart } from "@/components/charts";
+import { ComingUp, GettingStarted, Insights, LeftToSpend, useHome } from "@/components/home/HomeBlocks";
 import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ export function DashboardPage() {
   const cats = useCategories();
   const accounts = useAccounts();
   const me = useMe();
+  const home = useHome();
 
   if (dash.isPending || cats.isPending || accounts.isPending) return <DashboardSkeleton />;
   if (dash.isError || !dash.data) {
@@ -71,6 +73,9 @@ export function DashboardPage() {
         description={`As of ${dateLabel(d.asOf)}`}
         actions={
           <>
+            <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => window.print()}>
+              <Printer aria-hidden="true" /> Print
+            </Button>
             <Button asChild variant="secondary">
               <Link to="/import">
                 <FileUp aria-hidden="true" /> Import statement
@@ -85,44 +90,44 @@ export function DashboardPage() {
         }
       />
 
-      <section aria-label="Key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi
-          label="Net worth"
-          minor={d.netWorth.netMinor}
-          currency={currency}
-          hint={`Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`}
-        />
-        <Kpi
-          label={`Income, ${monthLabel(thisMonth?.month ?? "", "long")}`}
-          minor={income}
-          currency={currency}
-          tone="positive"
-        />
-        <Kpi label="Spending this month" minor={expense} currency={currency} signedTone="negative" />
-        <Kpi
-          label="Saved this month"
-          minor={saved}
-          currency={currency}
-          hint={savingsPct === null ? "No income recorded yet" : `${savingsPct.toFixed(0)}% of income`}
-          colored
-        />
+      {home.data ? <GettingStarted home={home.data} /> : null}
+
+      <section aria-label="Where you stand this month" className="grid gap-3 lg:grid-cols-5">
+        <div className="lg:col-span-2">
+          {home.data ? <LeftToSpend home={home.data} /> : <Skeleton className="h-full min-h-48" />}
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:col-span-3">
+          <Kpi
+            label="Net worth"
+            minor={d.netWorth.netMinor}
+            currency={currency}
+            hint={`Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`}
+          />
+          <Kpi
+            label={`Received, ${monthLabel(thisMonth?.month ?? "", "long")}`}
+            minor={income}
+            currency={currency}
+            tone="positive"
+          />
+          <Kpi label="Spent this month" minor={expense} currency={currency} signedTone="negative" />
+          <Kpi
+            label="Saved this month"
+            minor={saved}
+            currency={currency}
+            hint={savingsPct === null ? "No income recorded yet" : `${savingsPct.toFixed(0)}% of income`}
+            colored
+          />
+        </div>
       </section>
 
-      {d.uncategorizedCount > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-warning-soft px-4 py-3 text-sm">
-          <p className="text-warning">
-            <strong className="font-semibold">{d.uncategorizedCount}</strong> transaction
-            {d.uncategorizedCount === 1 ? "" : "s"} need a category.
-          </p>
-          <Button asChild size="sm" variant="secondary">
-            <Link to="/transactions?category=none">
-              Review them <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
+      {home.data ? (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <ComingUp home={home.data} />
+          <Insights home={home.data} />
         </div>
       ) : null}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-5">
+      <div className="mt-4 grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader
             title="Money in and out"
@@ -182,7 +187,7 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader
             title="Accounts"

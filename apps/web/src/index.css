@@ -215,3 +215,18 @@ input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear {
   display: none;
 }
+
+/* Printing a report: only the page itself, on white, with no menus. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  * {
+    box-shadow: none !important;
+  }
+}

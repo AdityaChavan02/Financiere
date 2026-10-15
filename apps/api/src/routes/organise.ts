@@ -111,9 +111,10 @@ export async function merchantRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     const { rows } = await pool.query(
       `SELECT m.id, m.name, m.color, m.website_url AS "websiteUrl", count(t.id)::int AS "usedCount"
-         FROM merchants m LEFT JOIN transactions t ON t.merchant_id = m.id
+         FROM merchants m
+         LEFT JOIN transactions t ON t.merchant_id = m.id AND acct_visible(t.account_id, $2)
         WHERE m.household_id = $1 GROUP BY m.id ORDER BY lower(m.name)`,
-      [a.householdId],
+      [a.householdId, a.userId],
     );
     return { merchants: rows };
   });
@@ -197,10 +198,13 @@ export async function merchantRoutes(app: FastifyInstance): Promise<void> {
 export async function transactionExtraRoutes(app: FastifyInstance): Promise<void> {
   const { pool, cipher, blobs } = app;
 
-  async function ownTransaction(householdId: string, id: string) {
+  /** The transaction, if it is in this household and in an account this person may see (or change). */
+  async function ownTransaction(householdId: string, id: string, userId: string, edit = false) {
     const { rows } = await pool.query<{ id: string; amount_minor: string; is_transfer: boolean }>(
-      "SELECT id, amount_minor::text, is_transfer FROM transactions WHERE id = $1 AND household_id = $2",
-      [id, householdId],
+      `SELECT id, amount_minor::text, is_transfer FROM transactions
+        WHERE id = $1 AND household_id = $2
+          AND ${edit ? "acct_editable" : "acct_visible"}(account_id, $3)`,
+      [id, householdId, userId],
     );
     const t = rows[0];
     if (!t) throw notFound("Transaction not found");
@@ -211,7 +215,7 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
   app.get<{ Params: { id: string } }>("/:id/splits", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    await ownTransaction(a.householdId, id);
+    await ownTransaction(a.householdId, id, a.userId);
     const { rows } = await pool.query(
       `SELECT id, amount_minor::text AS "amountMinor", category_id AS "categoryId", memo
          FROM transaction_splits WHERE transaction_id = $1 ORDER BY id`,
@@ -225,7 +229,7 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     const { parts } = SplitInput.parse(request.body);
-    const tx = await ownTransaction(a.householdId, id);
+    const tx = await ownTransaction(a.householdId, id, a.userId, true);
     if (tx.is_transfer) throw badRequest("A transfer cannot be split");
     const whole = BigInt(tx.amount_minor);
     let sum = 0n;
@@ -264,7 +268,7 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
   app.delete<{ Params: { id: string } }>("/:id/splits", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
-    await ownTransaction(a.householdId, id);
+    await ownTransaction(a.householdId, id, a.userId, true);
     await withTransaction(pool, async (db) => {
       await db.query("DELETE FROM transaction_splits WHERE transaction_id = $1", [id]);
       await db.query("UPDATE transactions SET is_split = false, updated_at = now() WHERE id = $1", [id]);
@@ -277,7 +281,7 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
   app.get<{ Params: { id: string } }>("/:id/attachments", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    await ownTransaction(a.householdId, id);
+    await ownTransaction(a.householdId, id, a.userId);
     const { rows } = await pool.query(
       `SELECT id, filename, content_type AS "contentType", size_bytes AS "sizeBytes", created_at AS "createdAt"
          FROM transaction_attachments WHERE transaction_id = $1 ORDER BY created_at`,
@@ -292,7 +296,7 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
     async (request, reply) => {
       const a = requireWriter(request);
       const id = Uuid.parse(request.params.id);
-      await ownTransaction(a.householdId, id);
+      await ownTransaction(a.householdId, id, a.userId, true);
       let file: Buffer | null = null;
       let name = "attachment";
       let truncated = false;
@@ -354,8 +358,9 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
       const attId = Uuid.parse(request.params.attachmentId);
       const { rows } = await pool.query<{ filename: string; content_type: string; storage_key: string }>(
         `SELECT filename, content_type, storage_key FROM transaction_attachments
-        WHERE id = $1 AND transaction_id = $2 AND household_id = $3`,
-        [attId, id, a.householdId],
+        WHERE id = $1 AND transaction_id = $2 AND household_id = $3
+          AND acct_visible((SELECT account_id FROM transactions x WHERE x.id = transaction_id), $4)`,
+        [attId, id, a.householdId, a.userId],
       );
       const r = rows[0];
       if (!r) throw notFound("Attachment not found");
@@ -376,8 +381,11 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
       const id = Uuid.parse(request.params.id);
       const attId = Uuid.parse(request.params.attachmentId);
       const { rows } = await pool.query<{ storage_key: string }>(
-        "DELETE FROM transaction_attachments WHERE id = $1 AND transaction_id = $2 AND household_id = $3 RETURNING storage_key",
-        [attId, id, a.householdId],
+        `DELETE FROM transaction_attachments
+          WHERE id = $1 AND transaction_id = $2 AND household_id = $3
+            AND acct_editable((SELECT account_id FROM transactions x WHERE x.id = transaction_id), $4)
+        RETURNING storage_key`,
+        [attId, id, a.householdId, a.userId],
       );
       const r = rows[0];
       if (!r) throw notFound("Attachment not found");

@@ -40,14 +40,15 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
   }
 
   /** Net spend per (month, category) over a month range; refunds reduce it, income categories read as zero. */
-  async function spendByMonth(householdId: string, fromMonth: string, toMonth: string) {
+  async function spendByMonth(householdId: string, viewerId: string, fromMonth: string, toMonth: string) {
     const { rows } = await pool.query<{ month: string; category_id: string | null; net: string }>(
       `SELECT to_char(posted_on, 'YYYY-MM') AS month, category_id, (-sum(amount_minor))::text AS net
          FROM analytics_lines
         WHERE household_id = $1 AND posted_on >= ($2 || '-01')::date
           AND posted_on < (($3 || '-01')::date + interval '1 month')
+          AND acct_visible(account_id, $4)
         GROUP BY 1, 2`,
-      [householdId, fromMonth, toMonth],
+      [householdId, fromMonth, toMonth, viewerId],
     );
     const byMonth = new Map<string, Map<string | null, bigint>>();
     for (const r of rows) {
@@ -84,7 +85,7 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
         "SELECT month, category_id, amount_minor::text FROM budgets WHERE household_id = $1 AND month >= $2 AND month <= $3",
         [a.householdId, earliest, month],
       ),
-      spendByMonth(a.householdId, earliest, month),
+      spendByMonth(a.householdId, a.userId, earliest, month),
     ]);
     const budgetsBy = new Map<string, Map<string, bigint>>(); // month -> category -> amount
     for (const r of budgetRows.rows) {
@@ -175,8 +176,9 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
 
     const income = await pool.query<{ n: string }>(
       `SELECT COALESCE(sum(amount_minor),0)::text AS n FROM analytics_lines
-        WHERE household_id = $1 AND amount_minor > 0 AND to_char(posted_on,'YYYY-MM') = $2`,
-      [a.householdId, month],
+        WHERE household_id = $1 AND amount_minor > 0 AND to_char(posted_on,'YYYY-MM') = $2
+          AND acct_visible(account_id, $3)`,
+      [a.householdId, month, a.userId],
     );
     const budgeted = [...thisBudget.values()].reduce((s, v) => s + v, 0n);
     const spentBudgeted = lines.reduce((s, l) => s + BigInt(l.spentMinor), 0n);
@@ -332,7 +334,7 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     const { month } = MonthQuery.parse(request.query);
     const from = shiftMonth(month, -6);
-    const spend = await spendByMonth(a.householdId, from, previousMonth(month));
+    const spend = await spendByMonth(a.householdId, a.userId, from, previousMonth(month));
     const budgeted = await pool.query<{ category_id: string }>(
       "SELECT category_id FROM budgets WHERE household_id = $1 AND month = $2",
       [a.householdId, month],

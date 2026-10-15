@@ -133,10 +133,11 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
   const today = () => todayIn();
 
-  async function loadSeries(householdId: string, id: string): Promise<SeriesRow> {
+  async function loadSeries(householdId: string, viewerId: string, id: string): Promise<SeriesRow> {
     const { rows } = await pool.query<SeriesRow>(
-      `SELECT ${SERIES_COLUMNS} FROM recurring_series WHERE id = $1 AND household_id = $2`,
-      [id, householdId],
+      `SELECT ${SERIES_COLUMNS} FROM recurring_series
+        WHERE id = $1 AND household_id = $2 AND acct_visible(account_id, $3)`,
+      [id, householdId, viewerId],
     );
     const s = rows[0];
     if (!s) throw notFound("Not found");
@@ -145,14 +146,15 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
 
   async function assertRefs(
     householdId: string,
+    viewerId: string,
     i: { accountId?: string | null; merchantId?: string | null; categoryId?: string | null },
   ) {
     const check = async (table: string, id: string | null | undefined, label: string) => {
       if (!id) return;
-      const r = await pool.query(`SELECT 1 FROM ${table} WHERE id = $1 AND household_id = $2`, [
-        id,
-        householdId,
-      ]);
+      const r = await pool.query(
+        `SELECT 1 FROM ${table} WHERE id = $1 AND household_id = $2${table === "accounts" ? " AND acct_visible(id, $3)" : ""}`,
+        table === "accounts" ? [id, householdId, viewerId] : [id, householdId],
+      );
       if (!r.rowCount) throw badRequest(`That ${label} does not exist`);
     };
     await check("accounts", i.accountId, "account");
@@ -193,8 +195,9 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
               (SELECT to_char(max(o.due_on),'YYYY-MM-DD') FROM recurring_occurrences o WHERE o.series_id = s.id AND o.status = 'paid') AS last_paid,
               s.occurrence_count AS occ_count
          FROM recurring_series s WHERE s.household_id = $1 ${q.status ? "AND s.status = $2" : ""}
+          AND acct_visible(s.account_id, $${q.status ? 3 : 2})
         ORDER BY CASE s.status WHEN 'suggested' THEN 0 WHEN 'active' THEN 1 WHEN 'paused' THEN 2 ELSE 3 END, lower(s.name)`,
-      q.status ? [a.householdId, q.status] : [a.householdId],
+      q.status ? [a.householdId, q.status, a.userId] : [a.householdId, a.userId],
     );
     return {
       series: rows.map((r) => ({
@@ -247,7 +250,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       throw badRequest("The payment link must start with http:// or https://");
     if (input.endMode === "on_date" && !input.endOn) throw badRequest("Choose the end date");
     if (input.endMode === "after_count" && !input.endAfterCount) throw badRequest("Say how many payments");
-    await assertRefs(a.householdId, input);
+    await assertRefs(a.householdId, a.userId, input);
 
     let currency = input.currency;
     if (!currency) {
@@ -304,7 +307,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       ],
     );
     const id = rows[0]?.id as string;
-    const s = await loadSeries(a.householdId, id);
+    const s = await loadSeries(a.householdId, a.userId, id);
     try {
       assertSchedule(s);
     } catch (e) {
@@ -321,8 +324,8 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     const patch = SeriesInput.partial().parse(request.body);
-    await loadSeries(a.householdId, id);
-    await assertRefs(a.householdId, patch);
+    await loadSeries(a.householdId, a.userId, id);
+    await assertRefs(a.householdId, a.userId, patch);
     if (patch.paymentUrl && !/^https?:\/\//i.test(patch.paymentUrl))
       throw badRequest("The payment link must start with http:// or https://");
     if (patch.amountMinor !== undefined && (safeBigInt(patch.amountMinor) ?? 0n) <= 0n)
@@ -339,7 +342,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       params.push(id);
       await pool.query(`UPDATE recurring_series SET ${sets.join(", ")} WHERE id = $${params.length}`, params);
     }
-    const s = await loadSeries(a.householdId, id);
+    const s = await loadSeries(a.householdId, a.userId, id);
     const reshaped = Object.keys(patch).some((k) => SCHEDULE_FIELDS.includes(k));
     if (reshaped) {
       assertSchedule(s);
@@ -387,7 +390,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     }
     const t = STATE_CHANGES[action];
     if (!t) throw notFound("Unknown action");
-    const s = await loadSeries(a.householdId, id);
+    const s = await loadSeries(a.householdId, a.userId, id);
     if (!t.from.includes(s.status)) throw conflict(`This is ${s.status}, so it cannot be ${action}ed`);
     await pool.query(
       "UPDATE recurring_series SET status = $2, cancelled_on = CASE WHEN $2 = 'cancelled' THEN current_date ELSE cancelled_on END WHERE id = $1",
@@ -451,8 +454,9 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
               (SELECT x.transaction_id::text FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'suggested' LIMIT 1) AS suggested_tx
          FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
         WHERE o.household_id = $1 AND s.status IN ('active','paused','ended','cancelled') AND o.due_on BETWEEN $2 AND $3
+          AND acct_visible(s.account_id, $4)
         ORDER BY o.due_on, lower(s.name)`,
-      [a.householdId, from, to],
+      [a.householdId, from, to, a.userId],
     );
     const items = rows.map((r) => ({
       id: r.id,
@@ -492,8 +496,9 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       `SELECT to_char(o.due_on,'YYYY-MM-DD') AS due_on, o.status, to_char(o.snoozed_until,'YYYY-MM-DD') AS snoozed_until,
               s.grace_days, s.notify_days, s.kind, COALESCE(o.expected_minor, s.amount_minor)::text AS expected, trim(s.currency) AS currency
          FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-        WHERE o.household_id = $1 AND s.status = 'active' AND o.status = 'scheduled' AND o.due_on <= $2::date + 30`,
-      [a.householdId, t],
+        WHERE o.household_id = $1 AND s.status = 'active' AND o.status = 'scheduled' AND o.due_on <= $2::date + 30
+          AND acct_visible(s.account_id, $3)`,
+      [a.householdId, t, a.userId],
     );
     let overdue = 0;
     let overdueMinor = 0n;
@@ -511,19 +516,24 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     const active = await pool.query<SeriesRow>(
-      `SELECT ${SERIES_COLUMNS} FROM recurring_series WHERE household_id = $1 AND status = 'active' AND kind IN ('bill','subscription','installment')`,
-      [a.householdId],
+      `SELECT ${SERIES_COLUMNS} FROM recurring_series
+        WHERE household_id = $1 AND status = 'active' AND kind IN ('bill','subscription','installment')
+          AND acct_visible(account_id, $2)`,
+      [a.householdId, a.userId],
     );
     let monthly = 0n;
     for (const s of active.rows.filter((x) => x.currency === a.currency))
       monthly += monthlyEquivalentMinor(BigInt(s.amount_minor), scheduleOf(s));
     const sug = await pool.query<{ n: string }>(
-      "SELECT count(*)::text AS n FROM recurring_series WHERE household_id = $1 AND status = 'suggested'",
-      [a.householdId],
+      `SELECT count(*)::text AS n FROM recurring_series
+        WHERE household_id = $1 AND status = 'suggested' AND acct_visible(account_id, $2)`,
+      [a.householdId, a.userId],
     );
     const sugAlloc = await pool.query<{ n: string }>(
-      "SELECT count(*)::text AS n FROM recurring_allocations WHERE household_id = $1 AND state = 'suggested'",
-      [a.householdId],
+      `SELECT count(*)::text AS n FROM recurring_allocations x
+         JOIN transactions t ON t.id = x.transaction_id
+        WHERE x.household_id = $1 AND x.state = 'suggested' AND acct_visible(t.account_id, $2)`,
+      [a.householdId, a.userId],
     );
     return {
       currency: a.currency,
@@ -552,7 +562,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/:id/history", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    await loadSeries(a.householdId, id);
+    await loadSeries(a.householdId, a.userId, id);
     const [occ, prices] = await Promise.all([
       pool.query(
         `SELECT o.id, to_char(o.due_on,'YYYY-MM-DD') AS "dueOn", o.status,
@@ -570,7 +580,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // ---------------------------------------------------------------- occurrences
-  async function loadOcc(householdId: string, id: string) {
+  async function loadOcc(householdId: string, viewerId: string, id: string) {
     const { rows } = await pool.query<{
       id: string;
       series_id: string;
@@ -578,9 +588,10 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       due_on: string;
       expected_minor: string | null;
     }>(
-      `SELECT id, series_id, status, to_char(due_on,'YYYY-MM-DD') AS due_on, expected_minor::text
-         FROM recurring_occurrences WHERE id = $1 AND household_id = $2`,
-      [id, householdId],
+      `SELECT o.id, o.series_id, o.status, to_char(o.due_on,'YYYY-MM-DD') AS due_on, o.expected_minor::text
+         FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
+        WHERE o.id = $1 AND o.household_id = $2 AND acct_visible(s.account_id, $3)`,
+      [id, householdId, viewerId],
     );
     const o = rows[0];
     if (!o) throw notFound("Not found");
@@ -597,9 +608,9 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
         paidOn: IsoDateString.optional(),
       })
       .parse(request.body ?? {});
-    const o = await loadOcc(a.householdId, id);
+    const o = await loadOcc(a.householdId, a.userId, id);
     if (o.status === "paid") throw conflict("Already paid");
-    const s = await loadSeries(a.householdId, o.series_id);
+    const s = await loadSeries(a.householdId, a.userId, o.series_id);
     const expected = await expectedFor(pool, s, o.expected_minor);
     let amount = body.amountMinor ? (safeBigInt(body.amountMinor) ?? 0n) : expected;
     let paidOn = body.paidOn ?? today();
@@ -611,8 +622,9 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       ]);
       if (body.transactionId) {
         const t = await db.query<{ amount_minor: string; posted_on: string }>(
-          "SELECT amount_minor::text, to_char(posted_on,'YYYY-MM-DD') AS posted_on FROM transactions WHERE id = $1 AND household_id = $2",
-          [body.transactionId, a.householdId],
+          `SELECT amount_minor::text, to_char(posted_on,'YYYY-MM-DD') AS posted_on FROM transactions
+            WHERE id = $1 AND household_id = $2 AND acct_visible(account_id, $3)`,
+          [body.transactionId, a.householdId, a.userId],
         );
         const tx = t.rows[0];
         if (!tx) throw badRequest("That transaction does not exist");
@@ -649,8 +661,8 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     const action = request.params.action;
-    const o = await loadOcc(a.householdId, id);
-    const s = await loadSeries(a.householdId, o.series_id);
+    const o = await loadOcc(a.householdId, a.userId, id);
+    const s = await loadSeries(a.householdId, a.userId, o.series_id);
     if (action === "skip" || action === "miss") {
       if (o.status !== "scheduled") throw conflict("Only an open due date can be closed");
       const expected = await expectedFor(pool, s, o.expected_minor);
@@ -705,7 +717,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
         "UPDATE recurring_allocations SET state = 'confirmed', source = 'user' WHERE id = $1",
         [id],
       );
-      const s = await loadSeries(a.householdId, al.series_id);
+      const s = await loadSeries(a.householdId, a.userId, al.series_id);
       await closeIfCovered(pool, al.occurrence_id, s, "user");
     } else if (action === "reject") {
       await withTransaction(pool, async (db) => {

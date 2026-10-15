@@ -50,6 +50,7 @@ async function invoke(
     url: `${url}${query}`,
     headers: {
       cookie: request.headers.cookie ?? "",
+      ...(request.headers.authorization ? { authorization: request.headers.authorization } : {}),
       "x-financer-csrf": "1",
       ...(isRead || def.http.method === "DELETE" ? {} : { "content-type": "application/json" }),
     },

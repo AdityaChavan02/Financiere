@@ -148,7 +148,13 @@ export interface AccountPortfolio {
 }
 
 /** Everything the portfolio screens need, for every account that holds securities. */
-export async function loadPortfolio(db: Db, householdId: string, today: string): Promise<AccountPortfolio[]> {
+/** `viewerId` limits it to accounts that person may see; null (jobs) means all of them. */
+export async function loadPortfolio(
+  db: Db,
+  householdId: string,
+  today: string,
+  viewerId: string | null = null,
+): Promise<AccountPortfolio[]> {
   const [trades, splits, prices, accounts, securities] = await Promise.all([
     loadTrades(db, householdId),
     loadSplits(db, householdId),
@@ -157,8 +163,9 @@ export async function loadPortfolio(db: Db, householdId: string, today: string):
       `SELECT a.id, a.name, trim(a.currency) AS currency, a.kind, a.opening_balance_minor::text AS opening,
               COALESCE(t.total_minor,0)::text AS txsum
          FROM accounts a LEFT JOIN account_totals t ON t.account_id = a.id
-        WHERE a.household_id = $1 AND a.kind IN ('investment','crypto') AND NOT a.archived`,
-      [householdId],
+        WHERE a.household_id = $1 AND a.kind IN ('investment','crypto') AND NOT a.archived
+          AND acct_visible(a.id, $2)`,
+      [householdId, viewerId],
     ),
     db.query<{ id: string; ticker: string; name: string; asset_class: string; sub_class: string }>(
       "SELECT id, ticker, name, asset_class, sub_class FROM securities WHERE household_id = $1",

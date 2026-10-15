@@ -46,14 +46,16 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
   async function assertLinks(
     db: Pick<pg.Pool, "query">,
     householdId: string,
+    viewerId: string,
     currency: string,
     links: z.infer<typeof Link>[],
   ) {
     const ids = links.map((l) => l.accountId);
     if (new Set(ids).size !== ids.length) throw badRequest("An account can be linked once");
     const { rows } = await db.query<{ id: string; kind: string; currency: string }>(
-      "SELECT id, kind, trim(currency) AS currency FROM accounts WHERE household_id = $1 AND id = ANY($2::uuid[])",
-      [householdId, ids],
+      `SELECT id, kind, trim(currency) AS currency FROM accounts
+        WHERE household_id = $1 AND id = ANY($2::uuid[]) AND acct_visible(id, $3)`,
+      [householdId, ids, viewerId],
     );
     if (rows.length !== ids.length) throw badRequest("One of those accounts does not exist");
     for (const r of rows) {
@@ -87,7 +89,14 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
     }
   }
 
-  async function ownGoal(db: Pick<pg.Pool, "query">, householdId: string, id: string, lock = false) {
+  /** The goal, unless it touches an account this person may not see (then it does not exist for them). */
+  async function ownGoal(
+    db: Pick<pg.Pool, "query">,
+    householdId: string,
+    viewerId: string,
+    id: string,
+    lock = false,
+  ) {
     const { rows } = await db.query<{
       id: string;
       kind: string;
@@ -97,8 +106,11 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
       consumed_minor: string;
     }>(
       `SELECT id, kind, state, trim(currency) AS currency, target_minor::text, consumed_minor::text
-         FROM goals WHERE id = $1 AND household_id = $2 ${lock ? "FOR UPDATE" : ""}`,
-      [id, householdId],
+         FROM goals g WHERE g.id = $1 AND g.household_id = $2
+          AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
+                           WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
+        ${lock ? "FOR UPDATE OF g" : ""}`,
+      [id, householdId, viewerId],
     );
     const g = rows[0];
     if (!g) throw notFound("Goal not found");
@@ -108,7 +120,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     await settlePledges(pool, a.householdId);
-    const goals = await loadGoals(pool, a.householdId, today());
+    const goals = await loadGoals(pool, a.householdId, today(), undefined, a.userId);
     const live = goals.filter((g) => g.state === "active" || g.state === "paused");
     return {
       goals,
@@ -129,7 +141,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
     await settlePledges(pool, a.householdId);
-    const [goal] = await loadGoals(pool, a.householdId, today(), id);
+    const [goal] = await loadGoals(pool, a.householdId, today(), id, a.userId);
     if (!goal) throw notFound("Goal not found");
     return { goal };
   });
@@ -152,7 +164,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
         throw badRequest("Invalid earmark");
     }
     const id = await withTransaction(pool, async (db) => {
-      await assertLinks(db, a.householdId, currency, input.accounts);
+      await assertLinks(db, a.householdId, a.userId, currency, input.accounts);
       await assertNoWholeAccountClash(
         db,
         a.householdId,
@@ -195,7 +207,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
     const id = Uuid.parse(request.params.id);
     const patch = GoalInput.partial().parse(request.body);
     await withTransaction(pool, async (db) => {
-      const g = await ownGoal(db, a.householdId, id, true);
+      const g = await ownGoal(db, a.householdId, a.userId, id, true);
       if (g.state === "archived") throw conflict("Restore this goal before editing it");
       const consumed = BigInt(g.consumed_minor);
       if (patch.kind !== undefined && patch.kind !== g.kind && consumed > 0n) {
@@ -232,7 +244,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
         await db.query(`UPDATE goals SET ${sets.join(", ")} WHERE id = $${params.length}`, params);
       }
       if (patch.accounts) {
-        await assertLinks(db, a.householdId, patch.currency ?? g.currency, patch.accounts);
+        await assertLinks(db, a.householdId, a.userId, patch.currency ?? g.currency, patch.accounts);
         if (!RELEASED.has(g.state)) {
           await assertNoWholeAccountClash(
             db,
@@ -256,6 +268,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string } }>("/:id", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
+    await ownGoal(pool, a.householdId, a.userId, id);
     const res = await pool.query("DELETE FROM goals WHERE id = $1 AND household_id = $2", [
       id,
       a.householdId,
@@ -281,7 +294,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
     const t = TRANSITIONS[request.params.action];
     if (!t) throw notFound("Unknown action");
     await withTransaction(pool, async (db) => {
-      const g = await ownGoal(db, a.householdId, id, true);
+      const g = await ownGoal(db, a.householdId, a.userId, id, true);
       if (!t.from.includes(g.state)) throw conflict(`A ${g.state} goal cannot be ${request.params.action}d`);
       if (request.params.action === "complete" && g.kind === "maintained") {
         throw conflict("A reserve is kept, not completed. Pause or archive it instead.");
@@ -300,7 +313,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
         );
       }
       if (t.to === "completed") {
-        const [view] = await loadGoals(db, a.householdId, today(), id);
+        const [view] = await loadGoals(db, a.householdId, today(), id, a.userId);
         await db.query(
           "UPDATE goals SET state = 'completed', completed_minor = $2, completed_at = now() WHERE id = $1",
           [id, view?.backingMinor ?? "0"],
@@ -326,7 +339,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
     const amount = safeBigInt(body.amountMinor);
     if (amount === null || amount <= 0n) throw badRequest("Enter an amount above zero");
     await withTransaction(pool, async (db) => {
-      const g = await ownGoal(db, a.householdId, id, true);
+      const g = await ownGoal(db, a.householdId, a.userId, id, true);
       if (g.kind === "maintained") throw conflict("A reserve is not spent down: use a goal with a target");
       if (g.state !== "active") throw conflict("Only an active goal can be spent from");
       const consumed = BigInt(g.consumed_minor);
@@ -343,7 +356,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
           : undefined;
       if (!link) throw badRequest("Choose which account the money came from");
 
-      const [view] = await loadGoals(db, a.householdId, today(), id);
+      const [view] = await loadGoals(db, a.householdId, today(), id, a.userId);
       const backed = BigInt(view?.accounts.find((x) => x.accountId === link.account_id)?.backingMinor ?? "0");
       if (link.allocated_minor !== null) {
         const have = BigInt(link.allocated_minor);
@@ -384,7 +397,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
       .parse(request.body);
     const amount = safeBigInt(body.amountMinor);
     if (amount === null || amount <= 0n) throw badRequest("Enter an amount above zero");
-    const g = await ownGoal(pool, a.householdId, id);
+    const g = await ownGoal(pool, a.householdId, a.userId, id);
     if (g.state !== "active") throw conflict("Only an active goal can take a pledge");
     const link = await pool.query("SELECT 1 FROM goal_accounts WHERE goal_id = $1 AND account_id = $2", [
       id,

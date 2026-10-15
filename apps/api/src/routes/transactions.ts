@@ -95,8 +95,8 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const q = TransactionQuery.parse(request.query);
-    const where: string[] = ["t.household_id = $1"];
-    const params: unknown[] = [a.householdId];
+    const where: string[] = ["t.household_id = $1", "acct_visible(t.account_id, $2)"];
+    const params: unknown[] = [a.householdId, a.userId];
     const add = (sql: string, value: unknown) => {
       params.push(value);
       where.push(sql.replace("?", `$${params.length}`));
@@ -146,10 +146,10 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   app.post("/", async (request, reply) => {
     const a = requireWriter(request);
     const input = TransactionInput.parse(request.body);
-    const account = await pool.query("SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2", [
-      input.accountId,
-      a.householdId,
-    ]);
+    const account = await pool.query(
+      "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_editable(id, $3)",
+      [input.accountId, a.householdId, a.userId],
+    );
     if (!account.rowCount) throw badRequest("That account does not exist");
     await assertOwned(pool, a.householdId, input.tagIds, input.merchantId);
     const categoryId = input.categoryId;
@@ -249,10 +249,12 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     }
     // a person's correction is never overwritten by a later re-import
     sets.push("user_modified = true", "updated_at = now()");
-    params.push(id, a.householdId);
+    params.push(id, a.householdId, a.userId);
     const found = await withTransaction(pool, async (db) => {
       const res = await db.query(
-        `UPDATE transactions SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`,
+        `UPDATE transactions SET ${sets.join(", ")}
+          WHERE id = $${params.length - 2} AND household_id = $${params.length - 1}
+            AND acct_editable(account_id, $${params.length})`,
         params,
       );
       if (res.rowCount === 0) return false;
@@ -276,6 +278,13 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     // deleting one leg of a transfer removes both legs, so the books never hold half a transfer
+    // every leg must be one this person may change, otherwise nothing is removed
+    const legs = await pool.query<{ editable: boolean }>(
+      `SELECT acct_editable(account_id, $3) AS editable FROM transactions
+        WHERE household_id = $2 AND (id = $1 OR transfer_group = (SELECT transfer_group FROM transactions WHERE id = $1 AND household_id = $2))`,
+      [id, a.householdId, a.userId],
+    );
+    if (legs.rows.length === 0 || legs.rows.some((l) => !l.editable)) throw notFound("Transaction not found");
     const res = await pool.query(
       `DELETE FROM transactions
         WHERE household_id = $2 AND (id = $1 OR transfer_group = (SELECT transfer_group FROM transactions WHERE id = $1 AND household_id = $2))`,
@@ -311,8 +320,9 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       .parse(request.body);
     if (input.fromAccountId === input.toAccountId) throw badRequest("Choose two different accounts");
     const found = await pool.query<{ id: string; kind: string; currency: string }>(
-      "SELECT id, kind, trim(currency) AS currency FROM accounts WHERE household_id = $1 AND id = ANY($2::uuid[])",
-      [a.householdId, [input.fromAccountId, input.toAccountId]],
+      `SELECT id, kind, trim(currency) AS currency FROM accounts
+        WHERE household_id = $1 AND id = ANY($2::uuid[]) AND acct_editable(id, $3)`,
+      [a.householdId, [input.fromAccountId, input.toAccountId], a.userId],
     );
     if (found.rowCount !== 2) throw badRequest("One of those accounts does not exist");
     const from = found.rows.find((r) => r.id === input.fromAccountId) as { kind: string; currency: string };
@@ -380,8 +390,8 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     const res = await pool.query(
       `UPDATE transactions SET category_id = $1, categorized_by = $2, updated_at = now(),
               locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY['category']::text[]) x)
-        WHERE household_id = $3 AND id = ANY($4::uuid[]) AND NOT is_transfer`,
-      [input.categoryId, input.categoryId ? "user" : "", a.householdId, input.ids],
+        WHERE household_id = $3 AND id = ANY($4::uuid[]) AND NOT is_transfer AND acct_editable(account_id, $5)`,
+      [input.categoryId, input.categoryId ? "user" : "", a.householdId, input.ids, a.userId],
     );
     await audit(pool, request, "transaction.bulk_categorize", "transaction", "", { count: res.rowCount });
     return { updated: res.rowCount };

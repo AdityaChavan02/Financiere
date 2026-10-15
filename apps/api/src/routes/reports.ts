@@ -36,27 +36,32 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
                 COALESCE(-sum(amount_minor) FILTER (WHERE amount_minor < 0), 0)::text AS expense
            FROM analytics_lines
           WHERE household_id = $1 AND posted_on >= $2 AND posted_on <= $3
+            AND acct_visible(account_id, $4)
           GROUP BY 1`,
-        [a.householdId, firstDay, today],
+        [a.householdId, firstDay, today, a.userId],
       ),
       pool.query<{ category_id: string | null; total: string; n: string }>(
         `SELECT category_id, (-sum(amount_minor))::text AS total, count(*)::text AS n
            FROM analytics_lines
           WHERE household_id = $1 AND amount_minor < 0
             AND posted_on >= $2::date AND posted_on <= ($2::date + interval '1 month' - interval '1 day')
+            AND acct_visible(account_id, $3)
           GROUP BY category_id ORDER BY sum(amount_minor) ASC LIMIT 12`,
-        [a.householdId, `${thisMonth}-01`],
+        [a.householdId, `${thisMonth}-01`, a.userId],
       ),
       pool.query<{ id: string; name: string; kind: string; currency: string; balance: string }>(
         `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency,
                 b.balance_minor::text AS balance
            FROM accounts a JOIN account_balances b ON b.account_id = a.id
-          WHERE a.household_id = $1 AND NOT a.archived AND NOT a.exclude_from_reports`,
-        [a.householdId],
+          WHERE a.household_id = $1 AND NOT a.archived AND NOT a.exclude_from_reports
+            AND acct_visible(a.id, $2)`,
+        [a.householdId, a.userId],
       ),
       pool.query<{ n: string }>(
-        "SELECT count(*)::text AS n FROM transactions WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer AND NOT excluded AND NOT is_split",
-        [a.householdId],
+        `SELECT count(*)::text AS n FROM transactions
+          WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer AND NOT excluded AND NOT is_split
+            AND acct_visible(account_id, $2)`,
+        [a.householdId, a.userId],
       ),
       pool.query<{
         id: string;
@@ -67,8 +72,9 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         account_id: string;
       }>(
         `SELECT t.id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text, t.payee, t.category_id, t.account_id
-           FROM transactions t WHERE t.household_id = $1 ORDER BY t.posted_on DESC, t.id DESC LIMIT 8`,
-        [a.householdId],
+           FROM transactions t WHERE t.household_id = $1 AND acct_visible(t.account_id, $2)
+          ORDER BY t.posted_on DESC, t.id DESC LIMIT 8`,
+        [a.householdId, a.userId],
       ),
     ]);
     const flowBy = new Map(flow.rows.map((r) => [r.month, r]));

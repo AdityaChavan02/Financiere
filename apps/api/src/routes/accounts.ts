@@ -27,16 +27,20 @@ interface AccountRow {
   details: Record<string, unknown>;
   exclude_from_reports: boolean;
   notes: string;
+  visibility: string;
+  owner_user_id: string | null;
+  can_edit: boolean;
 }
 
-const SELECT_WITH_BALANCE = `
+const selectWithBalance = (viewerParam: number) => `
   SELECT a.id, a.name, a.kind, trim(a.currency) AS currency, a.institution, a.last4,
          a.opening_balance_minor::text, to_char(a.opening_date, 'YYYY-MM-DD') AS opening_date, a.archived,
          b.balance_minor::text AS balance_minor,
          COALESCE(t.tx_count, 0)::text AS transaction_count,
          (SELECT to_char(x.posted_on, 'YYYY-MM-DD') FROM transactions x WHERE x.account_id = a.id
            ORDER BY x.posted_on DESC, x.id DESC LIMIT 1) AS last_activity,
-         a.owner_person_id, a.subtype, a.details, a.exclude_from_reports, a.notes
+         a.owner_person_id, a.subtype, a.details, a.exclude_from_reports, a.notes,
+         a.visibility, a.owner_user_id, acct_editable(a.id, $${viewerParam}) AS can_edit
     FROM accounts a
     JOIN account_balances b ON b.account_id = a.id
     LEFT JOIN account_totals t ON t.account_id = a.id`;
@@ -60,6 +64,9 @@ function present(r: AccountRow) {
     details: r.details,
     excludeFromReports: r.exclude_from_reports,
     notes: r.notes,
+    visibility: r.visibility,
+    ownerUserId: r.owner_user_id,
+    canEdit: r.can_edit,
   };
 }
 
@@ -75,8 +82,9 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const { rows } = await pool.query<AccountRow>(
-      `${SELECT_WITH_BALANCE} WHERE a.household_id = $1 ORDER BY a.archived, a.kind, lower(a.name)`,
-      [a.householdId],
+      `${selectWithBalance(2)} WHERE a.household_id = $1 AND acct_visible(a.id, $2)
+        ORDER BY a.archived, a.kind, lower(a.name)`,
+      [a.householdId, a.userId],
     );
     return { accounts: rows.map(present) };
   });
@@ -88,8 +96,9 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const details = checkTypeFacts(input.kind, input.subtype, input.details);
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date,
-                             owner_person_id, subtype, details, exclude_from_reports, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+                             owner_person_id, subtype, details, exclude_from_reports, notes,
+                             owner_user_id, visibility)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
       [
         a.householdId,
         input.name,
@@ -104,11 +113,13 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
         JSON.stringify(details),
         input.excludeFromReports,
         input.notes,
+        a.userId,
+        input.visibility,
       ],
     );
     const id = rows[0]?.id as string;
     await audit(pool, request, "account.create", "account", id);
-    const created = await pool.query<AccountRow>(`${SELECT_WITH_BALANCE} WHERE a.id = $1`, [id]);
+    const created = await pool.query<AccountRow>(`${selectWithBalance(2)} WHERE a.id = $1`, [id, a.userId]);
     return reply.status(201).send({ account: present(created.rows[0] as AccountRow) });
   });
 
@@ -135,8 +146,9 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     };
     if (patch.details !== undefined || patch.subtype !== undefined || patch.kind !== undefined) {
       const cur = await pool.query<{ kind: string; subtype: string; details: unknown }>(
-        "SELECT kind, subtype, details FROM accounts WHERE id = $1 AND household_id = $2",
-        [id, a.householdId],
+        `SELECT kind, subtype, details FROM accounts
+          WHERE id = $1 AND household_id = $2 AND (visibility = 'household' OR owner_user_id = $3)`,
+        [id, a.householdId, a.userId],
       );
       const c = cur.rows[0];
       if (!c) throw notFound("Account not found");
@@ -159,14 +171,16 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       sets.push(`${column} = $${params.length}`);
     }
     if (sets.length === 0) return { ok: true };
-    params.push(id, a.householdId);
+    params.push(id, a.householdId, a.userId);
     const res = await pool.query(
-      `UPDATE accounts SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`,
+      `UPDATE accounts SET ${sets.join(", ")}
+        WHERE id = $${params.length - 2} AND household_id = $${params.length - 1}
+          AND (visibility = 'household' OR owner_user_id = $${params.length})`,
       params,
     );
     if (res.rowCount === 0) throw notFound("Account not found");
     await audit(pool, request, "account.update", "account", id, { fields: Object.keys(patch) });
-    const updated = await pool.query<AccountRow>(`${SELECT_WITH_BALANCE} WHERE a.id = $1`, [id]);
+    const updated = await pool.query<AccountRow>(`${selectWithBalance(2)} WHERE a.id = $1`, [id, a.userId]);
     return { account: present(updated.rows[0] as AccountRow) };
   });
 
@@ -174,6 +188,12 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string } }>("/:id", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
+    const mine = await pool.query(
+      `SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2
+          AND (visibility = 'household' OR owner_user_id = $3)`,
+      [id, a.householdId, a.userId],
+    );
+    if (!mine.rowCount) throw notFound("Account not found");
     const used = await pool.query<{ n: string }>(
       "SELECT count(*)::text AS n FROM transactions WHERE account_id = $1 AND household_id = $2",
       [id, a.householdId],

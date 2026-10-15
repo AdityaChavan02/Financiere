@@ -26,7 +26,8 @@ const ValuationInput = z.object({
 export async function valuationRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
-  async function ownAccount(householdId: string, id: string) {
+  /** The account, if it is in this household and this person may see (or change) its data. */
+  async function ownAccount(householdId: string, id: string, userId: string, edit = false) {
     const { rows } = await pool.query<{
       id: string;
       kind: string;
@@ -37,8 +38,9 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
     }>(
       `SELECT id, kind, trim(currency) AS currency, to_char(opening_date,'YYYY-MM-DD') AS opening_date,
               opening_balance_minor::text, details
-         FROM accounts WHERE id = $1 AND household_id = $2`,
-      [id, householdId],
+         FROM accounts WHERE id = $1 AND household_id = $2
+          AND ${edit ? "acct_editable" : "acct_visible"}(id, $3)`,
+      [id, householdId, userId],
     );
     const a = rows[0];
     if (!a) throw notFound("Account not found");
@@ -48,7 +50,7 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/:id/valuations", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    await ownAccount(a.householdId, id);
+    await ownAccount(a.householdId, id, a.userId);
     const { rows } = await pool.query(
       `SELECT id, to_char(valued_on,'YYYY-MM-DD') AS "valuedOn", amount_minor::text AS "amountMinor", note
          FROM account_valuations WHERE account_id = $1 ORDER BY valued_on DESC LIMIT 500`,
@@ -61,7 +63,7 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     const input = ValuationInput.parse(request.body);
-    const acct = await ownAccount(a.householdId, id);
+    const acct = await ownAccount(a.householdId, id, a.userId, true);
     const target = safeBigInt(input.amountMinor);
     if (target === null) throw badRequest("Invalid amount");
     if (input.valuedOn < acct.opening_date) throw badRequest("That date is before the account was opened");
@@ -123,6 +125,7 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
       const a = requireWriter(request);
       const id = Uuid.parse(request.params.id);
       const vid = Uuid.parse(request.params.valuationId);
+      await ownAccount(a.householdId, id, a.userId, true);
       const res = await pool.query(
         "DELETE FROM account_valuations WHERE id = $1 AND account_id = $2 AND household_id = $3",
         [vid, id, a.householdId],
@@ -137,7 +140,7 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/:id/loan", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    const acct = await ownAccount(a.householdId, id);
+    const acct = await ownAccount(a.householdId, id, a.userId);
     if (acct.kind !== "loan") throw badRequest("This account is not a loan");
     const d = acct.details as {
       rateBp?: number;

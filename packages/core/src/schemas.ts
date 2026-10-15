@@ -75,6 +75,8 @@ export const AccountInput = z.object({
   /** Keep the account out of net worth and reports (a friend's account you only track). */
   excludeFromReports: z.boolean().default(false),
   notes: z.string().trim().max(1000).default(""),
+  /** "household": everyone sees it. "private": only its owner and the people it is shared with. */
+  visibility: z.enum(["household", "private"]).default("household"),
 });
 export type AccountInput = z.infer<typeof AccountInput>;
 

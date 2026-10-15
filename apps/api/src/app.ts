@@ -29,11 +29,16 @@ import { goalRoutes } from "./routes/goals.js";
 import { healthRoutes } from "./routes/health.js";
 import { importRoutes } from "./routes/importing.js";
 import { investmentRoutes } from "./routes/investments.js";
+import { memberRoutes } from "./routes/members.js";
 import { merchantRoutes, tagRoutes, transactionExtraRoutes } from "./routes/organise.js";
+import { passkeyRoutes } from "./routes/passkeys.js";
 import { peopleRoutes } from "./routes/people.js";
 import { recurringRoutes } from "./routes/recurring.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
+import { securityRoutes } from "./routes/security.js";
+import { sharingRoutes } from "./routes/sharing.js";
+import { ssoRoutes } from "./routes/sso.js";
 import { stagingRoutes } from "./routes/staging.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { transferRoutes } from "./routes/transfers.js";
@@ -48,6 +53,10 @@ export interface AuthContext {
   name: string;
   email: string;
   currency: string;
+  /** How this request was authenticated. API keys cannot touch security settings. */
+  via: "session" | "api_key";
+  /** For API keys: whether writes are allowed. */
+  scope?: "read" | "write";
 }
 
 declare module "fastify" {
@@ -75,6 +84,13 @@ export function requireRole(request: FastifyRequest, ...roles: Role[]): AuthCont
   const auth = requireAuth(request);
   if (!roles.includes(auth.role)) throw forbidden();
   return auth;
+}
+
+/** A person at the keyboard (cookie session), not a script holding an API key. For security settings. */
+export function requireInteractive(request: FastifyRequest): AuthContext {
+  const a = requireAuth(request);
+  if (a.via !== "session") throw forbidden("This needs you to be signed in, not an API key");
+  return a;
 }
 
 /** Shorthand for "may change data": everyone except viewers. */
@@ -125,19 +141,48 @@ export async function buildApp(deps: {
   await app.register(rateLimit, { global: true, max: config.RATE_LIMIT_PER_MINUTE, timeWindow: "1 minute" });
   await app.register(multipart, { limits: { fileSize: config.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
 
-  // --- session -> request.auth ---------------------------------------------------------------
+  // --- session cookie or API key -> request.auth ----------------------------------------------
+  const AUTH_SELECT = `SELECT u.id AS user_id, u.household_id, u.role, u.name, u.email, h.currency`;
+  type AuthRow = {
+    user_id: string;
+    household_id: string;
+    role: Role;
+    name: string;
+    email: string;
+    currency: string;
+  };
+  const toAuth = (r: AuthRow, via: AuthContext["via"], scope?: "read" | "write"): AuthContext => ({
+    userId: r.user_id,
+    householdId: r.household_id,
+    role: r.role,
+    name: r.name,
+    email: r.email,
+    currency: r.currency.trim(),
+    via,
+    scope,
+  });
   app.addHook("onRequest", async (request) => {
+    const bearer = /^Bearer\s+(fnc_[A-Za-z0-9_-]{20,})$/.exec(request.headers.authorization ?? "")?.[1];
+    if (bearer) {
+      const { rows } = await pool.query<AuthRow & { key_id: string; scope: "read" | "write" }>(
+        `${AUTH_SELECT}, k.id AS key_id, k.scope
+           FROM api_keys k
+           JOIN users u ON u.id = k.user_id AND NOT u.disabled
+           JOIN households h ON h.id = u.household_id
+          WHERE k.token_hash = $1 AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())`,
+        [hashToken(bearer)],
+      );
+      const r = rows[0];
+      if (!r) throw unauthorized("That API key is not valid");
+      request.auth = toAuth(r, "api_key", r.scope);
+      // fire and forget: a failed timestamp must not fail the request
+      void pool.query("UPDATE api_keys SET last_used_at = now() WHERE id = $1", [r.key_id]).catch(() => {});
+      return;
+    }
     const token = request.cookies[SESSION_COOKIE];
     if (!token) return;
-    const { rows } = await pool.query<{
-      user_id: string;
-      household_id: string;
-      role: Role;
-      name: string;
-      email: string;
-      currency: string;
-    }>(
-      `SELECT u.id AS user_id, u.household_id, u.role, u.name, u.email, h.currency
+    const { rows } = await pool.query<AuthRow>(
+      `${AUTH_SELECT}
          FROM sessions s
          JOIN users u ON u.id = s.user_id AND NOT u.disabled
          JOIN households h ON h.id = u.household_id
@@ -145,15 +190,19 @@ export async function buildApp(deps: {
       [hashToken(token)],
     );
     const r = rows[0];
-    if (r) {
-      request.auth = {
-        userId: r.user_id,
-        householdId: r.household_id,
-        role: r.role,
-        name: r.name,
-        email: r.email,
-        currency: r.currency.trim(),
-      };
+    if (r) request.auth = toAuth(r, "session");
+  });
+
+  // a read-only key can never change anything, whatever the route
+  app.addHook("onRequest", async (request) => {
+    const a = request.auth;
+    if (a?.via === "api_key" && a.scope === "read") {
+      const m = request.method;
+      // action runs are re-issued as ordinary requests with the same key, which this hook checks again
+      const isActionRun =
+        m === "POST" && /^\/api\/actions\/[^/]+\/run$/.test(request.url.split("?")[0] ?? "");
+      if (m !== "GET" && m !== "HEAD" && m !== "OPTIONS" && !isActionRun)
+        throw forbidden("This API key is read-only");
     }
   });
 
@@ -161,6 +210,8 @@ export async function buildApp(deps: {
   app.addHook("onRequest", async (request) => {
     const method = request.method;
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
+    // a bearer key is not sent by the browser on its own, so it cannot be forged cross-site
+    if (request.auth?.via === "api_key") return;
     if (request.headers["x-financer-csrf"] !== "1") {
       throw forbidden("Missing CSRF header");
     }
@@ -168,8 +219,13 @@ export async function buildApp(deps: {
 
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(authRoutes, { prefix: "/api/auth" });
+  await app.register(securityRoutes, { prefix: "/api/security" });
+  await app.register(memberRoutes, { prefix: "/api/members" });
+  await app.register(passkeyRoutes);
+  await app.register(ssoRoutes);
   await app.register(accountRoutes, { prefix: "/api/accounts" });
   await app.register(valuationRoutes, { prefix: "/api/accounts" });
+  await app.register(sharingRoutes, { prefix: "/api/accounts" });
   await app.register(fxRoutes, { prefix: "/api/exchange-rates" });
   await app.register(goalRoutes, { prefix: "/api/goals" });
   await app.register(investmentRoutes);

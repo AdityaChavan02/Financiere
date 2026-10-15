@@ -24,9 +24,10 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     const { rows } = await pool.query<CategoryRow>(
       `SELECT c.id, c.name, c.kind, c.parent_id, c.color, c.icon,
-              (SELECT count(*) FROM transactions t WHERE t.category_id = c.id)::text AS transaction_count
+              (SELECT count(*) FROM transactions t
+                WHERE t.category_id = c.id AND acct_visible(t.account_id, $2))::text AS transaction_count
          FROM categories c WHERE c.household_id = $1 ORDER BY c.kind, lower(c.name)`,
-      [a.householdId],
+      [a.householdId, a.userId],
     );
     return {
       categories: rows.map((r) => ({

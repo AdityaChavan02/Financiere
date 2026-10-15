@@ -24,6 +24,8 @@ const Env = z.object({
     .transform((v) => v === "true"),
   /** Requests per client per minute across the API (login/import have their own, stricter limits). */
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(1_000_000).default(600),
+  /** Sign-in attempts per client per minute (password, second step, passkey). */
+  LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(3).max(100_000).default(10),
   /** Max request body in MB (uploads). */
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
   /** OpenAI-compatible chat endpoint for the assistant (Ollama: http://host.docker.internal:11434/v1). Empty = assistant off. */
@@ -32,6 +34,15 @@ const Env = z.object({
   LLM_API_KEY: z.string().default(""),
   /** Where exchange rates come from. "off" = only rates you enter; "frankfurter" = ECB rates, currency codes only. */
   FX_PROVIDER: z.enum(["off", "frankfurter"]).default("off"),
+  /** The address people use in the browser, e.g. https://money.example.com. Needed for single sign-on and passkeys behind a proxy. */
+  PUBLIC_URL: z.string().default(""),
+  /** Passkeys bind to a domain name; empty = the host in PUBLIC_URL or the request. */
+  WEBAUTHN_RP_ID: z.string().default(""),
+  /** OpenID Connect single sign-on. All three of issuer, client id and PUBLIC_URL must be set to switch it on. */
+  OIDC_ISSUER: z.string().default(""),
+  OIDC_CLIENT_ID: z.string().default(""),
+  OIDC_CLIENT_SECRET: z.string().default(""),
+  OIDC_NAME: z.string().default(""),
   /** Run the background job worker inside the API process. Set false to run it elsewhere. */
   RUN_WORKER: z
     .enum(["true", "false"])

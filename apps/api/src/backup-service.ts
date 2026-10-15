@@ -36,14 +36,19 @@ interface TableSpec {
 const HH = "household_id = $1";
 const BIZ = "business_id IN (SELECT id FROM businesses WHERE household_id = $1)";
 const TX = "transaction_id IN (SELECT id FROM transactions WHERE household_id = $1)";
+const USR = "user_id IN (SELECT id FROM users WHERE household_id = $1)";
 const SEC = "security_id IN (SELECT id FROM securities WHERE household_id = $1)";
 
 /** Every household table. The restore order is derived from foreign keys, not from this order. */
 export const TABLES: TableSpec[] = [
   { name: "households", where: "id = $1" },
   { name: "users", where: HH },
+  { name: "mfa_recovery_codes", where: USR },
+  { name: "webauthn_credentials", where: USR },
+  { name: "sso_identities", where: USR },
   { name: "people", where: HH },
   { name: "accounts", where: HH },
+  { name: "account_shares", where: "account_id IN (SELECT id FROM accounts WHERE household_id = $1)" },
   { name: "account_valuations", where: HH },
   { name: "categories", where: HH },
   { name: "merchants", where: HH },
@@ -185,7 +190,13 @@ export async function buildBackup(
       if (typeof v === "string" && v) p[col] = deps.cipher.decrypt(v, ctx);
     }
   }
-  // sessions are never exported, and password hashes stay (so the same logins work after restore)
+  // the authenticator secret leaves the server key the same way
+  for (const u of tables.users ?? []) {
+    if (typeof u.totp_secret === "string" && u.totp_secret)
+      u.totp_secret = deps.cipher.decrypt(u.totp_secret, "user.totp");
+  }
+  // sessions, API keys, invitations and reset links are never exported; password hashes stay (so the
+  // same logins work after restore)
 
   const files: BackupFile[] = [];
   let total = 0;
@@ -294,6 +305,11 @@ export async function restoreBackup(
       const v = p[col];
       if (typeof v === "string" && v) p[col] = deps.cipher.encrypt(v, ctx);
     }
+  }
+
+  for (const u of payload.tables.users ?? []) {
+    if (typeof u.totp_secret === "string" && u.totp_secret)
+      u.totp_secret = deps.cipher.encrypt(u.totp_secret, "user.totp");
   }
 
   const order = await restoreOrder(client);

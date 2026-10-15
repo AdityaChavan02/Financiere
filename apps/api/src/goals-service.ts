@@ -85,14 +85,18 @@ export async function loadGoals(
   householdId: string,
   today: string,
   onlyId?: string,
+  /** Hide goals that touch an account this person may not see. Null = the system (no filter). */
+  viewerId: string | null = null,
 ): Promise<GoalView[]> {
   const goals = await db.query<GoalRow>(
     `SELECT id, name, kind, state, trim(currency) AS currency, target_minor::text, to_char(target_date,'YYYY-MM-DD') AS target_date,
             target_mode, target_months, progress_basis, consumed_minor::text, completed_minor::text,
             completed_at::text, color, icon, notes
-       FROM goals WHERE household_id = $1 ${onlyId ? "AND id = $2" : ""}
+       FROM goals g WHERE g.household_id = $1 ${onlyId ? "AND g.id = $2" : ""}
+        AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
+                         WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $${onlyId ? 3 : 2}))
       ORDER BY CASE state WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, lower(name)`,
-    onlyId ? [householdId, onlyId] : [householdId],
+    onlyId ? [householdId, onlyId, viewerId] : [householdId, viewerId],
   );
   if (goals.rows.length === 0) return [];
 

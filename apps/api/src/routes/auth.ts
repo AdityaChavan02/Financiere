@@ -2,12 +2,16 @@
  * Authentication: first-run registration (creates the household and its owner), login, logout, who-am-I.
  * Sessions are random tokens in an httpOnly SameSite=Lax cookie; the database stores only their hash.
  */
+
+import { randomBytes } from "node:crypto";
 import { LoginInput, RegisterInput } from "@financer/core";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { requireAuth, SESSION_COOKIE } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
-import { forbidden, HttpError } from "../errors.js";
+import { badRequest, forbidden, HttpError } from "../errors.js";
+import { checkSecondFactor } from "../second-factor.js";
 import { hashPassword, hashToken, newSessionToken, verifyPassword } from "../security.js";
 import { seedDefaultCategories } from "../seed.js";
 
@@ -75,13 +79,17 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.post(
     "/login",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { config: { rateLimit: { max: config.LOGIN_RATE_LIMIT_PER_MINUTE, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const input = LoginInput.parse(request.body);
-      const { rows } = await pool.query<{ id: string; password_hash: string; disabled: boolean }>(
-        "SELECT id, password_hash, disabled FROM users WHERE lower(email) = $1",
-        [input.email],
-      );
+      const { rows } = await pool.query<{
+        id: string;
+        password_hash: string | null;
+        disabled: boolean;
+        totp_enabled_at: Date | null;
+      }>("SELECT id, password_hash, disabled, totp_enabled_at FROM users WHERE lower(email) = $1", [
+        input.email,
+      ]);
       const user = rows[0];
       const ok = await verifyPassword(user && !user.disabled ? user.password_hash : null, input.password);
       if (!user || user.disabled || !ok) {
@@ -89,9 +97,140 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         // the same message for unknown user, wrong password and disabled account
         throw new HttpError(401, "invalid_credentials", "Email or password is not right");
       }
+      if (user.totp_enabled_at) {
+        // the password is right; the second step finishes the sign-in
+        const challenge = randomBytes(32).toString("base64url");
+        await pool.query(
+          `INSERT INTO login_challenges (token_hash, user_id, expires_at)
+           VALUES ($1, $2, now() + interval '5 minutes')`,
+          [hashToken(challenge), user.id],
+        );
+        return { ok: true, mfaRequired: true, challenge };
+      }
       const token = await startSession(user.id, request.headers["user-agent"] ?? "", request.ip);
       await audit(pool, request, "auth.login", "user", user.id);
       void reply.setCookie(SESSION_COOKIE, token, cookieOptions());
+      return { ok: true };
+    },
+  );
+
+  /** Second step after the password: an authenticator code or a recovery code. */
+  app.post(
+    "/mfa",
+    { config: { rateLimit: { max: config.LOGIN_RATE_LIMIT_PER_MINUTE * 2, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const body = z
+        .object({ challenge: z.string().min(20).max(100), code: z.string().trim().min(6).max(20) })
+        .parse(request.body);
+      const h = hashToken(body.challenge);
+      // five wrong guesses burn the challenge; the person signs in again with the password
+      const { rows } = await pool.query<{ user_id: string }>(
+        `UPDATE login_challenges SET attempts = attempts + 1
+          WHERE token_hash = $1 AND expires_at > now() AND attempts < 5
+        RETURNING user_id`,
+        [h],
+      );
+      const ch = rows[0];
+      const fail = () => new HttpError(401, "bad_code", "That code is not right");
+      if (!ch) throw new HttpError(401, "challenge_expired", "That sign-in took too long. Start again.");
+      const dis = await pool.query<{ disabled: boolean }>("SELECT disabled FROM users WHERE id = $1", [
+        ch.user_id,
+      ]);
+      if (dis.rows[0]?.disabled) throw fail();
+      if (!(await checkSecondFactor(pool, app.cipher, ch.user_id, body.code))) {
+        await audit(pool, request, "auth.mfa_failed", "user", ch.user_id);
+        throw fail();
+      }
+      await pool.query("DELETE FROM login_challenges WHERE token_hash = $1", [h]);
+      const token = await startSession(ch.user_id, request.headers["user-agent"] ?? "", request.ip);
+      await audit(pool, request, "auth.login", "user", ch.user_id, { second: true });
+      void reply.setCookie(SESSION_COOKIE, token, cookieOptions());
+      return { ok: true };
+    },
+  );
+
+  // --- invitations: look one up, then join with it ------------------------------------------------
+  app.get<{ Querystring: { token?: string } }>(
+    "/invitation",
+    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (request) => {
+      const t = request.query.token ?? "";
+      if (t.length < 20) return { valid: false };
+      const { rows } = await pool.query<{ email: string; role: string; household: string }>(
+        `SELECT i.email, i.role, h.name AS household
+           FROM invitations i JOIN households h ON h.id = i.household_id
+          WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()`,
+        [hashToken(t)],
+      );
+      const r = rows[0];
+      return r ? { valid: true, email: r.email, role: r.role, household: r.household } : { valid: false };
+    },
+  );
+
+  app.post(
+    "/accept-invitation",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const body = z
+        .object({
+          token: z.string().min(20).max(100),
+          name: z.string().trim().min(1).max(80),
+          password: z.string().min(12, "Use at least 12 characters").max(200),
+        })
+        .parse(request.body);
+      const userId = await withTransaction(pool, async (c) => {
+        const { rows } = await c.query<{ household_id: string; email: string; role: string }>(
+          `UPDATE invitations SET accepted_at = now()
+            WHERE token_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()
+          RETURNING household_id, email, role`,
+          [hashToken(body.token)],
+        );
+        const inv = rows[0];
+        if (!inv) throw badRequest("This invitation is no longer valid. Ask for a new one.");
+        const taken = await c.query("SELECT 1 FROM users WHERE lower(email) = lower($1)", [inv.email]);
+        if (taken.rowCount) throw badRequest("There is already a person with that email");
+        const u = await c.query<{ id: string }>(
+          `INSERT INTO users (household_id, email, name, password_hash, role)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          [inv.household_id, inv.email.toLowerCase(), body.name, await hashPassword(body.password), inv.role],
+        );
+        return u.rows[0]?.id as string;
+      });
+      await audit(pool, request, "auth.invitation_accepted", "user", userId);
+      const token = await startSession(userId, request.headers["user-agent"] ?? "", request.ip);
+      void reply.setCookie(SESSION_COOKIE, token, cookieOptions());
+      return reply.status(201).send({ ok: true });
+    },
+  );
+
+  // --- password reset with a link an owner or admin issued -----------------------------------------
+  app.post(
+    "/reset-password",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request) => {
+      const body = z
+        .object({
+          token: z.string().min(20).max(100),
+          password: z.string().min(12, "Use at least 12 characters").max(200),
+        })
+        .parse(request.body);
+      const userId = await withTransaction(pool, async (c) => {
+        const { rows } = await c.query<{ user_id: string }>(
+          `UPDATE password_resets SET used_at = now()
+            WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() RETURNING user_id`,
+          [hashToken(body.token)],
+        );
+        const r = rows[0];
+        if (!r) throw badRequest("This reset link is no longer valid. Ask for a new one.");
+        await c.query("UPDATE users SET password_hash = $2, password_changed_at = now() WHERE id = $1", [
+          r.user_id,
+          await hashPassword(body.password),
+        ]);
+        await c.query("DELETE FROM sessions WHERE user_id = $1", [r.user_id]);
+        await c.query("DELETE FROM login_challenges WHERE user_id = $1", [r.user_id]);
+        return r.user_id;
+      });
+      await audit(pool, request, "auth.password_reset", "user", userId);
       return { ok: true };
     },
   );
@@ -107,6 +246,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     return {
       user: { id: a.userId, name: a.name, email: a.email, role: a.role },
+      via: a.via,
       household: { id: a.householdId, currency: a.currency },
     };
   });

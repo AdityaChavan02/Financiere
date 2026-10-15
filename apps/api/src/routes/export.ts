@@ -42,9 +42,13 @@ interface ExportRow {
 export async function exportRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
-  async function fetchRows(householdId: string, f: z.infer<typeof Filter>): Promise<ExportRow[]> {
-    const params: unknown[] = [householdId];
-    const where = ["t.household_id = $1"];
+  async function fetchRows(
+    householdId: string,
+    viewerId: string,
+    f: z.infer<typeof Filter>,
+  ): Promise<ExportRow[]> {
+    const params: unknown[] = [householdId, viewerId];
+    const where = ["t.household_id = $1", "acct_visible(t.account_id, $2)"];
     if (f.from) {
       params.push(f.from);
       where.push(`t.posted_on >= $${params.length}`);
@@ -85,7 +89,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/transactions.csv", async (request, reply) => {
     const a = requireRole(request, "owner", "admin", "member", "viewer");
-    const rows = await fetchRows(a.householdId, Filter.parse(request.query));
+    const rows = await fetchRows(a.householdId, a.userId, Filter.parse(request.query));
     await audit(pool, request, "export.csv", "transaction", "", { rows: rows.length });
     const csv = `﻿${Papa.unparse([HEADER, ...rows.map(toLine)])}`;
     return reply
@@ -96,7 +100,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/transactions.xlsx", async (request, reply) => {
     const a = requireRole(request, "owner", "admin", "member", "viewer");
-    const rows = await fetchRows(a.householdId, Filter.parse(request.query));
+    const rows = await fetchRows(a.householdId, a.userId, Filter.parse(request.query));
     await audit(pool, request, "export.xlsx", "transaction", "", { rows: rows.length });
     const wb = new ExcelJS.Workbook();
     wb.creator = "Financer";
@@ -134,7 +138,8 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
 
   /** Everything the household owns, as JSON: a portable backup that can be re-imported. */
   app.get("/backup.json", async (request, reply) => {
-    const a = requireRole(request, "owner", "admin");
+    // the whole household, private accounts included: only the owner may take that
+    const a = requireRole(request, "owner");
     const q = async (sql: string) => (await pool.query(sql, [a.householdId])).rows;
     const data = {
       version: 1,

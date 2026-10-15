@@ -11,7 +11,7 @@ import Papa from "papaparse";
 import { requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
-import { badRequest, HttpError } from "../errors.js";
+import { badRequest, HttpError, notFound } from "../errors.js";
 import { refreshHoldings } from "../investments-service.js";
 import { loadRules, pickCategory, runRules } from "../rules-service.js";
 
@@ -99,10 +99,10 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const a = requireWriter(request);
       const input = ImportCommit.parse(request.body);
-      const acct = await pool.query("SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2", [
-        input.accountId,
-        a.householdId,
-      ]);
+      const acct = await pool.query(
+        "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_editable(id, $3)",
+        [input.accountId, a.householdId, a.userId],
+      );
       if (!acct.rowCount) throw badRequest("That account does not exist");
 
       const rowsForKeys: ImportRow[] = input.rows.map((r, i) => ({
@@ -192,9 +192,14 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       skipped_count: number;
       created_at: string;
     }>(
-      `SELECT id, account_id, filename, row_count, imported_count, skipped_count, created_at::text
-         FROM import_batches WHERE household_id = $1 ORDER BY created_at DESC LIMIT 50`,
-      [a.householdId],
+      `SELECT b.id, b.account_id, b.filename, b.row_count, b.imported_count, b.skipped_count, b.created_at::text
+         FROM import_batches b WHERE b.household_id = $1
+          AND NOT EXISTS (SELECT 1 FROM transactions t
+                           WHERE t.import_batch_id = b.id AND NOT acct_visible(t.account_id, $2))
+          AND NOT EXISTS (SELECT 1 FROM trades t
+                           WHERE t.import_batch_id = b.id AND NOT acct_visible(t.account_id, $2))
+        ORDER BY b.created_at DESC LIMIT 50`,
+      [a.householdId, a.userId],
     );
     return {
       batches: rows.map((r) => ({
@@ -214,6 +219,13 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = request.params.id;
     if (!/^[0-9a-f-]{36}$/.test(id)) throw badRequest("Invalid id");
+    const blocked = await pool.query(
+      `SELECT 1 FROM transactions WHERE import_batch_id = $1 AND NOT acct_editable(account_id, $2)
+       UNION ALL
+       SELECT 1 FROM trades WHERE import_batch_id = $1 AND NOT acct_editable(account_id, $2) LIMIT 1`,
+      [id, a.userId],
+    );
+    if (blocked.rowCount) throw notFound("Import not found");
     const del = await pool.query(
       "DELETE FROM transactions WHERE import_batch_id = $1 AND household_id = $2",
       [id, a.householdId],

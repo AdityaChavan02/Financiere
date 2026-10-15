@@ -158,7 +158,7 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
       [a.householdId, a.userId, staged.format, filename.slice(0, 200), stagedToJson(staged)],
     );
     const id = rows[0]?.id as string;
-    return { sessionId: id, filename, summary: await summarise(pool, a.householdId, staged) };
+    return { sessionId: id, filename, summary: await summarise(pool, a.householdId, a.userId, staged) };
   });
 
   async function loadSession(householdId: string, id: string) {
@@ -189,7 +189,7 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
     return {
       filename: s.filename,
       status: s.status,
-      summary: await summarise(pool, a.householdId, s.staged),
+      summary: await summarise(pool, a.householdId, a.userId, s.staged),
     };
   });
 

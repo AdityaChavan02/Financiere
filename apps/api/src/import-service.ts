@@ -110,7 +110,12 @@ export interface StagedSummary {
   warnings: string[];
 }
 
-export async function summarise(db: Db, householdId: string, s: Staged): Promise<StagedSummary> {
+export async function summarise(
+  db: Db,
+  householdId: string,
+  viewerId: string,
+  s: Staged,
+): Promise<StagedSummary> {
   const names = new Map<string, { tx: number; tr: number }>();
   const bump = (n: string, k: "tx" | "tr") => {
     const e = names.get(n) ?? { tx: 0, tr: 0 };
@@ -122,8 +127,8 @@ export async function summarise(db: Db, householdId: string, s: Staged): Promise
   for (const a of s.accounts) if (!names.has(a.name)) names.set(a.name, { tx: 0, tr: 0 });
 
   const existing = await db.query<{ id: string; name: string }>(
-    "SELECT id, name FROM accounts WHERE household_id = $1 AND NOT archived",
-    [householdId],
+    "SELECT id, name FROM accounts WHERE household_id = $1 AND NOT archived AND acct_editable(id, $2)",
+    [householdId, viewerId],
   );
   const byName = new Map(existing.rows.map((r) => [r.name.toLowerCase(), r.id]));
 
@@ -239,8 +244,9 @@ export async function commitStaged(
     }
     if ("accountId" in choice) {
       const r = await db.query<{ id: string; currency: string; kind: string }>(
-        "SELECT id, trim(currency) AS currency, kind FROM accounts WHERE id = $1 AND household_id = $2",
-        [choice.accountId, householdId],
+        `SELECT id, trim(currency) AS currency, kind FROM accounts
+          WHERE id = $1 AND household_id = $2 AND acct_editable(id, $3)`,
+        [choice.accountId, householdId, o.userId],
       );
       const row = r.rows[0];
       if (!row) throw badRequest("One of the chosen accounts does not exist");
@@ -260,8 +266,9 @@ export async function commitStaged(
       // opening balance sits the day before the first transaction so running balances line up
       const openingDate = opening?.date ?? meta?.balanceDate ?? (earliest ? earliest : o.today);
       const ins = await db.query<{ id: string }>(
-        `INSERT INTO accounts (household_id, name, kind, currency, institution, opening_balance_minor, opening_date)
-         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        `INSERT INTO accounts (household_id, name, kind, currency, institution, opening_balance_minor, opening_date,
+                               owner_user_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
         [
           householdId,
           name || "Imported account",
@@ -270,6 +277,7 @@ export async function commitStaged(
           meta?.institution ?? "",
           balance.toString(),
           openingDate,
+          o.userId,
         ],
       );
       resolved.set(name, { id: ins.rows[0]?.id as string, currency, kind, created: true });

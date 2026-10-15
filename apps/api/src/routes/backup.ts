@@ -21,7 +21,8 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     "/api/export/backup",
     { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const a = requireRole(request, "owner", "admin");
+      // everything, including accounts people keep private: only the owner may take that
+      const a = requireRole(request, "owner");
       const body = z
         .object({
           passphrase: z.string().min(10, "Use at least 10 characters").max(200),
@@ -117,8 +118,9 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     }>(
       `SELECT a.name, a.kind, trim(a.currency) AS currency, b.balance_minor::text AS balance, a.institution,
               to_char(a.opening_date,'YYYY-MM-DD') AS date
-         FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.household_id = $1 ORDER BY a.name`,
-      [a.householdId],
+         FROM accounts a JOIN account_balances b ON b.account_id = a.id
+        WHERE a.household_id = $1 AND acct_visible(a.id, $2) ORDER BY a.name`,
+      [a.householdId, a.userId],
     );
     await audit(pool, request, "export.accounts", "account", "", { rows: rows.length });
     return send(
@@ -261,8 +263,8 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       `SELECT to_char(t.trade_date,'YYYY-MM-DD') AS d, a.name AS account, s.ticker, t.qty::text, t.price::text,
               t.fee_minor::text AS fee, trim(a.currency) AS cur
          FROM trades t JOIN accounts a ON a.id = t.account_id JOIN securities s ON s.id = t.security_id
-        WHERE t.household_id = $1 ORDER BY t.trade_date, t.created_at`,
-      [a.householdId],
+        WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) ORDER BY t.trade_date, t.created_at`,
+      [a.householdId, a.userId],
     );
     return send(
       reply,
@@ -303,8 +305,9 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
               t.amount_minor::text AS amt, t.payee, t.memo, c.name AS cat
          FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.household_id = $1 AND a.kind NOT IN ('investment','crypto','property','vehicle','other_asset','other_liability','other')
+          AND acct_visible(t.account_id, $2)
         ORDER BY a.name, t.posted_on, t.id`,
-      [a.householdId],
+      [a.householdId, a.userId],
     );
     const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
     const out: string[] = ["!Option:AutoSwitch", "!Account"];

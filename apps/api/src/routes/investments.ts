@@ -316,10 +316,11 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
   await app.register(secRoutes, { prefix: "/api/securities" });
 
   // ================================================================ trades
-  async function accountFor(householdId: string, id: string) {
+  async function accountFor(householdId: string, viewerId: string, id: string, edit = false) {
     const { rows } = await pool.query<{ id: string; kind: string; currency: string }>(
-      "SELECT id, kind, trim(currency) AS currency FROM accounts WHERE id = $1 AND household_id = $2",
-      [id, householdId],
+      `SELECT id, kind, trim(currency) AS currency FROM accounts
+        WHERE id = $1 AND household_id = $2 AND ${edit ? "acct_editable" : "acct_visible"}(id, $3)`,
+      [id, householdId, viewerId],
     );
     const a = rows[0];
     if (!a) throw notFound("Account not found");
@@ -359,7 +360,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/accounts/:id/trades", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    await accountFor(a.householdId, id);
+    await accountFor(a.householdId, a.userId, id);
     const { rows } = await pool.query(
       `SELECT t.id, t.security_id AS "securityId", s.ticker, s.name, to_char(t.trade_date,'YYYY-MM-DD') AS date,
               t.qty::text AS qty, t.price::text AS price, t.fee_minor::text AS "feeMinor", t.cash_minor::text AS "cashMinor",
@@ -385,7 +386,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const accountId = Uuid.parse(request.params.id);
     const input = TradeInput.parse(request.body);
-    const acct = await accountFor(a.householdId, accountId);
+    const acct = await accountFor(a.householdId, a.userId, accountId, true);
     const sec = await loadSecurity(a.householdId, input.securityId);
     if (sec.currency !== acct.currency)
       throw badRequest(`${sec.ticker} is priced in ${sec.currency} but this account is in ${acct.currency}`);
@@ -445,8 +446,9 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
     }>(
       `SELECT t.account_id, t.security_id, t.qty::text, t.price::text, t.fee_minor::text,
               to_char(t.trade_date,'YYYY-MM-DD') AS trade_date, trim(a.currency) AS cur
-         FROM trades t JOIN accounts a ON a.id = t.account_id WHERE t.id = $1 AND t.household_id = $2`,
-      [id, a.householdId],
+         FROM trades t JOIN accounts a ON a.id = t.account_id
+        WHERE t.id = $1 AND t.household_id = $2 AND acct_editable(t.account_id, $3)`,
+      [id, a.householdId, a.userId],
     );
     const c = cur.rows[0];
     if (!c) throw notFound("Trade not found");
@@ -485,8 +487,8 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     const acc = await pool.query<{ account_id: string }>(
-      "SELECT account_id FROM trades WHERE id = $1 AND household_id = $2",
-      [id, a.householdId],
+      "SELECT account_id FROM trades WHERE id = $1 AND household_id = $2 AND acct_editable(account_id, $3)",
+      [id, a.householdId, a.userId],
     );
     const accountId = acc.rows[0]?.account_id;
     if (!accountId) throw notFound("Trade not found");
@@ -509,7 +511,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/investments", async (request) => {
     const a = requireAuth(request);
     const t = today();
-    const pf = await loadPortfolio(pool, a.householdId, t);
+    const pf = await loadPortfolio(pool, a.householdId, t, a.userId);
     const fy = fyStart(t);
     const mine = pf.filter((p) => p.account.currency === a.currency);
 
@@ -576,8 +578,8 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       `SELECT COALESCE(sum(t.amount_minor),0)::text AS n FROM transactions t
          JOIN accounts x ON x.id = t.account_id
         WHERE t.household_id = $1 AND t.activity_label IN ('Dividend','Interest') AND t.amount_minor > 0
-          AND t.posted_on >= $2 AND trim(x.currency) = $3`,
-      [a.householdId, fy, a.currency],
+          AND t.posted_on >= $2 AND trim(x.currency) = $3 AND acct_visible(t.account_id, $4)`,
+      [a.householdId, fy, a.currency, a.userId],
     );
 
     // money-weighted return across the household-currency investment accounts
@@ -636,8 +638,9 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       loadTrades(pool, a.householdId),
       loadSplits(pool, a.householdId),
       pool.query<{ id: string }>(
-        "SELECT id FROM accounts WHERE household_id = $1 AND kind IN ('investment','crypto') AND trim(currency) = $2",
-        [a.householdId, a.currency],
+        `SELECT id FROM accounts WHERE household_id = $1 AND kind IN ('investment','crypto')
+            AND trim(currency) = $2 AND acct_visible(id, $3)`,
+        [a.householdId, a.currency, a.userId],
       ),
       pool.query<{ security_id: string; d: string; price: string }>(
         `SELECT p.security_id, to_char(p.price_date,'YYYY-MM-DD') AS d, p.price::text
@@ -680,7 +683,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
     const t = today();
     const from = q.from ?? fyStart(t);
     const to = q.to ?? t;
-    const pf = await loadPortfolio(pool, a.householdId, t);
+    const pf = await loadPortfolio(pool, a.householdId, t, a.userId);
     const rows = pf.flatMap((p) =>
       p.realized
         .filter((r) => r.date >= from && r.date <= to)

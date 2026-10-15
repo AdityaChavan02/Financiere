@@ -28,12 +28,17 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
          JOIN accounts ia ON ia.id = i.account_id
          JOIN accounts oa ON oa.id = o.account_id
         WHERE x.household_id = $1 ${q.status ? "AND x.status = $2" : ""}
+          AND acct_visible(i.account_id, $${q.status ? 3 : 2}) AND acct_visible(o.account_id, $${q.status ? 3 : 2})
         ORDER BY CASE x.status WHEN 'pending' THEN 0 ELSE 1 END, o.posted_on DESC LIMIT 300`,
-      q.status ? [a.householdId, q.status] : [a.householdId],
+      q.status ? [a.householdId, q.status, a.userId] : [a.householdId, a.userId],
     );
     const pending = await pool.query<{ n: string }>(
-      "SELECT count(*)::text AS n FROM transfers WHERE household_id = $1 AND status = 'pending'",
-      [a.householdId],
+      `SELECT count(*)::text AS n FROM transfers x
+         JOIN transactions i ON i.id = x.inflow_transaction_id
+         JOIN transactions o ON o.id = x.outflow_transaction_id
+        WHERE x.household_id = $1 AND x.status = 'pending'
+          AND acct_visible(i.account_id, $2) AND acct_visible(o.account_id, $2)`,
+      [a.householdId, a.userId],
     );
     return { transfers: rows, pendingCount: Number(pending.rows[0]?.n ?? 0) };
   });
@@ -41,6 +46,10 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
   app.post("/", async (request, reply) => {
     const a = requireWriter(request);
     const body = z.object({ inflowTransactionId: Uuid, outflowTransactionId: Uuid }).parse(request.body);
+    await assertEditable(pool, a.householdId, a.userId, [
+      body.inflowTransactionId,
+      body.outflowTransactionId,
+    ]);
     const id = await withTransaction(pool, (db) =>
       linkTransfer(db, a.householdId, body.inflowTransactionId, body.outflowTransactionId, {
         source: "manual",
@@ -70,6 +79,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string } }>("/:id/confirm", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
+    await assertTransferEditable(pool, a.householdId, a.userId, id);
     const res = await pool.query(
       "UPDATE transfers SET status = 'confirmed' WHERE id = $1 AND household_id = $2 AND status = 'pending'",
       [id, a.householdId],
@@ -82,6 +92,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string } }>("/:id/reject", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
+    await assertTransferEditable(pool, a.householdId, a.userId, id);
     const t = await withTransaction(pool, async (db) => {
       const gone = await unlinkTransfer(db, a.householdId, id);
       if (!gone) return null;
@@ -100,6 +111,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string } }>("/:id", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
+    await assertTransferEditable(pool, a.householdId, a.userId, id);
     const t = await withTransaction(pool, (db) => unlinkTransfer(db, a.householdId, id));
     if (!t) throw notFound("Transfer not found");
     await audit(pool, request, "transfer.unlink", "transfer", id);
@@ -119,10 +131,43 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
               AND abs(c.posted_on - t.posted_on) <= 8 AND NOT c.is_transfer AND NOT c.is_split
          JOIN accounts ca ON ca.id = c.account_id
         WHERE t.id = $1 AND t.household_id = $2 AND NOT t.is_transfer
+          AND acct_visible(t.account_id, $3) AND acct_visible(c.account_id, $3)
         ORDER BY (abs(c.amount_minor) = abs(t.amount_minor)) DESC, abs(c.posted_on - t.posted_on), c.posted_on DESC
         LIMIT 20`,
-      [id, a.householdId],
+      [id, a.householdId, a.userId],
     );
     return { candidates: rows };
   });
+}
+
+/** Every named transaction must be in this household and in an account this person may change. */
+async function assertEditable(
+  db: { query: (sql: string, params?: unknown[]) => Promise<{ rows: { ok: boolean }[] }> },
+  householdId: string,
+  userId: string,
+  ids: string[],
+): Promise<void> {
+  const { rows } = await db.query(
+    `SELECT acct_editable(account_id, $3) AS ok FROM transactions
+      WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+    [householdId, ids, userId],
+  );
+  if (rows.length !== new Set(ids).size || rows.some((r) => !r.ok)) throw notFound("Transaction not found");
+}
+
+async function assertTransferEditable(
+  db: { query: (sql: string, params?: unknown[]) => Promise<{ rows: { ok: boolean }[] }> },
+  householdId: string,
+  userId: string,
+  transferId: string,
+): Promise<void> {
+  const { rows } = await db.query(
+    `SELECT (acct_editable(i.account_id, $3) AND acct_editable(o.account_id, $3)) AS ok
+       FROM transfers x
+       JOIN transactions i ON i.id = x.inflow_transaction_id
+       JOIN transactions o ON o.id = x.outflow_transaction_id
+      WHERE x.id = $2 AND x.household_id = $1`,
+    [householdId, transferId, userId],
+  );
+  if (!rows[0]?.ok) throw notFound("Transfer not found");
 }

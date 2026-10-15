@@ -3,11 +3,19 @@ import { useState } from "react";
 import { MoneyInput } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
+import { Checkbox } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { minorToInputText } from "@/lib/money";
-import { errorMessage, useAccounts, useCategories, useMoneyMutation } from "@/lib/queries";
+import {
+  errorMessage,
+  useAccounts,
+  useCategories,
+  useMerchants,
+  useMoneyMutation,
+  useTags,
+} from "@/lib/queries";
 import type { Transaction } from "@/lib/types";
 
 /**
@@ -44,6 +52,24 @@ export function TransactionForm({
   const [payee, setPayee] = useState(initial?.payee ?? "");
   const [memo, setMemo] = useState(initial?.memo ?? "");
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
+  const tags = useTags();
+  const merchants = useMerchants();
+  const [merchantId, setMerchantId] = useState(initial?.merchantId ?? "");
+  const [tagIds, setTagIds] = useState<string[]>(initial?.tagIds ?? []);
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [oneTime, setOneTime] = useState(initial?.kind === "one_time");
+  const [excluded, setExcluded] = useState(initial?.excluded ?? false);
+  // advanced fields stay folded away unless this transaction already uses them
+  const [more, setMore] = useState(
+    !!(
+      initial &&
+      (initial.merchantId ||
+        initial.tagIds.length ||
+        initial.notes ||
+        initial.excluded ||
+        initial.kind !== "standard")
+    ),
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | undefined>();
 
@@ -55,6 +81,11 @@ export function TransactionForm({
       payee: string;
       memo: string;
       categoryId: string | null;
+      merchantId: string | null;
+      tagIds: string[];
+      notes: string;
+      kind: string;
+      excluded: boolean;
     }) =>
       initial
         ? api(`/api/transactions/${initial.id}`, {
@@ -65,9 +96,28 @@ export function TransactionForm({
               payee: body.payee,
               memo: body.memo,
               categoryId: body.categoryId,
+              merchantId: body.merchantId,
+              tagIds: body.tagIds,
+              notes: body.notes,
+              kind: body.kind,
+              excluded: body.excluded,
             },
           })
-        : api("/api/transactions", { method: "POST", body }),
+        : api("/api/transactions", {
+            method: "POST",
+            body: {
+              accountId: body.accountId,
+              postedOn: body.postedOn,
+              amountMinor: body.amountMinor,
+              payee: body.payee,
+              memo: body.memo,
+              categoryId: body.categoryId,
+              merchantId: body.merchantId,
+              tagIds: body.tagIds,
+              notes: body.notes,
+              kind: body.kind,
+            },
+          }),
     { success: initial ? "Transaction updated" : "Transaction added" },
   );
 
@@ -82,7 +132,19 @@ export function TransactionForm({
     if (Object.keys(next).length > 0 || amount === null) return;
     const signed = direction === "out" ? -amount : amount;
     save.mutate(
-      { accountId, postedOn, amountMinor: signed.toString(), payee, memo, categoryId: categoryId || null },
+      {
+        accountId,
+        postedOn,
+        amountMinor: signed.toString(),
+        payee,
+        memo,
+        categoryId: categoryId || null,
+        merchantId: merchantId || null,
+        tagIds,
+        notes,
+        kind: oneTime ? "one_time" : initial && initial.kind !== "one_time" ? initial.kind : "standard",
+        excluded,
+      },
       {
         onSuccess: onDone,
         onError: (err) => setFormError(errorMessage(err)),
@@ -183,6 +245,110 @@ export function TransactionForm({
       <Field label="Note" help="Optional. Only you and your household see it.">
         {(p) => <Input {...p} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={500} />}
       </Field>
+
+      <div>
+        <button
+          type="button"
+          className="min-h-11 cursor-pointer text-sm font-medium text-primary underline-offset-4 hover:underline"
+          aria-expanded={more}
+          onClick={() => setMore((m) => !m)}
+        >
+          {more ? "Hide details" : "More details: merchant, tags, notes"}
+        </button>
+      </div>
+
+      {more ? (
+        <div className="space-y-4 rounded-lg border border-border p-4">
+          <Field label="Merchant">
+            {(p) => (
+              <Select
+                {...p}
+                value={merchantId}
+                onValueChange={setMerchantId}
+                options={(merchants.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                allowEmpty
+                emptyLabel="No merchant"
+                placeholder="No merchant"
+              />
+            )}
+          </Field>
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">Tags</legend>
+            {(tags.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No tags yet. Add some under Tags and merchants.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {(tags.data ?? []).map((t) => {
+                  const on = tagIds.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setTagIds((ids) => (on ? ids.filter((x) => x !== t.id) : [...ids, t.id]))
+                      }
+                      className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm transition-colors sm:min-h-9 ${
+                        on
+                          ? "border-primary bg-accent font-medium"
+                          : "border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <span
+                        className="size-2.5 rounded-full"
+                        style={{ background: t.color }}
+                        aria-hidden="true"
+                      />
+                      {t.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
+          <Field label="Notes">
+            {(p) => (
+              <Textarea
+                {...p}
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                maxLength={2000}
+              />
+            )}
+          </Field>
+          <label htmlFor="tx-one-time" className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <Checkbox
+              id="tx-one-time"
+              checked={oneTime}
+              onCheckedChange={(v) => setOneTime(v === true)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium">One-off</span>
+              <span className="block text-muted-foreground">
+                Real money, but do not let it skew budgets and monthly averages (a laptop, a deposit).
+              </span>
+            </span>
+          </label>
+          {initial ? (
+            <label htmlFor="tx-excluded" className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+              <Checkbox
+                id="tx-excluded"
+                checked={excluded}
+                onCheckedChange={(v) => setExcluded(v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium">Leave out of reports</span>
+                <span className="block text-muted-foreground">
+                  Keeps the balance right but hides it from income, spending and budgets.
+                </span>
+              </span>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
 
       {formError ? (
         <p role="alert" className="text-sm text-danger">

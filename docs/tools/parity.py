@@ -6,6 +6,7 @@ D, P, M, X = "Done", "Partial", "Missing", "External"   # X = needs a third-part
 # area -> [(feature, status, sure_keys that evidence it, note)]
 F = {
 "Accounts": [
+ ("Platform: Action Registry, job queue, pgvector, assistant with confirm-before-write", D, "", "Financer addition: not in Sure"),
  ("Account types: bank, credit card, loan, investment, crypto, property, vehicle, other asset/liability", P, "accounts depositories credit_cards loans investments cryptos properties vehicles other_assets other_liabilities", "bank/cash/card kinds exist; loan, property, vehicle, investment, crypto, other need the typed model"),
  ("Opening balance, reconciliation valuations, balance history", P, "valuations balances", "running balance + opening done; manual valuations missing"),
  ("Account sharing / per-account visibility", P, "account_sharings sharing", "per-person visibility exists for documents; account-level sharing missing"),
@@ -14,14 +15,14 @@ F = {
 ],
 "Transactions": [
  ("Create, edit, delete, search, filter, paginate", D, "transactions", ""),
- ("Tags (many per transaction)", M, "tags tag", ""),
- ("Merchants (family + provider) and auto-detect", M, "merchants family_merchants provider_merchant", ""),
- ("Attachments on a transaction", M, "attachments transaction_attachments", ""),
- ("Splits", M, "splits split", ""),
+ ("Tags (many per transaction)", D, "tags tag", ""),
+ ("Merchants (family + provider) and auto-detect", P, "merchants family_merchants provider_merchant", "household merchants + group-by-payee done; provider merchants arrive with connectors"),
+ ("Attachments on a transaction", D, "attachments transaction_attachments", ""),
+ ("Splits", D, "splits split", "category breakdown, balance-safe"),
  ("Bulk update / bulk delete / categorise", P, "bulk_update bulk_deletion categorize", ""),
  ("Transfers, transfer matching, rejected transfers", P, "transfers transfer_match rejected_transfers", "transfers exist; auto-match + reject missing"),
  ("Pending duplicate merges", M, "pending_duplicate_merges", ""),
- ("Exclude from budget/reports, one-time flag, notes", M, "transactions", ""),
+ ("Exclude from budget/reports, one-time flag, notes", D, "transactions", ""),
 ],
 "Categories & rules": [
  ("Category hierarchy, colours, icons", P, "categories category", ""),

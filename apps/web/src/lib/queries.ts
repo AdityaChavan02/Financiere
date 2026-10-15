@@ -10,9 +10,11 @@ import type {
   DocumentItem,
   ImportBatch,
   Me,
+  Merchant,
   Person,
   PersonDetails,
   Rule,
+  Tag,
   Transaction,
 } from "./types";
 
@@ -22,6 +24,8 @@ export const qk = {
   accounts: ["accounts"] as const,
   categories: ["categories"] as const,
   rules: ["rules"] as const,
+  tags: ["tags"] as const,
+  merchants: ["merchants"] as const,
   dashboard: (months: number) => ["dashboard", months] as const,
   transactions: (filters: object) => ["transactions", filters] as const,
   budgets: (month: string) => ["budgets", month] as const,
@@ -34,9 +38,16 @@ export const qk = {
 /** After any change to money data, everything derived from it must refetch. */
 export function invalidateMoney(qc: QueryClient): Promise<void> {
   return Promise.all(
-    ["accounts", "transactions", "dashboard", "budgets", "categories", "import-batches"].map((k) =>
-      qc.invalidateQueries({ queryKey: [k] }),
-    ),
+    [
+      "accounts",
+      "transactions",
+      "dashboard",
+      "budgets",
+      "categories",
+      "import-batches",
+      "tags",
+      "merchants",
+    ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
   ).then(() => undefined);
 }
 
@@ -74,6 +85,20 @@ export function useCategories() {
   return useQuery({
     queryKey: qk.categories,
     queryFn: async () => (await api<{ categories: Category[] }>("/api/categories")).categories,
+  });
+}
+
+export function useTags() {
+  return useQuery({
+    queryKey: qk.tags,
+    queryFn: async () => (await api<{ tags: Tag[] }>("/api/tags")).tags,
+  });
+}
+
+export function useMerchants() {
+  return useQuery({
+    queryKey: qk.merchants,
+    queryFn: async () => (await api<{ merchants: Merchant[] }>("/api/merchants")).merchants,
   });
 }
 

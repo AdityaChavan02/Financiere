@@ -187,7 +187,7 @@ export async function confirmRun(
   const row = claimed.rows[0];
   if (!row) throw notFound("That proposal is no longer pending");
   const def = registry.get(row.action);
-  if (!def || !def.roles.includes(a.role)) throw forbidden();
+  if (!def?.roles.includes(a.role)) throw forbidden();
   return execute(app, request, def, runId, row.input);
 }
 

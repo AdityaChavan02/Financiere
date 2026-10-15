@@ -77,6 +77,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   loading,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -85,11 +86,14 @@ export function ConfirmDialog({
   confirmLabel: string;
   onConfirm: () => void;
   loading?: boolean;
+  /** Extra controls shown above the buttons (for example "move them to..."). */
+  children?: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={title} description={description}>
-        <div className="flex justify-end gap-2">
+        {children}
+        <div className="mt-4 flex justify-end gap-2">
           <DialogClose asChild>
             <Button variant="secondary">Cancel</Button>
           </DialogClose>

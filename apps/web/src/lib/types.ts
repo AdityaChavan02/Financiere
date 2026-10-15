@@ -41,6 +41,42 @@ export interface Transaction {
   isTransfer: boolean;
   transferGroup: string | null;
   categorizedBy: string;
+  merchantId: string | null;
+  notes: string;
+  excluded: boolean;
+  kind: "standard" | "one_time" | "cc_payment" | "loan_payment" | "investment_contribution";
+  isSplit: boolean;
+  tagIds: string[];
+}
+
+export interface Tag {
+  id: string;
+  name: string;
+  color: string;
+  usedCount: number;
+}
+
+export interface Merchant {
+  id: string;
+  name: string;
+  color: string;
+  websiteUrl: string;
+  usedCount: number;
+}
+
+export interface SplitPart {
+  id: string;
+  amountMinor: string;
+  categoryId: string | null;
+  memo: string;
+}
+
+export interface Attachment {
+  id: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
 }
 
 export interface Rule {

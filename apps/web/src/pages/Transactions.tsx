@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
+import { TransactionExtras } from "@/components/TransactionExtras";
 import { TransactionForm } from "@/components/TransactionForm";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/card";
@@ -442,6 +443,7 @@ export function TransactionsPage() {
           {editing ? (
             <>
               <TransactionForm initial={editing} onDone={() => setEditing(null)} />
+              <TransactionExtras tx={editing} currency={currencyOf(editing)} />
               <div className="mt-6 border-t border-border pt-4">
                 <Button variant="ghost" className="text-danger" onClick={() => setConfirmDelete(editing)}>
                   <Trash2 aria-hidden="true" /> Delete this transaction

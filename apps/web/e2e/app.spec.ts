@@ -304,3 +304,33 @@ test("business books: add business, customer, invoice, receipt, reports", async 
   await expect(page.getByText("Total income")).toBeVisible();
   await expectNoA11yViolations(page, "business reports");
 });
+
+test("organise: create a tag, tag a transaction, split it across categories", async ({ page }) => {
+  await page.goto("/organise");
+  await page.getByRole("button", { name: "New tag" }).click();
+  await page.getByLabel(/Name/).fill("Holiday");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Holiday")).toBeVisible();
+  await expectNoA11yViolations(page, "organise");
+
+  await page.goto("/transactions");
+  await page
+    .getByRole("button", { name: /SWIGGY/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /More details/ }).click();
+  await page.getByRole("button", { name: "Holiday" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Transaction updated")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: /SWIGGY/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Split this payment" }).click();
+  await page.getByLabel("Part 1 amount").fill("200");
+  await page.getByLabel("Part 2 amount").fill("250");
+  await expect(page.getByText("Adds up exactly")).toBeVisible();
+  await page.getByRole("button", { name: "Save split" }).click();
+  await expect(page.getByText("Split saved")).toBeVisible();
+});

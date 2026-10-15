@@ -8,6 +8,7 @@ import {
   PiggyBank,
   Receipt,
   Settings,
+  Store,
   Tags,
   Users,
 } from "lucide-react";
@@ -24,5 +25,6 @@ export const NAV = [
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/import", label: "Import", icon: FileUp },
   { to: "/categories", label: "Categories & rules", icon: Tags },
+  { to: "/organise", label: "Tags & merchants", icon: Store },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;

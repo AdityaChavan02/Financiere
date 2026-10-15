@@ -90,17 +90,17 @@ CODE-verified by reading routes and grepping consumers. "Yes" means the module's
 | Module | Net worth (dashboard / assistant) | Plan | Home | Alerts | Search | Assistant tools | Backup | Verdict |
 |---|---|---|---|---|---|---|---|---|
 | Accounts / balances | Yes | Partly (only bank, cash, investment, loan, card) | Yes | Some | Yes | Yes | Yes | OK, Plan misses `crypto`, `other_liability` |
-| **Properties** (value) | **No** | **No (Plan's property class is always 0)** | **No** | No | **No** | Partly (create) | Yes | **Disconnected**: a recorded flat counts nowhere |
-| **Holdings** (gold, bonds…) | **No** | Yes | No | Yes (maturity) | **No** | Yes (rate) | Yes | Plan and dashboard disagree |
-| **Policies** | n/a | Yes (cover checks) | No | Yes | **No** | Partly | Yes | **Premium not linked to a bill** |
-| **Sinking funds** | n/a | Yes | Yes | **No** | **No** | Yes (contribute) | Yes | Not part of goals or pots; own island |
-| **Pending items** | **No** | No | Yes | Yes | **No** | Yes (settle) | Yes | Not in left-to-spend |
+| **Properties** (value) | **No** (fixed in Phase 1) | **Deliberately outside the invested pool; now reported beside the plan, and no longer suggested again** | **No** | No | **No** (fixed in Phase 1) | Yes (`property.list`) | Yes | **Disconnected**: a recorded flat counted nowhere |
+| **Holdings** (gold, bonds…) | **No** (fixed in Phase 1) | Yes | No | Yes (maturity) | **No** (fixed in Phase 1) | Yes (`holding.list`) | Yes | Plan and dashboard disagreed |
+| **Policies** | n/a | Yes (cover checks) | No | Yes | **No** (fixed in Phase 1) | Yes (`policy.list`) | Yes | **Premium not linked to a bill** |
+| **Sinking funds** | n/a | Yes | Yes | **No** | **No** (fixed in Phase 1) | Yes (`sinking_fund.list`) | Yes | Not part of goals or pots; own island |
+| **Pending items** | **No** | No | Yes | Yes | **No** (fixed in Phase 1) | Yes (`pending.list`) | Yes | Not in left-to-spend |
 | Goal pots | n/a | Yes | Partly | Partly | Partly | Yes | Yes | OK |
 | Boards | n/a | n/a | n/a | n/a | Cards link out | Yes | Yes | OK |
 | Insights ×3 (home, `/insights`, alerts) | n/a | n/a | Yes | Yes | n/a | Yes | n/a | Same facts, different thresholds |
 
 Concrete defects found while building this table (CODE):
-- **W1.** `plan.ts` builds `holdingsByClass` and never fills `property`; houses and land are ignored, so the Plan's allocation for a property-owning family says "0% real estate".
+- **W1.** `plan.ts` never counted real estate, yet the model target for spans of 10 years or more asks for 5–10% property. On closer reading the exclusion from the invested pool is *correct* (a home you live in does not pay the bills) and was already flagged in the response as `propertyAccountsExcluded`, but the UI never showed it and the model kept telling property owners to buy more. Fixed: owned real estate is reported beside the plan and the target share goes to debt.
 - **W2.** `properties.value_minor` feeds no total anywhere. No link to an account, so linking cannot be used to avoid double counting.
 - **W3.** Dashboard net worth counts accounts only; Plan adds holdings; neither adds properties.
 - **W4.** `home.ts` "kept" = received − spent, and spent includes investment contributions, so investing reduces "kept" (D1).
@@ -145,7 +145,7 @@ Priority logic: (1) make every number honest and connected, (2) prove recoverabi
 | 2.4 | Property ↔ loan account link; property value history (reuse valuations) | SKIPPED |
 | 2.5 | One insight service (home, `/insights`, alerts read the same rules) | R-5 |
 | 2.6 | Plan includes `crypto`, `other_asset`, `other_liability` classes; protection checks use all visible accounts | W1 |
-| 2.7 | Assistant tools for property, holding, policy, pending, fund reads | coverage |
+| 2.7 | ~~Assistant tools for property, holding, policy, pending, fund reads~~ **Already existed** (`property.list`, `holding.list`, `policy.list`, `pending.list`, `sinking_fund.list`); the first version of the matrix was wrong on this and is corrected | n/a |
 | 2.8 | Content-level duplicate guard on import (date + amount + normalised payee within account) as a *review list*, not auto-delete | GLM J5 |
 
 ### Phase 3: Ledger correctness for real statements
@@ -188,4 +188,27 @@ SKIPPED items re-ranked: learned categorising (only if sessions show categorisin
 
 ## 7. Execution log
 
-(updated as work lands; see end of file)
+
+
+### 2026-10-16: Phase 0 and Phase 1 done, deployed
+
+Commit `6fc606b` (+ `ab0211b`), migration 019 applied to the live stack, backup `pre-phase1-wiring-*.dump` taken first. API 256 tests, core 168, e2e 29 pass.
+
+| ID | Result |
+|---|---|
+| 1.1 | `wealth-service.ts`: dashboard, plan and assistant read one figure |
+| 1.2 | Migration 019 + `properties.account_id`; account picker on the property form; refuses an account the person cannot see |
+| 1.3 | Net worth returns `breakdown` and `rateAsOf`; Net worth card says "rates from <date>" when the rate is older than today, and how many accounts are not counted for lack of a rate |
+| 1.4 | Plan reads the wealth service (converted foreign balances, crypto as equity, other liabilities); real estate shown beside the mix; no property suggestion for owners |
+| 1.5 | "Kept" counts investments as saved; "Spent this month" says how much of it is loan payments and investments; the dashboard no longer re-derives it |
+| 1.6 / 1.7 | Duplicate-charge uses `in_analytics` and ignores split parents; new-payee check respects account privacy |
+| 1.8 | Search covers properties, holdings, policies, sinking funds, pending money, pots |
+| 1.9 | `test/wealth.test.ts`: 9 tests (net worth parts, link, privacy, rate age, plan note, kept, agreement of home and dashboard, duplicate rule, search) |
+| 1.10 | Copy softening: **not done** (the assistant panel sentence still reads "You never have to trust the wording"). Open. |
+| 0.1 | Restore drill passed (see §2) |
+
+**What is not done and why**
+- 1.10 copy: trivial, left for the next pass.
+- e2e for the new property link field and plan note: API tests cover the behaviour; the UI path is not browser-tested.
+- Phase 2 onward: not started. Next in order: 2.1 policy premium ↔ bill (needs the bill form to accept a prefill), 2.2 sinking-fund alerts, 2.3 pending in left-to-spend, 2.5 one insight service, 2.8 duplicate review list.
+- A correction to this document: the first matrix said some assistant tools were missing; they existed.

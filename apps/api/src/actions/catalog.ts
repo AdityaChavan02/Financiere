@@ -411,6 +411,101 @@ export function buildRegistry(): ActionRegistry {
     http: { method: "POST", path: "/api/recurring/detect" },
   });
 
+  // ---- budgets, transfers, rules
+  r.register({
+    name: "budget.set",
+    version: 1,
+    description: "Set what a category may spend in a month (amountMinor 0 removes it).",
+    input: z.object({ month: Month, categoryId: Uuid, amountMinor: z.string() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["budgets"],
+    http: { method: "PUT", path: "/api/budgets" },
+  });
+  r.register({
+    name: "budget.move",
+    version: 1,
+    description: "Move budget from one category to another within a month.",
+    input: z.object({ month: Month, fromCategoryId: Uuid, toCategoryId: Uuid, amountMinor: z.string() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["budgets"],
+    http: { method: "POST", path: "/api/budgets/move" },
+  });
+  r.register({
+    name: "budget.copy",
+    version: 1,
+    description: "Start a month's budget from another month.",
+    input: z.object({ from: Month, to: Month }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["budgets"],
+    http: { method: "POST", path: "/api/budgets/copy" },
+  });
+  r.register({
+    name: "transfer.list",
+    version: 1,
+    description:
+      "Transfers between the household's own accounts, including pending matches awaiting confirmation.",
+    input: z.object({ status: z.enum(["pending", "confirmed"]).optional() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["transfers", "accounts"],
+    http: { method: "GET", path: "/api/transfers" },
+  });
+  r.register({
+    name: "transfer.auto_match",
+    version: 1,
+    description:
+      "Find debits and credits in different accounts that are one transfer and pair them (pending confirmation).",
+    input: Empty,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["transfers"],
+    http: { method: "POST", path: "/api/transfers/auto-match" },
+  });
+  r.register({
+    name: "transfer.confirm",
+    version: 1,
+    description: "Confirm a pending transfer match.",
+    input: z.object({ id: Uuid }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["transfers"],
+    http: { method: "POST", path: "/api/transfers/{id}/confirm" },
+  });
+  r.register({
+    name: "rule.run_all",
+    version: 1,
+    description: "Run every active rule, in order, over all transactions. Hand-set values are kept.",
+    input: Empty,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["rules", "categorize"],
+    http: { method: "POST", path: "/api/rules/run" },
+  });
+  r.register({
+    name: "rule.from_payee",
+    version: 1,
+    description:
+      "Always put a payee in a category: creates a rule, optionally applying it to existing transactions.",
+    input: z.object({ payee: z.string(), categoryId: Uuid, applyToExisting: z.boolean().optional() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["rules", "categorize"],
+    http: { method: "POST", path: "/api/rules/from-payee" },
+  });
+  r.register({
+    name: "rule.history",
+    version: 1,
+    description: "Recent rule runs: which rules ran, how many transactions matched and changed.",
+    input: z.object({ ruleId: Uuid.optional() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["rules"],
+    http: { method: "GET", path: "/api/rules/runs" },
+  });
+
   // ---- business books
   r.register({
     name: "business.list",

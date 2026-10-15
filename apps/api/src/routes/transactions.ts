@@ -8,6 +8,7 @@ import {
   TransactionInput,
   TransactionPatch,
   TransactionQuery,
+  transferKindFor,
   Uuid,
 } from "@financer/core";
 import type { FastifyInstance } from "fastify";
@@ -16,7 +17,7 @@ import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, notFound } from "../errors.js";
-import { applyRulesToUncategorized, loadRules, pickCategory } from "../rules-service.js";
+import { applyRulesToUncategorized, runRules } from "../rules-service.js";
 
 interface TxRow {
   id: string;
@@ -151,28 +152,26 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     ]);
     if (!account.rowCount) throw badRequest("That account does not exist");
     await assertOwned(pool, a.householdId, input.tagIds, input.merchantId);
-    let categoryId = input.categoryId;
-    let by = categoryId ? "user" : "";
+    const categoryId = input.categoryId;
+    const by = categoryId ? "user" : "";
     if (categoryId) {
       const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
         categoryId,
         a.householdId,
       ]);
       if (!c.rowCount) throw badRequest("That category does not exist");
-    } else {
-      categoryId = pickCategory(
-        await loadRules(pool, a.householdId),
-        input.payee,
-        input.memo,
-        BigInt(input.amountMinor),
-      );
-      if (categoryId) by = "rule";
     }
+    // attributes the person chose themselves are theirs: rules will not override them
+    const locked: string[] = [];
+    if (categoryId) locked.push("category");
+    if (input.merchantId) locked.push("merchant");
+    if (input.tagIds.length > 0) locked.push("tags");
+    if (input.kind !== "standard") locked.push("kind");
     const id = await withTransaction(pool, async (db) => {
       const ins = await db.query<{ id: string }>(
         `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id,
-                                   categorized_by, created_by, merchant_id, notes, kind)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+                                   categorized_by, created_by, merchant_id, notes, kind, locked_attrs)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
         [
           a.householdId,
           input.accountId,
@@ -186,6 +185,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
           input.merchantId,
           input.notes,
           input.kind,
+          locked,
         ],
       );
       const newId = ins.rows[0]?.id as string;
@@ -197,6 +197,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       }
       return newId;
     });
+    await runRules(pool, a.householdId, { ids: [id] });
     const created = await pool.query<TxRow>(`SELECT ${TX_COLUMNS} FROM transactions t WHERE t.id = $1`, [id]);
     const row = created.rows[0] as TxRow;
     await audit(pool, request, "transaction.create", "transaction", row.id);
@@ -234,6 +235,18 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     if (patch.kind !== undefined) push("kind", patch.kind);
     if (sets.length === 0 && patch.tagIds === undefined) return { ok: true };
     await assertOwned(pool, a.householdId, patch.tagIds, patch.merchantId);
+    const lockNow: string[] = [];
+    if (patch.categoryId !== undefined) lockNow.push("'category'");
+    if (patch.merchantId !== undefined) lockNow.push("'merchant'");
+    if (patch.tagIds !== undefined) lockNow.push("'tags'");
+    if (patch.payee !== undefined) lockNow.push("'payee'");
+    if (patch.excluded !== undefined) lockNow.push("'excluded'");
+    if (patch.kind !== undefined) lockNow.push("'kind'");
+    if (lockNow.length > 0) {
+      sets.push(
+        `locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY[${lockNow.join(",")}]::text[]) x)`,
+      );
+    }
     // a person's correction is never overwritten by a later re-import
     sets.push("user_modified = true", "updated_at = now()");
     params.push(id, a.householdId);
@@ -276,41 +289,74 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   /** Move money between two of the household's own accounts: two linked legs, excluded from income/expense. */
   app.post("/transfers", async (request, reply) => {
     const a = requireWriter(request);
+    const Amount = z
+      .string()
+      .regex(/^\d{1,16}$/)
+      .refine((s) => (safeBigInt(s) ?? 0n) > 0n, "Amount must be positive");
     const input = z
       .object({
         fromAccountId: Uuid,
         toAccountId: Uuid,
         postedOn: IsoDateString,
-        amountMinor: z
+        amountMinor: Amount,
+        /** What arrives, when the two accounts are in different currencies. */
+        toAmountMinor: Amount.optional(),
+        /** A fee the source account charged for the transfer, booked as its own expense. */
+        feeMinor: z
           .string()
           .regex(/^\d{1,16}$/)
-          .refine((s) => (safeBigInt(s) ?? 0n) > 0n, "Amount must be positive"),
+          .optional(),
         memo: z.string().max(500).default(""),
       })
       .parse(request.body);
     if (input.fromAccountId === input.toAccountId) throw badRequest("Choose two different accounts");
-    const found = await pool.query<{ id: string }>(
-      "SELECT id FROM accounts WHERE household_id = $1 AND id = ANY($2::uuid[])",
+    const found = await pool.query<{ id: string; kind: string; currency: string }>(
+      "SELECT id, kind, trim(currency) AS currency FROM accounts WHERE household_id = $1 AND id = ANY($2::uuid[])",
       [a.householdId, [input.fromAccountId, input.toAccountId]],
     );
     if (found.rowCount !== 2) throw badRequest("One of those accounts does not exist");
+    const from = found.rows.find((r) => r.id === input.fromAccountId) as { kind: string; currency: string };
+    const to = found.rows.find((r) => r.id === input.toAccountId) as { kind: string; currency: string };
+    if (from.currency !== to.currency && !input.toAmountMinor) {
+      throw badRequest(
+        `These accounts use different currencies: enter the amount that arrives in ${to.currency}`,
+      );
+    }
+    const received = from.currency === to.currency ? input.amountMinor : (input.toAmountMinor as string);
+
     const group = await withTransaction(pool, async (client) => {
-      const g = await client.query<{ g: string }>("SELECT gen_random_uuid() AS g");
-      const gid = g.rows[0]?.g as string;
       const cat = await client.query<{ id: string }>(
         "SELECT id FROM categories WHERE household_id = $1 AND kind = 'transfer' ORDER BY created_at LIMIT 1",
         [a.householdId],
       );
       const categoryId = cat.rows[0]?.id ?? null;
-      for (const [accountId, amount] of [
-        [input.fromAccountId, `-${input.amountMinor}`],
-        [input.toAccountId, input.amountMinor],
-      ] as const) {
-        await client.query(
+      const outKind = transferKindFor(to.kind, from.kind);
+      const ins = async (accountId: string, amount: string, kind: string) => {
+        const r = await client.query<{ id: string }>(
           `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id,
-                                     is_transfer, transfer_group, categorized_by, created_by)
-           VALUES ($1,$2,$3,$4,'Transfer',$5,$6,true,$7,'user',$8)`,
-          [a.householdId, accountId, input.postedOn, amount, input.memo, categoryId, gid, a.userId],
+                                     is_transfer, kind, categorized_by, created_by)
+           VALUES ($1,$2,$3,$4,'Transfer',$5,$6,true,$7,'user',$8) RETURNING id`,
+          [a.householdId, accountId, input.postedOn, amount, input.memo, categoryId, kind, a.userId],
+        );
+        return r.rows[0]?.id as string;
+      };
+      const outflowId = await ins(input.fromAccountId, `-${input.amountMinor}`, outKind);
+      const inflowId = await ins(input.toAccountId, received, "standard");
+      const t = await client.query<{ id: string }>(
+        `INSERT INTO transfers (household_id, inflow_transaction_id, outflow_transaction_id, status, source)
+         VALUES ($1,$2,$3,'confirmed','manual') RETURNING id`,
+        [a.householdId, inflowId, outflowId],
+      );
+      const gid = t.rows[0]?.id as string;
+      await client.query("UPDATE transactions SET transfer_group = $1 WHERE id = ANY($2::uuid[])", [
+        gid,
+        [inflowId, outflowId],
+      ]);
+      if (input.feeMinor && (safeBigInt(input.feeMinor) ?? 0n) > 0n) {
+        await client.query(
+          `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, categorized_by, created_by)
+           VALUES ($1,$2,$3,$4,'Transfer fee',$5,'',$6)`,
+          [a.householdId, input.fromAccountId, input.postedOn, `-${input.feeMinor}`, input.memo, a.userId],
         );
       }
       return gid;
@@ -332,7 +378,8 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       if (!c.rowCount) throw badRequest("That category does not exist");
     }
     const res = await pool.query(
-      `UPDATE transactions SET category_id = $1, categorized_by = $2, updated_at = now()
+      `UPDATE transactions SET category_id = $1, categorized_by = $2, updated_at = now(),
+              locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY['category']::text[]) x)
         WHERE household_id = $3 AND id = ANY($4::uuid[]) AND NOT is_transfer`,
       [input.categoryId, input.categoryId ? "user" : "", a.householdId, input.ids],
     );

@@ -434,6 +434,11 @@ export const recurringMaintainHandler: import("./jobs.js").JobHandler = async (_
     generated += res.generated;
     confirmed += res.confirmed;
   }
+  // the same daily pass looks for unlinked transfers, so imported statements pair up on their own
+  const hh = await pool.query<{ id: string }>("SELECT id FROM households");
+  let paired = 0;
+  const { autoMatchTransfers } = await import("./transfers-service.js");
+  for (const h of hh.rows) paired += (await autoMatchTransfers(pool, h.id, today)).matched;
   const { enqueue } = await import("./jobs.js");
   await enqueue(
     pool,
@@ -441,5 +446,5 @@ export const recurringMaintainHandler: import("./jobs.js").JobHandler = async (_
     {},
     { runAt: new Date(Date.now() + 24 * 3600_000), dedupeKey: "daily" },
   );
-  return { households: rows.length, generated, confirmed };
+  return { households: rows.length, generated, confirmed, paired };
 };

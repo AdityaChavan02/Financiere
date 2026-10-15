@@ -12,7 +12,7 @@ import { requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, HttpError } from "../errors.js";
-import { loadRules, pickCategory } from "../rules-service.js";
+import { loadRules, pickCategory, runRules } from "../rules-service.js";
 
 const MAX_ROWS = 20_000;
 const MAX_COLUMNS = 60;
@@ -130,7 +130,10 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         const by: string[] = [];
         const extKeys: string[] = [];
         input.rows.forEach((r, i) => {
-          const cat = pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor));
+          const cat = pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor), {
+            postedOn: r.date,
+            accountId: input.accountId,
+          });
           dates.push(r.date);
           amounts.push(r.amountMinor);
           payees.push(r.description);
@@ -167,6 +170,8 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         );
         return { batchId, imported, skipped: input.rows.length - imported };
       });
+      // everything else the rules can do (tags, merchants, exclusions...) for the freshly imported rows
+      await runRules(pool, a.householdId, { importBatchId: result.batchId, record: "import" });
       await audit(pool, request, "import.commit", "import_batch", result.batchId, {
         imported: result.imported,
         skipped: result.skipped,

@@ -33,6 +33,7 @@ import { recurringRoutes } from "./routes/recurring.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
 import { transactionRoutes } from "./routes/transactions.js";
+import { transferRoutes } from "./routes/transfers.js";
 import { valuationRoutes } from "./routes/valuations.js";
 import { FieldCipher, hashToken } from "./security.js";
 import { type BlobStore, LocalBlobStore } from "./storage.js";
@@ -169,6 +170,7 @@ export async function buildApp(deps: {
   await app.register(fxRoutes, { prefix: "/api/exchange-rates" });
   await app.register(goalRoutes, { prefix: "/api/goals" });
   await app.register(recurringRoutes, { prefix: "/api/recurring" });
+  await app.register(transferRoutes, { prefix: "/api/transfers" });
   await app.register(categoryRoutes, { prefix: "/api/categories" });
   await app.register(transactionRoutes, { prefix: "/api/transactions" });
   await app.register(transactionExtraRoutes, { prefix: "/api/transactions" });

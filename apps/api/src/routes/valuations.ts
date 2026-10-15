@@ -14,6 +14,7 @@ import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, notFound } from "../errors.js";
+import { accountValueAsOf } from "../investments-service.js";
 
 const ValuationInput = z.object({
   valuedOn: IsoDateString,
@@ -73,12 +74,15 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
           "DELETE FROM transactions WHERE account_id = $1 AND posted_on = $2 AND kind = 'reconciliation'",
           [id, input.valuedOn],
         );
-        const cur = await db.query<{ bal: string }>(
-          `SELECT (a.opening_balance_minor + COALESCE(sum(t.amount_minor), 0))::text AS bal
+        const hasTrades = await db.query("SELECT 1 FROM trades WHERE account_id = $1 LIMIT 1", [id]);
+        const cur = hasTrades.rowCount
+          ? { rows: [{ bal: (await accountValueAsOf(db, a.householdId, id, input.valuedOn)).toString() }] }
+          : await db.query<{ bal: string }>(
+              `SELECT (a.opening_balance_minor + COALESCE(sum(t.amount_minor), 0))::text AS bal
              FROM accounts a LEFT JOIN transactions t ON t.account_id = a.id AND t.posted_on <= $2
             WHERE a.id = $1 GROUP BY a.id`,
-          [id, input.valuedOn],
-        );
+              [id, input.valuedOn],
+            );
         const current = BigInt(cur.rows[0]?.bal ?? "0");
         adjustment = target - current;
         if (adjustment !== 0n) {

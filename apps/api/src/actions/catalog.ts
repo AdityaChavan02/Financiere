@@ -506,6 +506,72 @@ export function buildRegistry(): ActionRegistry {
     http: { method: "GET", path: "/api/rules/runs" },
   });
 
+  // ---- investments
+  r.register({
+    name: "investments.summary",
+    version: 1,
+    description:
+      "Portfolio: holdings with quantity, average cost, value and gain, allocation by asset class, realised gains this financial year, income and annual return.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["investments", "portfolio", "networth", "overview"],
+    http: { method: "GET", path: "/api/investments" },
+  });
+  r.register({
+    name: "investments.realized",
+    version: 1,
+    description: "Sales with proceeds, cost (first-in-first-out), gain and holding period, for a date range.",
+    input: z.object({ from: IsoDateString.optional(), to: IsoDateString.optional() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["investments", "tax", "gains"],
+    http: { method: "GET", path: "/api/investments/realized" },
+  });
+  r.register({
+    name: "security.list",
+    version: 1,
+    description: "Securities the household tracks with their latest recorded price.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["investments"],
+    http: { method: "GET", path: "/api/securities" },
+  });
+  r.register({
+    name: "security.set_price",
+    version: 1,
+    description:
+      "Record a security's price on a date. prices is a list of {date, price}; price is a decimal string.",
+    input: z.object({
+      id: Uuid,
+      prices: z.array(z.object({ date: IsoDateString, price: z.string() })).min(1),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["investments"],
+    http: { method: "POST", path: "/api/securities/{id}/prices" },
+  });
+  r.register({
+    name: "trade.record",
+    version: 1,
+    description:
+      "Record a buy or sell on an investment account. qty and price are decimal strings; feeMinor is the fee in minor units.",
+    input: z.object({
+      id: Uuid,
+      securityId: Uuid,
+      date: IsoDateString,
+      side: z.enum(["buy", "sell"]),
+      qty: z.string(),
+      price: z.string(),
+      feeMinor: z.string().optional(),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["investments", "entry"],
+    http: { method: "POST", path: "/api/accounts/{id}/trades" },
+  });
+
   // ---- business books
   r.register({
     name: "business.list",

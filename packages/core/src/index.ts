@@ -7,6 +7,7 @@ export * from "./importing.js";
 export * from "./invoicing.js";
 export * from "./loans.js";
 export * from "./money.js";
+export * from "./portfolio.js";
 export * from "./recurring.js";
 export * from "./reports.js";
 export * from "./ruleEngine.js";

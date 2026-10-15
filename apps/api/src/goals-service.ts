@@ -14,6 +14,7 @@ import {
   requiredMonthlyMinor,
 } from "@financer/core";
 import type pg from "pg";
+import { marketGainByAccount } from "./investments-service.js";
 
 type Db = Pick<pg.Pool, "query">;
 
@@ -102,9 +103,10 @@ export async function loadGoals(
     name: string;
     currency: string;
     balance_minor: string;
+    kind: string;
   }>(
     `SELECT ga.goal_id, ga.account_id, ga.allocated_minor::text, a.name, trim(a.currency) AS currency,
-            b.balance_minor::text
+            b.balance_minor::text, a.kind
        FROM goal_accounts ga
        JOIN goals g ON g.id = ga.goal_id
        JOIN accounts a ON a.id = ga.account_id
@@ -132,6 +134,16 @@ export async function loadGoals(
       )
     : { rows: [] as { account_id: string; net: string }[] };
   const netByAccount = new Map(pace.rows.map((r) => [r.account_id, BigInt(r.net)]));
+
+  // goals that count only money put in (not market movement) read investment balances net of gains
+  const needsGain = new Set(
+    goals.rows
+      .filter((g) => g.progress_basis === "contributions")
+      .flatMap((g) =>
+        links.rows.filter((l) => l.goal_id === g.id && l.kind === "investment").map((l) => l.account_id),
+      ),
+  );
+  const gains = await marketGainByAccount(db, householdId, [...needsGain], today);
 
   const pledges = await db.query<{
     id: string;
@@ -162,7 +174,12 @@ export async function loadGoals(
     }
 
     const accounts = mine.map((l) => {
-      const base = BigInt(l.balance_minor);
+      const contributions = g.progress_basis === "contributions" && l.kind === "investment";
+      let base = BigInt(l.balance_minor);
+      if (contributions) {
+        base -= gains.get(l.account_id) ?? 0n;
+        if (base < 0n) base = 0n;
+      }
       const allocated = l.allocated_minor === null ? null : BigInt(l.allocated_minor);
       const othersFixed = pooled.rows
         .filter((p) => p.account_id === l.account_id && p.goal_id !== g.id)

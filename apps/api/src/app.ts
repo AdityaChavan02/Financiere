@@ -27,6 +27,7 @@ import { fxRoutes } from "./routes/fx.js";
 import { goalRoutes } from "./routes/goals.js";
 import { healthRoutes } from "./routes/health.js";
 import { importRoutes } from "./routes/importing.js";
+import { investmentRoutes } from "./routes/investments.js";
 import { merchantRoutes, tagRoutes, transactionExtraRoutes } from "./routes/organise.js";
 import { peopleRoutes } from "./routes/people.js";
 import { recurringRoutes } from "./routes/recurring.js";
@@ -169,6 +170,7 @@ export async function buildApp(deps: {
   await app.register(valuationRoutes, { prefix: "/api/accounts" });
   await app.register(fxRoutes, { prefix: "/api/exchange-rates" });
   await app.register(goalRoutes, { prefix: "/api/goals" });
+  await app.register(investmentRoutes);
   await app.register(recurringRoutes, { prefix: "/api/recurring" });
   await app.register(transferRoutes, { prefix: "/api/transfers" });
   await app.register(categoryRoutes, { prefix: "/api/categories" });

@@ -460,9 +460,11 @@ test("budgets: plan income, set a budget, carry unused money forward", async ({ 
   await page.getByLabel("Expected income for the month").fill("100000");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/not yet planned/)).toBeVisible();
-  await page.getByRole("button", { name: "Set budget" }).first().click();
-  await page.getByLabel(/^Monthly budget for/).fill("5000");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Add a budget" }).first().click();
+  await page.getByRole("combobox", { name: /Category/ }).click();
+  await page.getByRole("option", { name: "Groceries", exact: true }).click();
+  await page.getByLabel(/Amount for the month/).fill("5000");
+  await page.getByRole("button", { name: "Save budget" }).click();
   await expect(page.getByText("Budget saved")).toBeVisible();
   await page
     .getByRole("switch", { name: /Carry unused .* money into next month/ })
@@ -760,13 +762,15 @@ test("home: left to spend, coming up, insights; plan tabs; simple mode; print", 
   // plan: one page, two tabs, and the old links still arrive
   await page.goto("/plan");
   await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Roadmap" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Monthly budget" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Budgets" })).toBeVisible();
   await page.getByRole("tab", { name: "Goals" }).click();
   await expect(page).toHaveURL(/tab=goals/);
   await expect(page.getByRole("heading", { level: 2, name: "Goals" })).toBeVisible();
   await expectNoA11yViolations(page, "plan goals");
   await page.goto("/budgets");
-  await expect(page).toHaveURL(/\/plan$/);
+  await expect(page).toHaveURL(/\/plan\?tab=budget$/);
 
   // simple mode tucks advanced screens away and brings them back
   const sidebar = page.getByRole("complementary", { name: "Sidebar" });
@@ -891,8 +895,8 @@ test("family ledger: property, holding, policy, sinking fund, pending money, ale
 });
 
 test("plan: add a budget from the header", async ({ page }) => {
-  await page.goto("/plan");
-  await page.getByRole("button", { name: "Add a budget" }).click();
+  await page.goto("/plan?tab=budget");
+  await page.getByRole("button", { name: "Add a budget" }).first().click();
   await page.getByRole("combobox", { name: /Category/ }).click();
   await page.getByRole("option", { name: "Groceries", exact: true }).click();
   await page.getByLabel(/Amount for the month/).fill("5000");
@@ -961,4 +965,63 @@ test("board: notes, flowchart shapes and a card from your data, saved and reload
   await expect(page.getByLabel("Sticky note text")).toHaveValue("Save for the family trip");
   await expect(page.getByLabel("Shape text")).toHaveValue("Enough saved?");
   await expect(page.getByText("HDFC Savings").first()).toBeVisible();
+});
+
+test("plan: roadmap over any span, assumptions, protection, next steps; goal pots; names", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/plan");
+  await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Roadmap" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('[data-section="independence"]')).toBeVisible();
+  await expect(page.locator('[data-section="protection"]')).toBeVisible();
+  await expect(page.locator('[data-section="allocation"]')).toBeVisible();
+  await expect(page.locator('[data-section="next-steps"]')).toBeVisible();
+  await expect(page.getByText(/not personalised investment advice/i)).toBeVisible();
+  await expectNoA11yViolations(page, "plan roadmap");
+
+  // spans from a month to seventy-five years, and a custom one
+  await page.getByRole("radio", { name: "1 month", exact: true }).click();
+  await expect(page.getByText(/In 1 month, invested savings could be/)).toBeVisible();
+  await page.getByRole("radio", { name: "75 years", exact: true }).click();
+  await expect(page.getByText(/In 75 years, invested savings could be/)).toBeVisible();
+  await page.getByLabel("Custom span in years").fill("18");
+  await page.getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(page.getByText(/In 18 years, invested savings could be/)).toBeVisible();
+
+  // change an assumption, and the plan recalculates
+  await page.getByRole("button", { name: "Change the assumptions" }).click();
+  const panel = page.getByRole("dialog", { name: /Assumptions behind the plan/ });
+  await panel.getByRole("radio", { name: "growth" }).click();
+  await expectNoA11yViolations(page, "plan assumptions");
+  await panel.getByRole("button", { name: "Save and recalculate" }).click();
+  await expect(panel).toHaveCount(0);
+  await panel.page().getByRole("button", { name: "Change the assumptions" }).click();
+  await expect(page.getByRole("radio", { name: "growth" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Back to the defaults" }).click();
+
+  // a goal divided into pots, named the way the person likes
+  await page.goto("/settings#words");
+  await page.getByRole("radio", { name: "Chest", exact: true }).click();
+  await page.goto("/plan?tab=goals");
+  const card = page
+    .locator("li")
+    .filter({ has: page.getByRole("button", { name: /Pledge|Actions for/ }) })
+    .first();
+  await expect(card.getByText("Chests inside this goal")).toBeVisible();
+  await card.getByRole("button", { name: /Chests inside this goal/ }).click();
+  await card.getByRole("button", { name: "Add a chest" }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: /^Name/ }).fill("Venue deposit");
+  await page.getByRole("dialog").getByLabel("How much").fill("20000");
+  const inMonths = new Date();
+  inMonths.setMonth(inMonths.getMonth() + 4);
+  await page.getByRole("dialog").getByLabel("By when").fill(inMonths.toLocaleDateString("en-CA"));
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(card.getByText("Venue deposit")).toBeVisible();
+  await expect(card.getByText(/Put in .* more each month/)).toBeVisible();
+  await expectNoA11yViolations(page, "goal with pots");
+  await page.goto("/settings#words");
+  await page.getByRole("radio", { name: "Pot", exact: true }).click();
 });

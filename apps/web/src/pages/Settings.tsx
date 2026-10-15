@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/menu";
 import { download, downloadPost } from "@/lib/api";
 import { errorMessage, useMe } from "@/lib/queries";
 import { useSimpleMode } from "@/lib/simple-mode";
+import { POT_NAMES, useTerms } from "@/lib/terms";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -82,6 +83,65 @@ function BackupCard() {
         </form>
         <p className="mt-3 text-xs text-muted-foreground">
           To restore, install Financer fresh, and on the first screen choose “Restore from a backup”.
+        </p>
+      </CardBody>
+    </Card>
+  );
+}
+
+/** What the smaller targets inside a goal are called. Only the label changes, never the data. */
+function WordsCard() {
+  const { pot, setPot } = useTerms();
+  const custom = !POT_NAMES.includes(pot as (typeof POT_NAMES)[number]);
+  const [draft, setDraft] = useState(custom ? pot : "");
+  return (
+    <Card id="words" className="scroll-mt-20">
+      <CardHeader
+        title="Your words"
+        description="Call the smaller targets inside a goal whatever feels right to you."
+      />
+      <CardBody className="space-y-3">
+        <div
+          role="radiogroup"
+          aria-label="What to call a smaller target inside a goal"
+          className="flex flex-wrap gap-2"
+        >
+          {POT_NAMES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={pot === n}
+              onClick={() => setPot(n)}
+              className={cn(
+                "min-h-10 cursor-pointer rounded-md border px-4 text-sm font-medium",
+                pot === n
+                  ? "border-primary bg-primary-soft text-primary-text"
+                  : "border-border hover:bg-accent",
+              )}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className="flex max-w-sm items-end gap-2">
+          <Field label="Or your own word" className="flex-1">
+            {(p) => (
+              <Input
+                {...p}
+                value={draft}
+                maxLength={20}
+                placeholder="for example Treasure"
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            )}
+          </Field>
+          <Button variant="secondary" disabled={!draft.trim()} onClick={() => setPot(draft)}>
+            Use it
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Shown as: "Add a {pot.toLowerCase()} to this goal", "3 {pot.toLowerCase()}s".
         </p>
       </CardBody>
     </Card>
@@ -176,6 +236,7 @@ export function SettingsPage() {
           </CardBody>
         </Card>
 
+        <WordsCard />
         <SecurityCards />
         <MembersCard />
         {me.data?.user.role === "owner" ? <BackupCard /> : null}

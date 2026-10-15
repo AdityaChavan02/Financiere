@@ -37,6 +37,8 @@ import { notificationRoutes } from "./routes/notifications.js";
 import { merchantRoutes, tagRoutes, transactionExtraRoutes } from "./routes/organise.js";
 import { passkeyRoutes } from "./routes/passkeys.js";
 import { peopleRoutes } from "./routes/people.js";
+import { planRoutes } from "./routes/plan.js";
+import { potRoutes } from "./routes/pots.js";
 import { recurringRoutes } from "./routes/recurring.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
@@ -253,6 +255,8 @@ export async function buildApp(deps: {
   await app.register(ledgerRoutes);
   await app.register(boardRoutes);
   await app.register(suggestRoutes);
+  await app.register(potRoutes);
+  await app.register(planRoutes);
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });

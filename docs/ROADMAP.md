@@ -161,3 +161,8 @@ rules apply to a product UI). Not run as separate passes: the other code-review 
 | Menu | Sections fold (remembered), tighter spacing, Alerts moved up, Tidy up folded on first visit, fade shows when more is below. |
 
 The full list of what is still open and why is in `docs/SKIPPED.md`.
+
+| Phase | State |
+|---|---|
+| 5a Transactions and categories | **Done 2026-10-15.** Amounts without minus signs or arrows (colour plus a hidden "Money out / Money in"); brighter green and red that still pass contrast; payee shown as the name ("Zomato Ltd", not the UPI string; the original stays visible beneath); a 280-entry category tree to eight levels with icons chosen automatically from the name and editable (icon and colour) later; searchable picker that shows the path; "Add suggested categories" for existing households; category and tag suggestions with the reason. Migration 017. |
+| 5b Plan v2 | **Done 2026-10-15.** Plan opens on a Roadmap: spans from 1 month to 75 years or custom; projection in nominal and today's money; financial independence number and the saving that reaches it; protection checks for the family (emergency fund, life cover, health cover, nominees, will, loan load); a model mix by span with the gap to what you hold; next steps in order; goals needing effort; every assumption visible and editable. Goals divide into pots (name changeable: pot, bucket, chest, envelope, jar or your own) with dates, monthly need and "where more effort is required". Budgets show pace against the month, grouped by parent category, with suggestions. Migration 018. |

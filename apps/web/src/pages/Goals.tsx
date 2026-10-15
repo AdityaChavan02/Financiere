@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, MoreHorizontal, Pause, Play, Plus, Target } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { GoalPots } from "@/components/goals/GoalPots";
 import { MoneyInput } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -394,6 +395,9 @@ function GoalCard({
             Waiting for {g.openPledges.map((p) => fmt(BigInt(p.amountMinor), g.currency)).join(", ")} to
             arrive.
           </p>
+        ) : null}
+        {g.kind === "one_off" ? (
+          <GoalPots goalId={g.id} currency={g.currency} canWrite={canWrite && !released} />
         ) : null}
         <p className="mt-auto pt-4 text-xs text-muted-foreground">
           Backed by {g.accounts.map((a) => a.name).join(", ") || "no account"}

@@ -803,5 +803,44 @@ export function buildRegistry(): ActionRegistry {
     http: { method: "POST", path: "/api/boards" },
   });
 
+  r.register({
+    name: "pot.list",
+    version: 1,
+    description:
+      "Every pot (a goal's smaller targets with their own dates), with progress, how much each needs per month and which need more effort.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["goals", "pots", "planning"],
+    http: { method: "GET", path: "/api/pots" },
+  });
+  r.register({
+    name: "pot.create",
+    version: 1,
+    description: "Add a pot (a smaller target with a date) inside a goal.",
+    input: z.object({
+      id: Uuid,
+      name: z.string(),
+      targetMinor: z.string(),
+      targetDate: IsoDateString.nullable().optional(),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["goals", "pots"],
+    http: { method: "POST", path: "/api/goals/{id}/pots" },
+  });
+
+  r.register({
+    name: "plan.get",
+    version: 1,
+    description:
+      "The financial plan over a span of months: projection, independence number, protection checks, model allocation and next steps. Illustrative, not advice.",
+    input: z.object({ months: z.number().int().min(1).max(900).optional() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["plan", "planning", "independence", "retirement", "wealth"],
+    http: { method: "GET", path: "/api/plan" },
+  });
+
   return r;
 }

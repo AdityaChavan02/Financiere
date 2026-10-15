@@ -78,7 +78,7 @@ export const BoardDoc = z
   .strict()
   .refine((d) => JSON.stringify(d).length <= MAX_DOC_BYTES, "This board is too large");
 
-const PrefKey = z.enum(["dashboard.layout"]);
+const PrefKey = z.enum(["dashboard.layout", "terms", "plan.assumptions", "plan.horizon"]);
 
 export async function boardRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;

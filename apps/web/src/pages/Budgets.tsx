@@ -9,10 +9,11 @@ import {
   Plus,
   Repeat,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { CategorySelect } from "@/components/CategorySelect";
+import { CatIcon } from "@/components/CatIcon";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { Field } from "@/components/ui/form";
 import { ProgressBar, Switch } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { buildTree } from "@/lib/category-tree";
 import { fmt, monthLabel } from "@/lib/money";
 import { errorMessage, invalidateMoney, useCategories, useMe, useMoneyMutation } from "@/lib/queries";
 
@@ -146,6 +148,55 @@ export function BudgetsPage() {
   const d = data.data;
   const totalBudget = d ? BigInt(d.summary.budgetedMinor) : 0n;
   const totalSpent = d ? BigInt(d.summary.spentOnBudgetedMinor) : 0n;
+
+  const tree = useMemo(() => buildTree(cats.data ?? []), [cats.data]);
+  const rootOf = (id: string) => {
+    let n = tree.byId.get(id);
+    while (n?.parentId && tree.byId.get(n.parentId)) n = tree.byId.get(n.parentId);
+    return n;
+  };
+  type RowItem =
+    | { type: "header"; key: string; name: string; budget: bigint; spent: bigint }
+    | { type: "cat"; cat: (typeof expenseCats)[number] };
+  const rowsToShow: RowItem[] = (() => {
+    if (!d) return [];
+    const carried = new Set(d.carriedOnly.map((x) => x.categoryId));
+    const mine = expenseCats.filter((c) => lineBy.has(c.id) || carried.has(c.id));
+    const groups = new Map<string, { name: string; cats: typeof mine }>();
+    for (const c of mine) {
+      const r = rootOf(c.id);
+      const key = r?.id ?? c.id;
+      const g = groups.get(key) ?? { name: r?.name ?? c.name, cats: [] };
+      g.cats.push(c);
+      groups.set(key, g);
+    }
+    const out: RowItem[] = [];
+    for (const [key, g] of [...groups.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+      let budget = 0n;
+      let spent = 0n;
+      for (const c of g.cats) {
+        const l = lineBy.get(c.id);
+        if (l) {
+          budget += BigInt(l.availableMinor);
+          spent += BigInt(l.spentMinor);
+        }
+      }
+      out.push({ type: "header", key, name: g.name, budget, spent });
+      for (const c of g.cats.sort((a, b) => a.name.localeCompare(b.name))) out.push({ type: "cat", cat: c });
+    }
+    return out;
+  })();
+  // categories people usually spend in that have no budget yet, biggest first
+  const suggestions = (suggest.data?.suggestions ?? [])
+    .filter((s) => !lineBy.has(s.categoryId) && expenseCats.some((c) => c.id === s.categoryId))
+    .sort((a, b) => Number(BigInt(b.typicalMinor) - BigInt(a.typicalMinor)))
+    .slice(0, 6);
+  // where in the month we are: so "left" can be read against "time left"
+  const today = new Date();
+  const isThisMonth = month === today.toLocaleDateString("en-CA").slice(0, 7);
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const dayNo = today.getDate();
+  const daysLeft = Math.max(1, daysInMonth - dayNo + 1);
 
   return (
     <>
@@ -370,166 +421,270 @@ export function BudgetsPage() {
             </Card>
           </div>
 
-          <Card>
-            <CardBody className="p-0">
-              <ul className="divide-y divide-border">
-                {expenseCats.map((c) => {
-                  const line = lineBy.get(c.id);
-                  const isEditing = editing === c.id;
-                  const typical = suggest.data?.suggestions.find((s) => s.categoryId === c.id);
-                  const carriedOnly = d.carriedOnly.find((x) => x.categoryId === c.id);
-                  return (
-                    <li key={c.id} className="px-4 py-3">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className="size-3 shrink-0 rounded-full"
-                            style={{ background: c.color }}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate text-sm font-medium">{c.name}</span>
-                          {line?.rolloverEnabled ? (
-                            <Badge tone="primary">
-                              <Repeat className="size-3" aria-hidden="true" /> Carries over
-                            </Badge>
-                          ) : null}
-                        </span>
-                        {isEditing ? (
-                          <form
-                            className="flex items-center gap-2"
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              save.mutate(
-                                { categoryId: c.id, amountMinor: (draft ?? 0n).toString() },
-                                { onSuccess: () => setEditing(null) },
-                              );
-                            }}
-                          >
-                            <div className="w-36">
-                              <MoneyInput
-                                valueMinor={draft}
-                                currency={currency}
-                                onChange={setDraft}
-                                aria-label={`Monthly budget for ${c.name}`}
-                              />
-                            </div>
-                            <Button type="submit" size="sm" variant="primary" loading={save.isPending}>
-                              Save
-                            </Button>
-                            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>
-                              Cancel
-                            </Button>
-                          </form>
-                        ) : line ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={!canWrite}
-                            onClick={() => {
-                              setDraft(BigInt(line.budgetMinor));
-                              setEditing(c.id);
-                            }}
-                            aria-label={`Change budget for ${c.name}`}
-                          >
-                            <span className="tnum">
-                              {fmt(line.spentMinor, currency)} of {fmt(line.availableMinor, currency)}
-                            </span>
-                          </Button>
-                        ) : canWrite ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setDraft(typical ? BigInt(typical.typicalMinor) : null);
-                              setEditing(c.id);
-                            }}
-                          >
-                            Set budget
-                          </Button>
-                        ) : null}
-                      </div>
+          {isThisMonth && totalBudget > 0n ? (
+            <PaceLine
+              dayNo={dayNo}
+              daysInMonth={daysInMonth}
+              daysLeft={daysLeft}
+              totalBudget={totalBudget}
+              totalSpent={totalSpent}
+              currency={currency}
+            />
+          ) : null}
 
-                      {line ? (
-                        <div className="mt-2.5">
-                          <ProgressBar
-                            value={line.ratio}
-                            tone={line.status}
-                            label={`${c.name}: ${fmt(line.spentMinor, currency)} spent of ${fmt(line.availableMinor, currency)}, ${
-                              line.status === "over"
-                                ? "over budget"
-                                : line.status === "warning"
-                                  ? "nearly used"
-                                  : "on track"
-                            }`}
-                          />
-                          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                            {BigInt(line.remainingMinor) >= 0n ? (
-                              <span>
-                                <MoneyText minor={line.remainingMinor} currency={currency} tone="plain" />{" "}
-                                left
-                              </span>
-                            ) : (
-                              <span className="text-danger">
-                                Over by{" "}
-                                <MoneyText
-                                  minor={-BigInt(line.remainingMinor)}
+          {rowsToShow.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={<PiggyBank />}
+                title="No budgets for this month yet"
+                description="Choose what each category may use. Start with the ones you spend in most."
+                action={
+                  canWrite ? (
+                    <Button variant="primary" onClick={() => setAdding(true)}>
+                      <Plus aria-hidden="true" /> Add a budget
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </Card>
+          ) : (
+            <Card>
+              <CardBody className="p-0">
+                <ul className="divide-y divide-border">
+                  {rowsToShow.map((item) => {
+                    if (item.type === "header")
+                      return (
+                        <li
+                          key={`h-${item.key}`}
+                          className="flex items-baseline justify-between gap-3 bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground"
+                        >
+                          <span className="uppercase tracking-wide">{item.name}</span>
+                          <span className="tnum">
+                            {fmt(item.spent, currency)} of {fmt(item.budget, currency)}
+                          </span>
+                        </li>
+                      );
+                    const c = item.cat;
+                    const line = lineBy.get(c.id);
+                    const isEditing = editing === c.id;
+                    const typical = suggest.data?.suggestions.find((s) => s.categoryId === c.id);
+                    const carriedOnly = d.carriedOnly.find((x) => x.categoryId === c.id);
+                    return (
+                      <li key={c.id} className="px-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-white"
+                              style={{ background: c.color }}
+                              aria-hidden="true"
+                            >
+                              <CatIcon icon={c.icon} className="size-4" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-medium">{c.name}</span>
+                              {tree.byId.get(c.id)?.parentId ? (
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {tree.byId.get(c.id)?.path.replace(/ > [^>]*$/, "")}
+                                </span>
+                              ) : null}
+                            </span>
+                            {line?.rolloverEnabled ? (
+                              <Badge tone="primary">
+                                <Repeat className="size-3" aria-hidden="true" /> Carries over
+                              </Badge>
+                            ) : null}
+                          </span>
+                          {isEditing ? (
+                            <form
+                              className="flex items-center gap-2"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                save.mutate(
+                                  { categoryId: c.id, amountMinor: (draft ?? 0n).toString() },
+                                  { onSuccess: () => setEditing(null) },
+                                );
+                              }}
+                            >
+                              <div className="w-36">
+                                <MoneyInput
+                                  valueMinor={draft}
                                   currency={currency}
-                                  tone="plain"
+                                  onChange={setDraft}
+                                  aria-label={`Monthly budget for ${c.name}`}
                                 />
-                              </span>
-                            )}
-                            {BigInt(line.rolledInMinor) > 0n ? (
-                              <span>incl. {fmt(BigInt(line.rolledInMinor), currency)} carried over</span>
-                            ) : null}
-                            {BigInt(line.billsReservedMinor) > 0n ? (
-                              <span>
-                                {fmt(BigInt(line.billsReservedMinor), currency)} for unpaid bills →{" "}
-                                <strong className={BigInt(line.freeMinor) < 0n ? "text-danger" : ""}>
-                                  {fmt(BigInt(line.freeMinor), currency)} free
-                                </strong>
-                              </span>
-                            ) : null}
-                            {line.suggestedDailyMinor !== null && BigInt(line.suggestedDailyMinor) > 0n ? (
-                              <span>about {fmt(BigInt(line.suggestedDailyMinor), currency)} a day</span>
-                            ) : null}
-                          </p>
-                          {canWrite ? (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-3">
-                              <label
-                                htmlFor={`roll-${c.id}`}
-                                className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
-                              >
-                                <Switch
-                                  id={`roll-${c.id}`}
-                                  checked={line.rolloverEnabled}
-                                  onCheckedChange={(v) => rollover.mutate({ categoryId: c.id, enabled: v })}
-                                  aria-label={`Carry unused ${c.name} money into next month`}
-                                />
-                                Carry unused money forward
-                              </label>
-                              <Button size="sm" variant="ghost" onClick={() => setMoving(c.id)}>
-                                <ArrowRightLeft aria-hidden="true" /> Move budget
+                              </div>
+                              <Button type="submit" size="sm" variant="primary" loading={save.isPending}>
+                                Save
                               </Button>
-                            </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setEditing(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </form>
+                          ) : line ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={!canWrite}
+                              onClick={() => {
+                                setDraft(BigInt(line.budgetMinor));
+                                setEditing(c.id);
+                              }}
+                              aria-label={`Change budget for ${c.name}`}
+                            >
+                              <span className="tnum">
+                                {fmt(line.spentMinor, currency)} of {fmt(line.availableMinor, currency)}
+                              </span>
+                            </Button>
+                          ) : canWrite ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setDraft(typical ? BigInt(typical.typicalMinor) : null);
+                                setEditing(c.id);
+                              }}
+                            >
+                              Set budget
+                            </Button>
                           ) : null}
                         </div>
-                      ) : carriedOnly ? (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {fmt(BigInt(carriedOnly.carriedMinor), currency)} is carried in, but no budget is
-                          set this month.
-                        </p>
-                      ) : typical && canWrite ? (
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Lightbulb className="size-3.5" aria-hidden="true" /> You usually spend about{" "}
-                          {fmt(BigInt(typical.typicalMinor), currency)} here.
-                        </p>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardBody>
-          </Card>
+
+                        {line ? (
+                          <div className="mt-2.5">
+                            <ProgressBar
+                              value={line.ratio}
+                              tone={line.status}
+                              label={`${c.name}: ${fmt(line.spentMinor, currency)} spent of ${fmt(line.availableMinor, currency)}, ${
+                                line.status === "over"
+                                  ? "over budget"
+                                  : line.status === "warning"
+                                    ? "nearly used"
+                                    : "on track"
+                              }`}
+                            />
+                            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                              {BigInt(line.remainingMinor) >= 0n ? (
+                                <span>
+                                  <MoneyText minor={line.remainingMinor} currency={currency} tone="plain" />{" "}
+                                  left
+                                </span>
+                              ) : (
+                                <span className="text-danger">
+                                  Over by{" "}
+                                  <MoneyText
+                                    minor={-BigInt(line.remainingMinor)}
+                                    currency={currency}
+                                    tone="plain"
+                                  />
+                                </span>
+                              )}
+                              {BigInt(line.rolledInMinor) > 0n ? (
+                                <span>incl. {fmt(BigInt(line.rolledInMinor), currency)} carried over</span>
+                              ) : null}
+                              {BigInt(line.billsReservedMinor) > 0n ? (
+                                <span>
+                                  {fmt(BigInt(line.billsReservedMinor), currency)} for unpaid bills →{" "}
+                                  <strong className={BigInt(line.freeMinor) < 0n ? "text-danger" : ""}>
+                                    {fmt(BigInt(line.freeMinor), currency)} free
+                                  </strong>
+                                </span>
+                              ) : null}
+                              {line.suggestedDailyMinor !== null && BigInt(line.suggestedDailyMinor) > 0n ? (
+                                <span>about {fmt(BigInt(line.suggestedDailyMinor), currency)} a day</span>
+                              ) : null}
+                            </p>
+                            {canWrite ? (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                                <label
+                                  htmlFor={`roll-${c.id}`}
+                                  className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+                                >
+                                  <Switch
+                                    id={`roll-${c.id}`}
+                                    checked={line.rolloverEnabled}
+                                    onCheckedChange={(v) => rollover.mutate({ categoryId: c.id, enabled: v })}
+                                    aria-label={`Carry unused ${c.name} money into next month`}
+                                  />
+                                  Carry unused money forward
+                                </label>
+                                <Button size="sm" variant="ghost" onClick={() => setMoving(c.id)}>
+                                  <ArrowRightLeft aria-hidden="true" /> Move budget
+                                </Button>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : carriedOnly ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {fmt(BigInt(carriedOnly.carriedMinor), currency)} is carried in, but no budget is
+                            set this month.
+                          </p>
+                        ) : typical && canWrite ? (
+                          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Lightbulb className="size-3.5" aria-hidden="true" /> You usually spend about{" "}
+                            {fmt(BigInt(typical.typicalMinor), currency)} here.
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </CardBody>
+            </Card>
+          )}
+
+          {suggestions.length > 0 && canWrite ? (
+            <Card className="mt-5">
+              <CardBody>
+                <h2 className="text-sm font-semibold">Where a budget would help</h2>
+                <p className="text-xs text-muted-foreground">
+                  Categories you usually spend in that have no budget this month.
+                </p>
+                <ul className="mt-2 divide-y divide-border">
+                  {suggestions.map((s) => {
+                    const c = expenseCats.find((x) => x.id === s.categoryId);
+                    if (!c) return null;
+                    return (
+                      <li
+                        key={s.categoryId}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                      >
+                        <span className="flex items-center gap-2.5 text-sm">
+                          <span
+                            className="flex size-7 items-center justify-center rounded-md text-white"
+                            style={{ background: c.color }}
+                            aria-hidden="true"
+                          >
+                            <CatIcon icon={c.icon} />
+                          </span>
+                          <span>
+                            {c.name}
+                            <span className="block text-xs text-muted-foreground">
+                              usually about {fmt(BigInt(s.typicalMinor), currency)} a month
+                            </span>
+                          </span>
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={save.isPending}
+                          onClick={() =>
+                            save.mutate({ categoryId: s.categoryId, amountMinor: s.typicalMinor })
+                          }
+                        >
+                          Budget {fmt(BigInt(s.typicalMinor), currency)}
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </CardBody>
+            </Card>
+          ) : null}
 
           {d.unbudgeted.length > 0 ? (
             <Card className="mt-5">
@@ -655,5 +810,72 @@ function MoveForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** One plain sentence: how much of the month has gone against how much of the money, and what a day allows. */
+function PaceLine({
+  dayNo,
+  daysInMonth,
+  daysLeft,
+  totalBudget,
+  totalSpent,
+  currency,
+}: {
+  dayNo: number;
+  daysInMonth: number;
+  daysLeft: number;
+  totalBudget: bigint;
+  totalSpent: bigint;
+  currency: string;
+}) {
+  const timePct = Math.round((dayNo / daysInMonth) * 100);
+  const moneyPct = Math.round(Number((totalSpent * 1000n) / totalBudget) / 10);
+  const left = totalBudget - totalSpent;
+  const perDay = left > 0n ? left / BigInt(daysLeft) : 0n;
+  const ahead = moneyPct - timePct;
+  const tone = left < 0n ? "over" : ahead > 10 ? "warning" : "ok";
+  return (
+    <Card className="mb-5 p-4" data-section="budget-pace">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">
+          {left < 0n
+            ? "You are over budget for the month."
+            : ahead > 10
+              ? "You are spending faster than the month is passing."
+              : ahead < -10
+                ? "You are spending slower than the month is passing."
+                : "You are spending in step with the month."}
+        </p>
+        <span className="tnum text-xs text-muted-foreground">
+          Day {dayNo} of {daysInMonth}
+        </span>
+      </div>
+      <div className="mt-3 space-y-2">
+        <div>
+          <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+            <span>Time gone</span>
+            <span className="tnum">{timePct}%</span>
+          </div>
+          <ProgressBar value={timePct / 100} tone="ok" label={`${timePct}% of the month has passed`} />
+        </div>
+        <div>
+          <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+            <span>Budget used</span>
+            <span className="tnum">{moneyPct}%</span>
+          </div>
+          <ProgressBar
+            value={Math.min(1, moneyPct / 100)}
+            tone={tone}
+            label={`${moneyPct}% of the budget is spent`}
+          />
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">
+        {left >= 0n
+          ? `${fmt(left, currency)} left, which is about ${fmt(perDay, currency)} a day for the ${daysLeft} days to go.`
+          : `${fmt(-left, currency)} over. Move money between categories, or hold back until next month.`}
+      </p>
+    </Card>
   );
 }

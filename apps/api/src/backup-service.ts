@@ -68,6 +68,8 @@ export const TABLES: TableSpec[] = [
   { name: "goals", where: HH },
   { name: "goal_accounts", where: "goal_id IN (SELECT id FROM goals WHERE household_id = $1)" },
   { name: "goal_pledges", where: HH },
+  { name: "goal_pots", where: HH },
+  { name: "goal_pot_entries", where: "pot_id IN (SELECT id FROM goal_pots WHERE household_id = $1)" },
   { name: "recurring_series", where: HH },
   { name: "recurring_occurrences", where: HH },
   { name: "recurring_allocations", where: HH },

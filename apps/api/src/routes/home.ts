@@ -302,7 +302,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
           .map((o) => o.name)
           .join(", "),
         evidence: "This month's spending against the budget you set for each category.",
-        link: "/plan",
+        link: "/plan?tab=budget",
       });
     if (overdueCount > 0)
       insights.push({
@@ -419,7 +419,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
             title: "Bring in transactions",
             link: "/import",
           },
-          { id: "budget", done: counts.budgets > 0, title: "Set a budget", link: "/plan" },
+          { id: "budget", done: counts.budgets > 0, title: "Set a budget", link: "/plan?tab=budget" },
           { id: "bill", done: counts.bills > 0, title: "Add a bill or subscription", link: "/bills" },
           { id: "goal", done: counts.goals > 0, title: "Set a goal", link: "/plan?tab=goals" },
           {

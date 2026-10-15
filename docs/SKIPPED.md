@@ -51,3 +51,15 @@ Kept honest and current. Updated 2026-10-15 after Phase 4. Each line says why, a
 
 - "Financer" is probably an existing trademark; a lawyer should check before any public use.
 - Clean-room status (no Sure code copied) still needs a lawyer's confirmation.
+
+## Added after the Plan v2 pass (2026-10-15)
+
+| Item | State |
+|---|---|
+| Personalised investment advice | Not built, deliberately. The model mix is generic by span and appetite, names asset classes not products, and every figure is an editable assumption. In India, personalised advice needs SEBI registration as an investment adviser: the owner's lawyer should confirm the wording before any public release |
+| Real return data per instrument | Returns are typed assumptions, not live. Holdings and investment prices stay manual until the connector phase |
+| Tax-saving guidance (80C, 80D, NPS 80CCD) | Not built |
+| Generational view beyond 75 years, trusts, wills as structured data | A will is a document you store; nothing structured |
+| Payee cleaning is by rules, not learned | It handles the common UPI, IMPS, NEFT, ACH and card formats; unusual banks may show raw text |
+| Category "AI" suggestions | History and keyword based today; the assistant model will refine them in Phase 5 (assistant) |
+| Pots do not move real money | They record what you have set aside; linking a pot to a transfer is not built |

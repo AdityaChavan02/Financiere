@@ -126,7 +126,7 @@ export function App() {
             </Lazy>
           }
         />
-        <Route path="budgets" element={<Navigate to="/plan" replace />} />
+        <Route path="budgets" element={<Navigate to="/plan?tab=budget" replace />} />
         <Route path="goals" element={<Navigate to="/plan?tab=goals" replace />} />
         <Route
           path="reports"

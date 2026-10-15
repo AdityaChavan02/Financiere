@@ -6,6 +6,7 @@ import {
   type LucideIcon,
   Receipt,
   Search,
+  Sparkles,
   Store,
   Tags,
   Target,
@@ -37,6 +38,7 @@ const TYPE: Record<string, { label: string; icon: LucideIcon }> = {
   bill: { label: "Bills and subscriptions", icon: CalendarClock },
   goal: { label: "Goals", icon: Target },
   person: { label: "Family", icon: UserRound },
+  similar: { label: "Similar by meaning", icon: Sparkles },
   document: { label: "Documents", icon: FileText },
   merchant: { label: "Payees", icon: Store },
   category: { label: "Categories", icon: Tags },
@@ -77,13 +79,32 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
     staleTime: 15_000,
   });
 
+  const semanticOn = useQuery({
+    queryKey: ["embeddings-status"],
+    queryFn: () => api<{ enabled: boolean }>("/api/embeddings/status"),
+    staleTime: 10 * 60_000,
+  });
+  const keywordTx = (remote.data?.results ?? []).filter((r) => r.type === "transaction").length;
+  const similar = useQuery({
+    queryKey: ["search-semantic", debounced],
+    queryFn: () => api<{ results: Hit[] }>("/api/search/semantic", { query: { q: debounced } }),
+    enabled:
+      debounced.length >= 3 && semanticOn.data?.enabled === true && !remote.isFetching && keywordTx < 4,
+    staleTime: 60_000,
+  });
+
   const lower = term.toLowerCase();
   const pages: Hit[] = NAV.filter((n) => !(simple && n.advanced))
     .filter((n) => (lower ? n.label.toLowerCase().includes(lower) : false))
     .slice(0, 4)
     .map((n) => ({ type: "page", id: n.to, title: n.label, link: n.to }));
   const data = term.length >= 2 ? (remote.data?.results ?? []) : [];
-  const rows = [...pages, ...data];
+  const seen = new Set(data.map((d) => d.id));
+  const meaning: Hit[] =
+    term.length >= 3
+      ? (similar.data?.results ?? []).filter((h) => !seen.has(h.id)).map((h) => ({ ...h, type: "similar" }))
+      : [];
+  const rows = [...pages, ...data, ...meaning];
 
   // keep the highlighted row valid as results change
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on each new result set on purpose

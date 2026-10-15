@@ -6,8 +6,8 @@ Kept honest and current. Updated 2026-10-15 after Phase 4. Each line says why, a
 
 | Item | Why it is open | Planned |
 |---|---|---|
-| Assistant chat screen with citations, confirm cards, follow-up chips, cost meter | The assistant's backend and action catalogue exist; the screen does not | Phase 5 |
-| Insights written by the assistant, and search by meaning (pgvector) | Needs the assistant screen and an embedding job | Phase 5 |
+| Assistant: token / cost meter, streaming replies, voice | Screen, confirm cards and follow-ups are done (5c); replies arrive whole and no cost is shown | Phase 6 |
+| Insights worded by a language model; search by meaning needs an embedding model configured | Insights are rule-based with evidence (5c); semantic search is off until `EMBEDDING_MODEL` is set | Phase 6 |
 | Learned categorising from your own corrections | Not started | Phase 6 |
 | Merge of duplicate pending transactions | Not started | Phase 6 |
 | "Fast executing model" routing (small model for simple actions) | Needs the assistant first | Phase 6 |

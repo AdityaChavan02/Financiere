@@ -842,5 +842,26 @@ export function buildRegistry(): ActionRegistry {
     http: { method: "GET", path: "/api/plan" },
   });
 
+  r.register({
+    name: "insight.list",
+    version: 1,
+    description: "Things worth noticing this month, each with the evidence it rests on.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["insights", "overview", "spending"],
+    http: { method: "GET", path: "/api/insights" },
+  });
+  r.register({
+    name: "search.semantic",
+    version: 1,
+    description: "Find transactions by meaning (for example 'things for the kids'), not only by exact words.",
+    input: z.object({ q: z.string() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["search", "transactions"],
+    http: { method: "GET", path: "/api/search/semantic" },
+  });
+
   return r;
 }

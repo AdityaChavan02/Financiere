@@ -32,6 +32,8 @@ const Env = z.object({
   LLM_BASE_URL: z.string().default(""),
   LLM_MODEL: z.string().default(""),
   LLM_API_KEY: z.string().default(""),
+  /** Embedding model (768 numbers per text, for example nomic-embed-text) on the same server. Empty = search by meaning off. */
+  EMBEDDING_MODEL: z.string().default(""),
   /** Where exchange rates come from. "off" = only rates you enter; "frankfurter" = ECB rates, currency codes only. */
   FX_PROVIDER: z.enum(["off", "frankfurter"]).default("off"),
   /** The address people use in the browser, e.g. https://money.example.com. Needed for single sign-on and passkeys behind a proxy. */

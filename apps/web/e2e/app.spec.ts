@@ -1025,3 +1025,36 @@ test("plan: roadmap over any span, assumptions, protection, next steps; goal pot
   await page.goto("/settings#words");
   await page.getByRole("radio", { name: "Pot", exact: true }).click();
 });
+
+test("assistant and insights: ask, see what it looked at, confirm a proposal; insights show evidence", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/assistant");
+  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+  await expect(page.getByText(/Built-in answers/)).toBeVisible();
+  await expectNoA11yViolations(page, "assistant empty");
+
+  await page.getByRole("button", { name: "How much can I spend this month?" }).click();
+  await expect(page.locator('[data-turn="assistant"]').first()).toContainText(/left to spend/);
+  await expect(page.getByText("Looked at:")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Ask next" })).toBeVisible();
+  await expectNoA11yViolations(page, "assistant answer");
+
+  await page.getByLabel("Ask a question").fill("Add 120 for tea");
+  await page.getByRole("button", { name: "Send" }).click();
+  const card = page.locator('[data-proposal="transaction.create"]').first();
+  await expect(card).toBeVisible();
+  await expect(card.getByText("Needs your yes")).toBeVisible();
+  await expectNoA11yViolations(page, "assistant proposal");
+  await card.getByRole("button", { name: "Confirm" }).click();
+  await expect(card.getByText("Done")).toBeVisible();
+
+  await page.goto("/insights");
+  await expect(page.getByRole("heading", { name: "Insights" })).toBeVisible();
+  await expect(page.getByText("Search by meaning")).toBeVisible();
+  await expectNoA11yViolations(page, "insights");
+  await setTheme(page, "dark");
+  await expectNoA11yViolations(page, "insights dark");
+  await setTheme(page, "light");
+});

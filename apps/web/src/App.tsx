@@ -29,6 +29,8 @@ const OrganisePage = lazy(() => import("./pages/Organise").then((m) => ({ defaul
 const PropertiesPage = lazy(() => import("./pages/Properties").then((m) => ({ default: m.PropertiesPage })));
 const HoldingsPage = lazy(() => import("./pages/Holdings").then((m) => ({ default: m.HoldingsPage })));
 const PoliciesPage = lazy(() => import("./pages/Policies").then((m) => ({ default: m.PoliciesPage })));
+const AssistantPage = lazy(() => import("./pages/Assistant").then((m) => ({ default: m.AssistantPage })));
+const InsightsPage = lazy(() => import("./pages/Insights").then((m) => ({ default: m.InsightsPage })));
 const AlertsPage = lazy(() => import("./pages/Alerts").then((m) => ({ default: m.AlertsPage })));
 const BoardPage = lazy(() => import("./pages/Board").then((m) => ({ default: m.BoardPage })));
 const PlanPage = lazy(() => import("./pages/Plan").then((m) => ({ default: m.PlanPage })));
@@ -113,6 +115,8 @@ export function App() {
             ["holdings", <HoldingsPage key="h" />],
             ["policies", <PoliciesPage key="o" />],
             ["alerts", <AlertsPage key="a" />],
+            ["assistant", <AssistantPage key="as" />],
+            ["insights", <InsightsPage key="in" />],
             ["board", <BoardPage key="b" />],
           ] as const
         ).map(([path, el]) => (

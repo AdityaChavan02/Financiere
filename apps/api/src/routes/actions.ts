@@ -10,8 +10,9 @@ import { confirmRun, rejectRun, runAction } from "../actions/executor.js";
 import type { ActionRegistry } from "../actions/registry.js";
 import { runAgentTurn } from "../agent/agent.js";
 import type { LlmClient } from "../agent/llm.js";
+import { LocalIntentClient } from "../agent/local-intent.js";
 import { requireAuth } from "../app.js";
-import { badRequest, notFound } from "../errors.js";
+import { notFound } from "../errors.js";
 
 const RunBody = z.object({
   input: z.record(z.unknown()).default({}),
@@ -25,6 +26,8 @@ const ChatBody = z.object({
 export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null) {
   return async function routes(app: FastifyInstance): Promise<void> {
     const { pool } = app;
+    // with no language model configured, built-in answers serve the common questions through the same pipeline
+    const answerer: LlmClient = llm ?? new LocalIntentClient();
 
     // ---- catalogue, filtered to what this user may do
     app.get("/actions", async (request) => {
@@ -89,7 +92,7 @@ export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null) {
     // ---- assistant
     app.get("/agent/status", async (request) => {
       requireAuth(request);
-      return { configured: llm !== null, model: llm?.model ?? null };
+      return { configured: llm !== null, builtIn: llm === null, model: llm?.model ?? answerer.model };
     });
 
     app.post(
@@ -97,11 +100,20 @@ export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null) {
       { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
       async (request) => {
         requireAuth(request);
-        if (!llm) throw badRequest("The assistant is not configured. Set LLM_BASE_URL and LLM_MODEL.");
         const body = ChatBody.parse(request.body);
-        return runAgentTurn(app, request, registry, llm, body);
+        return runAgentTurn(app, request, registry, answerer, body);
       },
     );
+
+    app.get("/agent/conversations", async (request) => {
+      const a = requireAuth(request);
+      const { rows } = await pool.query(
+        `SELECT id, title, updated_at AS "updatedAt" FROM agent_conversations
+          WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 20`,
+        [a.userId],
+      );
+      return { conversations: rows };
+    });
 
     app.get<{ Params: { id: string } }>("/agent/conversations/:id", async (request) => {
       const a = requireAuth(request);

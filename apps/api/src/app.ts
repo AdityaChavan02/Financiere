@@ -14,6 +14,7 @@ import { buildRegistry } from "./actions/catalog.js";
 import type { ActionRegistry } from "./actions/registry.js";
 import { type LlmClient, OpenAiCompatibleClient } from "./agent/llm.js";
 import type { Config } from "./config.js";
+import { type Embedder, HttpEmbedder } from "./embeddings.js";
 import { errorHandler, forbidden, unauthorized } from "./errors.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { actionRoutes } from "./routes/actions.js";
@@ -30,6 +31,7 @@ import { goalRoutes } from "./routes/goals.js";
 import { healthRoutes } from "./routes/health.js";
 import { homeRoutes } from "./routes/home.js";
 import { importRoutes } from "./routes/importing.js";
+import { insightRoutes } from "./routes/insights.js";
 import { investmentRoutes } from "./routes/investments.js";
 import { ledgerRoutes } from "./routes/ledger.js";
 import { memberRoutes } from "./routes/members.js";
@@ -43,6 +45,7 @@ import { recurringRoutes } from "./routes/recurring.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
 import { securityRoutes } from "./routes/security.js";
+import { semanticRoutes } from "./routes/semantic.js";
 import { sharingRoutes } from "./routes/sharing.js";
 import { ssoRoutes } from "./routes/sso.js";
 import { stagingRoutes } from "./routes/staging.js";
@@ -110,6 +113,8 @@ export async function buildApp(deps: {
   pool: pg.Pool;
   /** Override the assistant's model (tests pass a scripted one); `null` switches the assistant off. */
   llm?: LlmClient | null;
+  /** Override the embedding model (tests pass a fake one); `null` switches search by meaning off. */
+  embedder?: Embedder | null;
   registry?: ActionRegistry;
 }): Promise<FastifyInstance> {
   const { config, pool } = deps;
@@ -119,6 +124,12 @@ export async function buildApp(deps: {
       ? deps.llm
       : config.LLM_BASE_URL && config.LLM_MODEL
         ? new OpenAiCompatibleClient(config.LLM_BASE_URL, config.LLM_MODEL, config.LLM_API_KEY)
+        : null;
+  const embedder: Embedder | null =
+    deps.embedder !== undefined
+      ? deps.embedder
+      : config.LLM_BASE_URL && config.EMBEDDING_MODEL
+        ? new HttpEmbedder(config.LLM_BASE_URL, config.EMBEDDING_MODEL, config.LLM_API_KEY)
         : null;
   const app = Fastify({
     logger:
@@ -257,6 +268,8 @@ export async function buildApp(deps: {
   await app.register(suggestRoutes);
   await app.register(potRoutes);
   await app.register(planRoutes);
+  await app.register(insightRoutes);
+  await app.register(semanticRoutes(embedder));
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });

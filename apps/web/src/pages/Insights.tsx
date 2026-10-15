@@ -1,0 +1,162 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  CircleAlert,
+  Lightbulb,
+  MessageCircle,
+  RefreshCw,
+  Sparkles,
+  ThumbsUp,
+} from "lucide-react";
+import { Link } from "react-router";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
+import { api } from "@/lib/api";
+import { errorMessage, useMe } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+
+interface Insight {
+  id: string;
+  tone: "good" | "watch" | "info";
+  title: string;
+  detail: string;
+  evidence: string;
+  link: string;
+  ask: string;
+}
+
+const TONE = {
+  good: { icon: ThumbsUp, box: "bg-success-soft text-success", word: "Good news" },
+  watch: { icon: CircleAlert, box: "bg-warning-soft text-warning", word: "Worth a look" },
+  info: { icon: Lightbulb, box: "bg-primary-soft text-primary-text", word: "Did you know" },
+} as const;
+
+/** Things worth noticing, each with the evidence behind it and a way to ask more. */
+export function InsightsPage() {
+  const qc = useQueryClient();
+  const me = useMe();
+  const canSync = me.data?.user.role === "owner" || me.data?.user.role === "admin";
+  const q = useQuery({
+    queryKey: ["insights"],
+    queryFn: () => api<{ insights: Insight[]; asOf: string }>("/api/insights"),
+  });
+  const index = useQuery({
+    queryKey: ["embeddings-status"],
+    queryFn: () =>
+      api<{ enabled: boolean; model: string | null; embedded: number; total: number }>(
+        "/api/embeddings/status",
+      ),
+  });
+  const sync = useMutation({
+    mutationFn: () => api<{ embedded: number }>("/api/embeddings/sync", { method: "POST" }),
+    onSuccess: async (r) => {
+      await qc.invalidateQueries({ queryKey: ["embeddings-status"] });
+      toast.success(
+        r.embedded === 0 ? "Everything is already indexed" : `Indexed ${r.embedded} transactions`,
+      );
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const items = q.data?.insights ?? [];
+
+  return (
+    <>
+      <PageHeader
+        title="Insights"
+        description="What stands out in your money right now. Each one shows what it rests on, so you can judge it."
+        actions={
+          <Button asChild variant="secondary">
+            <Link to="/assistant">
+              <Sparkles aria-hidden="true" /> Ask the assistant
+            </Link>
+          </Button>
+        }
+      />
+
+      {q.isPending ? (
+        <Skeleton className="h-64" />
+      ) : items.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Lightbulb />}
+            title="Nothing stands out yet"
+            description="Insights appear as your records build up: spending that jumps, payments made twice, prices that rise, and how your saving is moving."
+          />
+        </Card>
+      ) : (
+        <ul className="space-y-3" aria-label="Insights">
+          {items.map((i) => {
+            const t = TONE[i.tone];
+            return (
+              <li key={i.id}>
+                <Card data-insight={i.id}>
+                  <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                    <span
+                      className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", t.box)}
+                    >
+                      <t.icon className="size-4" aria-hidden="true" />
+                      <span className="sr-only">{t.word}</span>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-sm font-semibold">{i.title}</h2>
+                      <p className="mt-0.5 text-sm text-muted-foreground">{i.detail}</p>
+                      <p className="mt-1.5 text-xs text-muted-foreground">Based on: {i.evidence}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <Button asChild variant="secondary" size="sm">
+                        <Link to={`/assistant?ask=${encodeURIComponent(i.ask)}`}>
+                          <MessageCircle aria-hidden="true" /> Ask about this
+                        </Link>
+                      </Button>
+                      <Button asChild variant="ghost" size="sm">
+                        <Link to={i.link} aria-label={`Open: ${i.title}`}>
+                          Open <ArrowRight aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </CardBody>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Card className="mt-6" data-section="semantic">
+        <CardHeader
+          title="Search by meaning"
+          description="Finds transactions that mean the same thing, not only ones that share words: a search for “kirana” can find a grocery order."
+        />
+        <CardBody>
+          {!index.data ? (
+            <Skeleton className="h-10" />
+          ) : index.data.enabled ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm">
+                On, using <span className="font-medium">{index.data.model}</span>.{" "}
+                <span className="tnum text-muted-foreground">
+                  {index.data.embedded} of {index.data.total} transactions indexed.
+                </span>{" "}
+                Use the search bar at the top; matches by meaning appear under “Similar”.
+              </p>
+              {canSync ? (
+                <Button variant="secondary" loading={sync.isPending} onClick={() => sync.mutate()}>
+                  <RefreshCw aria-hidden="true" /> Index now
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Off. It needs a language model server with an embedding model (for example nomic-embed-text).
+              Set <code className="rounded bg-muted px-1">LLM_BASE_URL</code> and{" "}
+              <code className="rounded bg-muted px-1">EMBEDDING_MODEL</code> where the app runs. Until then,
+              search still finds exact words and amounts.
+            </p>
+          )}
+        </CardBody>
+      </Card>
+    </>
+  );
+}

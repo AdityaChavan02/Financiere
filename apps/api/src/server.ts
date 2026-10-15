@@ -2,12 +2,17 @@ import { buildApp } from "./app.js";
 import { backfillIcons } from "./category-catalogue-service.js";
 import { loadConfig } from "./config.js";
 import { createPool, migrate } from "./db.js";
+import { type Embedder, embeddingsSyncHandler, HttpEmbedder } from "./embeddings.js";
 import { fxRefreshHandler } from "./fx-service.js";
 import { enqueue, startWorker } from "./jobs.js";
 import { recurringMaintainHandler } from "./recurring-service.js";
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL);
+const embedder: Embedder | null =
+  config.LLM_BASE_URL && config.EMBEDDING_MODEL
+    ? new HttpEmbedder(config.LLM_BASE_URL, config.EMBEDDING_MODEL, config.LLM_API_KEY)
+    : null;
 
 // the schema is part of the release: migrate before accepting traffic
 const result = await migrate(pool);
@@ -22,6 +27,7 @@ const worker = config.RUN_WORKER
       {
         "fx.refresh": fxRefreshHandler({ enabled: config.FX_PROVIDER !== "off" }),
         "recurring.maintain": recurringMaintainHandler,
+        "embeddings.sync": embeddingsSyncHandler(embedder),
       },
       { log: (msg, extra) => app.log.warn(extra ?? {}, msg) },
     )
@@ -29,6 +35,7 @@ const worker = config.RUN_WORKER
 
 // the first daily run is queued at start-up; each run queues the next
 if (config.RUN_WORKER) await enqueue(pool, "recurring.maintain", {}, { dedupeKey: "daily" });
+if (config.RUN_WORKER && embedder) await enqueue(pool, "embeddings.sync", {}, { dedupeKey: "hourly" });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");

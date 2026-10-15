@@ -1,0 +1,357 @@
+/**
+ * Built-in answers: an `LlmClient` that needs no language model.
+ *
+ * It reads the person's question, picks the read actions that answer it, and writes a short reply from what
+ * they return. Because it is just another client, it goes through exactly the same pipeline as a real model:
+ * the same registry, the same permissions, and anything that would change data is only a proposal.
+ *
+ * It understands a few dozen phrasings of the questions people ask most. Anything else gets an honest "I can
+ * answer these" list, so nobody is left guessing what to type.
+ */
+import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
+
+type Json = Record<string, unknown>;
+
+const call = (name: string, args: Json = {}): ToolCall => ({
+  id: `local_${name}_${Math.random().toString(36).slice(2, 8)}`,
+  type: "function",
+  function: { name: name.replace(".", "__"), arguments: JSON.stringify(args) },
+});
+
+function money(minor: unknown, currency: string): string {
+  const n = Number(BigInt(String(minor ?? "0"))) / 100;
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+function currencyFrom(messages: ChatMessage[]): string {
+  const sys = messages.find((m) => m.role === "system")?.content ?? "";
+  return /household currency is ([A-Z]{3})/.exec(sys)?.[1] ?? "INR";
+}
+
+function lastUser(messages: ChatMessage[]): { text: string; index: number } {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m?.role === "user") return { text: m.content, index: i };
+  }
+  return { text: "", index: -1 };
+}
+
+function results(messages: ChatMessage[], after: number): Json[] {
+  const out: Json[] = [];
+  for (const m of messages.slice(after + 1)) {
+    if (m.role !== "tool") continue;
+    try {
+      const parsed = JSON.parse(m.content);
+      if (parsed && typeof parsed === "object") out.push(parsed as Json);
+    } catch {
+      /* not JSON: a failure message or a "waiting for you" note */
+    }
+  }
+  return out;
+}
+
+const HELP = [
+  "I can answer questions like these from your own records:",
+  "• How much can I spend this month? / Where do I stand?",
+  "• What bills are due this week?",
+  "• What is my net worth?",
+  "• How are my budgets doing?",
+  "• How am I doing on my goals? / Which goal needs more?",
+  "• What does my plan say? / When could I be financially independent?",
+  "• How much did I spend on groceries?",
+  "• Add 450 for groceries (I will prepare it and ask you to confirm)",
+].join("\n");
+
+type Intent =
+  | { kind: "overview" }
+  | { kind: "bills" }
+  | { kind: "networth" }
+  | { kind: "budgets" }
+  | { kind: "goals" }
+  | { kind: "plan" }
+  | { kind: "spent_on"; term: string }
+  | { kind: "add"; amountMinor: bigint; term: string }
+  | { kind: "none" };
+
+export function detectIntent(raw: string): Intent {
+  const t = raw
+    .toLowerCase()
+    .replace(/[?.!]+$/g, "")
+    .trim();
+  const add =
+    /\b(?:add|record|log|note)\b.*?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|rupees|inr)?\s*(?:for|on|at|to)?\s*([a-z][a-z &'-]{1,40})?/.exec(
+      t,
+    );
+  if (add?.[1]) {
+    const amt = Number(add[1].replace(/,/g, ""));
+    if (Number.isFinite(amt) && amt > 0)
+      return { kind: "add", amountMinor: BigInt(Math.round(amt * 100)), term: (add[2] ?? "").trim() };
+  }
+  const spent = /(?:spend|spent|spending)\b.*?\b(?:on|for|at)\s+([a-z][a-z &'-]{1,40})/.exec(t);
+  if (spent?.[1] && !/(this month|today|week|year)$/.test(spent[1].trim()))
+    return { kind: "spent_on", term: spent[1].replace(/\b(this|last)\s+(month|week|year)\b/, "").trim() };
+  if (/\b(plan|independen|retire|financial freedom|wealth|10 years|20 years|future)\b/.test(t))
+    return { kind: "plan" };
+  if (/\b(net worth|networth|how much (?:do i|am i) (?:have|worth|own)|total assets)\b/.test(t))
+    return { kind: "networth" };
+  if (/\bbudget/.test(t)) return { kind: "budgets" };
+  if (/\b(goal|pot|bucket|chest|saving for|savings target)\b/.test(t)) return { kind: "goals" };
+  if (/\b(bill|due|upcoming|subscription|emi|premium|overdue)\b/.test(t)) return { kind: "bills" };
+  if (
+    /\b(left to spend|can i spend|safe to spend|overview|where do i stand|how am i doing|this month|summary|status|spent|income)\b/.test(
+      t,
+    )
+  )
+    return { kind: "overview" };
+  return { kind: "none" };
+}
+
+export class LocalIntentClient implements LlmClient {
+  readonly model = "built-in answers";
+
+  async chat(messages: ChatMessage[], _tools: ToolSpec[]): Promise<LlmReply> {
+    const { text, index } = lastUser(messages);
+    const seen = results(messages, index);
+    const intent = detectIntent(text);
+    const month = new Date().toLocaleDateString("en-CA").slice(0, 7);
+
+    // first look: ask for the data
+    if (seen.length === 0 && !messages.slice(index + 1).some((m) => m.role === "tool")) {
+      switch (intent.kind) {
+        case "overview":
+        case "bills":
+          return { content: "", toolCalls: [call("home.overview")] };
+        case "networth":
+          return { content: "", toolCalls: [call("report.dashboard")] };
+        case "budgets":
+          return { content: "", toolCalls: [call("budget.status", { month }), call("category.list")] };
+        case "goals":
+          return { content: "", toolCalls: [call("pot.list"), call("goal.list")] };
+        case "plan":
+          return { content: "", toolCalls: [call("plan.get", { months: 120 })] };
+        case "spent_on":
+          return {
+            content: "",
+            toolCalls: [call("transaction.search", { q: intent.term, from: `${month}-01`, limit: 200 })],
+          };
+        case "add":
+          return { content: "", toolCalls: [call("account.list")] };
+        default:
+          return { content: HELP, toolCalls: [] };
+      }
+    }
+
+    // the add flow needs the accounts first, then makes a proposal
+    if (intent.kind === "add") {
+      const acc = seen.find((r) => Array.isArray((r as Json).accounts));
+      const waiting = messages
+        .slice(index + 1)
+        .some((m) => m.role === "tool" && m.content.startsWith("Not executed yet"));
+      if (waiting) {
+        return {
+          content: `I have prepared that. Check the card below and confirm it if it is right. Nothing is saved until you do.`,
+          toolCalls: [],
+        };
+      }
+      const failed = messages
+        .slice(index + 1)
+        .find((m) => m.role === "tool" && m.content.startsWith("Failed"));
+      if (failed)
+        return {
+          content: `I could not prepare that: ${failed.content.replace(/^Failed: /, "")}`,
+          toolCalls: [],
+        };
+      const accounts = ((acc?.accounts as Json[] | undefined) ?? []).filter(
+        (a) => !a.archived && (a.kind === "bank" || a.kind === "cash" || a.kind === "credit_card"),
+      );
+      const first = accounts[0];
+      if (!first)
+        return { content: "Add an account first, then I can record spending in it.", toolCalls: [] };
+      return {
+        content: "",
+        toolCalls: [
+          call("transaction.create", {
+            accountId: first.id,
+            postedOn: new Date().toLocaleDateString("en-CA"),
+            amountMinor: (-intent.amountMinor).toString(),
+            payee: intent.term ? intent.term.replace(/\b\w/g, (c) => c.toUpperCase()) : "",
+            memo: "Added by the assistant",
+          }),
+        ],
+      };
+    }
+
+    return { content: compose(intent, seen, currencyFrom(messages)), toolCalls: [] };
+  }
+}
+
+function compose(intent: Intent, seen: Json[], fallbackCurrency: string): string {
+  const find = (key: string) => seen.find((r) => key in r);
+  const home = find("overview") as
+    | {
+        currency: string;
+        overview: {
+          receivedMinor: string;
+          spentMinor: string;
+          savedMinor: string;
+          leftToSpendMinor: string;
+          stillToPayMinor: string;
+          basis: string;
+          overdueCount: number;
+        };
+        comingUp: {
+          windows: Record<string, { payMinor: string; receiveMinor: string; count: number }>;
+          items: { name: string; dueOn: string; amountMinor: string; currency: string; inDays: number }[];
+        };
+        insights: { title: string }[];
+      }
+    | undefined;
+
+  if (intent.kind === "overview" && home) {
+    const c = home.currency;
+    const o = home.overview;
+    const lines = [
+      `So far this month you have received ${money(o.receivedMinor, c)} and spent ${money(o.spentMinor, c)}.`,
+      `After ${money(o.stillToPayMinor, c)} of bills still to pay, you have ${money(o.leftToSpendMinor, c)} left to spend${o.basis === "budget" ? " against your budget" : " (set a budget for a firmer number)"}.`,
+    ];
+    if (o.overdueCount > 0)
+      lines.push(`${o.overdueCount} bill${o.overdueCount === 1 ? " is" : "s are"} overdue.`);
+    const next = home.insights.slice(0, 2).map((i) => `• ${i.title}`);
+    if (next.length) lines.push("Worth knowing:", ...next);
+    return lines.join("\n");
+  }
+  if (intent.kind === "bills" && home) {
+    const c = home.currency;
+    const w = home.comingUp.windows.d7;
+    const items = home.comingUp.items.filter((i) => i.inDays <= 7).slice(0, 6);
+    if (items.length === 0)
+      return `Nothing is due in the next 7 days. Over 30 days you have ${money(home.comingUp.windows.d30?.payMinor, c)} to pay.`;
+    return [
+      `${w?.count ?? items.length} payment${(w?.count ?? items.length) === 1 ? "" : "s"} in the next 7 days, ${money(w?.payMinor, c)} to pay:`,
+      ...items.map(
+        (i) =>
+          `• ${i.name}: ${money(i.amountMinor, i.currency)} ${i.inDays === 0 ? "today" : i.inDays === 1 ? "tomorrow" : `in ${i.inDays} days`}`,
+      ),
+    ].join("\n");
+  }
+  if (intent.kind === "networth") {
+    const d = find("netWorth") as
+      | { currency: string; netWorth: { netMinor: string; assetsMinor: string; liabilitiesMinor: string } }
+      | undefined;
+    if (d)
+      return `Your net worth is ${money(d.netWorth.netMinor, d.currency)}: ${money(d.netWorth.assetsMinor, d.currency)} of assets less ${money(d.netWorth.liabilitiesMinor, d.currency)} you owe.`;
+  }
+  if (intent.kind === "budgets") {
+    const b = find("lines") as
+      | {
+          currency: string;
+          lines: { categoryId: string; spentMinor: string; availableMinor: string; status: string }[];
+          summary: { budgetedMinor: string; spentOnBudgetedMinor: string };
+        }
+      | undefined;
+    const cats =
+      (find("categories") as { categories: { id: string; name: string }[] } | undefined)?.categories ?? [];
+    if (b) {
+      if (b.lines.length === 0)
+        return "You have no budgets set for this month yet. Open Plan, then Monthly budget, to add one.";
+      const name = (id: string) => cats.find((c) => c.id === id)?.name ?? "A category";
+      const hot = b.lines.filter((l) => l.status !== "ok");
+      const out = [
+        `You have budgeted ${money(b.summary.budgetedMinor, b.currency)} and spent ${money(b.summary.spentOnBudgetedMinor, b.currency)} of it.`,
+      ];
+      if (hot.length === 0) out.push("Every category is on track.");
+      else
+        out.push(
+          "Needs attention:",
+          ...hot
+            .slice(0, 5)
+            .map(
+              (l) =>
+                `• ${name(l.categoryId)}: ${money(l.spentMinor, b.currency)} of ${money(l.availableMinor, b.currency)} (${l.status === "over" ? "over" : "nearly used"})`,
+            ),
+        );
+      return out.join("\n");
+    }
+  }
+  if (intent.kind === "goals") {
+    const p = find("pots") as
+      | {
+          pots: {
+            name: string;
+            goalName: string;
+            state: string;
+            extraPerMonthMinor: string;
+            currency: string;
+          }[];
+        }
+      | undefined;
+    const g = find("goals") as { goals: { name: string; percent: number; status: string }[] } | undefined;
+    const out: string[] = [];
+    if (g && g.goals.length)
+      out.push(
+        ...g.goals.slice(0, 5).map((x) => `• ${x.name}: ${x.percent}% (${x.status.replace("_", " ")})`),
+      );
+    const need = (p?.pots ?? []).filter((x) => x.state === "behind" || x.state === "overdue").slice(0, 3);
+    if (need.length)
+      out.push(
+        "Needs more effort:",
+        ...need.map(
+          (x) => `• ${x.name} in ${x.goalName}: ${money(x.extraPerMonthMinor, x.currency)} more a month`,
+        ),
+      );
+    return out.length ? out.join("\n") : "You have no goals yet. Open Plan, then Goals, to start one.";
+  }
+  if (intent.kind === "plan") {
+    const r = find("plan") as
+      | {
+          currency: string;
+          plan: {
+            horizonLabel: string;
+            independence: {
+              yearsAtCurrentPace: number | null;
+              monthlyNeededMinor: string;
+              progressPct: number;
+            };
+            steps: { title: string }[];
+          };
+        }
+      | undefined;
+    if (r) {
+      const i = r.plan.independence;
+      const pace =
+        i.yearsAtCurrentPace === null
+          ? "not within 75 years at the current pace"
+          : i.yearsAtCurrentPace === 0
+            ? "already there"
+            : `in about ${i.yearsAtCurrentPace} years at the current pace`;
+      return [
+        `For a ${r.plan.horizonLabel} view: financial independence is ${pace}.`,
+        `Saving about ${money(i.monthlyNeededMinor, r.currency)} a month would get you there by then.`,
+        r.plan.steps.length
+          ? ["First steps:", ...r.plan.steps.slice(0, 3).map((s) => `• ${s.title}`)].join("\n")
+          : "",
+        "This is an illustration from your own figures, not personalised investment advice. The full plan is under Plan, then Roadmap.",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    }
+  }
+  if (intent.kind === "spent_on") {
+    const t = find("transactions") as
+      | { transactions: { amountMinor: string; isTransfer: boolean }[] }
+      | undefined;
+    if (t) {
+      const out = t.transactions.filter((x) => !x.isTransfer && BigInt(x.amountMinor) < 0n);
+      const total = out.reduce((s, x) => s + -BigInt(x.amountMinor), 0n);
+      if (out.length === 0) return `I found nothing matching "${intent.term}" this month.`;
+      return `This month you spent ${money(total.toString(), fallbackCurrency)} across ${out.length} transaction${out.length === 1 ? "" : "s"} matching "${intent.term}".`;
+    }
+  }
+  return "I could not find that in your records. Try one of these:\n" + HELP.split("\n").slice(1).join("\n");
+}
+
+export { HELP as LOCAL_HELP };

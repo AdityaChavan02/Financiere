@@ -29,6 +29,12 @@ interface TxRow {
   is_transfer: boolean;
   transfer_group: string | null;
   categorized_by: string;
+  merchant_id: string | null;
+  notes: string;
+  excluded: boolean;
+  kind: string;
+  is_split: boolean;
+  tag_ids: string[];
 }
 
 function present(r: TxRow) {
@@ -43,11 +49,42 @@ function present(r: TxRow) {
     isTransfer: r.is_transfer,
     transferGroup: r.transfer_group,
     categorizedBy: r.categorized_by,
+    merchantId: r.merchant_id,
+    notes: r.notes,
+    excluded: r.excluded,
+    kind: r.kind,
+    isSplit: r.is_split,
+    tagIds: r.tag_ids,
   };
 }
 
 const TX_COLUMNS = `t.id, t.account_id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text,
-  t.payee, t.memo, t.category_id, t.is_transfer, t.transfer_group, t.categorized_by`;
+  t.payee, t.memo, t.category_id, t.is_transfer, t.transfer_group, t.categorized_by,
+  t.merchant_id, t.notes, t.excluded, t.kind, t.is_split,
+  COALESCE((SELECT array_agg(tt.tag_id) FROM transaction_tags tt WHERE tt.transaction_id = t.id), '{}') AS tag_ids`;
+
+/** Tags and merchants must belong to the caller's household; checked once, here, for create and edit. */
+async function assertOwned(
+  pool: import("pg").Pool,
+  householdId: string,
+  tagIds: string[] | undefined,
+  merchantId: string | null | undefined,
+): Promise<void> {
+  if (tagIds && tagIds.length > 0) {
+    const { rows } = await pool.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM tags WHERE household_id = $1 AND id = ANY($2::uuid[])",
+      [householdId, tagIds],
+    );
+    if (Number(rows[0]?.n) !== new Set(tagIds).size) throw badRequest("One of those tags does not exist");
+  }
+  if (merchantId) {
+    const m = await pool.query("SELECT 1 FROM merchants WHERE id = $1 AND household_id = $2", [
+      merchantId,
+      householdId,
+    ]);
+    if (!m.rowCount) throw badRequest("That merchant does not exist");
+  }
+}
 
 const CURSOR_RE = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f-]{36})$/;
 
@@ -68,6 +105,17 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     else if (q.categoryId) add("t.category_id = ?", q.categoryId);
     if (q.from) add("t.posted_on >= ?", q.from);
     if (q.to) add("t.posted_on <= ?", q.to);
+    if (q.tagId === "none")
+      where.push("NOT EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id)");
+    else if (q.tagId)
+      add(
+        "EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id = ?)",
+        q.tagId,
+      );
+    if (q.merchantId === "none") where.push("t.merchant_id IS NULL");
+    else if (q.merchantId) add("t.merchant_id = ?", q.merchantId);
+    if (q.kind) add("t.kind = ?", q.kind);
+    if (q.excluded) add("t.excluded = ?", q.excluded === "true");
     if (q.q) {
       // substring search; the pattern is a bound parameter and wildcards typed by the user are escaped
       const like = `%${q.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -102,6 +150,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       a.householdId,
     ]);
     if (!account.rowCount) throw badRequest("That account does not exist");
+    await assertOwned(pool, a.householdId, input.tagIds, input.merchantId);
     let categoryId = input.categoryId;
     let by = categoryId ? "user" : "";
     if (categoryId) {
@@ -119,24 +168,37 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       );
       if (categoryId) by = "rule";
     }
-    const { rows } = await pool.query<TxRow>(
-      `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id, categorized_by, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-       RETURNING id, account_id, to_char(posted_on,'YYYY-MM-DD') AS posted_on, amount_minor::text, payee, memo,
-                 category_id, is_transfer, transfer_group, categorized_by`,
-      [
-        a.householdId,
-        input.accountId,
-        input.postedOn,
-        input.amountMinor,
-        input.payee,
-        input.memo,
-        categoryId,
-        by,
-        a.userId,
-      ],
-    );
-    const row = rows[0] as TxRow;
+    const id = await withTransaction(pool, async (db) => {
+      const ins = await db.query<{ id: string }>(
+        `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id,
+                                   categorized_by, created_by, merchant_id, notes, kind)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+        [
+          a.householdId,
+          input.accountId,
+          input.postedOn,
+          input.amountMinor,
+          input.payee,
+          input.memo,
+          categoryId,
+          by,
+          a.userId,
+          input.merchantId,
+          input.notes,
+          input.kind,
+        ],
+      );
+      const newId = ins.rows[0]?.id as string;
+      if (input.tagIds.length > 0) {
+        await db.query(
+          "INSERT INTO transaction_tags (transaction_id, tag_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
+          [newId, input.tagIds],
+        );
+      }
+      return newId;
+    });
+    const created = await pool.query<TxRow>(`SELECT ${TX_COLUMNS} FROM transactions t WHERE t.id = $1`, [id]);
+    const row = created.rows[0] as TxRow;
     await audit(pool, request, "transaction.create", "transaction", row.id);
     return reply.status(201).send({ transaction: present(row) });
   });
@@ -166,14 +228,33 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       push("category_id", patch.categoryId);
       sets.push(`categorized_by = '${patch.categoryId ? "user" : ""}'`);
     }
-    if (sets.length === 0) return { ok: true };
-    sets.push("updated_at = now()");
+    if (patch.merchantId !== undefined) push("merchant_id", patch.merchantId);
+    if (patch.notes !== undefined) push("notes", patch.notes);
+    if (patch.excluded !== undefined) push("excluded", patch.excluded);
+    if (patch.kind !== undefined) push("kind", patch.kind);
+    if (sets.length === 0 && patch.tagIds === undefined) return { ok: true };
+    await assertOwned(pool, a.householdId, patch.tagIds, patch.merchantId);
+    // a person's correction is never overwritten by a later re-import
+    sets.push("user_modified = true", "updated_at = now()");
     params.push(id, a.householdId);
-    const res = await pool.query(
-      `UPDATE transactions SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`,
-      params,
-    );
-    if (res.rowCount === 0) throw notFound("Transaction not found");
+    const found = await withTransaction(pool, async (db) => {
+      const res = await db.query(
+        `UPDATE transactions SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND household_id = $${params.length}`,
+        params,
+      );
+      if (res.rowCount === 0) return false;
+      if (patch.tagIds !== undefined) {
+        await db.query("DELETE FROM transaction_tags WHERE transaction_id = $1", [id]);
+        if (patch.tagIds.length > 0) {
+          await db.query(
+            "INSERT INTO transaction_tags (transaction_id, tag_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
+            [id, patch.tagIds],
+          );
+        }
+      }
+      return true;
+    });
+    if (!found) throw notFound("Transaction not found");
     await audit(pool, request, "transaction.update", "transaction", id, { fields: Object.keys(patch) });
     return { ok: true };
   });

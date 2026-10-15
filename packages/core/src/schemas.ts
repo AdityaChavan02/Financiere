@@ -87,6 +87,16 @@ export const CategoryInput = z.object({
 export type CategoryInput = z.infer<typeof CategoryInput>;
 
 // ---------------------------------------------------------------- transactions
+export const TransactionKind = z.enum([
+  "standard",
+  "one_time",
+  "cc_payment",
+  "loan_payment",
+  "investment_contribution",
+]);
+export type TransactionKind = z.infer<typeof TransactionKind>;
+export const HexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Use a colour like #4da568");
+
 export const TransactionInput = z.object({
   accountId: Uuid,
   postedOn: IsoDateString,
@@ -94,6 +104,10 @@ export const TransactionInput = z.object({
   payee: z.string().trim().max(200).default(""),
   memo: z.string().trim().max(500).default(""),
   categoryId: Uuid.nullable().default(null),
+  merchantId: Uuid.nullable().default(null),
+  notes: z.string().trim().max(2000).default(""),
+  kind: TransactionKind.default("standard"),
+  tagIds: z.array(Uuid).max(20).default([]),
 });
 export type TransactionInput = z.infer<typeof TransactionInput>;
 
@@ -103,6 +117,11 @@ export const TransactionPatch = z.object({
   payee: z.string().trim().max(200).optional(),
   memo: z.string().trim().max(500).optional(),
   categoryId: Uuid.nullable().optional(),
+  merchantId: Uuid.nullable().optional(),
+  notes: z.string().trim().max(2000).optional(),
+  excluded: z.boolean().optional(),
+  kind: TransactionKind.optional(),
+  tagIds: z.array(Uuid).max(20).optional(),
 });
 export type TransactionPatch = z.infer<typeof TransactionPatch>;
 
@@ -112,6 +131,10 @@ export const TransactionQuery = z.object({
   from: IsoDateString.optional(),
   to: IsoDateString.optional(),
   q: z.string().trim().max(100).optional(),
+  tagId: z.union([Uuid, z.literal("none")]).optional(),
+  merchantId: z.union([Uuid, z.literal("none")]).optional(),
+  kind: TransactionKind.optional(),
+  excluded: z.enum(["true", "false"]).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   cursor: z.string().max(200).optional(),
 });
@@ -153,3 +176,31 @@ export const ImportCommit = z.object({
   filename: z.string().max(200).default(""),
 });
 export type ImportCommit = z.infer<typeof ImportCommit>;
+
+// ---------------------------------------------------------------- organise: tags, merchants, splits
+export const TagInput = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: HexColor.default("#e99537"),
+});
+export type TagInput = z.infer<typeof TagInput>;
+
+export const MerchantInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  color: HexColor.default("#6471eb"),
+  websiteUrl: z.string().trim().max(200).default(""),
+});
+export type MerchantInput = z.infer<typeof MerchantInput>;
+
+export const SplitInput = z.object({
+  parts: z
+    .array(
+      z.object({
+        amountMinor: MinorString,
+        categoryId: Uuid.nullable().default(null),
+        memo: z.string().trim().max(200).default(""),
+      }),
+    )
+    .min(2)
+    .max(20),
+});
+export type SplitInput = z.infer<typeof SplitInput>;

@@ -46,7 +46,7 @@ export async function applyRulesToUncategorized(db: Queryable, householdId: stri
   if (rules.length === 0) return 0;
   const { rows } = await db.query<{ id: string; payee: string; memo: string; amount_minor: string }>(
     `SELECT id, payee, memo, amount_minor::text FROM transactions
-      WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer`,
+      WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer AND NOT is_split AND NOT user_modified`,
     [householdId],
   );
   let changed = 0;

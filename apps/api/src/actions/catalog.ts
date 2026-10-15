@@ -7,7 +7,10 @@ import {
   AccountInput,
   CategoryInput,
   IsoDateString,
+  MerchantInput,
   RuleInput,
+  SplitInput,
+  TagInput,
   TransactionInput,
   TransactionPatch,
   TransactionQuery,
@@ -96,6 +99,70 @@ export function buildRegistry(): ActionRegistry {
     roles: WRITERS,
     skillTags: ["categorize", "rules"],
     http: { method: "POST", path: "/api/transactions/apply-rules" },
+  });
+
+  r.register({
+    name: "transaction.split",
+    version: 1,
+    description:
+      "Divide one transaction across several categories. The parts must add up to the amount exactly.",
+    input: SplitInput.extend({ id: Uuid }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["transactions", "categorize"],
+    http: { method: "PUT", path: "/api/transactions/{id}/splits" },
+  });
+
+  // ---- tags & merchants
+  r.register({
+    name: "tag.list",
+    version: 1,
+    description: "List tags with how many transactions use each.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["tags", "categorize", "transactions"],
+    http: { method: "GET", path: "/api/tags" },
+  });
+  r.register({
+    name: "tag.create",
+    version: 1,
+    description: "Create a tag.",
+    input: TagInput,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["tags"],
+    http: { method: "POST", path: "/api/tags" },
+  });
+  r.register({
+    name: "merchant.list",
+    version: 1,
+    description: "List merchants with how many transactions each has.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["merchants", "spending"],
+    http: { method: "GET", path: "/api/merchants" },
+  });
+  r.register({
+    name: "merchant.create",
+    version: 1,
+    description: "Create a merchant.",
+    input: MerchantInput,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["merchants"],
+    http: { method: "POST", path: "/api/merchants" },
+  });
+  r.register({
+    name: "merchant.from_payees",
+    version: 1,
+    description: "Create merchants from payees that repeat and link their transactions.",
+    input: Empty,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["merchants", "categorize"],
+    http: { method: "POST", path: "/api/merchants/from-payees" },
   });
 
   // ---- categories & rules

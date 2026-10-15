@@ -19,8 +19,8 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
       [a.householdId, month],
     );
     const spent = await pool.query<{ category_id: string | null; amount_minor: string }>(
-      `SELECT category_id, amount_minor::text FROM transactions
-        WHERE household_id = $1 AND NOT is_transfer AND amount_minor < 0
+      `SELECT category_id, amount_minor::text FROM analytics_lines
+        WHERE household_id = $1 AND amount_minor < 0
           AND to_char(posted_on,'YYYY-MM') = $2`,
       [a.householdId, month],
     );

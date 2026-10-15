@@ -25,11 +25,13 @@ import { documentRoutes } from "./routes/documents.js";
 import { exportRoutes } from "./routes/export.js";
 import { healthRoutes } from "./routes/health.js";
 import { importRoutes } from "./routes/importing.js";
+import { merchantRoutes, tagRoutes, transactionExtraRoutes } from "./routes/organise.js";
 import { peopleRoutes } from "./routes/people.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { FieldCipher, hashToken } from "./security.js";
+import { type BlobStore, LocalBlobStore } from "./storage.js";
 
 export interface AuthContext {
   userId: string;
@@ -45,6 +47,7 @@ declare module "fastify" {
     pool: pg.Pool;
     config: Config;
     cipher: FieldCipher;
+    blobs: BlobStore;
   }
   interface FastifyRequest {
     auth: AuthContext | null;
@@ -105,6 +108,7 @@ export async function buildApp(deps: {
   app.decorate("config", config);
   // production requires a real key (config.ts); development/test fall back to a fixed, clearly non-secret key
   app.decorate("cipher", new FieldCipher(config.FIELD_ENCRYPTION_KEY ?? `${"0".repeat(63)}1`));
+  app.decorate("blobs", new LocalBlobStore(config.STORAGE_DIR));
   app.decorateRequest("auth", null);
   app.setErrorHandler(errorHandler);
 
@@ -159,6 +163,9 @@ export async function buildApp(deps: {
   await app.register(accountRoutes, { prefix: "/api/accounts" });
   await app.register(categoryRoutes, { prefix: "/api/categories" });
   await app.register(transactionRoutes, { prefix: "/api/transactions" });
+  await app.register(transactionExtraRoutes, { prefix: "/api/transactions" });
+  await app.register(tagRoutes, { prefix: "/api/tags" });
+  await app.register(merchantRoutes, { prefix: "/api/merchants" });
   await app.register(ruleRoutes, { prefix: "/api/rules" });
   await app.register(budgetRoutes, { prefix: "/api/budgets" });
   await app.register(reportRoutes, { prefix: "/api/reports" });

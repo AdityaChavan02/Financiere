@@ -33,15 +33,15 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         `SELECT to_char(posted_on,'YYYY-MM') AS month,
                 COALESCE(sum(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS income,
                 COALESCE(-sum(amount_minor) FILTER (WHERE amount_minor < 0), 0)::text AS expense
-           FROM transactions
-          WHERE household_id = $1 AND NOT is_transfer AND posted_on >= $2 AND posted_on <= $3
+           FROM analytics_lines
+          WHERE household_id = $1 AND posted_on >= $2 AND posted_on <= $3
           GROUP BY 1`,
         [a.householdId, firstDay, today],
       ),
       pool.query<{ category_id: string | null; total: string; n: string }>(
         `SELECT category_id, (-sum(amount_minor))::text AS total, count(*)::text AS n
-           FROM transactions
-          WHERE household_id = $1 AND NOT is_transfer AND amount_minor < 0
+           FROM analytics_lines
+          WHERE household_id = $1 AND amount_minor < 0
             AND posted_on >= $2::date AND posted_on <= ($2::date + interval '1 month' - interval '1 day')
           GROUP BY category_id ORDER BY sum(amount_minor) ASC LIMIT 12`,
         [a.householdId, `${thisMonth}-01`],
@@ -54,7 +54,7 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         [a.householdId],
       ),
       pool.query<{ n: string }>(
-        "SELECT count(*)::text AS n FROM transactions WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer",
+        "SELECT count(*)::text AS n FROM transactions WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer AND NOT excluded AND NOT is_split",
         [a.householdId],
       ),
       pool.query<{

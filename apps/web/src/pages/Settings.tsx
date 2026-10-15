@@ -1,7 +1,9 @@
 import { Download, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { MembersCard } from "@/components/Members";
 import { PageHeader } from "@/components/PageHeader";
+import { SecurityCards } from "@/components/SecuritySettings";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
@@ -148,7 +150,9 @@ export function SettingsPage() {
           </CardBody>
         </Card>
 
-        <BackupCard />
+        <SecurityCards />
+        <MembersCard />
+        {me.data?.user.role === "owner" ? <BackupCard /> : null}
 
         <Card className="lg:col-span-2">
           <CardHeader

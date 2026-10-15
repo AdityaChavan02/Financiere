@@ -11,6 +11,7 @@ import {
   Home,
   Landmark,
   LineChart,
+  Lock,
   Plus,
   Wallet,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import {
   VALUATION_KINDS,
   ValueDialogBody,
 } from "@/components/AccountExtras";
+import { AccountSharingBody } from "@/components/AccountSharing";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -63,6 +65,7 @@ export function AccountsPage() {
   const [transfer, setTransfer] = useState(false);
   const [valuing, setValuing] = useState<Account | null>(null);
   const [planning, setPlanning] = useState<Account | null>(null);
+  const [sharing, setSharing] = useState<Account | null>(null);
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
   const creating = params.get("new") === "1";
@@ -118,6 +121,7 @@ export function AccountsPage() {
                 onEdit={() => setEditing(a)}
                 onValue={() => setValuing(a)}
                 onPlan={() => setPlanning(a)}
+                onShare={() => setSharing(a)}
               />
             ))}
           </ul>
@@ -132,6 +136,7 @@ export function AccountsPage() {
                     onEdit={() => setEditing(a)}
                     onValue={() => setValuing(a)}
                     onPlan={() => setPlanning(a)}
+                    onShare={() => setSharing(a)}
                   />
                 ))}
               </ul>
@@ -154,6 +159,14 @@ export function AccountsPage() {
           side="right"
         >
           {valuing ? <ValueDialogBody account={valuing} onDone={() => setValuing(null)} /> : null}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!sharing} onOpenChange={(o) => !o && setSharing(null)}>
+        <DialogContent
+          title={sharing ? `Who can see ${sharing.name}` : ""}
+          description="Private accounts are hidden, with everything in them, from everyone you do not choose."
+        >
+          {sharing ? <AccountSharingBody account={sharing} onDone={() => setSharing(null)} /> : null}
         </DialogContent>
       </Dialog>
       <Dialog open={!!planning} onOpenChange={(o) => !o && setPlanning(null)}>
@@ -194,11 +207,13 @@ function AccountCard({
   onEdit,
   onValue,
   onPlan,
+  onShare,
 }: {
   account: Account;
   onEdit: () => void;
   onValue: () => void;
   onPlan: () => void;
+  onShare: () => void;
 }) {
   const meta = kindMeta(a.kind);
   const liability = LIABILITY_KINDS.has(a.kind);
@@ -224,11 +239,18 @@ function AccountCard({
               </p>
             </div>
           </div>
-          {a.archived ? (
-            <Badge>
-              <Archive className="size-3" aria-hidden="true" /> Archived
-            </Badge>
-          ) : null}
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {a.visibility === "private" ? (
+              <Badge tone="primary">
+                <Lock className="size-3" aria-hidden="true" /> Private
+              </Badge>
+            ) : null}
+            {a.archived ? (
+              <Badge>
+                <Archive className="size-3" aria-hidden="true" /> Archived
+              </Badge>
+            ) : null}
+          </div>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">{liability ? "Owed" : "Balance"}</p>
         <p className="tnum text-xl font-semibold tracking-tight">
@@ -267,9 +289,14 @@ function AccountCard({
               Reconcile
             </Button>
           ) : null}
-          <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${a.name}`}>
-            Edit
+          <Button size="sm" variant="ghost" onClick={onShare} aria-label={`Who can see ${a.name}`}>
+            Sharing
           </Button>
+          {a.visibility === "private" && a.ownerUserId !== null && !a.canEdit ? null : (
+            <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${a.name}`}>
+              Edit
+            </Button>
+          )}
         </div>
       </Card>
     </li>

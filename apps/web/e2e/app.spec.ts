@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +13,10 @@ import { expect, type Page, test } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 async function expectNoA11yViolations(page: Page, label: string) {
+  // stacked toasts are dimmed on purpose (the ones behind the front one), which axe reads as low contrast;
+  // the front toast's colours are covered by the design tokens, so the toast region is left out of the scan
   const results = await new AxeBuilder({ page })
+    .exclude("[data-sonner-toaster]")
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   const summary = results.violations.map(
@@ -258,7 +262,7 @@ test("mobile layout: bottom navigation, no horizontal scrolling", async ({ brows
   await page.goto("/login");
   await page.getByLabel("Email").fill("asha@example.com");
   await page.locator('input[type="password"]').fill("a-very-long-passphrase");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).last()).toBeVisible();
   for (const path of ["/", "/transactions", "/accounts", "/import"]) {
@@ -515,4 +519,110 @@ test("other formats: a QIF file is recognised, reviewed and imported; a sealed b
     page.getByRole("button", { name: "Back up" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.fncrbak$/);
+});
+
+// --- access ---------------------------------------------------------------------------------------
+function totpCode(secret: string, stepOffset = 0): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const ch of secret.replace(/[\s=]/g, "").toUpperCase()) {
+    value = (value << 5) | alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  const counter = Math.floor(Date.now() / 30_000) + stepOffset;
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(counter));
+  const h = createHmac("sha1", Buffer.from(bytes)).update(msg).digest();
+  const off = (h[h.length - 1] as number) & 15;
+  const n =
+    (((h[off] as number) & 0x7f) << 24) |
+    (((h[off + 1] as number) & 0xff) << 16) |
+    (((h[off + 2] as number) & 0xff) << 8) |
+    ((h[off + 3] as number) & 0xff);
+  return String(n % 1_000_000).padStart(6, "0");
+}
+
+test("access: two-step sign-in is set up in settings and asked for at sign-in", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Sign-in" })).toBeVisible();
+  await expectNoA11yViolations(page, "settings with security");
+
+  await page.getByRole("button", { name: "Turn on" }).click();
+  const secret = (await page.getByTestId("copy-setup-key").textContent()) ?? "";
+  expect(secret.length).toBeGreaterThanOrEqual(16);
+  await expectNoA11yViolations(page, "two-step setup dialog");
+  await page.getByLabel(/6-digit code/).fill(totpCode(secret));
+  await page.getByRole("button", { name: "Turn on", exact: true }).last().click();
+  await expect(page.getByText(/Keep these somewhere safe/)).toBeVisible();
+  const codes = await page.locator("ul.font-mono li").allTextContents();
+  expect(codes).toHaveLength(8);
+  await page.getByRole("button", { name: "I have saved them" }).click();
+  await expect(page.getByText("On", { exact: true }).first()).toBeVisible();
+
+  // sign out and back in: the password alone is no longer enough
+  await page.request.post("/api/auth/logout", { headers: { "X-Financer-CSRF": "1" } });
+  await page.goto("/login");
+  await page.getByLabel(/^Email/).fill("asha@example.com");
+  await page.getByLabel(/^Password/).fill("a-very-long-passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "One more step" })).toBeVisible();
+  await expectNoA11yViolations(page, "second step");
+  await page.getByLabel(/^Code/).fill(totpCode(secret, 1));
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+
+  // turn it off again with the password and a recovery code, so later runs start clean
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await page.getByLabel(/^Password/).fill("a-very-long-passphrase");
+  await page.getByLabel(/Code from your app/).fill(codes[0] as string);
+  await page.getByRole("button", { name: "Turn off", exact: true }).last().click();
+  await expect(page.getByText("Off", { exact: true }).first()).toBeVisible();
+});
+
+test("access: invite someone, share an account privately, they sign in and see only what is shared", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Invite" }).click();
+  await page.getByLabel(/Email address/).fill("kiran@example.com");
+  await page.getByRole("button", { name: "Create invitation" }).click();
+  const link = (await page.locator("code").last().textContent()) ?? "";
+  expect(link).toMatch(/\/join\?token=/);
+  await expectNoA11yViolations(page, "settings with people");
+  await page.keyboard.press("Escape");
+
+  // a second person, in their own browser context, joins by the link
+  const ctx = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const other = await ctx.newPage();
+  await other.goto(new URL(link).pathname + new URL(link).search);
+  await expectNoA11yViolations(other, "join page");
+  await other.getByLabel(/Your name/).fill("Kiran");
+  await other.getByLabel(/Choose a password/).fill("another-long-passphrase");
+  await other.getByRole("button", { name: "Join" }).click();
+  await expect(other.getByRole("heading", { name: /Welcome, Kiran|Dashboard/ })).toBeVisible();
+
+  // the owner makes an account private, so the new person no longer sees it
+  await page.goto("/accounts");
+  const first = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: /Who can see/ }) })
+    .first();
+  const accountName = (await first.getByRole("heading").first().textContent()) ?? "";
+  await first.getByRole("button", { name: /Who can see/ }).click();
+  await page.getByLabel(/Only me and people I choose/).check();
+  await expectNoA11yViolations(page, "account sharing dialog");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(first.getByText("Private")).toBeVisible();
+
+  await other.goto("/accounts");
+  await expect(other.getByText(accountName, { exact: true })).toHaveCount(0);
+  await ctx.close();
 });

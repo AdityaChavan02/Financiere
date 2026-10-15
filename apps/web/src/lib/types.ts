@@ -33,6 +33,9 @@ export interface Account {
   details: Record<string, unknown>;
   excludeFromReports: boolean;
   notes: string;
+  visibility: "household" | "private";
+  ownerUserId: string | null;
+  canEdit: boolean;
 }
 
 export interface Category {

@@ -38,6 +38,8 @@ export default defineConfig({
             DATABASE_URL:
               process.env.DATABASE_URL ?? "postgres://financer:dev-only-password@127.0.0.1:55433/financer",
             LOG_LEVEL: "warn",
+            // every test signs in through the API; the production limit of 10 a minute would stop the run
+            LOGIN_RATE_LIMIT_PER_MINUTE: "1000",
           },
         },
         {

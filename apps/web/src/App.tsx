@@ -5,7 +5,7 @@ import { AppShell } from "./components/AppShell";
 import { Skeleton } from "./components/ui/card";
 import { onUnauthorized } from "./lib/api";
 import { useMe } from "./lib/queries";
-import { LoginPage, SetupPage } from "./pages/Auth";
+import { JoinPage, LoginPage, ResetPage, SetupPage } from "./pages/Auth";
 
 // Pages load on demand so the first screen is small and fast.
 const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
@@ -70,6 +70,8 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/setup" element={<SetupPage />} />
+      <Route path="/join" element={<JoinPage />} />
+      <Route path="/reset" element={<ResetPage />} />
       <Route
         element={
           <RequireAuth>

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Download, Plus, Receipt, Search, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -7,6 +7,7 @@ import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { TransactionExtras } from "@/components/TransactionExtras";
 import { TransactionForm } from "@/components/TransactionForm";
+import { LinkTransferPanel, TransferReviewDialog } from "@/components/TransferReview";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
@@ -23,6 +24,11 @@ export function TransactionsPage() {
   const accounts = useAccounts();
   const categories = useCategories();
   const qc = useQueryClient();
+  const [reviewing, setReviewing] = useState(false);
+  const pending = useQuery({
+    queryKey: ["transfers", "count"],
+    queryFn: () => api<{ pendingCount: number }>("/api/transfers", { query: { status: "pending" } }),
+  });
 
   const accountId = params.get("account") ?? "";
   const categoryId = params.get("category") ?? "";
@@ -160,6 +166,20 @@ export function TransactionsPage() {
           </>
         }
       />
+
+      {(pending.data?.pendingCount ?? 0) > 0 ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-primary-soft px-4 py-3 text-sm">
+          <p>
+            <strong>{pending.data?.pendingCount}</strong> possible transfer
+            {pending.data?.pendingCount === 1 ? "" : "s"} between your accounts{" "}
+            {pending.data?.pendingCount === 1 ? "is" : "are"} waiting for a yes or no.
+          </p>
+          <Button size="sm" variant="primary" onClick={() => setReviewing(true)}>
+            Review them
+          </Button>
+        </div>
+      ) : null}
+      <TransferReviewDialog open={reviewing} onOpenChange={setReviewing} />
 
       {/* filters */}
       <Card className="mb-4 p-3">
@@ -444,6 +464,9 @@ export function TransactionsPage() {
             <>
               <TransactionForm initial={editing} onDone={() => setEditing(null)} />
               <TransactionExtras tx={editing} currency={currencyOf(editing)} />
+              <div className="mt-6 border-t border-border pt-5">
+                <LinkTransferPanel tx={editing} currency={currencyOf(editing)} />
+              </div>
               <div className="mt-6 border-t border-border pt-4">
                 <Button variant="ghost" className="text-danger" onClick={() => setConfirmDelete(editing)}>
                   <Trash2 aria-hidden="true" /> Delete this transaction

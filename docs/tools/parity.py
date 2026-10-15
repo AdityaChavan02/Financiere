@@ -20,18 +20,18 @@ F = {
  ("Attachments on a transaction", D, "attachments transaction_attachments", ""),
  ("Splits", D, "splits split", "category breakdown, balance-safe"),
  ("Bulk update / bulk delete / categorise", P, "bulk_update bulk_deletion categorize", ""),
- ("Transfers, transfer matching, rejected transfers", P, "transfers transfer_match rejected_transfers", "transfers exist; auto-match + reject missing"),
+ ("Transfers, transfer matching, rejected transfers", D, "transfers transfer_match rejected_transfers", ""),
  ("Pending duplicate merges", M, "pending_duplicate_merges", ""),
  ("Exclude from budget/reports, one-time flag, notes", D, "transactions", ""),
 ],
 "Categories & rules": [
  ("Category hierarchy, colours, icons", P, "categories category", ""),
- ("Rules: conditions + actions, run, run history", P, "rules rule_runs", "rules exist; compound conditions, history missing"),
+ ("Rules: conditions + actions, run, run history", D, "rules rule_runs", "AI actions arrive with the assistant"),
  ("Auto-categorise (Bayes / AI), auto merchant detect", M, "auto_categorize", ""),
 ],
 "Budgets & goals": [
  ("Monthly budgets by category", D, "budgets budget_categories", ""),
- ("Rollover, allocations, shared budgets", M, "allocations budget_shares", ""),
+ ("Rollover, allocations, shared budgets", P, "allocations budget_shares", "rollover, moves, income plan done; per-user and shared budgets wait for account sharing"),
  ("Goals and pledges", D, "goals pledges", ""),
 ],
 "Recurring": [

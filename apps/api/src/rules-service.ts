@@ -280,6 +280,14 @@ export async function runRules(
     if (rows.length < CHUNK) break;
   }
 
+  // running one rule by hand should always leave a trace, even when nothing matched
+  if (scope.onlyRuleId && !summary.perRule.has(scope.onlyRuleId)) {
+    summary.perRule.set(scope.onlyRuleId, {
+      name: nameOf.get(scope.onlyRuleId) ?? "",
+      matched: 0,
+      modified: 0,
+    });
+  }
   if (!scope.dryRun && scope.record) {
     for (const [ruleId, v] of summary.perRule) {
       await db.query(

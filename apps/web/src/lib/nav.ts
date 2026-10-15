@@ -13,6 +13,7 @@ import {
   Tags,
   Target,
   Users,
+  Workflow,
 } from "lucide-react";
 
 /** Primary destinations: used by the sidebar, the mobile tab bar and the command palette. */
@@ -28,7 +29,8 @@ export const NAV = [
   { to: "/business", label: "Business books", icon: Briefcase },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/import", label: "Import", icon: FileUp },
-  { to: "/categories", label: "Categories & rules", icon: Tags },
+  { to: "/categories", label: "Categories", icon: Tags },
+  { to: "/rules", label: "Rules", icon: Workflow },
   { to: "/organise", label: "Tags & merchants", icon: Store },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;

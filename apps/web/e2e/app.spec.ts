@@ -117,18 +117,29 @@ test("import a statement: map, review (balance check), commit, re-import is safe
   await expect(page.getByText("0 added, 4 already in your books")).toBeVisible();
 });
 
-test("rules: create one and apply it to uncategorised transactions", async ({ page }) => {
-  await page.goto("/categories");
-  await page.getByRole("tab", { name: "Rules" }).click();
+test("rules: build one with two conditions, preview it, and run it", async ({ page }) => {
+  await page.goto("/rules");
   await page.getByRole("button", { name: "Add your first rule" }).click();
-  await page.getByLabel("Text").fill("swiggy");
-  await page.getByRole("combobox", { name: "Then use category" }).click();
+  await page.getByLabel("Name").fill("Swiggy to food");
+  await page.getByLabel("Condition 1 value").fill("swiggy");
+  await page.getByRole("button", { name: "Add a condition" }).click();
+  await page.getByRole("combobox", { name: "Condition 2 field" }).click();
+  await page.getByRole("option", { name: "Amount" }).click();
+  await page.getByRole("combobox", { name: "Condition 2 comparison" }).click();
+  await page.getByRole("option", { name: "is less than" }).click();
+  await page.getByLabel("Condition 2 value").fill("5000");
+  await page.getByRole("combobox", { name: "Action 1 value" }).click();
   await page.getByRole("option", { name: "Food & dining" }).click();
   await page.getByRole("button", { name: "Save rule" }).click();
-  await expect(page.getByText("Rule added")).toBeVisible();
+  await expect(page.getByText("Rule saved")).toBeVisible();
   await expectNoA11yViolations(page, "rules");
-  await page.getByRole("button", { name: "Apply to uncategorised" }).click();
-  await expect(page.getByText(/1 transactions? categorised|1 categorised/)).toBeVisible();
+  await page.getByRole("button", { name: /Preview Swiggy to food/ }).click();
+  await expect(page.getByText("Nothing has been changed")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Run all rules" }).click();
+  await expect(page.getByText(/Checked \d+, changed \d+/)).toBeVisible();
+  await page.getByRole("tab", { name: "Run history" }).click();
+  await expect(page.getByRole("cell", { name: "Swiggy to food" }).first()).toBeVisible();
 });
 
 test("budgets: set a budget and see progress with a text status", async ({ page }) => {
@@ -411,4 +422,22 @@ test("goals and bills: set a goal, add a subscription, mark it paid", async ({ p
   await page.getByRole("menuitem", { name: "Mark as paid" }).click();
   await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
   await expectNoA11yViolations(page, "bills with items");
+});
+
+test("budgets: plan income, set a budget, carry unused money forward", async ({ page }) => {
+  await page.goto("/budgets");
+  await page.getByRole("button", { name: "Plan your income" }).click();
+  await page.getByLabel("Expected income for the month").fill("100000");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/not yet planned/)).toBeVisible();
+  await page.getByRole("button", { name: "Set budget" }).first().click();
+  await page.getByLabel(/^Monthly budget for/).fill("5000");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Budget saved")).toBeVisible();
+  await page
+    .getByRole("switch", { name: /Carry unused .* money into next month/ })
+    .first()
+    .click();
+  await expect(page.getByText("Carries over")).toBeVisible();
+  await expectNoA11yViolations(page, "budgets with rollover");
 });

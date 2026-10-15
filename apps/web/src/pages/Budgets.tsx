@@ -1,13 +1,51 @@
-import { ChevronLeft, ChevronRight, PiggyBank } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRightLeft, ChevronLeft, ChevronRight, Copy, Lightbulb, PiggyBank, Repeat } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
+import { toast } from "sonner";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
-import { ProgressBar } from "@/components/ui/menu";
+import { Badge, Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/form";
+import { ProgressBar, Switch } from "@/components/ui/menu";
+import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { fmt, monthLabel } from "@/lib/money";
-import { useBudgets, useCategories, useMe, useMoneyMutation } from "@/lib/queries";
+import { errorMessage, invalidateMoney, useCategories, useMe, useMoneyMutation } from "@/lib/queries";
+
+interface Line {
+  categoryId: string;
+  budgetMinor: string;
+  rolledInMinor: string;
+  spentMinor: string;
+  availableMinor: string;
+  remainingMinor: string;
+  billsReservedMinor: string;
+  freeMinor: string;
+  ratio: number;
+  status: "ok" | "warning" | "over";
+  rolloverEnabled: boolean;
+  rolloverFrom: string | null;
+  typicalMinor: string;
+  suggestedDailyMinor: string | null;
+}
+interface BudgetData {
+  month: string;
+  currency: string;
+  lines: Line[];
+  carriedOnly: { categoryId: string; carriedMinor: string }[];
+  unbudgeted: { categoryId: string | null; spentMinor: string }[];
+  summary: {
+    budgetedMinor: string;
+    spentOnBudgetedMinor: string;
+    unbudgetedSpentMinor: string;
+    expectedIncomeMinor: string | null;
+    actualIncomeMinor: string;
+    unallocatedMinor: string | null;
+  };
+}
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split("-").map(Number) as [number, number];
@@ -16,25 +54,85 @@ function shiftMonth(month: string, delta: number): string {
 }
 
 export function BudgetsPage() {
+  const qc = useQueryClient();
   const [month, setMonth] = useState(() => new Date().toLocaleDateString("en-CA").slice(0, 7));
-  const budgets = useBudgets(month);
+  const data = useQuery({
+    queryKey: ["budgets", month],
+    queryFn: () => api<BudgetData>("/api/budgets", { query: { month } }),
+  });
+  const suggest = useQuery({
+    queryKey: ["budgets", "suggest", month],
+    queryFn: () =>
+      api<{ suggestions: { categoryId: string; typicalMinor: string; months: number }[] }>(
+        "/api/budgets/suggest",
+        {
+          query: { month },
+        },
+      ),
+  });
   const cats = useCategories();
   const me = useMe();
+  const canWrite = me.data?.user.role !== "viewer";
   const currency = me.data?.household.currency ?? "INR";
   const expenseCats = (cats.data ?? []).filter((c) => c.kind === "expense");
-  const lineBy = new Map((budgets.data ?? []).map((l) => [l.categoryId, l]));
+  const catName = (id: string | null) =>
+    id ? ((cats.data ?? []).find((c) => c.id === id)?.name ?? "Unknown") : "Uncategorised";
+  const catColor = (id: string) => (cats.data ?? []).find((c) => c.id === id)?.color ?? "#64748b";
+  const lineBy = new Map((data.data?.lines ?? []).map((l) => [l.categoryId, l]));
+
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<bigint | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const [incomeDraft, setIncomeDraft] = useState<bigint | null>(null);
+  const [incomeEditing, setIncomeEditing] = useState(false);
+
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ["budgets"] });
+    await invalidateMoney(qc);
+  };
   const save = useMoneyMutation(
     (v: { categoryId: string; amountMinor: string }) =>
       api("/api/budgets", { method: "PUT", body: { month, ...v } }),
-    {
-      success: "Budget saved",
-    },
+    { success: "Budget saved" },
   );
+  const rollover = useMutation({
+    mutationFn: (v: { categoryId: string; enabled: boolean }) =>
+      api("/api/budgets/rollover", { method: "PUT", body: { ...v, fromMonth: month } }),
+    onSuccess: refresh,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const copy = useMutation({
+    mutationFn: () =>
+      api<{ copied: number }>("/api/budgets/copy", {
+        method: "POST",
+        body: { from: shiftMonth(month, -1), to: month },
+      }),
+    onSuccess: async (r) => {
+      await refresh();
+      toast.success(
+        r.copied === 0
+          ? "Nothing to copy"
+          : `Copied ${r.copied} budget${r.copied === 1 ? "" : "s"} from last month`,
+      );
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const income = useMutation({
+    mutationFn: (v: bigint | null) =>
+      api("/api/budgets/income", {
+        method: "PUT",
+        body: { month, expectedIncomeMinor: v === null ? null : v.toString() },
+      }),
+    onSuccess: async () => {
+      await refresh();
+      setIncomeEditing(false);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
 
-  const totalBudget = (budgets.data ?? []).reduce((s, l) => s + BigInt(l.budgetMinor), 0n);
-  const totalSpent = (budgets.data ?? []).reduce((s, l) => s + BigInt(l.spentMinor), 0n);
+  const d = data.data;
+  const totalBudget = d ? BigInt(d.summary.budgetedMinor) : 0n;
+  const totalSpent = d ? BigInt(d.summary.spentOnBudgetedMinor) : 0n;
 
   return (
     <>
@@ -42,31 +140,38 @@ export function BudgetsPage() {
         title="Budgets"
         description="Decide what each category may use this month, then watch it."
         actions={
-          <div className="flex items-center gap-1" role="group" aria-label="Month">
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label="Previous month"
-              onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            >
-              <ChevronLeft />
-            </Button>
-            <span className="min-w-32 text-center text-sm font-medium" aria-live="polite">
-              {monthLabel(month, "long")}
-            </span>
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label="Next month"
-              onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            >
-              <ChevronRight />
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canWrite ? (
+              <Button variant="secondary" loading={copy.isPending} onClick={() => copy.mutate()}>
+                <Copy aria-hidden="true" /> Copy last month
+              </Button>
+            ) : null}
+            <div className="flex items-center gap-1" role="group" aria-label="Month">
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="Previous month"
+                onClick={() => setMonth((m) => shiftMonth(m, -1))}
+              >
+                <ChevronLeft />
+              </Button>
+              <span className="min-w-32 text-center text-sm font-medium" aria-live="polite">
+                {monthLabel(month, "long")}
+              </span>
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="Next month"
+                onClick={() => setMonth((m) => shiftMonth(m, 1))}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
           </div>
         }
       />
 
-      {budgets.isPending || cats.isPending ? (
+      {data.isPending || cats.isPending ? (
         <Skeleton className="h-64" />
       ) : expenseCats.length === 0 ? (
         <Card>
@@ -76,32 +181,108 @@ export function BudgetsPage() {
             description="Add categories first, then set a budget for each."
           />
         </Card>
-      ) : (
+      ) : d ? (
         <>
-          {totalBudget > 0n ? (
-            <Card className="mb-5 p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm text-muted-foreground">Overall this month</p>
-                <p className="tnum text-sm">
-                  <strong className="font-semibold">{fmt(totalSpent, currency)}</strong> of{" "}
-                  {fmt(totalBudget, currency)}
-                </p>
-              </div>
-              <div className="mt-3">
-                <ProgressBar
-                  value={Number((totalSpent * 1000n) / totalBudget) / 1000}
-                  tone={
-                    totalSpent > totalBudget
-                      ? "over"
-                      : totalSpent * 100n >= totalBudget * 85n
-                        ? "warning"
-                        : "ok"
-                  }
-                  label={`Overall budget used: ${fmt(totalSpent, currency)} of ${fmt(totalBudget, currency)}`}
-                />
-              </div>
+          <div className="mb-5 grid gap-3 sm:grid-cols-3">
+            <Card className="p-4">
+              <p className="text-sm text-muted-foreground">Budgeted</p>
+              <p className="tnum mt-1 text-xl font-semibold">{fmt(totalBudget, currency)}</p>
+              {totalBudget > 0n ? (
+                <div className="mt-3">
+                  <ProgressBar
+                    value={Number((totalSpent * 1000n) / totalBudget) / 1000}
+                    tone={
+                      totalSpent > totalBudget
+                        ? "over"
+                        : totalSpent * 100n >= totalBudget * 85n
+                          ? "warning"
+                          : "ok"
+                    }
+                    label={`Overall budget used: ${fmt(totalSpent, currency)} of ${fmt(totalBudget, currency)}`}
+                  />
+                  <p className="tnum mt-1 text-xs text-muted-foreground">{fmt(totalSpent, currency)} spent</p>
+                </div>
+              ) : null}
             </Card>
-          ) : null}
+            <Card className="p-4">
+              <p className="text-sm text-muted-foreground">Expected income</p>
+              {incomeEditing ? (
+                <form
+                  className="mt-2 flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    income.mutate(incomeDraft);
+                  }}
+                >
+                  <div className="w-36">
+                    <MoneyInput
+                      valueMinor={incomeDraft}
+                      currency={currency}
+                      onChange={setIncomeDraft}
+                      aria-label="Expected income for the month"
+                    />
+                  </div>
+                  <Button type="submit" size="sm" variant="primary" loading={income.isPending}>
+                    Save
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setIncomeEditing(false)}>
+                    Cancel
+                  </Button>
+                </form>
+              ) : d.summary.expectedIncomeMinor !== null ? (
+                <>
+                  <p className="tnum mt-1 text-xl font-semibold">
+                    {fmt(BigInt(d.summary.expectedIncomeMinor), currency)}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {BigInt(d.summary.unallocatedMinor ?? "0") >= 0n
+                      ? `${fmt(BigInt(d.summary.unallocatedMinor ?? "0"), currency)} not yet planned`
+                      : `Budgets exceed income by ${fmt(-BigInt(d.summary.unallocatedMinor ?? "0"), currency)}`}
+                    {" · "}
+                    {fmt(BigInt(d.summary.actualIncomeMinor), currency)} received
+                  </p>
+                  {canWrite ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="mt-1 px-0"
+                      onClick={() => {
+                        setIncomeDraft(BigInt(d.summary.expectedIncomeMinor ?? "0"));
+                        setIncomeEditing(true);
+                      }}
+                    >
+                      Change
+                    </Button>
+                  ) : null}
+                </>
+              ) : canWrite ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="mt-2"
+                  onClick={() => {
+                    setIncomeDraft(BigInt(d.summary.actualIncomeMinor));
+                    setIncomeEditing(true);
+                  }}
+                >
+                  Plan your income
+                </Button>
+              ) : (
+                <p className="mt-1 text-sm text-muted-foreground">Not set</p>
+              )}
+            </Card>
+            <Card className="p-4">
+              <p className="text-sm text-muted-foreground">Spent outside any budget</p>
+              <p className="tnum mt-1 text-xl font-semibold">
+                {fmt(BigInt(d.summary.unbudgetedSpentMinor), currency)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {d.unbudgeted.length === 0
+                  ? "Everything you spent has a budget"
+                  : `${d.unbudgeted.length} categor${d.unbudgeted.length === 1 ? "y" : "ies"} without one`}
+              </p>
+            </Card>
+          </div>
 
           <Card>
             <CardBody className="p-0">
@@ -109,6 +290,8 @@ export function BudgetsPage() {
                 {expenseCats.map((c) => {
                   const line = lineBy.get(c.id);
                   const isEditing = editing === c.id;
+                  const typical = suggest.data?.suggestions.find((s) => s.categoryId === c.id);
+                  const carriedOnly = d.carriedOnly.find((x) => x.categoryId === c.id);
                   return (
                     <li key={c.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -119,6 +302,11 @@ export function BudgetsPage() {
                             aria-hidden="true"
                           />
                           <span className="truncate text-sm font-medium">{c.name}</span>
+                          {line?.rolloverEnabled ? (
+                            <Badge tone="primary">
+                              <Repeat className="size-3" aria-hidden="true" /> Carries over
+                            </Badge>
+                          ) : null}
                         </span>
                         {isEditing ? (
                           <form
@@ -150,6 +338,7 @@ export function BudgetsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            disabled={!canWrite}
                             onClick={() => {
                               setDraft(BigInt(line.budgetMinor));
                               setEditing(c.id);
@@ -157,28 +346,29 @@ export function BudgetsPage() {
                             aria-label={`Change budget for ${c.name}`}
                           >
                             <span className="tnum">
-                              {fmt(line.spentMinor, currency)} of {fmt(line.budgetMinor, currency)}
+                              {fmt(line.spentMinor, currency)} of {fmt(line.availableMinor, currency)}
                             </span>
                           </Button>
-                        ) : (
+                        ) : canWrite ? (
                           <Button
                             size="sm"
                             variant="secondary"
                             onClick={() => {
-                              setDraft(null);
+                              setDraft(typical ? BigInt(typical.typicalMinor) : null);
                               setEditing(c.id);
                             }}
                           >
                             Set budget
                           </Button>
-                        )}
+                        ) : null}
                       </div>
+
                       {line ? (
                         <div className="mt-2.5">
                           <ProgressBar
                             value={line.ratio}
                             tone={line.status}
-                            label={`${c.name}: ${fmt(line.spentMinor, currency)} spent of ${fmt(line.budgetMinor, currency)}, ${
+                            label={`${c.name}: ${fmt(line.spentMinor, currency)} spent of ${fmt(line.availableMinor, currency)}, ${
                               line.status === "over"
                                 ? "over budget"
                                 : line.status === "warning"
@@ -186,12 +376,12 @@ export function BudgetsPage() {
                                   : "on track"
                             }`}
                           />
-                          <p className="mt-1 text-xs text-muted-foreground">
+                          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                             {BigInt(line.remainingMinor) >= 0n ? (
-                              <>
+                              <span>
                                 <MoneyText minor={line.remainingMinor} currency={currency} tone="plain" />{" "}
                                 left
-                              </>
+                              </span>
                             ) : (
                               <span className="text-danger">
                                 Over by{" "}
@@ -202,8 +392,51 @@ export function BudgetsPage() {
                                 />
                               </span>
                             )}
+                            {BigInt(line.rolledInMinor) > 0n ? (
+                              <span>incl. {fmt(BigInt(line.rolledInMinor), currency)} carried over</span>
+                            ) : null}
+                            {BigInt(line.billsReservedMinor) > 0n ? (
+                              <span>
+                                {fmt(BigInt(line.billsReservedMinor), currency)} for unpaid bills →{" "}
+                                <strong className={BigInt(line.freeMinor) < 0n ? "text-danger" : ""}>
+                                  {fmt(BigInt(line.freeMinor), currency)} free
+                                </strong>
+                              </span>
+                            ) : null}
+                            {line.suggestedDailyMinor !== null && BigInt(line.suggestedDailyMinor) > 0n ? (
+                              <span>about {fmt(BigInt(line.suggestedDailyMinor), currency)} a day</span>
+                            ) : null}
                           </p>
+                          {canWrite ? (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                              <label
+                                htmlFor={`roll-${c.id}`}
+                                className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+                              >
+                                <Switch
+                                  id={`roll-${c.id}`}
+                                  checked={line.rolloverEnabled}
+                                  onCheckedChange={(v) => rollover.mutate({ categoryId: c.id, enabled: v })}
+                                  aria-label={`Carry unused ${c.name} money into next month`}
+                                />
+                                Carry unused money forward
+                              </label>
+                              <Button size="sm" variant="ghost" onClick={() => setMoving(c.id)}>
+                                <ArrowRightLeft aria-hidden="true" /> Move budget
+                              </Button>
+                            </div>
+                          ) : null}
                         </div>
+                      ) : carriedOnly ? (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {fmt(BigInt(carriedOnly.carriedMinor), currency)} is carried in, but no budget is
+                          set this month.
+                        </p>
+                      ) : typical && canWrite ? (
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Lightbulb className="size-3.5" aria-hidden="true" /> You usually spend about{" "}
+                          {fmt(BigInt(typical.typicalMinor), currency)} here.
+                        </p>
                       ) : null}
                     </li>
                   );
@@ -211,8 +444,130 @@ export function BudgetsPage() {
               </ul>
             </CardBody>
           </Card>
+
+          {d.unbudgeted.length > 0 ? (
+            <Card className="mt-5">
+              <CardBody>
+                <h2 className="text-sm font-semibold">Spent without a budget</h2>
+                <ul className="mt-2 divide-y divide-border text-sm">
+                  {d.unbudgeted.map((u) => (
+                    <li key={u.categoryId ?? "none"} className="flex items-center justify-between gap-3 py-2">
+                      <span className="flex items-center gap-2">
+                        {u.categoryId ? (
+                          <span
+                            className="size-2.5 rounded-full"
+                            style={{ background: catColor(u.categoryId) }}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        {u.categoryId ? (
+                          catName(u.categoryId)
+                        ) : (
+                          <Link className="text-primary underline" to="/transactions?category=none">
+                            Uncategorised
+                          </Link>
+                        )}
+                      </span>
+                      <span className="tnum">{fmt(BigInt(u.spentMinor), currency)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardBody>
+            </Card>
+          ) : null}
         </>
-      )}
+      ) : null}
+
+      <Dialog open={!!moving} onOpenChange={(o) => !o && setMoving(null)}>
+        <DialogContent
+          title="Move budget"
+          description="Shift some of this month's budget from one category to another."
+          side="right"
+        >
+          {moving ? (
+            <MoveForm
+              month={month}
+              fromId={moving}
+              lines={d?.lines ?? []}
+              categories={expenseCats.map((c) => ({ id: c.id, name: c.name }))}
+              currency={currency}
+              onDone={() => {
+                setMoving(null);
+                void refresh();
+              }}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </>
+  );
+}
+
+function MoveForm({
+  month,
+  fromId,
+  lines,
+  categories,
+  currency,
+  onDone,
+}: {
+  month: string;
+  fromId: string;
+  lines: Line[];
+  categories: { id: string; name: string }[];
+  currency: string;
+  onDone: () => void;
+}) {
+  const from = lines.find((l) => l.categoryId === fromId);
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState<bigint | null>(null);
+  const [error, setError] = useState<string | undefined>();
+  const save = useMutation({
+    mutationFn: (body: object) => api("/api/budgets/move", { method: "POST", body }),
+    onSuccess: () => {
+      toast.success("Moved");
+      onDone();
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!to) return setError("Choose where it goes");
+        if (!amount || amount <= 0n) return setError("Enter an amount above zero");
+        setError(undefined);
+        save.mutate({ month, fromCategoryId: fromId, toCategoryId: to, amountMinor: amount.toString() });
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        From <strong>{categories.find((c) => c.id === fromId)?.name}</strong>, which has{" "}
+        {fmt(BigInt(from?.budgetMinor ?? "0"), currency)} budgeted.
+      </p>
+      <Field label="Move to">
+        {(p) => (
+          <Select
+            {...p}
+            value={to}
+            onValueChange={setTo}
+            options={categories.filter((c) => c.id !== fromId).map((c) => ({ value: c.id, label: c.name }))}
+            placeholder="Choose a category"
+          />
+        )}
+      </Field>
+      <Field label="Amount" error={error}>
+        {(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}
+      </Field>
+      <div className="flex justify-end gap-2">
+        <DialogClose asChild>
+          <Button variant="secondary">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" variant="primary" loading={save.isPending}>
+          Move
+        </Button>
+      </div>
+    </form>
   );
 }

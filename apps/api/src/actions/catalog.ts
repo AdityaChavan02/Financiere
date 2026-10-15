@@ -6,6 +6,7 @@
 import {
   AccountInput,
   CategoryInput,
+  CurrencyCode,
   IsoDateString,
   MerchantInput,
   RuleInput,
@@ -46,6 +47,53 @@ export function buildRegistry(): ActionRegistry {
     roles: WRITERS,
     skillTags: ["accounts"],
     http: { method: "POST", path: "/api/accounts" },
+  });
+
+  r.register({
+    name: "account.set_value",
+    version: 1,
+    description:
+      "Record what an account is worth or what its statement balance is on a date. For accounts with a register this posts one adjusting entry; liabilities are negative.",
+    input: z.object({
+      id: Uuid,
+      valuedOn: IsoDateString,
+      amountMinor: z.string(),
+      note: z.string().optional(),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["accounts", "valuation", "balance"],
+    http: { method: "POST", path: "/api/accounts/{id}/valuations" },
+  });
+  r.register({
+    name: "loan.schedule",
+    version: 1,
+    description: "Repayment schedule, monthly payment, total interest and payoff date for a loan account.",
+    input: z.object({ id: Uuid }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["loans", "accounts"],
+    http: { method: "GET", path: "/api/accounts/{id}/loan" },
+  });
+  r.register({
+    name: "fx.list",
+    version: 1,
+    description: "Latest exchange rates and which currencies in use still lack a rate.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["currency", "networth"],
+    http: { method: "GET", path: "/api/exchange-rates" },
+  });
+  r.register({
+    name: "fx.set_rate",
+    version: 1,
+    description: "Set an exchange rate by hand: units of `to` per one unit of `from`, as text like 83.25.",
+    input: z.object({ from: CurrencyCode, to: CurrencyCode, date: IsoDateString, rate: z.string() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["currency"],
+    http: { method: "PUT", path: "/api/exchange-rates" },
   });
 
   // ---- transactions

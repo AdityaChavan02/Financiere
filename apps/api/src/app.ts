@@ -23,6 +23,7 @@ import { budgetRoutes } from "./routes/budgets.js";
 import { categoryRoutes } from "./routes/categories.js";
 import { documentRoutes } from "./routes/documents.js";
 import { exportRoutes } from "./routes/export.js";
+import { fxRoutes } from "./routes/fx.js";
 import { healthRoutes } from "./routes/health.js";
 import { importRoutes } from "./routes/importing.js";
 import { merchantRoutes, tagRoutes, transactionExtraRoutes } from "./routes/organise.js";
@@ -30,6 +31,7 @@ import { peopleRoutes } from "./routes/people.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
 import { transactionRoutes } from "./routes/transactions.js";
+import { valuationRoutes } from "./routes/valuations.js";
 import { FieldCipher, hashToken } from "./security.js";
 import { type BlobStore, LocalBlobStore } from "./storage.js";
 
@@ -161,6 +163,8 @@ export async function buildApp(deps: {
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(accountRoutes, { prefix: "/api/accounts" });
+  await app.register(valuationRoutes, { prefix: "/api/accounts" });
+  await app.register(fxRoutes, { prefix: "/api/exchange-rates" });
   await app.register(categoryRoutes, { prefix: "/api/categories" });
   await app.register(transactionRoutes, { prefix: "/api/transactions" });
   await app.register(transactionExtraRoutes, { prefix: "/api/transactions" });

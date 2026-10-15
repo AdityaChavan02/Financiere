@@ -214,8 +214,8 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
       balance: string;
     }>(
       `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency,
-              (a.opening_balance_minor + COALESCE(t.total_minor, 0))::text AS balance
-         FROM accounts a LEFT JOIN account_totals t ON t.account_id = a.id
+              b.balance_minor::text AS balance
+         FROM accounts a JOIN account_balances b ON b.account_id = a.id
         WHERE a.household_id = $1 AND a.owner_person_id = $2 AND NOT a.archived ORDER BY a.name`,
       [a.householdId, id],
     );

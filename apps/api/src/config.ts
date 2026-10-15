@@ -30,6 +30,8 @@ const Env = z.object({
   LLM_BASE_URL: z.string().default(""),
   LLM_MODEL: z.string().default(""),
   LLM_API_KEY: z.string().default(""),
+  /** Where exchange rates come from. "off" = only rates you enter; "frankfurter" = ECB rates, currency codes only. */
+  FX_PROVIDER: z.enum(["off", "frankfurter"]).default("off"),
   /** Run the background job worker inside the API process. Set false to run it elsewhere. */
   RUN_WORKER: z
     .enum(["true", "false"])

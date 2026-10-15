@@ -6,6 +6,7 @@
  * units. JSON numbers are doubles; money never rides in one.
  */
 import { z } from "zod";
+import { AccountKinds } from "./accountTypes.js";
 import { isIsoDate } from "./dates.js";
 import { MAX_MINOR } from "./money.js";
 
@@ -26,10 +27,10 @@ export const CurrencyCode = z.string().regex(/^[A-Z]{3}$/, "Use a 3-letter curre
 export const IsoDateString = z.string().refine(isIsoDate, "Use a valid date, YYYY-MM-DD");
 export const Uuid = z.string().uuid();
 
-export const AccountKind = z.enum(["cash", "bank", "credit_card", "loan", "investment", "property", "other"]);
+export const AccountKind = z.enum(AccountKinds);
 export type AccountKind = z.infer<typeof AccountKind>;
 /** Account kinds whose balance is something the household owes. */
-export const LIABILITY_KINDS: readonly AccountKind[] = ["credit_card", "loan"];
+export const LIABILITY_KINDS: readonly AccountKind[] = ["credit_card", "loan", "other_liability"];
 
 export const CategoryKind = z.enum(["income", "expense", "transfer"]);
 export type CategoryKind = z.infer<typeof CategoryKind>;
@@ -67,6 +68,13 @@ export const AccountInput = z.object({
   openingDate: IsoDateString,
   /** The family member this account belongs to (optional). */
   ownerPersonId: Uuid.nullable().default(null),
+  /** Loan type, deposit type, property type... (see SUBTYPES in accountTypes). */
+  subtype: z.string().trim().max(40).default(""),
+  /** Kind-specific facts, validated against the kind in the API (parseAccountDetails). */
+  details: z.record(z.unknown()).default({}),
+  /** Keep the account out of net worth and reports (a friend's account you only track). */
+  excludeFromReports: z.boolean().default(false),
+  notes: z.string().trim().max(1000).default(""),
 });
 export type AccountInput = z.infer<typeof AccountInput>;
 

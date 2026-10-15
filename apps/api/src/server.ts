@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool, migrate } from "./db.js";
+import { fxRefreshHandler } from "./fx-service.js";
 import { startWorker } from "./jobs.js";
 
 const config = loadConfig();
@@ -13,7 +14,11 @@ if (result.applied.length > 0) app.log.info({ applied: result.applied }, "migrat
 
 // background work (OCR, embeddings, reports...) registers its handlers here as features land
 const worker = config.RUN_WORKER
-  ? startWorker(pool, {}, { log: (msg, extra) => app.log.warn(extra ?? {}, msg) })
+  ? startWorker(
+      pool,
+      { "fx.refresh": fxRefreshHandler({ enabled: config.FX_PROVIDER !== "off" }) },
+      { log: (msg, extra) => app.log.warn(extra ?? {}, msg) },
+    )
   : null;
 
 const shutdown = async (signal: string) => {

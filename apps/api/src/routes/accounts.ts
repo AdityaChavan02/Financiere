@@ -2,7 +2,7 @@
  * Accounts and their balances. Balance = opening balance + sum of the account's transactions.
  * All SQL filters on the caller's household_id: an id from another household simply does not exist.
  */
-import { AccountInput, AccountPatch, Uuid } from "@financer/core";
+import { AccountInput, AccountPatch, isSubtypeOf, parseAccountDetails, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
@@ -23,17 +23,22 @@ interface AccountRow {
   transaction_count: string;
   last_activity: string | null;
   owner_person_id: string | null;
+  subtype: string;
+  details: Record<string, unknown>;
+  exclude_from_reports: boolean;
+  notes: string;
 }
 
 const SELECT_WITH_BALANCE = `
   SELECT a.id, a.name, a.kind, trim(a.currency) AS currency, a.institution, a.last4,
          a.opening_balance_minor::text, to_char(a.opening_date, 'YYYY-MM-DD') AS opening_date, a.archived,
-         (a.opening_balance_minor + COALESCE(t.total_minor, 0))::text AS balance_minor,
+         b.balance_minor::text AS balance_minor,
          COALESCE(t.tx_count, 0)::text AS transaction_count,
          (SELECT to_char(x.posted_on, 'YYYY-MM-DD') FROM transactions x WHERE x.account_id = a.id
            ORDER BY x.posted_on DESC, x.id DESC LIMIT 1) AS last_activity,
-         a.owner_person_id
+         a.owner_person_id, a.subtype, a.details, a.exclude_from_reports, a.notes
     FROM accounts a
+    JOIN account_balances b ON b.account_id = a.id
     LEFT JOIN account_totals t ON t.account_id = a.id`;
 
 function present(r: AccountRow) {
@@ -51,7 +56,17 @@ function present(r: AccountRow) {
     transactionCount: Number(r.transaction_count),
     lastActivity: r.last_activity,
     ownerPersonId: r.owner_person_id,
+    subtype: r.subtype,
+    details: r.details,
+    excludeFromReports: r.exclude_from_reports,
+    notes: r.notes,
   };
+}
+
+/** Subtype must belong to the kind, and details must match the kind's schema. */
+function checkTypeFacts(kind: string, subtype: string, details: unknown): Record<string, unknown> {
+  if (!isSubtypeOf(kind, subtype)) throw badRequest("That type does not belong to this kind of account");
+  return parseAccountDetails(kind, details);
 }
 
 export async function accountRoutes(app: FastifyInstance): Promise<void> {
@@ -70,9 +85,11 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const input = AccountInput.parse(request.body);
     await assertOwnPerson(pool, a.householdId, input.ownerPersonId);
+    const details = checkTypeFacts(input.kind, input.subtype, input.details);
     const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date, owner_person_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date,
+                             owner_person_id, subtype, details, exclude_from_reports, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
       [
         a.householdId,
         input.name,
@@ -83,6 +100,10 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
         input.openingBalanceMinor,
         input.openingDate,
         input.ownerPersonId,
+        input.subtype,
+        JSON.stringify(details),
+        input.excludeFromReports,
+        input.notes,
       ],
     );
     const id = rows[0]?.id as string;
@@ -107,13 +128,34 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       openingDate: "opening_date",
       archived: "archived",
       ownerPersonId: "owner_person_id",
+      details: "details",
+      subtype: "subtype",
+      excludeFromReports: "exclude_from_reports",
+      notes: "notes",
     };
+    if (patch.details !== undefined || patch.subtype !== undefined || patch.kind !== undefined) {
+      const cur = await pool.query<{ kind: string; subtype: string; details: unknown }>(
+        "SELECT kind, subtype, details FROM accounts WHERE id = $1 AND household_id = $2",
+        [id, a.householdId],
+      );
+      const c = cur.rows[0];
+      if (!c) throw notFound("Account not found");
+      const kind = patch.kind ?? c.kind;
+      const subtype = patch.subtype ?? (patch.kind !== undefined && patch.kind !== c.kind ? "" : c.subtype);
+      const details = checkTypeFacts(
+        kind,
+        subtype,
+        patch.details ?? (patch.kind !== undefined && patch.kind !== c.kind ? {} : c.details),
+      );
+      patch.subtype = subtype;
+      patch.details = details;
+    }
     if (patch.ownerPersonId !== undefined) await assertOwnPerson(pool, a.householdId, patch.ownerPersonId);
     for (const [k, v] of Object.entries(patch)) {
       if (v === undefined) continue;
       const column = col[k];
       if (!column) continue;
-      params.push(v);
+      params.push(k === "details" ? JSON.stringify(v) : v);
       sets.push(`${column} = $${params.length}`);
     }
     if (sets.length === 0) return { ok: true };

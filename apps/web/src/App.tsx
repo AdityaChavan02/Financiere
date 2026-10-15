@@ -27,6 +27,8 @@ const BusinessBooksPage = lazy(() =>
   import("./pages/BusinessBooks").then((m) => ({ default: m.BusinessBooksPage })),
 );
 const OrganisePage = lazy(() => import("./pages/Organise").then((m) => ({ default: m.OrganisePage })));
+const GoalsPage = lazy(() => import("./pages/Goals").then((m) => ({ default: m.GoalsPage })));
+const BillsPage = lazy(() => import("./pages/Bills").then((m) => ({ default: m.BillsPage })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
 
 function PageFallback() {
@@ -164,6 +166,22 @@ export function App() {
           element={
             <Lazy>
               <BusinessBooksPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="goals"
+          element={
+            <Lazy>
+              <GoalsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="bills"
+          element={
+            <Lazy>
+              <BillsPage />
             </Lazy>
           }
         />

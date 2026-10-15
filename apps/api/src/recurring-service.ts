@@ -159,7 +159,7 @@ async function closeIfCovered(
     [occurrenceId],
   );
   const o = occ.rows[0];
-  if (!o || o.status !== "scheduled") return false;
+  if (o?.status !== "scheduled") return false;
   const sum = await db.query<{ s: string }>(
     "SELECT COALESCE(sum(allocated_minor),0)::text AS s FROM recurring_allocations WHERE occurrence_id = $1 AND state = 'confirmed'",
     [occurrenceId],

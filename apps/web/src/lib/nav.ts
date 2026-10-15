@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Briefcase,
+  CalendarClock,
   FileText,
   FileUp,
   Landmark,
@@ -10,6 +11,7 @@ import {
   Settings,
   Store,
   Tags,
+  Target,
   Users,
 } from "lucide-react";
 
@@ -19,6 +21,8 @@ export const NAV = [
   { to: "/transactions", label: "Transactions", icon: Receipt },
   { to: "/accounts", label: "Accounts", icon: Landmark },
   { to: "/budgets", label: "Budgets", icon: PiggyBank },
+  { to: "/goals", label: "Goals", icon: Target },
+  { to: "/bills", label: "Bills", icon: CalendarClock },
   { to: "/people", label: "Family", icon: Users },
   { to: "/documents", label: "Documents", icon: FileText },
   { to: "/business", label: "Business books", icon: Briefcase },

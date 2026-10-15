@@ -40,7 +40,6 @@ export interface Schedule {
 
 const DAY = 86_400_000;
 const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
-const fromMs = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 function lastDayOf(year: number, month1: number): number {
   return new Date(Date.UTC(year, month1, 0)).getUTCDate();

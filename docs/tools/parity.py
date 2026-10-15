@@ -32,11 +32,11 @@ F = {
 "Budgets & goals": [
  ("Monthly budgets by category", D, "budgets budget_categories", ""),
  ("Rollover, allocations, shared budgets", M, "allocations budget_shares", ""),
- ("Goals and pledges", M, "goals pledges", ""),
+ ("Goals and pledges", D, "goals pledges", ""),
 ],
 "Recurring": [
- ("Recurring transactions, occurrences, allocations, price changes", M, "recurring_transactions recurring_occurrences recurring_allocations", ""),
- ("Bills calendar / feed", M, "bills", ""),
+ ("Recurring transactions, occurrences, allocations, price changes", D, "recurring_transactions recurring_occurrences recurring_allocations", ""),
+ ("Bills calendar / feed", D, "bills", ""),
 ],
 "Investments": [
  ("Securities, holdings, trades, security prices", M, "securities security security_prices holdings trades trading", ""),

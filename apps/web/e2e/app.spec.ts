@@ -378,3 +378,37 @@ test("accounts by type: loan plan, property value, and a foreign account that ne
   await expect(page.getByText("Rate saved")).toBeVisible();
   await expect(page.getByText(/No rate yet/)).toHaveCount(0);
 });
+
+test("goals and bills: set a goal, add a subscription, mark it paid", async ({ page }) => {
+  await page.goto("/goals");
+  await page
+    .getByRole("button", { name: /New goal|Create your first goal/ })
+    .first()
+    .click();
+  await page.getByLabel(/^Name/).fill("Holiday");
+  await page.getByLabel(/^Amount/).fill("50000");
+  await page.getByRole("checkbox").first().click();
+  await page.getByRole("button", { name: "Create goal" }).click();
+  await expect(page.getByText("Goal created")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Holiday" })).toBeVisible();
+  await expectNoA11yViolations(page, "goals with a card");
+
+  await page.goto("/bills");
+  await page
+    .getByRole("button", { name: /Add one|Add a bill/ })
+    .first()
+    .click();
+  await page.getByLabel(/^Name/).fill("Netflix");
+  await page.getByLabel(/^Usual amount/).fill("499");
+  await page.getByLabel(/^Day of the month/).fill(String(new Date().getDate()));
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Added", { exact: true })).toBeVisible();
+  await expect(page.getByText("Netflix").first()).toBeVisible();
+  await page
+    .getByRole("button", { name: /Actions for Netflix, due/ })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: "Mark as paid" }).click();
+  await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await expectNoA11yViolations(page, "bills with items");
+});

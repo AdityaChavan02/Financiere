@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
 import { PageHeader } from "@/components/PageHeader";
 import { SecurityCards } from "@/components/SecuritySettings";
+import { HouseholdRules } from "@/components/settings/HouseholdRules";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -82,7 +83,7 @@ function BackupCard() {
           </div>
         </form>
         <p className="mt-3 text-xs text-muted-foreground">
-          To restore, install Financer fresh, and on the first screen choose “Restore from a backup”.
+          To restore, install a fresh copy of the app, and on the first screen choose “Restore from a backup”.
         </p>
       </CardBody>
     </Card>
@@ -193,6 +194,8 @@ export function SettingsPage() {
             </dl>
           </CardBody>
         </Card>
+
+        <HouseholdRules />
 
         <Card id="appearance" className="scroll-mt-20 lg:col-span-2">
           <CardHeader

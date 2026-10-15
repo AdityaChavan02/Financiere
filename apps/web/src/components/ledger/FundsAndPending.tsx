@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { HandCoins, PiggyBank, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -47,7 +48,7 @@ const MOVE_FIELDS: FieldDef[] = [
 export function SinkingFunds() {
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const list = useLedger<{ funds: Fund[] }>("sinking-funds");
   const w = useLedgerWrites("sinking-funds");
   const [creating, setCreating] = useState(false);
@@ -245,7 +246,7 @@ const SETTLE_FIELDS: FieldDef[] = [
 export function PendingMoney() {
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const list = useLedger<PendingData>("pending");
   const w = useLedgerWrites("pending");
   const [creating, setCreating] = useState(false);

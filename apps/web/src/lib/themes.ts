@@ -2,7 +2,7 @@
  * Whole-product themes. A theme is a complete palette for light AND dark; choosing one re-colours every
  * surface, the brand accent, the charts and the whiteboard, live, with no reload.
  *
- * "Financer" is the built-in default and overrides nothing: it IS the tokens in index.css. The others are
+ * "Default" is the built-in colour theme and overrides nothing: it IS the tokens in index.css. The others are
  * well-known open colour schemes (Catppuccin, Nord, Tokyo Night, ...) used from their published specs.
  * Every pair that carries text is checked for WCAG AA by `pnpm --filter @financer/web test` (themes.test.ts);
  * a theme that fails is nudged at load by `ensureContrast`, never shipped unreadable.
@@ -47,7 +47,7 @@ export interface AppTheme {
 /** The default look: warm paper, ink buttons, one emerald accent for growth, trust and focus. */
 const FINANCER: AppTheme = {
   id: "financer",
-  name: "Financer",
+  name: "Default",
   blurb: "Warm paper, ink and one emerald accent. The default.",
   builtInDefault: true,
   light: {

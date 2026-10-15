@@ -20,7 +20,6 @@ import { audit } from "../audit.js";
 import { badRequest, HttpError, notFound } from "../errors.js";
 import { newSessionToken } from "../security.js";
 
-const RP_NAME = "Financer";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** Where the browser thinks it is. Behind the proxy this comes from the forwarded headers. */
@@ -39,7 +38,7 @@ function relyingParty(app: FastifyInstance, request: FastifyRequest): { rpID: st
 const Response = z.object({ id: z.string().min(1).max(1024) }).passthrough();
 
 export async function passkeyRoutes(app: FastifyInstance): Promise<void> {
-  const { pool } = app;
+  const { pool, config } = app;
 
   async function putState(
     kind: "passkey_register" | "passkey_login",
@@ -77,7 +76,7 @@ export async function passkeyRoutes(app: FastifyInstance): Promise<void> {
       [a.userId],
     );
     const options = await generateRegistrationOptions({
-      rpName: RP_NAME,
+      rpName: config.PRODUCT_NAME,
       rpID,
       userName: a.email,
       userDisplayName: a.name,

@@ -1,4 +1,4 @@
-import { IsoDateString } from "@financer/core";
+import { DEFAULT_CURRENCY, IsoDateString } from "@financer/core";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -41,7 +41,7 @@ export function TransactionForm({
   // the user's choice, if any; otherwise the account in context, otherwise the first one once the list has loaded
   const [chosenAccountId, setAccountId] = useState(initial?.accountId ?? "");
   const accountId = chosenAccountId || defaultAccountId || activeAccounts[0]?.id || "";
-  const currency = activeAccounts.find((a) => a.id === accountId)?.currency ?? "INR";
+  const currency = activeAccounts.find((a) => a.id === accountId)?.currency ?? DEFAULT_CURRENCY;
   const [direction, setDirection] = useState<"out" | "in">(
     initial ? (BigInt(initial.amountMinor) < 0n ? "out" : "in") : "out",
   );

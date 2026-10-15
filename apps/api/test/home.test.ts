@@ -21,6 +21,8 @@ interface Home {
   overview: {
     receivedMinor: string;
     spentMinor: string;
+    totalSpentMinor: string;
+    otherBillsToPayMinor: string;
     savedMinor: string;
     stillToPayMinor: string;
     basis: "budget" | "income";
@@ -123,19 +125,34 @@ describe("money overview", () => {
     const h = await home(owner);
     expect(h.overview.receivedMinor).toBe("100000");
     expect(h.overview.spentMinor).toBe("20000");
+    expect(h.overview.totalSpentMinor).toBe("20000");
     expect(h.overview.savedMinor).toBe("80000");
     expect(h.overview.basis).toBe("budget");
     expect(h.overview.envelopeMinor).toBe("50000");
-    // last cycle's bill is still unpaid (overdue, owed now); this cycle's counts if it falls this month
-    const hold = 4000n + (due.slice(0, 7) === month ? 4000n : 0n);
-    expect(h.overview.stillToPayMinor).toBe(hold.toString());
-    expect(h.overview.leftToSpendMinor).toBe((50000n - 20000n - hold).toString());
+    // the broadband bill has no category, so it is not part of any budget: it is reported beside the figure
+    // (last cycle's bill is still unpaid and owed now; this cycle's counts if it falls this month)
+    const owed = 4000n + (due.slice(0, 7) === month ? 4000n : 0n);
+    expect(h.overview.stillToPayMinor).toBe("0");
+    expect(h.overview.otherBillsToPayMinor).toBe(owed.toString());
+    expect(h.overview.leftToSpendMinor).toBe("30000");
+  });
+
+  it("with no budget, left to spend is what came in less what is spent and what is still to pay", async () => {
+    await owner.req("PUT", "/api/budgets", { month, categoryId: groceries, amountMinor: "0" });
+    const h = await home(owner);
+    expect(h.overview.basis).toBe("income");
+    expect(h.overview.envelopeMinor).toBe("100000");
+    expect(h.overview.spentMinor).toBe("20000");
+    const owed = BigInt(h.overview.stillToPayMinor);
+    expect(owed).toBeGreaterThanOrEqual(4000n);
+    expect(h.overview.leftToSpendMinor).toBe((100000n - 20000n - owed).toString());
+    await owner.req("PUT", "/api/budgets", { month, categoryId: groceries, amountMinor: "50000" });
   });
 
   it("counts only what the viewer can see", async () => {
     await tx(owner, secret, "-70000", "Hidden purchase");
-    expect((await home(owner)).overview.spentMinor).toBe("90000");
-    expect((await home(member)).overview.spentMinor).toBe("20000");
+    expect((await home(owner)).overview.totalSpentMinor).toBe("90000");
+    expect((await home(member)).overview.totalSpentMinor).toBe("20000");
   });
 });
 

@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
@@ -85,7 +86,7 @@ export function BudgetsPage() {
   const cats = useCategories();
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const expenseCats = (cats.data ?? []).filter((c) => c.kind === "expense");
   const catName = (id: string | null) =>
     id ? ((cats.data ?? []).find((c) => c.id === id)?.name ?? "Unknown") : "Uncategorised";

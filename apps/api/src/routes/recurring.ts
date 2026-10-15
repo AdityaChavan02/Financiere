@@ -50,7 +50,8 @@ const SeriesInput = z.object({
     .optional(),
   amountMinor: MinorString,
   amountStrategy: z.enum(["fixed", "average", "last"]).default("fixed"),
-  toleranceBp: z.number().int().min(0).max(10000).default(750),
+  /** Left out: the household's setting for fixed or variable bills decides. */
+  toleranceBp: z.number().int().min(0).max(10000).optional(),
   frequency: z.enum([
     "weekly",
     "biweekly",
@@ -131,7 +132,7 @@ const SCHEDULE_FIELDS = [
 
 export async function recurringRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
-  const today = () => todayIn();
+  const today = (who: { settings: { timezone: string } }) => todayIn(who.settings.timezone);
 
   async function loadSeries(householdId: string, viewerId: string, id: string): Promise<SeriesRow> {
     const { rows } = await pool.query<SeriesRow>(
@@ -163,9 +164,10 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
   }
 
   /** A schedule must be able to produce dates; say what is missing instead of silently doing nothing. */
-  function assertSchedule(row: SeriesRow) {
+  function assertSchedule(row: SeriesRow, timezone: string) {
     try {
-      occurrences(scheduleOf(row), today(), addDays(today(), 800));
+      const from = todayIn(timezone);
+      occurrences(scheduleOf(row), from, addDays(from, 800));
     } catch (e) {
       if (e instanceof RangeError) throw badRequest(`This schedule is incomplete: ${e.message}`);
       throw e;
@@ -268,7 +270,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
           every, unit, anchor_date, tracked_from, weekend_adjust, end_mode, end_on, end_after_count, days_early, days_late,
           notify_days, grace_days, autopay, payment_url, trial_ends_on, notes, manual)
        VALUES ($1,$2,$3,'active',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
-               COALESCE($20::date, current_date - $21::int),$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,true)
+               COALESCE($20::date, $34::date - $21::int),$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,true)
        RETURNING id`,
       [
         a.householdId,
@@ -281,7 +283,10 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
         currency,
         input.amountMinor,
         input.amountStrategy,
-        input.toleranceBp,
+        input.toleranceBp ??
+          (input.amountStrategy === "fixed"
+            ? a.settings.fixedBillToleranceBp
+            : a.settings.variableBillToleranceBp),
         input.frequency,
         input.dayOfMonth,
         input.secondDayOfMonth,
@@ -304,18 +309,19 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
         input.paymentUrl,
         input.trialEndsOn,
         input.notes,
+        todayIn(a.settings.timezone),
       ],
     );
     const id = rows[0]?.id as string;
     const s = await loadSeries(a.householdId, a.userId, id);
     try {
-      assertSchedule(s);
+      assertSchedule(s, a.settings.timezone);
     } catch (e) {
       await pool.query("DELETE FROM recurring_series WHERE id = $1", [id]);
       throw e;
     }
-    await generateOccurrences(pool, s, today());
-    await maintainHousehold(pool, a.householdId, today());
+    await generateOccurrences(pool, s, today(a));
+    await maintainHousehold(pool, a.householdId, today(a));
     await audit(pool, request, "recurring.create", "recurring", id);
     return reply.status(201).send({ id });
   });
@@ -345,14 +351,14 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     const s = await loadSeries(a.householdId, a.userId, id);
     const reshaped = Object.keys(patch).some((k) => SCHEDULE_FIELDS.includes(k));
     if (reshaped) {
-      assertSchedule(s);
+      assertSchedule(s, a.settings.timezone);
       // future due dates are re-derived; anything already paid or touched stays as it was
       await pool.query(
         `DELETE FROM recurring_occurrences o WHERE o.series_id = $1 AND o.status = 'scheduled' AND o.due_on >= $2
             AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id)`,
-        [id, today()],
+        [id, today(a)],
       );
-      await generateOccurrences(pool, s, today());
+      await generateOccurrences(pool, s, today(a));
     }
     await audit(pool, request, "recurring.update", "recurring", id, { fields: Object.keys(patch) });
     return { ok: true };
@@ -393,8 +399,8 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     const s = await loadSeries(a.householdId, a.userId, id);
     if (!t.from.includes(s.status)) throw conflict(`This is ${s.status}, so it cannot be ${action}ed`);
     await pool.query(
-      "UPDATE recurring_series SET status = $2, cancelled_on = CASE WHEN $2 = 'cancelled' THEN current_date ELSE cancelled_on END WHERE id = $1",
-      [id, t.to],
+      "UPDATE recurring_series SET status = $2, cancelled_on = CASE WHEN $2 = 'cancelled' THEN $3::date ELSE cancelled_on END WHERE id = $1",
+      [id, t.to, todayIn(a.settings.timezone)],
     );
     if (t.to === "cancelled") {
       await pool.query(
@@ -404,8 +410,8 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       );
     } else {
       s.status = t.to;
-      await generateOccurrences(pool, s, today());
-      await maintainHousehold(pool, a.householdId, today());
+      await generateOccurrences(pool, s, today(a));
+      await maintainHousehold(pool, a.householdId, today(a));
     }
     await audit(pool, request, `recurring.${action}`, "recurring", id);
     return { ok: true };
@@ -420,7 +426,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
         to: IsoDateString.optional(),
       })
       .parse(request.query);
-    const t = today();
+    const t = today(a);
     const from = q.from ?? addDays(t, -45);
     const to = q.to ?? addDays(t, 45);
     const { rows } = await pool.query<{
@@ -482,7 +488,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/summary", async (request) => {
     const a = requireAuth(request);
-    const t = today();
+    const t = today(a);
     const feed = await pool.query<{
       due_on: string;
       status: string;
@@ -549,12 +555,12 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/run", async (request) => {
     const a = requireWriter(request);
-    return maintainHousehold(pool, a.householdId, today());
+    return maintainHousehold(pool, a.householdId, today(a));
   });
 
   app.post("/detect", async (request) => {
     const a = requireWriter(request);
-    const added = await detectSuggestions(pool, a.householdId, today());
+    const added = await detectSuggestions(pool, a.householdId, today(a));
     await audit(pool, request, "recurring.detect", "recurring", "", { added });
     return { added };
   });
@@ -613,7 +619,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     const s = await loadSeries(a.householdId, a.userId, o.series_id);
     const expected = await expectedFor(pool, s, o.expected_minor);
     let amount = body.amountMinor ? (safeBigInt(body.amountMinor) ?? 0n) : expected;
-    let paidOn = body.paidOn ?? today();
+    let paidOn = body.paidOn ?? today(a);
     if (amount <= 0n) throw badRequest("Enter an amount above zero");
 
     await withTransaction(pool, async (db) => {

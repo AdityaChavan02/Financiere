@@ -15,9 +15,11 @@ import {
   type Schedule,
   SUGGEST_SCORE,
   scheduleFromDetected,
+  todayIn,
   type WeekendAdjust,
 } from "@financer/core";
 import type pg from "pg";
+import { loadHouseholdSettings } from "./settings-service.js";
 
 type Db = Pick<pg.Pool, "query">;
 
@@ -231,10 +233,19 @@ export async function matchOccurrences(
         merchant_id: string | null;
         payee: string;
       }>(
-        `SELECT t.id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text, t.account_id, t.merchant_id, t.payee
+        // an EMI, a SIP or a card bill is paid by moving money to another account: that outgoing leg is the payment,
+        // and what it was paid *to* (the other account and the memo) is what identifies the bill
+        `SELECT t.id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text, t.account_id, t.merchant_id,
+                CASE WHEN t.is_transfer
+                     THEN trim(concat_ws(' ', NULLIF(t.memo, ''), (SELECT ia.name FROM transactions it
+                                                                    JOIN accounts ia ON ia.id = it.account_id
+                                                                   WHERE it.transfer_group = t.transfer_group AND it.id <> t.id
+                                                                   LIMIT 1)))
+                     ELSE t.payee END AS payee
            FROM transactions t
           WHERE t.household_id = $1 AND t.posted_on BETWEEN $2 AND $3
-            AND NOT t.is_transfer AND NOT t.is_split AND t.kind <> 'reconciliation'
+            AND (NOT t.is_transfer OR (t.amount_minor < 0 AND t.kind IN ('loan_payment','investment_contribution','cc_payment')))
+            AND NOT t.is_split AND t.kind <> 'reconciliation'
             AND ($4::uuid IS NULL OR t.account_id = $4)
             AND NOT EXISTS (SELECT 1 FROM recurring_allocations a WHERE a.transaction_id = t.id)
             AND NOT EXISTS (SELECT 1 FROM recurring_rejections r WHERE r.series_id = $5 AND r.transaction_id = t.id)`,
@@ -426,11 +437,12 @@ export const recurringMaintainHandler: import("./jobs.js").JobHandler = async (_
   const { rows } = await pool.query<{ household_id: string }>(
     "SELECT DISTINCT household_id FROM recurring_series WHERE status = 'active'",
   );
-  const today = new Date().toLocaleDateString("en-CA");
   let generated = 0;
   let confirmed = 0;
   for (const r of rows) {
-    const res = await maintainHousehold(pool, r.household_id, today);
+    // "today" is the household's own day, not the server's
+    const cfg = await loadHouseholdSettings(pool, r.household_id);
+    const res = await maintainHousehold(pool, r.household_id, todayIn(cfg.timezone));
     generated += res.generated;
     confirmed += res.confirmed;
   }
@@ -438,7 +450,10 @@ export const recurringMaintainHandler: import("./jobs.js").JobHandler = async (_
   const hh = await pool.query<{ id: string }>("SELECT id FROM households");
   let paired = 0;
   const { autoMatchTransfers } = await import("./transfers-service.js");
-  for (const h of hh.rows) paired += (await autoMatchTransfers(pool, h.id, today)).matched;
+  for (const h of hh.rows) {
+    const cfg = await loadHouseholdSettings(pool, h.id);
+    paired += (await autoMatchTransfers(pool, h.id, todayIn(cfg.timezone))).matched;
+  }
   const { enqueue } = await import("./jobs.js");
   await enqueue(
     pool,

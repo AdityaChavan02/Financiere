@@ -610,7 +610,9 @@ export async function bookRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const a = requireRole(request, "owner", "admin");
       const b = await business(request, request.params.id);
-      const date = z.object({ date: IsoDateString.default(todayIn()) }).parse(request.body ?? {}).date;
+      const date =
+        z.object({ date: IsoDateString.optional() }).parse(request.body ?? {}).date ??
+        todayIn(a.settings.timezone);
       try {
         await withTransaction(pool, async (db) => {
           const inv = await db.query<{
@@ -646,7 +648,7 @@ export async function bookRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string; paymentId: string } }>("/:id/payments/:paymentId", async (request) => {
     const a = requireRole(request, "owner", "admin");
     const b = await business(request, request.params.id);
-    const date = todayIn();
+    const date = todayIn(a.settings.timezone);
     try {
       await withTransaction(pool, async (db) => {
         const p = await db.query<{
@@ -771,9 +773,10 @@ export async function bookRoutes(app: FastifyInstance): Promise<void> {
   }
 
   app.get<{ Params: { id: string } }>("/:id/reports/trial-balance", async (request, reply) => {
+    const a = requireAuth(request);
     const b = await business(request, request.params.id);
     const q = AsOf.parse(request.query);
-    const asOf = q.asOf ?? todayIn();
+    const asOf = q.asOf ?? todayIn(a.settings.timezone);
     const { rows } = await pool.query<{
       code: string;
       name: string;
@@ -869,9 +872,10 @@ export async function bookRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get<{ Params: { id: string } }>("/:id/reports/balance-sheet", async (request, reply) => {
+    const a = requireAuth(request);
     const b = await business(request, request.params.id);
     const q = AsOf.parse(request.query);
-    const asOf = q.asOf ?? todayIn();
+    const asOf = q.asOf ?? todayIn(a.settings.timezone);
     const { rows } = await pool.query<{
       code: string;
       name: string;
@@ -929,11 +933,12 @@ export async function bookRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get<{ Params: { id: string } }>("/:id/reports/receivables", async (request) => {
+    const a = requireAuth(request);
     const b = await business(request, request.params.id);
     const q = z
       .object({ kind: z.enum(["sale", "purchase"]).default("sale"), asOf: IsoDateString.optional() })
       .parse(request.query);
-    const asOf = q.asOf ?? todayIn();
+    const asOf = q.asOf ?? todayIn(a.settings.timezone);
     const { rows } = await pool.query<{
       party: string;
       party_id: string;
@@ -1087,8 +1092,9 @@ export async function bookRoutes(app: FastifyInstance): Promise<void> {
 
   /** Dashboard numbers for one business. */
   app.get<{ Params: { id: string } }>("/:id/overview", async (request) => {
+    const a = requireAuth(request);
     const b = await business(request, request.params.id);
-    const today = todayIn();
+    const today = todayIn(a.settings.timezone);
     const monthStart = `${today.slice(0, 7)}-01`;
     const [cash, ar, ap, pl, overdue] = await Promise.all([
       pool.query<{ v: string }>(

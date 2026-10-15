@@ -344,7 +344,7 @@ export function ValueDialogBody({ account, onDone }: { account: Account; onDone:
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">
         {hasRegister
-          ? "Enter the balance your statement or app shows. If it differs from Financer, one adjusting entry closes the gap; it is not counted as income or spending."
+          ? "Enter the balance your statement or app shows. If it differs from what is recorded here, one adjusting entry closes the gap; it is not counted as income or spending."
           : `Enter what this ${liability ? "debt is now" : "is worth today"}. Net worth uses the latest value.`}
       </p>
       <form

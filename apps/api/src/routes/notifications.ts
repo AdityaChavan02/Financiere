@@ -48,8 +48,6 @@ function when(days: number, past = "Overdue by", now = "Due today", future = "Du
   return `${future} ${plural(days, "day")}`;
 }
 
-const severityFor = (days: number): Severity => (days < 0 ? "urgent" : days <= 1 ? "soon" : "info");
-
 const StateBody = z.object({
   key: z.string().min(1).max(200),
   state: z.enum(["read", "unread", "dismissed", "snoozed"]),
@@ -88,6 +86,12 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / dayMs);
 
     const visible = await visiblePersonIds(pool, a);
+    // how far ahead and back alerts look, from the household's settings (validated integers)
+    const ahead = a.settings.alertLookaheadDays;
+    const aheadShort = a.settings.alertShortLookaheadDays;
+    const back = a.settings.alertPastDays;
+    const soon = a.settings.alertSoonDays;
+    const severityFor = (days: number): Severity => (days < 0 ? "urgent" : days <= soon ? "soon" : "info");
     const [bills, trials, docs, people, goals, proposals, reminders, policies, pending, holdings] =
       await Promise.all([
         pool.query<{
@@ -97,9 +101,13 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
           amount_minor: string;
           currency: string;
           notify_days: number;
+          looks_paid: string | null;
         }>(
           `SELECT o.id, s.name, to_char(o.due_on,'YYYY-MM-DD') AS due_on, s.amount_minor::text,
-                trim(s.currency) AS currency, s.notify_days
+                trim(s.currency) AS currency, s.notify_days,
+                -- a payment that looks like this bill was found, but nobody has confirmed it yet
+                (SELECT x.allocated_minor::text FROM recurring_allocations x
+                  WHERE x.occurrence_id = o.id AND x.state = 'suggested' LIMIT 1) AS looks_paid
            FROM recurring_occurrences o
            JOIN recurring_series s ON s.id = o.series_id
           WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
@@ -114,7 +122,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
           `SELECT s.id, s.name, to_char(s.trial_ends_on,'YYYY-MM-DD') AS day
            FROM recurring_series s
           WHERE s.household_id = $1 AND s.status = 'active'
-            AND s.trial_ends_on BETWEEN $3::date AND $3::date + 7
+            AND s.trial_ends_on BETWEEN $3::date AND $3::date + ${aheadShort}
             AND acct_visible(s.account_id, $2)`,
           [householdId, userId, today],
         ),
@@ -123,7 +131,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
             `SELECT d.id, d.title, to_char(d.expiry_on,'YYYY-MM-DD') AS day
              FROM documents d
             WHERE d.household_id = $1 AND d.expiry_on IS NOT NULL
-              AND d.expiry_on BETWEEN $3::date - 30 AND $3::date + 30
+              AND d.expiry_on BETWEEN $3::date - ${back} AND $3::date + ${ahead}
               AND acct_visible(d.account_id, $2)
               AND ($4::uuid[] IS NULL OR d.person_id IS NULL OR d.person_id = ANY($4::uuid[]))
             ORDER BY d.expiry_on LIMIT 20`,
@@ -135,7 +143,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
             `SELECT p.id, p.name, x.what, to_char(x.day,'YYYY-MM-DD') AS day
              FROM people p
              CROSS JOIN LATERAL (VALUES ('passport', p.passport_expiry), ('licence', p.licence_expiry)) AS x(what, day)
-            WHERE p.household_id = $1 AND p.active AND x.day BETWEEN $2::date - 30 AND $2::date + 60
+            WHERE p.household_id = $1 AND p.active AND x.day BETWEEN $2::date - ${back} AND $2::date + ${ahead * 2}
               AND ($3::uuid[] IS NULL OR p.id = ANY($3::uuid[]))
             ORDER BY x.day LIMIT 20`,
             [householdId, today, visible === "all" ? null : visible],
@@ -146,7 +154,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
                 g.target_minor::text
            FROM goals g
           WHERE g.household_id = $1 AND g.state = 'active' AND g.target_date IS NOT NULL
-            AND g.target_date BETWEEN $3::date - 14 AND $3::date + 30
+            AND g.target_date BETWEEN $3::date - ${back} AND $3::date + ${ahead}
             AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
                              WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $2))`,
           [householdId, userId, today],
@@ -175,8 +183,8 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
                 premium_minor::text AS premium, trim(currency) AS currency
            FROM policies
           WHERE household_id = $1 AND status = 'active'
-            AND ((next_due_on BETWEEN $2::date - 14 AND $2::date + 30)
-                 OR (ends_on BETWEEN $2::date AND $2::date + 60))`,
+            AND ((next_due_on BETWEEN $2::date - ${back} AND $2::date + ${ahead})
+                 OR (ends_on BETWEEN $2::date AND $2::date + ${ahead * 2}))`,
           [householdId, today],
         ),
         pool.query<{
@@ -191,13 +199,13 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
                 (i.amount_minor - COALESCE((SELECT sum(amount_minor) FROM pending_settlements s WHERE s.item_id = i.id), 0))::text AS outstanding,
                 trim(i.currency) AS currency
            FROM pending_items i
-          WHERE i.household_id = $1 AND i.status = 'open' AND i.due_on IS NOT NULL AND i.due_on <= $2::date + 7
+          WHERE i.household_id = $1 AND i.status = 'open' AND i.due_on IS NOT NULL AND i.due_on <= $2::date + ${aheadShort}
           ORDER BY i.due_on LIMIT 20`,
           [householdId, today],
         ),
         pool.query<{ id: string; name: string; on: string }>(
           `SELECT id, name, to_char(matures_on,'YYYY-MM-DD') AS "on" FROM holdings
-          WHERE household_id = $1 AND status IN ('held','pledged') AND matures_on BETWEEN $2::date - 7 AND $2::date + 30`,
+          WHERE household_id = $1 AND status IN ('held','pledged') AND matures_on BETWEEN $2::date - ${back} AND $2::date + ${ahead}`,
           [householdId, today],
         ),
       ]);
@@ -205,15 +213,17 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const items: FeedItem[] = [];
     for (const r of bills.rows) {
       const d = diff(r.due_on);
+      // a likely payment was found: say so, instead of calling the bill overdue
+      const found = r.looks_paid !== null;
       items.push({
-        key: `bill:${r.id}:${d < 0 ? "overdue" : "due"}`,
+        key: `bill:${r.id}:${found ? "confirm" : d < 0 ? "overdue" : "due"}`,
         kind: "bill",
-        severity: severityFor(d),
-        title: r.name,
-        body: when(d),
+        severity: found ? "soon" : severityFor(d),
+        title: found ? `${r.name}: confirm payment` : r.name,
+        body: found ? "A payment that looks like this was found. Confirm it to close the bill." : when(d),
         link: "/bills",
         dueOn: r.due_on,
-        amountMinor: r.amount_minor,
+        amountMinor: found ? (r.looks_paid as string) : r.amount_minor,
         currency: r.currency,
       });
     }
@@ -222,7 +232,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       items.push({
         key: `trial:${r.id}:${r.day}`,
         kind: "trial",
-        severity: d <= 1 ? "soon" : "info",
+        severity: d <= soon ? "soon" : "info",
         title: `${r.name} free trial`,
         body: when(d, "Ended", "Ends today", "Ends in"),
         link: "/bills",
@@ -236,7 +246,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       items.push({
         key: `doc:${r.id}:${r.day}`,
         kind: "document",
-        severity: d < 0 ? "urgent" : d <= 7 ? "soon" : "info",
+        severity: d < 0 ? "urgent" : d <= soon ? "soon" : "info",
         title: r.title,
         body: when(d, "Expired", "Expires today", "Expires in"),
         link: "/documents",
@@ -250,7 +260,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       items.push({
         key: `person:${r.id}:${r.what}:${r.day}`,
         kind: "person",
-        severity: d < 0 ? "urgent" : d <= 14 ? "soon" : "info",
+        severity: d < 0 ? "urgent" : d <= soon ? "soon" : "info",
         title: `${r.name}: ${r.what}`,
         body: when(d, "Expired", "Expires today", "Expires in"),
         link: `/people/${r.id}`,
@@ -276,11 +286,11 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     for (const r of policies.rows) {
       if (r.due) {
         const d = diff(r.due);
-        if (d <= 30)
+        if (d <= ahead)
           items.push({
             key: `policy:${r.id}:due:${r.due}`,
             kind: "policy",
-            severity: d < 0 ? "urgent" : d <= 7 ? "soon" : "info",
+            severity: d < 0 ? "urgent" : d <= soon ? "soon" : "info",
             title: `${r.name} premium`,
             body: when(d),
             link: "/policies",
@@ -294,7 +304,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         items.push({
           key: `policy:${r.id}:end:${r.ends}`,
           kind: "policy",
-          severity: d <= 14 ? "soon" : "info",
+          severity: d <= soon ? "soon" : "info",
           title: `${r.name} cover`,
           body: when(d, "Ended", "Ends today", "Ends in"),
           link: "/policies",
@@ -323,7 +333,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       items.push({
         key: `holding:${r.id}:${r.on}`,
         kind: "holding",
-        severity: d <= 7 ? "soon" : "info",
+        severity: d <= soon ? "soon" : "info",
         title: `${r.name} matures`,
         body: when(d, "Matured", "Matures today", "Matures in"),
         link: "/holdings",
@@ -367,7 +377,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/notifications", async (request) => {
     const a = requireAuth(request);
-    const today = todayIn();
+    const today = todayIn(a.settings.timezone);
     const all = await feed(a, today);
     const { rows: states } = await pool.query<{ key: string; state: string; until: string | null }>(
       `SELECT key, state, until::text FROM notification_state WHERE user_id = $1`,
@@ -415,7 +425,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/api/notifications/read-all", async (request) => {
     const a = requireAuth(request);
-    const all = await feed(a, todayIn());
+    const all = await feed(a, todayIn(a.settings.timezone));
     if (all.length > 0) {
       await pool.query(
         `INSERT INTO notification_state (user_id, key, state)

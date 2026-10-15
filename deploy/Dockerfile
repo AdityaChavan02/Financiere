@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Financer: one multi-stage build producing two small images (api, web).
+# Financiere: one multi-stage build producing two small images (api, web).
 #   docker build -f deploy/Dockerfile --target api -t financer-api .
 #   docker build -f deploy/Dockerfile --target web -t financer-web .
 

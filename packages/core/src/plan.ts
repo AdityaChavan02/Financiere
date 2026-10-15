@@ -30,6 +30,25 @@ export const HORIZONS: { id: string; months: number; label: string }[] = [
 export const MAX_HORIZON_MONTHS = 900;
 
 export type AssetClass = "cash" | "debt" | "gold" | "silver" | "equity" | "property";
+/** Investment account subtypes that are lending to a government or an insurer: debt, not shares. */
+const DEBT_SUBTYPES = new Set(["fd", "rd", "ppf", "epf", "nsc", "ssy", "scss", "life_insurance"]);
+const GOLD_SUBTYPES = new Set(["sgb", "gold"]);
+
+/**
+ * Which allocation class an account's balance counts in. Bank and cash balances are the plan's liquid money and
+ * property is held outside the pool, so those return null. A PPF or EPF is debt, a gold bond is gold, and a
+ * demat, mutual fund, NPS or crypto holding is equity.
+ */
+export function assetClassOfAccount(kind: string, subtype: string): AssetClass | null {
+  if (kind === "investment") {
+    if (DEBT_SUBTYPES.has(subtype)) return "debt";
+    if (GOLD_SUBTYPES.has(subtype)) return "gold";
+    return "equity";
+  }
+  if (kind === "crypto") return "equity";
+  return null;
+}
+
 export const ASSET_CLASSES: AssetClass[] = ["cash", "debt", "gold", "silver", "equity", "property"];
 
 export type RiskProfile = "conservative" | "balanced" | "growth";

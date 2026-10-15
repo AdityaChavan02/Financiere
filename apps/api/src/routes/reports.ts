@@ -23,20 +23,24 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
   app.get("/dashboard", async (request) => {
     const a = requireAuth(request);
     const q = Range.parse(request.query);
-    const today = q.asOf ?? todayIn();
+    const today = q.asOf ?? todayIn(a.settings.timezone);
     const months = lastMonths(today, q.months);
     const firstDay = `${months[0]}-01`;
 
     const thisMonth = months[months.length - 1] as string;
     // independent reads run together on separate connections
     const [flow, cats, uncategorized, recent, wealth] = await Promise.all([
-      pool.query<{ month: string; income: string; expense: string }>(
-        `SELECT to_char(posted_on,'YYYY-MM') AS month,
-                COALESCE(sum(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS income,
-                COALESCE(-sum(amount_minor) FILTER (WHERE amount_minor < 0), 0)::text AS expense
-           FROM analytics_lines
-          WHERE household_id = $1 AND posted_on >= $2 AND posted_on <= $3
-            AND acct_visible(account_id, $4)
+      pool.query<{ month: string; income: string; expense: string; invested: string; loans: string }>(
+        `SELECT to_char(l.posted_on,'YYYY-MM') AS month,
+                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0), 0)::text AS income,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0), 0)::text AS expense,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
+                   AND t.kind = 'investment_contribution'), 0)::text AS invested,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
+                   AND t.kind = 'loan_payment'), 0)::text AS loans
+           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
+          WHERE l.household_id = $1 AND l.posted_on >= $2 AND l.posted_on <= $3
+            AND acct_visible(l.account_id, $4)
           GROUP BY 1`,
         [a.householdId, firstDay, today, a.userId],
       ),
@@ -68,7 +72,13 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
           ORDER BY t.posted_on DESC, t.id DESC LIMIT 8`,
         [a.householdId, a.userId],
       ),
-      computeWealth(pool, { householdId: a.householdId, userId: a.userId, currency: a.currency, today }),
+      computeWealth(pool, {
+        householdId: a.householdId,
+        userId: a.userId,
+        currency: a.currency,
+        today,
+        fxLookbackDays: a.settings.fxLookbackDays,
+      }),
     ]);
     const flowBy = new Map(flow.rows.map((r) => [r.month, r]));
     return {
@@ -78,11 +88,17 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         const r = flowBy.get(m);
         const income = BigInt(r?.income ?? "0");
         const expense = BigInt(r?.expense ?? "0");
+        const invested = BigInt(r?.invested ?? "0");
         return {
           month: m,
           incomeMinor: income.toString(),
           expenseMinor: expense.toString(),
+          // money put into investments and loan payments are inside "expense"; shown apart so a screen can say so
+          investedMinor: invested.toString(),
+          loanPaymentsMinor: (r?.loans ?? "0").toString(),
           netMinor: (income - expense).toString(),
+          // what was kept: income less everything spent, with investing counted as kept
+          keptMinor: (income - (expense - invested)).toString(),
         };
       }),
       spendingByCategory: cats.rows.map((c) => ({

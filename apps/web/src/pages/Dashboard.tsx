@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, formatLocale } from "@financer/core";
 import {
   FileUp,
   Landmark,
@@ -388,7 +389,7 @@ export function DashboardPage() {
 }
 
 function shortFmt(minor: string, currency: string): string {
-  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+  return new Intl.NumberFormat(formatLocale(currency), {
     style: "currency",
     currency,
     notation: "compact",
@@ -429,7 +430,12 @@ function Kpi({
         {text !== undefined ? (
           text
         ) : (
-          <MoneyText minor={v} currency={currency ?? "INR"} tone="plain" className="font-semibold" />
+          <MoneyText
+            minor={v}
+            currency={currency ?? DEFAULT_CURRENCY}
+            tone="plain"
+            className="font-semibold"
+          />
         )}
       </p>
       {hint ? <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p> : null}

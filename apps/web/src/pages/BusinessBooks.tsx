@@ -1,4 +1,4 @@
-import { computeInvoice, GST_RATES_BP, parseQuantityMilli } from "@financer/core";
+import { computeInvoice, parseQuantityMilli, SETTINGS_DEFAULTS } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Download, FileText, Lock, Plus, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { api, download } from "@/lib/api";
 import { dateLabel, fmt } from "@/lib/money";
-import { errorMessage, useMe } from "@/lib/queries";
+import { errorMessage, useHouseholdSettings, useMe } from "@/lib/queries";
 import { useBusinesses } from "./Business";
 
 interface Overview {
@@ -449,18 +449,22 @@ function InvoiceForm({
   const parties = useBook<{ parties: Party[] }>(id, "parties", "parties");
   const accounts = useBook<{ accounts: LedgerAccount[] }>(id, "accounts", "accounts");
   const qc = useQueryClient();
+  // the rates on offer, the starting rate and the payment terms are the household's own settings
+  const rules = useHouseholdSettings();
+  const cfg = { ...SETTINGS_DEFAULTS, ...(rules.data?.settings ?? {}) } as typeof SETTINGS_DEFAULTS;
+  const taxRates = cfg.taxRatesBp;
   const want = kind === "sale" ? "customer" : "supplier";
   const [partyId, setPartyId] = useState("");
   const [issueOn, setIssueOn] = useState(today());
   const [dueOn, setDueOn] = useState(() =>
-    new Date(Date.now() + 30 * 86_400_000).toLocaleDateString("en-CA"),
+    new Date(Date.now() + cfg.invoiceDueDays * 86_400_000).toLocaleDateString("en-CA"),
   );
   const [interstate, setInterstate] = useState(false);
   const [supplierRef, setSupplierRef] = useState("");
   const [expenseAccountId, setExpenseAccountId] = useState("");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>([
-    { description: "", hsn: "", qty: "1", price: null, rateBp: 1800 },
+    { description: "", hsn: "", qty: "1", price: null, rateBp: cfg.defaultTaxRateBp },
   ]);
   const [error, setError] = useState<string | undefined>();
 
@@ -628,7 +632,7 @@ function InvoiceForm({
                 aria-label={`Item ${i + 1} GST rate`}
                 value={String(l.rateBp)}
                 onValueChange={(v) => setLine(i, { rateBp: Number(v) })}
-                options={GST_RATES_BP.map((r) => ({ value: String(r), label: `GST ${r / 100}%` }))}
+                options={taxRates.map((r) => ({ value: String(r), label: `Tax ${r / 100}%` }))}
               />
             </div>
             <div className="flex items-center justify-end sm:col-span-2">
@@ -650,7 +654,10 @@ function InvoiceForm({
           variant="secondary"
           size="sm"
           onClick={() =>
-            setLines((ls) => [...ls, { description: "", hsn: "", qty: "1", price: null, rateBp: 1800 }])
+            setLines((ls) => [
+              ...ls,
+              { description: "", hsn: "", qty: "1", price: null, rateBp: cfg.defaultTaxRateBp },
+            ])
           }
         >
           <Plus aria-hidden="true" /> Add an item

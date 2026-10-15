@@ -2,13 +2,14 @@
  * Backup, restore, and the exports that round-trip with the import formats (accounts, categories,
  * merchants, rules, trades as CSV; transactions as QIF).
  */
-import { money, toDecimalString } from "@financer/core";
+import { money, toDecimalString, todayIn } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import Papa from "papaparse";
 import { z } from "zod";
 import { requireRole } from "../app.js";
 import { audit } from "../audit.js";
 import { BACKUP_VERSION, buildBackup, openBackup, restoreBackup, sealBackup } from "../backup-service.js";
+import { fileStem } from "../brand.js";
 import { badRequest, HttpError } from "../errors.js";
 import { safeCell } from "./export.js";
 
@@ -16,6 +17,7 @@ const MAX_RESTORE_BYTES = 1024 * 1024 * 1024;
 
 export async function backupRoutes(app: FastifyInstance): Promise<void> {
   const { pool, cipher, blobs } = app;
+  const stem = fileStem(app.config.PRODUCT_NAME);
 
   app.post(
     "/api/export/backup",
@@ -40,10 +42,10 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
         version: BACKUP_VERSION,
         files: payload.files.length,
       });
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = todayIn(a.settings.timezone);
       return reply
         .header("content-type", "application/octet-stream")
-        .header("content-disposition", `attachment; filename="financer-backup-${stamp}.fncrbak"`)
+        .header("content-disposition", `attachment; filename="${stem}-backup-${stamp}.fncrbak"`)
         .header("cache-control", "no-store")
         .send(sealed);
     },
@@ -125,7 +127,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     await audit(pool, request, "export.accounts", "account", "", { rows: rows.length });
     return send(
       reply,
-      "financer-accounts.csv",
+      `${stem}-accounts.csv`,
       csv([
         ["name", "type", "currency", "balance", "institution", "balance date"],
         ...rows.map((r) => [
@@ -149,7 +151,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     );
     return send(
       reply,
-      "financer-categories.csv",
+      `${stem}-categories.csv`,
       csv([
         ["name", "parent", "kind", "color"],
         ...rows.map((r) => [safeCell(r.name), safeCell(r.parent ?? ""), r.kind, r.color]),
@@ -165,7 +167,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     );
     return send(
       reply,
-      "financer-merchants.csv",
+      `${stem}-merchants.csv`,
       csv([
         ["name", "website", "color"],
         ...rows.map((r) => [safeCell(r.name), safeCell(r.website_url), r.color]),
@@ -234,7 +236,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     };
     return send(
       reply,
-      "financer-rules.csv",
+      `${stem}-rules.csv`,
       csv([
         ["name", "active", "effective date", "stop processing", "conditions", "actions"],
         ...rules.rows.map((r) => [
@@ -268,7 +270,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     );
     return send(
       reply,
-      "financer-trades.csv",
+      `${stem}-trades.csv`,
       csv([
         ["date", "account", "ticker", "qty", "price", "fee", "side", "currency"],
         ...rows.map((r) => {
@@ -342,7 +344,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     await audit(pool, request, "export.qif", "transaction", "", { rows: rows.length });
     return send(
       reply,
-      "financer-transactions.qif",
+      `${stem}-transactions.qif`,
       `${out.join("\r\n")}\r\n`,
       "application/x-qif; charset=utf-8",
     );

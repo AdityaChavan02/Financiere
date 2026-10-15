@@ -235,7 +235,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       [id, a.householdId],
     );
     for (const accountId of new Set(trades.rows.map((r) => r.account_id))) {
-      await refreshHoldings(pool, a.householdId, accountId, todayIn());
+      await refreshHoldings(pool, a.householdId, accountId, todayIn(a.settings.timezone));
     }
     await pool.query("DELETE FROM import_batches WHERE id = $1 AND household_id = $2", [id, a.householdId]);
     await audit(pool, request, "import.undo", "import_batch", id, { removed: del.rowCount });

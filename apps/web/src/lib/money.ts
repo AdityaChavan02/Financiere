@@ -2,7 +2,7 @@
  * UI-side money helpers. All arithmetic stays in `@financer/core` (bigint minor units);
  * this file only adapts API strings and form text to and from it.
  */
-import { formatMoney, money, parseMinor } from "@financer/core";
+import { DEFAULT_CURRENCY, formatLocale, formatMoney, money, parseMinor } from "@financer/core";
 
 export function fmt(
   minor: string | bigint,
@@ -18,15 +18,17 @@ export function fmtCompact(minor: string | bigint, currency: string): string {
   const value = Number(BigInt(minor)) / 10 ** exp;
   const abs = Math.abs(value);
   const sign = value < 0 ? "−" : "";
+  const locale = formatLocale(currency);
   const symbol =
-    new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+    new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
       maximumFractionDigits: 0,
     })
       .formatToParts(0)
       .find((p) => p.type === "currency")?.value ?? "";
-  if (currency === "INR") {
+  // lakh and crore for people whose locale groups numbers that way (en-IN, hi-IN ...), thousands and millions otherwise
+  if (/-IN$/i.test(locale)) {
     if (abs >= 1e7) return `${sign}${symbol}${trim(abs / 1e7)}Cr`;
     if (abs >= 1e5) return `${sign}${symbol}${trim(abs / 1e5)}L`;
     if (abs >= 1e3) return `${sign}${symbol}${trim(abs / 1e3)}K`;
@@ -62,7 +64,7 @@ export function minorToInputText(minor: bigint, currency: string): string {
 
 export function monthLabel(month: string, style: "short" | "long" = "short"): string {
   const [y, m] = month.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", {
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(formatLocale(DEFAULT_CURRENCY), {
     month: style,
     year: style === "long" ? "numeric" : "2-digit",
     timeZone: "UTC",
@@ -71,7 +73,7 @@ export function monthLabel(month: string, style: "short" | "long" = "short"): st
 
 export function dateLabel(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", {
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(formatLocale(DEFAULT_CURRENCY), {
     day: "numeric",
     month: "short",
     year: "numeric",

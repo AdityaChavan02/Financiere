@@ -124,6 +124,32 @@ const BANK_CODES = new Set([
 /** Words that end a name when they appear after it ("ZOMATO LTD UPI HDFC"); ordinary words like "pay" do not. */
 const TRAILING = new Set(["upi", "imps", "neft", "rtgs", "dr", "cr", "ref", "utr", "rrn", "vpa"]);
 
+/** Words that follow a name in a statement line without being part of it ("SWIGGY-ORDER-1"). */
+const GENERIC_TAIL = new Set([
+  "order",
+  "orders",
+  "payment",
+  "payments",
+  "pay",
+  "purchase",
+  "txn",
+  "transaction",
+  "refund",
+  "collect",
+  "request",
+  "bill",
+  "mandate",
+  "autopay",
+  "transfer",
+  "online",
+  "recharge",
+  "subscription",
+  "debit",
+  "credit",
+  "wallet",
+  "merchant",
+]);
+
 const DOMAIN_SUFFIX = /@[a-z0-9.-]+$/i;
 
 function looksLikeReference(token: string): boolean {
@@ -165,7 +191,9 @@ export function cleanPayee(raw: string): string {
 
   // a lone VPA: "swiggy@ybl" -> swiggy
   const lone = /^([a-z0-9._-]+)@[a-z0-9.-]+$/i.exec(original);
-  if (lone?.[1] && !looksLikeReference(lone[1])) return tidy(lone[1].replace(/[._-]+/g, " "));
+  // (a handle that is really a whole narration, "UPI-SWIGGY-swiggy@ybl", goes through the splitting below)
+  if (lone?.[1] && !looksLikeReference(lone[1]) && !/[/|:]|^(upi|imps|neft)-/i.test(lone[1]))
+    return tidy(lone[1].replace(/[._-]+/g, " "));
 
   // split on the separators banks use
   const parts = original
@@ -173,7 +201,8 @@ export function cleanPayee(raw: string): string {
     .map((p) => p.trim())
     .filter((p) => p.length > 0);
 
-  for (const part of parts) {
+  for (let pi = 0; pi < parts.length; pi++) {
+    const part = parts[pi] as string;
     // "swiggy@ybl" inside a longer string: take the handle if it is a name
     const handle = DOMAIN_SUFFIX.test(part) ? part.replace(DOMAIN_SUFFIX, "") : part;
     const words = handle.split(/\s+/);
@@ -185,9 +214,20 @@ export function cleanPayee(raw: string): string {
     const end = kept.findIndex(
       (w, i) => i > 0 && (BANK_CODES.has(w.toLowerCase()) || TRAILING.has(w.toLowerCase())),
     );
-    const name = (end === -1 ? kept : kept.slice(0, end)).join(" ");
-    if (name.length >= 2 && /[a-z]/i.test(name) && !isNoise(name))
+    let name = (end === -1 ? kept : kept.slice(0, end)).join(" ");
+    if (name.length >= 2 && /[a-z]/i.test(name) && !isNoise(name)) {
+      // a name written with hyphens ("GADGET-HUB-1"): carry on through plain words, stop at a handle,
+      // a reference, a rail word or a generic tail such as "order"
+      if (end === -1 && !DOMAIN_SUFFIX.test(part) && !/\s/.test(name)) {
+        for (let k = pi + 1; k < parts.length && k <= pi + 3; k++) {
+          const next = parts[k] as string;
+          if (!/^[a-z][a-z .&']*$/i.test(next) || /@/.test(next)) break;
+          if (isNoise(next) || GENERIC_TAIL.has(next.toLowerCase())) break;
+          name = `${name} ${next}`;
+        }
+      }
       return tidy(/\s/.test(name) ? name : name.replace(/[._]+/g, " "));
+    }
   }
   // nothing looked like a name: keep the readable parts (so "ATM-CASH WITHDRAWAL-SBIN0001234" stays meaningful)
   const readable = parts.filter((p) => !looksLikeReference(p)).join(" ");

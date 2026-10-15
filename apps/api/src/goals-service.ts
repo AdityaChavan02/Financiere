@@ -2,6 +2,7 @@
  * Goal read-model: turns goal rows, their linked accounts and recent activity into the figures a person
  * sees (how much is set aside, what is left, whether the pace reaches the date).
  */
+
 import {
   backingShare,
   exponentOf,
@@ -15,6 +16,7 @@ import {
 } from "@financer/core";
 import type pg from "pg";
 import { marketGainByAccount } from "./investments-service.js";
+import { loadHouseholdSettings } from "./settings-service.js";
 
 type Db = Pick<pg.Pool, "query">;
 
@@ -39,16 +41,24 @@ interface GoalRow {
 
 export const RELEASED = new Set(["completed", "archived"]);
 
-/** Median of the last six complete months of spending, in minor units (positive). */
-export async function medianMonthlyExpense(db: Db, householdId: string, today: string): Promise<bigint> {
+/**
+ * Median monthly spending over the household's recent complete months, in minor units (positive).
+ * Money put into investments is saving, not a cost of living, so it is left out.
+ */
+export async function medianMonthlyExpense(
+  db: Db,
+  householdId: string,
+  today: string,
+  months: number,
+): Promise<bigint> {
   const { rows } = await db.query<{ spend: string }>(
-    `SELECT (-sum(amount_minor))::text AS spend
-       FROM analytics_lines
-      WHERE household_id = $1 AND amount_minor < 0
-        AND posted_on >= (date_trunc('month', $2::date) - interval '6 months')::date
-        AND posted_on <  date_trunc('month', $2::date)::date
-      GROUP BY date_trunc('month', posted_on)`,
-    [householdId, today],
+    `SELECT (-sum(l.amount_minor))::text AS spend
+       FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
+      WHERE l.household_id = $1 AND l.amount_minor < 0 AND t.kind <> 'investment_contribution'
+        AND l.posted_on >= (date_trunc('month', $2::date) - make_interval(months => $3::int))::date
+        AND l.posted_on <  date_trunc('month', $2::date)::date
+      GROUP BY date_trunc('month', l.posted_on)`,
+    [householdId, today, months],
   );
   return medianMinor(rows.map((r) => BigInt(r.spend)));
 }
@@ -88,6 +98,7 @@ export async function loadGoals(
   /** Hide goals that touch an account this person may not see. Null = the system (no filter). */
   viewerId: string | null = null,
 ): Promise<GoalView[]> {
+  const cfg = await loadHouseholdSettings(db, householdId);
   const goals = await db.query<GoalRow>(
     `SELECT id, name, kind, state, trim(currency) AS currency, target_minor::text, to_char(target_date,'YYYY-MM-DD') AS target_date,
             target_mode, target_months, progress_basis, consumed_minor::text, completed_minor::text,
@@ -132,9 +143,9 @@ export async function loadGoals(
     ? await db.query<{ account_id: string; net: string }>(
         `SELECT account_id, sum(amount_minor)::text AS net FROM transactions
           WHERE household_id = $1 AND account_id = ANY($2::uuid[]) AND NOT excluded
-            AND posted_on >= $3::date - 90 AND posted_on <= $3::date
+            AND posted_on >= $3::date - $4::int AND posted_on <= $3::date
           GROUP BY account_id`,
-        [householdId, accountIds, today],
+        [householdId, accountIds, today, cfg.goalPaceDays],
       )
     : { rows: [] as { account_id: string; net: string }[] };
   const netByAccount = new Map(pace.rows.map((r) => [r.account_id, BigInt(r.net)]));
@@ -164,7 +175,7 @@ export async function loadGoals(
   );
 
   const median = goals.rows.some((g) => g.target_mode === "months_of_expenses")
-    ? await medianMonthlyExpense(db, householdId, today)
+    ? await medianMonthlyExpense(db, householdId, today, cfg.budgetHistoryMonths)
     : 0n;
 
   return goals.rows.map((g): GoalView => {

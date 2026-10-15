@@ -5,11 +5,12 @@
  * short plain-language insights each with the evidence behind it, and a setup checklist for new households.
  * Everything is computed from the viewer's own visible accounts, in the household currency.
  */
-import { monthlyEquivalentMinor, todayIn } from "@financer/core";
+import { todayIn } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
-import { SERIES_COLUMNS, type SeriesRow, scheduleOf } from "../recurring-service.js";
+import { computeBudgetMonth } from "../budget-service.js";
+import { computeInsights } from "../insights-service.js";
 
 const Query = z.object({
   asOf: z
@@ -17,17 +18,6 @@ const Query = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
 });
-
-type Tone = "good" | "watch" | "info";
-interface Insight {
-  id: string;
-  tone: Tone;
-  title: string;
-  detail: string;
-  /** What the statement rests on, so nothing is a black box. */
-  evidence: string;
-  link: string;
-}
 
 const pct = (part: bigint, whole: bigint) => (whole > 0n ? Number((part * 1000n) / whole) / 10 : 0);
 
@@ -37,12 +27,12 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/home", async (request) => {
     const a = requireAuth(request);
     const { asOf } = Query.parse(request.query);
-    const today = asOf ?? todayIn();
+    const today = asOf ?? todayIn(a.settings.timezone);
     const month = today.slice(0, 7);
     const h = a.householdId;
     const u = a.userId;
 
-    const [flow, cats, budgets, bills, series, uncat, setup, goals, pend, funds] = await Promise.all([
+    const [flow, bills, setup, pend, funds] = await Promise.all([
       pool.query<{
         inc: string;
         exp: string;
@@ -69,28 +59,6 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
             AND acct_visible(l.account_id, $3)`,
         [h, today, u],
       ),
-      pool.query<{ name: string | null; cur: string; prev: string }>(
-        `WITH m AS (SELECT date_trunc('month', $2::date)::date AS start)
-         SELECT c.name,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.posted_on >= m.start), 0)::text AS cur,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.posted_on < m.start
-                   AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)), 0)::text AS prev
-           FROM analytics_lines l CROSS JOIN m LEFT JOIN categories c ON c.id = l.category_id
-          WHERE l.household_id = $1 AND l.amount_minor < 0 AND l.posted_on >= m.start - interval '1 month'
-            AND l.posted_on <= $2::date AND acct_visible(l.account_id, $3)
-          GROUP BY c.name`,
-        [h, today, u],
-      ),
-      pool.query<{ name: string; budget: string; spent: string; kind: string }>(
-        `SELECT c.name, b.amount_minor::text AS budget, COALESCE(s.spent, 0)::text AS spent, c.kind
-           FROM budgets b JOIN categories c ON c.id = b.category_id
-           LEFT JOIN (SELECT category_id, -sum(amount_minor) AS spent FROM analytics_lines
-                       WHERE household_id = $1 AND amount_minor < 0 AND posted_on >= date_trunc('month', $2::date)
-                         AND posted_on <= $2::date AND acct_visible(account_id, $3)
-                       GROUP BY category_id) s ON s.category_id = b.category_id
-          WHERE b.household_id = $1 AND b.month = $4 AND b.amount_minor > 0`,
-        [h, today, u, month],
-      ),
       pool.query<{
         id: string;
         name: string;
@@ -112,17 +80,6 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
           ORDER BY o.due_on, s.name`,
         [h, today, u],
       ),
-      pool.query<SeriesRow>(
-        `SELECT ${SERIES_COLUMNS} FROM recurring_series
-          WHERE household_id = $1 AND status = 'active' AND kind = 'subscription' AND acct_visible(account_id, $2)`,
-        [h, u],
-      ),
-      pool.query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM transactions
-          WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer AND NOT excluded AND NOT is_split
-            AND acct_visible(account_id, $2)`,
-        [h, u],
-      ),
       pool.query<{
         accounts: string;
         transactions: string;
@@ -139,18 +96,13 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
                 (SELECT count(*) FROM users WHERE household_id = $1 AND NOT disabled)::text AS members`,
         [h, u],
       ),
-      pool.query<{ name: string; target_date: string; days: number }>(
-        `SELECT g.name, to_char(g.target_date,'YYYY-MM-DD') AS target_date, (g.target_date - $2::date) AS days
-           FROM goals g
-          WHERE g.household_id = $1 AND g.state = 'active' AND g.target_date IS NOT NULL
-            AND g.target_date >= $2::date
-            AND NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
-          ORDER BY g.target_date LIMIT 1`,
-        [h, today, u],
-      ),
-      pool.query<{ direction: string; outstanding: string; n: string; overdue: string }>(
+      pool.query<{ direction: string; outstanding: string; due: string; n: string; overdue: string }>(
         `SELECT i.direction,
                 COALESCE(sum(i.amount_minor - COALESCE((SELECT sum(amount_minor) FROM pending_settlements s WHERE s.item_id = i.id), 0)), 0)::text AS outstanding,
+                -- what is owed and due by the end of this month (or already overdue)
+                COALESCE(sum(i.amount_minor - COALESCE((SELECT sum(amount_minor) FROM pending_settlements s WHERE s.item_id = i.id), 0))
+                  FILTER (WHERE i.due_on IS NOT NULL
+                          AND i.due_on <= (date_trunc('month', $2::date) + interval '1 month - 1 day')::date), 0)::text AS due,
                 count(*)::text AS n,
                 count(*) FILTER (WHERE i.due_on < $2::date)::text AS overdue
            FROM pending_items i
@@ -175,8 +127,6 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const loanPayments = BigInt(f?.loans ?? "0");
     // what the household kept: money put into investments is saved, not spent
     const keptMinor = received - (spent - invested);
-    const prevReceived = BigInt(f?.pinc ?? "0");
-    const prevSpentSoFar = BigInt(f?.pexp ?? "0");
 
     // bills, subscriptions and instalments still to pay this month (what "left to spend" must hold back)
     const payKinds = new Set(["bill", "subscription", "installment"]);
@@ -237,134 +187,36 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
-    // left to spend: the budget when there is one, otherwise what came in, less what is already spoken for
-    const expenseBudgets = budgets.rows.filter((b) => b.kind === "expense");
-    const budgetTotal = expenseBudgets.reduce((s, b) => s + BigInt(b.budget), 0n);
-    const basis: "budget" | "income" = budgetTotal > 0n ? "budget" : "income";
-    const envelope = basis === "budget" ? budgetTotal : received;
-    const leftToSpend = envelope - spent - stillToPay;
+    // left to spend. With budgets, it is what is left of them: the same figure the budgets screen adds up,
+    // counting only spending in budgeted categories (what is spent outside them is reported beside it, not
+    // taken off a budget it was never part of). Without budgets, it is what came in less what is spent
+    // and what is still to pay.
+    const budgetMonth = await computeBudgetMonth(pool, a, month);
+    const basis: "budget" | "income" = budgetMonth.lines.length > 0 ? "budget" : "income";
+    const sum = (f: (l: (typeof budgetMonth.lines)[number]) => string) =>
+      budgetMonth.lines.reduce((t, l) => t + BigInt(f(l)), 0n);
+    // optionally hold back what the household has promised to pay people this month
+    const pendingPayableDue = BigInt(pend.rows.find((r) => r.direction === "payable")?.due ?? "0");
+    const holdBack = a.settings.pendingInLeftToSpend ? pendingPayableDue : 0n;
+    const envelope = basis === "budget" ? sum((l) => l.availableMinor) : received;
+    const countedSpent = basis === "budget" ? sum((l) => l.spentMinor) : spent;
+    const countedBills = basis === "budget" ? sum((l) => l.billsReservedMinor) : stillToPay;
+    const outsideBudgets = basis === "budget" ? BigInt(budgetMonth.summary.unbudgetedSpentMinor) : 0n;
+    const leftToSpend =
+      (basis === "budget" ? sum((l) => l.freeMinor) : received - spent - stillToPay) - holdBack;
 
-    // ------------------------------------------------------------ insights
-    const insights: Insight[] = [];
-    const spentCount = cats.rows.length;
-    if (received > 0n && spentCount > 0) {
-      const kept = keptMinor;
-      const rate = pct(kept > 0n ? kept : 0n, received);
-      insights.push(
-        kept >= 0n
-          ? {
-              id: "savings-rate",
-              tone: rate >= 20 ? "good" : "info",
-              title: `You have kept ${rate.toFixed(0)}% of what came in this month`,
-              detail:
-                prevReceived > 0n
-                  ? `Last month you received ${prevReceived > received ? "more" : "less"} in total, so compare the end of the month.`
-                  : "Transfers between your own accounts are not counted.",
-              evidence: "Money in and out this month, excluding transfers and excluded entries.",
-              link: "/reports",
-            }
-          : {
-              id: "overspending",
-              tone: "watch",
-              title: "You have spent more than came in this month",
-              detail: "This can be normal after a large payment. Check where it went.",
-              evidence: "Money in and out this month, excluding transfers and excluded entries.",
-              link: "/transactions",
-            },
-      );
-    }
-    if (prevSpentSoFar > 0n && spent > 0n) {
-      const change = ((Number(spent) - Number(prevSpentSoFar)) / Number(prevSpentSoFar)) * 100;
-      if (Math.abs(change) >= 10)
-        insights.push({
-          id: "spend-vs-last",
-          tone: change > 0 ? "watch" : "good",
-          title:
-            change > 0
-              ? `Spending is ${change.toFixed(0)}% higher than at this point last month`
-              : `Spending is ${Math.abs(change).toFixed(0)}% lower than at this point last month`,
-          detail: "Compared over the same number of days, so a short month is not unfair.",
-          evidence: "Same days of this month and last month, excluding transfers.",
-          link: "/reports",
-        });
-    }
-    let bigRise: { name: string; cur: bigint; prev: bigint } | null = null;
-    for (const c of cats.rows) {
-      const cur = BigInt(c.cur);
-      const prev = BigInt(c.prev);
-      if (!c.name || prev <= 0n || cur <= (prev * 125n) / 100n) continue;
-      if (cur - prev < spent / 10n) continue;
-      if (!bigRise || cur - prev > bigRise.cur - bigRise.prev) bigRise = { name: c.name, cur, prev };
-    }
-    if (bigRise)
-      insights.push({
-        id: `category-${bigRise.name}`,
-        tone: "watch",
-        title: `${bigRise.name} is the biggest increase`,
-        detail: `About ${pct(bigRise.cur - bigRise.prev, bigRise.prev).toFixed(0)}% more than at this point last month.`,
-        evidence: `${bigRise.name}: this month so far against the same days last month.`,
-        link: "/transactions",
-      });
-    const over = expenseBudgets.filter((b) => BigInt(b.spent) > BigInt(b.budget));
-    if (over.length > 0)
-      insights.push({
-        id: "budget-over",
-        tone: "watch",
-        title:
-          over.length === 1
-            ? `${over[0]?.name} is over its budget`
-            : `${over.length} categories are over budget`,
-        detail: over
-          .slice(0, 3)
-          .map((o) => o.name)
-          .join(", "),
-        evidence: "This month's spending against the budget you set for each category.",
-        link: "/plan?tab=budget",
-      });
-    if (overdueCount > 0)
-      insights.push({
-        id: "overdue",
-        tone: "watch",
-        title: `${overdueCount} ${overdueCount === 1 ? "bill is" : "bills are"} overdue`,
-        detail: "Pay them, or mark them paid or skipped so they stop showing up.",
-        evidence: "Scheduled payments past their due date and grace period.",
-        link: "/bills",
-      });
-    const subs = series.rows.filter((s) => s.currency === a.currency);
-    if (subs.length > 0) {
-      const monthly = subs.reduce(
-        (s, x) => s + monthlyEquivalentMinor(BigInt(x.amount_minor), scheduleOf(x)),
-        0n,
-      );
-      insights.push({
-        id: "subscriptions",
-        tone: "info",
-        title: `${subs.length} subscription${subs.length === 1 ? "" : "s"} cost about ${a.currency} ${(Number(monthly) / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })} a month`,
-        detail: "Worth a look for anything you no longer use.",
-        evidence: "Your active subscriptions, each converted to a monthly amount.",
-        link: "/bills",
-      });
-    }
-    const uncategorised = Number(uncat.rows[0]?.n ?? 0);
-    if (uncategorised > 0)
-      insights.push({
-        id: "uncategorised",
-        tone: "info",
-        title: `${uncategorised} transaction${uncategorised === 1 ? " needs" : "s need"} a category`,
-        detail: "Reports and budgets get more accurate with every one you sort.",
-        evidence: "Transactions with no category that are not transfers.",
-        link: "/transactions?category=none",
-      });
-    const goal = goals.rows[0];
-    if (goal && goal.days <= 60)
-      insights.push({
-        id: "goal-date",
-        tone: "info",
-        title: `${goal.name} is due in ${goal.days} day${goal.days === 1 ? "" : "s"}`,
-        detail: "Check that the money set aside is on track.",
-        evidence: `Goal target date ${goal.target_date}.`,
-        link: "/plan?tab=goals",
-      });
+    // purchases marked one-time stay out of every average and budget on purpose; say how much, so nothing hides
+    const oneTime = await pool.query<{ n: string }>(
+      `SELECT COALESCE(-sum(t.amount_minor), 0)::text AS n FROM transactions t
+        WHERE t.household_id = $1 AND t.kind = 'one_time' AND NOT t.excluded AND NOT t.is_transfer
+          AND t.amount_minor < 0 AND t.posted_on >= date_trunc('month', $2::date) AND t.posted_on <= $2::date
+          AND acct_visible(t.account_id, $3)`,
+      [h, today, u],
+    );
+
+    // one set of rules for every place an insight is shown; the home screen shows the first few
+    const shared = await computeInsights(pool, a);
+    const insights = shared.insights.map(({ ask: _ask, ...rest }) => rest);
 
     const s = setup.rows[0];
     const counts = {
@@ -382,12 +234,20 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
       month,
       overview: {
         receivedMinor: received.toString(),
-        spentMinor: spent.toString(),
+        // what counts against the budget (or against income when there is no budget) ...
+        spentMinor: countedSpent.toString(),
+        // ... and everything spent this month, with what fell outside the budgets
+        totalSpentMinor: spent.toString(),
+        outsideBudgetsMinor: outsideBudgets.toString(),
         savedMinor: keptMinor.toString(),
         investedMinor: invested.toString(),
         loanPaymentsMinor: loanPayments.toString(),
         everydaySpentMinor: (spent - invested - loanPayments).toString(),
-        stillToPayMinor: stillToPay.toString(),
+        stillToPayMinor: countedBills.toString(),
+        // bills still to pay that belong to no budget: not taken off a budget, but money that has to go out
+        oneTimeMinor: (oneTime.rows[0]?.n ?? "0").toString(),
+        otherBillsToPayMinor: (basis === "budget" ? stillToPay - countedBills : 0n).toString(),
+        pendingPayableDueMinor: holdBack.toString(),
         basis,
         envelopeMinor: envelope.toString(),
         leftToSpendMinor: leftToSpend.toString(),

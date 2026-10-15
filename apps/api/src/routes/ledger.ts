@@ -371,7 +371,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/ledger/holdings", async (request) => {
     const a = requireAuth(request);
-    const today = todayIn();
+    const today = todayIn(a.settings.timezone);
     const [{ rows }, rates] = await Promise.all([
       pool.query(
         `SELECT ${selectList(HOLDING.fields)} FROM holdings WHERE household_id = $1 ORDER BY status = 'held' DESC, lower(name)`,
@@ -450,13 +450,14 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
   /** One rate updates every holding that uses the key (all gold in 24k, all silver, ...). */
   app.put("/api/ledger/holding-rates", async (request) => {
     const a = requireWriter(request);
-    const b = z
+    const b0 = z
       .object({
         rateKey: z.string().trim().min(1).max(40),
-        onDate: IsoDateString.default(todayIn()),
+        onDate: IsoDateString.optional(),
         rateMinor: NonNegative,
       })
       .parse(request.body);
+    const b = { ...b0, onDate: b0.onDate ?? todayIn(a.settings.timezone) };
     await pool.query(
       `INSERT INTO holding_rates (household_id, rate_key, on_date, rate_minor) VALUES ($1, $2, $3::date, $4::bigint)
        ON CONFLICT (household_id, rate_key, on_date) DO UPDATE SET rate_minor = EXCLUDED.rate_minor`,
@@ -524,7 +525,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
   // ================================================================ sinking funds
   app.get("/api/ledger/sinking-funds", async (request) => {
     const a = requireAuth(request);
-    const today = todayIn();
+    const today = todayIn(a.settings.timezone);
     const { rows } = await pool.query(
       `SELECT ${selectList(FUND.fields, "f")},
               COALESCE((SELECT sum(amount_minor) FROM sinking_contributions c WHERE c.fund_id = f.id), 0)::text AS saved
@@ -587,13 +588,14 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const a = requireWriter(request);
       const { id } = IdParam.parse(request.params);
-      const b = z
+      const b0 = z
         .object({
           amountMinor: MinorString.refine((s) => BigInt(s) !== 0n, "Amount cannot be zero"),
-          onDate: IsoDateString.default(todayIn()),
+          onDate: IsoDateString.optional(),
           note: Note(200).default(""),
         })
         .parse(request.body);
+      const b = { ...b0, onDate: b0.onDate ?? todayIn(a.settings.timezone) };
       const client = await pool.connect();
       let contributionId: string | undefined;
       try {
@@ -631,7 +633,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
   // ================================================================ pending receivable / payable
   app.get("/api/ledger/pending", async (request) => {
     const a = requireAuth(request);
-    const today = todayIn();
+    const today = todayIn(a.settings.timezone);
     const { rows } = await pool.query(
       `SELECT ${selectList(PENDING.fields, "i")},
               COALESCE((SELECT sum(amount_minor) FROM pending_settlements s WHERE s.item_id = i.id), 0)::text AS settled
@@ -693,13 +695,14 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string } }>("/api/ledger/pending/:id/settle", async (request) => {
     const a = requireWriter(request);
     const { id } = IdParam.parse(request.params);
-    const b = z
+    const b0 = z
       .object({
         amountMinor: Positive,
-        onDate: IsoDateString.default(todayIn()),
+        onDate: IsoDateString.optional(),
         note: Note(200).default(""),
       })
       .parse(request.body);
+    const b = { ...b0, onDate: b0.onDate ?? todayIn(a.settings.timezone) };
     const client = await pool.connect();
     try {
       await client.query("BEGIN");

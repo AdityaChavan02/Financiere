@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { Coins, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -107,7 +108,7 @@ const FIELDS: FieldDef[] = [
 export function HoldingsPage() {
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const list = useLedger<Data>("holdings");
   const w = useLedgerWrites("holdings");
   const people = usePeople();

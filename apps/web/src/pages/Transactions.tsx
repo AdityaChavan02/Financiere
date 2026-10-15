@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Download, Plus, Receipt, Search, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -83,7 +84,7 @@ export function TransactionsPage() {
   const tree = useMemo(() => buildTree(categories.data ?? []), [categories.data]);
   const catById = tree.byId;
   const acctById = new Map((accounts.data ?? []).map((a) => [a.id, a]));
-  const currencyOf = (t: Transaction) => acctById.get(t.accountId)?.currency ?? "INR";
+  const currencyOf = (t: Transaction) => acctById.get(t.accountId)?.currency ?? DEFAULT_CURRENCY;
 
   const setFilter = (key: string, value: string) =>
     setParams(

@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Check, ExternalLink, MoreHorizontal, Plus, Repeat, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -278,7 +279,7 @@ export function BillsPage() {
               <EmptyState
                 icon={<CalendarClock />}
                 title="Nothing is being tracked yet"
-                description="Add a bill or subscription, or let Financer look for repeating payments in your history."
+                description="Add a bill or subscription, or let the app look for repeating payments in your history."
                 action={
                   canWrite ? (
                     <Button variant="primary" onClick={() => setCreating(true)}>
@@ -559,7 +560,7 @@ function Group({
 function SeriesForm({ onDone }: { onDone: () => void }) {
   const me = useMe();
   const accounts = useAccounts();
-  const home = me.data?.household.currency ?? "INR";
+  const home = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const [name, setName] = useState("");
   const [kind, setKind] = useState("bill");
   const [amount, setAmount] = useState<bigint | null>(null);

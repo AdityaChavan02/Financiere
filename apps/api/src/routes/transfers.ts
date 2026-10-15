@@ -54,7 +54,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
       linkTransfer(db, a.householdId, body.inflowTransactionId, body.outflowTransactionId, {
         source: "manual",
         status: "confirmed",
-        today: todayIn(),
+        today: todayIn(a.settings.timezone),
       }),
     );
     await audit(pool, request, "transfer.link", "transfer", id);
@@ -64,7 +64,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
   app.post("/auto-match", async (request) => {
     const a = requireWriter(request);
     const body = z.object({ accountId: Uuid.optional() }).parse(request.body ?? {});
-    const res = await autoMatchTransfers(pool, a.householdId, todayIn(), body.accountId);
+    const res = await autoMatchTransfers(pool, a.householdId, todayIn(a.settings.timezone), body.accountId);
     await audit(
       pool,
       request,
@@ -128,13 +128,13 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
          FROM transactions t
          JOIN transactions c ON c.household_id = t.household_id AND c.account_id <> t.account_id
               AND sign(c.amount_minor) = -sign(t.amount_minor)
-              AND abs(c.posted_on - t.posted_on) <= 8 AND NOT c.is_transfer AND NOT c.is_split
+              AND abs(c.posted_on - t.posted_on) <= $4::int AND NOT c.is_transfer AND NOT c.is_split
          JOIN accounts ca ON ca.id = c.account_id
         WHERE t.id = $1 AND t.household_id = $2 AND NOT t.is_transfer
           AND acct_visible(t.account_id, $3) AND acct_visible(c.account_id, $3)
         ORDER BY (abs(c.amount_minor) = abs(t.amount_minor)) DESC, abs(c.posted_on - t.posted_on), c.posted_on DESC
         LIMIT 20`,
-      [id, a.householdId, a.userId],
+      [id, a.householdId, a.userId, a.settings.transferMatchDays * 2],
     );
     return { candidates: rows };
   });

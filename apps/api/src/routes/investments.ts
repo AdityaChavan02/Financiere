@@ -89,7 +89,7 @@ const TradeInput = z.object({
 
 export async function investmentRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
-  const today = () => todayIn();
+  const today = (who: { settings: { timezone: string } }) => todayIn(who.settings.timezone);
 
   // ================================================================ securities
   const secRoutes = async (sec: FastifyInstance) => {
@@ -223,7 +223,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
           body.prices.length > 1 ? "import" : "manual",
         ],
       );
-      await refreshAccountsHolding(pool, a.householdId, id, today());
+      await refreshAccountsHolding(pool, a.householdId, id, today(a));
       await audit(pool, request, "security.prices", "security", id, { count: body.prices.length });
       return { ok: true, stored: body.prices.length };
     });
@@ -238,7 +238,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
         [a.householdId, id, date],
       );
       if (!res.rowCount) throw notFound("Price not found");
-      await refreshAccountsHolding(pool, a.householdId, id, today());
+      await refreshAccountsHolding(pool, a.householdId, id, today(a));
       return { ok: true };
     });
 
@@ -294,7 +294,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
           throw conflict("There is already a split on that date");
         throw err;
       }
-      await refreshAccountsHolding(pool, a.householdId, id, today());
+      await refreshAccountsHolding(pool, a.householdId, id, today(a));
       await audit(pool, request, "security.split", "security", id);
       return reply.status(201).send({ ok: true });
     });
@@ -309,7 +309,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
         [a.householdId, splitId, id],
       );
       if (!res.rowCount) throw notFound("Split not found");
-      await refreshAccountsHolding(pool, a.householdId, id, today());
+      await refreshAccountsHolding(pool, a.householdId, id, today(a));
       return { ok: true };
     });
   };
@@ -426,7 +426,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       }
       return ins.rows[0]?.id as string;
     });
-    await refreshHoldings(pool, a.householdId, accountId, today());
+    await refreshHoldings(pool, a.householdId, accountId, today(a));
     await audit(pool, request, "trade.create", "trade", id);
     return reply.status(201).send({ id });
   });
@@ -478,7 +478,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       );
       await assertNoNegative(db, a.householdId, c.account_id);
     });
-    await refreshHoldings(pool, a.householdId, c.account_id, today());
+    await refreshHoldings(pool, a.householdId, c.account_id, today(a));
     await audit(pool, request, "trade.update", "trade", id);
     return { ok: true };
   });
@@ -496,7 +496,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       await db.query("DELETE FROM trades WHERE id = $1", [id]);
       await assertNoNegative(db, a.householdId, accountId);
     });
-    await refreshHoldings(pool, a.householdId, accountId, today());
+    await refreshHoldings(pool, a.householdId, accountId, today(a));
     await audit(pool, request, "trade.delete", "trade", id);
     return { ok: true };
   });
@@ -510,7 +510,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/investments", async (request) => {
     const a = requireAuth(request);
-    const t = today();
+    const t = today(a);
     const pf = await loadPortfolio(pool, a.householdId, t, a.userId);
     const fy = fyStart(t);
     const mine = pf.filter((p) => p.account.currency === a.currency);
@@ -633,7 +633,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/investments/series", async (request) => {
     const a = requireAuth(request);
     const q = z.object({ months: z.coerce.number().int().min(1).max(60).default(12) }).parse(request.query);
-    const t = today();
+    const t = today(a);
     const [trades, splits, accounts, priceRows] = await Promise.all([
       loadTrades(pool, a.householdId),
       loadSplits(pool, a.householdId),
@@ -680,7 +680,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/investments/realized", async (request) => {
     const a = requireAuth(request);
     const q = z.object({ from: IsoDateString.optional(), to: IsoDateString.optional() }).parse(request.query);
-    const t = today();
+    const t = today(a);
     const from = q.from ?? fyStart(t);
     const to = q.to ?? t;
     const pf = await loadPortfolio(pool, a.householdId, t, a.userId);

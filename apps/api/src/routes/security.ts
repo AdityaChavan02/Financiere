@@ -14,10 +14,8 @@ import { checkSecondFactor, issueRecoveryCodes } from "../second-factor.js";
 import { hashPassword, hashToken, verifyPassword } from "../security.js";
 import { newTotpSecret, otpauthUri, verifyTotp } from "../totp.js";
 
-const ISSUER = "Financer";
-
 export async function securityRoutes(app: FastifyInstance): Promise<void> {
-  const { pool, cipher } = app;
+  const { pool, cipher, config } = app;
 
   async function loadUser(userId: string) {
     const { rows } = await pool.query<{
@@ -105,7 +103,7 @@ export async function securityRoutes(app: FastifyInstance): Promise<void> {
       a.userId,
       cipher.encrypt(secret, "user.totp"),
     ]);
-    return { secret, uri: otpauthUri(secret, u.email, ISSUER) };
+    return { secret, uri: otpauthUri(secret, u.email, config.PRODUCT_NAME) };
   });
 
   app.post(

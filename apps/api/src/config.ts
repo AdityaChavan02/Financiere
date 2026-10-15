@@ -11,8 +11,13 @@ const Env = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   /** 32 random bytes, hex or base64. Used to encrypt sensitive fields (identity numbers, etc.). */
   FIELD_ENCRYPTION_KEY: z.string().optional(),
-  /** "open": anyone can create the first household; "closed": registration disabled. */
-  REGISTRATION: z.enum(["open", "closed"]).default("open"),
+  /**
+   * Who may create a household. "first": only the very first person (a private install);
+   * "open": anyone can sign up and gets their own household (the hosted product); "closed": nobody.
+   */
+  REGISTRATION: z.enum(["first", "open", "closed"]).default("first"),
+  /** The product's name as shown to people (screens, authenticator apps, exports). */
+  PRODUCT_NAME: z.string().trim().min(1).max(40).default("Financiere"),
   SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   /** Directory for uploaded documents. */
   STORAGE_DIR: z.string().default("./storage"),
@@ -32,6 +37,8 @@ const Env = z.object({
   LLM_BASE_URL: z.string().default(""),
   LLM_MODEL: z.string().default(""),
   LLM_API_KEY: z.string().default(""),
+  /** Longest tool result handed back to the assistant, in characters; longer lists are cut item by item. */
+  AGENT_TOOL_OUTPUT_CHARS: z.coerce.number().int().min(1000).max(200_000).default(16_000),
   /** Embedding model (768 numbers per text, for example nomic-embed-text) on the same server. Empty = search by meaning off. */
   EMBEDDING_MODEL: z.string().default(""),
   /** Where exchange rates come from. "off" = only rates you enter; "frankfurter" = ECB rates, currency codes only. */

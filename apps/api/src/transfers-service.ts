@@ -15,13 +15,9 @@ import {
 import type pg from "pg";
 import { badRequest, conflict } from "./errors.js";
 import { loadRates } from "./fx-service.js";
+import { loadHouseholdSettings } from "./settings-service.js";
 
 type Db = Pick<pg.Pool, "query">;
-
-/** Days between a debit and its credit that still count as one transfer. */
-export const TRANSFER_WINDOW_DAYS = 4;
-/** Allowed gap between the converted and the received amount for cross-currency transfers. */
-export const TRANSFER_TOLERANCE_BP = 1000;
 
 interface LegRow {
   id: string;
@@ -66,10 +62,11 @@ export async function linkTransfer(
   if (inflow.is_transfer || outflow.is_transfer) throw conflict("One of those is already part of a transfer");
   if (inflow.is_split || outflow.is_split) throw badRequest("Remove the split before linking a transfer");
 
+  const cfg = await loadHouseholdSettings(db, householdId);
   const days =
     Math.abs(Date.parse(`${inflow.posted_on}T00:00:00Z`) - Date.parse(`${outflow.posted_on}T00:00:00Z`)) /
     86_400_000;
-  if (days > TRANSFER_WINDOW_DAYS * 2)
+  if (days > cfg.transferMatchDays * 2)
     throw badRequest("These two are too far apart in time to be one transfer");
 
   const outAbs = -BigInt(outflow.amount_minor);
@@ -77,7 +74,7 @@ export async function linkTransfer(
   if (inflow.currency === outflow.currency) {
     if (inAmt !== outAbs) throw badRequest("The amounts differ, so these are not the same movement of money");
   } else {
-    const rates = await loadRates(db, householdId, outflow.posted_on, 30);
+    const rates = await loadRates(db, householdId, outflow.posted_on, cfg.fxLookbackDays);
     const hit = pickRate(rates, outflow.currency, inflow.currency, outflow.posted_on, 30);
     if (!hit)
       throw badRequest(
@@ -100,7 +97,7 @@ export async function linkTransfer(
           amountMinor: inAmt,
         },
       ],
-      { windowDays: 30, rateFor: () => hit.rate, toleranceBp: TRANSFER_TOLERANCE_BP },
+      { windowDays: cfg.fxLookbackDays, rateFor: () => hit.rate, toleranceBp: cfg.transferFxToleranceBp },
     );
     if (candidates.length === 0)
       throw badRequest("The amounts are too far from the exchange rate to be one transfer");
@@ -189,13 +186,14 @@ export async function autoMatchTransfers(
     [householdId],
   );
   const rejected = new Set(rej.rows.map((r) => pairKey(r.i, r.o)));
+  const cfg = await loadHouseholdSettings(db, householdId);
   const rates = await loadRates(db, householdId, today, 400);
 
   let cands = transferCandidates(legs, {
-    windowDays: TRANSFER_WINDOW_DAYS,
+    windowDays: cfg.transferMatchDays,
     rejected,
-    toleranceBp: TRANSFER_TOLERANCE_BP,
-    rateFor: (from, to, date) => pickRate(rates, from, to, date, 7)?.rate ?? null,
+    toleranceBp: cfg.transferFxToleranceBp,
+    rateFor: (from, to, date) => pickRate(rates, from, to, date, cfg.fxLookbackDays)?.rate ?? null,
   });
   if (accountId) {
     const ids = new Set(legs.filter((l) => l.accountId === accountId).map((l) => l.id));

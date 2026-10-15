@@ -1,4 +1,5 @@
 /** Server state: React Query hooks. Mutations invalidate exactly what they change. */
+import { setFormatLocale } from "@financer/core";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, api } from "./api";
@@ -69,8 +70,23 @@ export function errorMessage(err: unknown): string {
 export function useMe() {
   return useQuery({
     queryKey: qk.me,
-    queryFn: () => api<Me>("/api/auth/me"),
+    queryFn: async () => {
+      const me = await api<Me>("/api/auth/me");
+      // number and date formats follow the household's own choice from now on
+      setFormatLocale(me.household.locale);
+      return me;
+    },
     retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The household's rules of thumb (rates offered on invoices, thresholds...), defaults filled in. */
+export function useHouseholdSettings() {
+  return useQuery({
+    queryKey: ["household-settings"],
+    queryFn: () =>
+      api<{ settings: Record<string, unknown>; defaults: Record<string, unknown> }>("/api/settings"),
     staleTime: 5 * 60_000,
   });
 }
@@ -78,7 +94,13 @@ export function useMe() {
 export function useAuthStatus() {
   return useQuery({
     queryKey: qk.authStatus,
-    queryFn: () => api<{ needsSetup: boolean; registrationOpen: boolean }>("/api/auth/status"),
+    queryFn: () =>
+      api<{
+        needsSetup: boolean;
+        registrationOpen: boolean;
+        registrationMode?: "first" | "open" | "closed";
+        product?: { name: string };
+      }>("/api/auth/status"),
     staleTime: 60_000,
   });
 }

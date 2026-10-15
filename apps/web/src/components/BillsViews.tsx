@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, formatLocale } from "@financer/core";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
@@ -64,7 +65,7 @@ export function BillsCalendar() {
   const byDay = new Map<string, CalItem[]>();
   for (const it of feed.data?.items ?? []) byDay.set(it.dueOn, [...(byDay.get(it.dueOn) ?? []), it]);
   const today = feed.data?.today ?? "";
-  const label = first.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const label = first.toLocaleDateString(formatLocale(DEFAULT_CURRENCY), { month: "long", year: "numeric" });
 
   return (
     <Card>
@@ -195,7 +196,7 @@ interface SeriesLite {
 /** What comes in each month against what is already committed, so the rest is plainly "yours to plan". */
 export function IncomePlan({ series }: { series: SeriesLite[] }) {
   const me = useMe();
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const live = series.filter((s) => s.status === "active" && s.currency === currency);
   const income = live.filter((s) => s.kind === "income");
   const committed = live.filter((s) => s.kind !== "income");

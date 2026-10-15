@@ -7,7 +7,15 @@
  *    disagrees, an adjusting transaction closes the gap so the balance matches, and it is kept out of
  *    income and spending. Redoing the same date replaces the earlier adjustment, so it is repeatable.
  */
-import { amortize, IsoDateString, MinorString, safeBigInt, Uuid, VALUATION_KIND_SET } from "@financer/core";
+import {
+  amortize,
+  IsoDateString,
+  MinorString,
+  safeBigInt,
+  todayIn,
+  Uuid,
+  VALUATION_KIND_SET,
+} from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
@@ -166,7 +174,7 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
       startDate,
       rateChanges: d.rateChanges,
     });
-    const today = new Date().toLocaleDateString("en-CA");
+    const today = todayIn(a.settings.timezone);
     const planned = [...s.instalments].reverse().find((i) => i.date <= today);
     return {
       complete: true,

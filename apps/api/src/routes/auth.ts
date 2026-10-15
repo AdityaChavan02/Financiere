@@ -4,7 +4,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { LoginInput, RegisterInput } from "@financer/core";
+import { LoginInput, localeFor, RegisterInput } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, SESSION_COOKIE } from "../app.js";
@@ -38,11 +38,21 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     };
   }
 
-  /** Is the app waiting for its first user? Tells the UI whether to show "create your household". */
+  /**
+   * What the sign-in screen needs before anyone is signed in: the product's name, whether the app is
+   * waiting for its first user, and whether a visitor may create their own household.
+   */
   app.get("/status", async () => {
     const { rows } = await pool.query<{ n: string }>("SELECT count(*)::text AS n FROM users");
     const users = Number(rows[0]?.n ?? 0);
-    return { needsSetup: users === 0, registrationOpen: users === 0 && config.REGISTRATION === "open" };
+    const registrationOpen =
+      config.REGISTRATION === "open" || (config.REGISTRATION === "first" && users === 0);
+    return {
+      needsSetup: users === 0,
+      registrationOpen,
+      registrationMode: config.REGISTRATION,
+      product: { name: config.PRODUCT_NAME },
+    };
   });
 
   app.post(
@@ -50,12 +60,22 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const input = RegisterInput.parse(request.body);
+      if (config.REGISTRATION === "closed") {
+        throw forbidden("Registration is closed. Ask the household owner to add you.");
+      }
       const result = await withTransaction(pool, async (client) => {
-        // serialise first-run: only the very first registration can succeed
-        await client.query("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE");
-        const { rows } = await client.query<{ n: string }>("SELECT count(*)::text AS n FROM users");
-        if (Number(rows[0]?.n ?? 0) > 0 || config.REGISTRATION === "closed") {
-          throw forbidden("Registration is closed. Ask the household owner to add you.");
+        if (config.REGISTRATION === "first") {
+          // serialise first-run: only the very first registration can succeed
+          await client.query("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE");
+          const { rows } = await client.query<{ n: string }>("SELECT count(*)::text AS n FROM users");
+          if (Number(rows[0]?.n ?? 0) > 0) {
+            throw forbidden("Registration is closed. Ask the household owner to add you.");
+          }
+        }
+        // one email is one login, across every household
+        const taken = await client.query("SELECT 1 FROM users WHERE lower(email) = $1", [input.email]);
+        if (taken.rowCount) {
+          throw new HttpError(409, "email_taken", "That email already has an account. Sign in instead.");
         }
         const h = await client.query<{ id: string }>(
           "INSERT INTO households (name, currency) VALUES ($1, $2) RETURNING id",
@@ -247,7 +267,14 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     return {
       user: { id: a.userId, name: a.name, email: a.email, role: a.role },
       via: a.via,
-      household: { id: a.householdId, currency: a.currency },
+      household: {
+        id: a.householdId,
+        currency: a.currency,
+        timezone: a.settings.timezone,
+        locale: localeFor(a.currency, a.settings.locale),
+        fiscalYearStartMonth: a.settings.fiscalYearStartMonth,
+      },
+      product: { name: config.PRODUCT_NAME },
     };
   });
 }

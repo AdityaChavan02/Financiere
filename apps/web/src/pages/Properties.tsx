@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Building2, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -100,7 +101,7 @@ const COST_FIELDS: FieldDef[] = [
 export function PropertiesPage() {
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const list = useLedger<{ properties: Property[] }>("properties");
   const w = useLedgerWrites("properties");
   const qc = useQueryClient();

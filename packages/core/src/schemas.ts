@@ -5,10 +5,11 @@
  * Money on the wire is `{ minor: "12345", currency: "INR" }`-style: an integer STRING in minor
  * units. JSON numbers are doubles; money never rides in one.
  */
+
 import { z } from "zod";
 import { AccountKinds } from "./accountTypes.js";
 import { isIsoDate } from "./dates.js";
-import { MAX_MINOR } from "./money.js";
+import { DEFAULT_CURRENCY, MAX_MINOR } from "./money.js";
 
 /** BigInt(text) that returns null instead of throwing (zod runs refinements even after a regex failed). */
 export function safeBigInt(text: string): bigint | null {
@@ -44,7 +45,7 @@ export const RegisterInput = z.object({
   name: z.string().trim().min(1).max(80),
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(12, "Use at least 12 characters").max(200),
-  currency: CurrencyCode.default("INR"),
+  currency: CurrencyCode.default(DEFAULT_CURRENCY),
 });
 export type RegisterInput = z.infer<typeof RegisterInput>;
 

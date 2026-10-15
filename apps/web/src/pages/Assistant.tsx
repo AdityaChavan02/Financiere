@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, formatLocale } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, History, Info, Loader2, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -82,7 +83,7 @@ function readable(input: Record<string, unknown>): { label: string; value: strin
       let value = String(v);
       if (/Minor$/.test(k) && /^-?\d+$/.test(value)) {
         const n = Number(BigInt(value)) / 100;
-        value = `${n < 0 ? "Out " : ""}${Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        value = `${n < 0 ? "Out " : ""}${Math.abs(n).toLocaleString(formatLocale(DEFAULT_CURRENCY), { minimumFractionDigits: 2 })}`;
       }
       return { label: FIELD_LABEL[k] ?? k.replace(/([A-Z])/g, " $1").toLowerCase(), value };
     })

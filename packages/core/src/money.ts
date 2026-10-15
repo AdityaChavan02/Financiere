@@ -1,3 +1,5 @@
+import { localeFor } from "./settings.js";
+
 /**
  * Money: an integer number of minor units (paise, cents) plus an ISO-4217 currency code.
  *
@@ -57,6 +59,19 @@ const EXPONENTS: Record<string, number> = {
 };
 
 export const DEFAULT_CURRENCY = "INR";
+
+/**
+ * The number and date locale the person has chosen (set once from the household's settings). Formatting
+ * is the one place a process-wide default is acceptable: it never affects arithmetic.
+ */
+let activeLocale: string | null = null;
+export function setFormatLocale(locale: string | null | undefined): void {
+  activeLocale = locale && locale.trim() !== "" ? locale.trim() : null;
+}
+/** The locale to format with for a currency: the chosen one, else the currency's usual one. */
+export function formatLocale(currency: string): string {
+  return activeLocale ?? localeFor(currency);
+}
 
 export function exponentOf(currency: string): number {
   return EXPONENTS[currency.toUpperCase()] ?? 2;
@@ -264,7 +279,7 @@ export function formatMoney(
   m: Money,
   opts: { locale?: string; signDisplay?: "auto" | "always" | "never" } = {},
 ): string {
-  const locale = opts.locale ?? (m.currency === "INR" ? "en-IN" : "en-US");
+  const locale = opts.locale ?? formatLocale(m.currency);
   const exp = exponentOf(m.currency);
   const negative = m.minor < 0n;
   const abs = negative ? -m.minor : m.minor;

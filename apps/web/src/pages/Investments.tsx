@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LineChart as LineChartIcon, Plus, Scissors, Tag } from "lucide-react";
 import { useState } from "react";
@@ -161,7 +162,7 @@ export function InvestmentsPage() {
     (a) => !a.archived && (a.kind === "investment" || a.kind === "crypto"),
   );
   const s = summary.data;
-  const cur = s?.currency ?? "INR";
+  const cur = s?.currency ?? DEFAULT_CURRENCY;
   const noData = s && s.holdings.length === 0;
 
   return (
@@ -715,7 +716,14 @@ function TradeForm({
           {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
         </Field>
         <Field label="Brokerage and charges" help="Optional.">
-          {(p) => <MoneyInput {...p} valueMinor={fee} currency={acct?.currency ?? "INR"} onChange={setFee} />}
+          {(p) => (
+            <MoneyInput
+              {...p}
+              valueMinor={fee}
+              currency={acct?.currency ?? DEFAULT_CURRENCY}
+              onChange={setFee}
+            />
+          )}
         </Field>
       </div>
       {error ? (
@@ -741,7 +749,7 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
   const [subClass, setSubClass] = useState("stock");
   const [exchange, setExchange] = useState("");
-  const [currency, setCurrency] = useState(me.data?.household.currency ?? "INR");
+  const [currency, setCurrency] = useState(me.data?.household.currency ?? DEFAULT_CURRENCY);
   const [error, setError] = useState<string | undefined>();
   const save = useMutation({
     mutationFn: (body: object) => api("/api/securities", { method: "POST", body }),

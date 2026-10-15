@@ -1,6 +1,8 @@
 import {
   type ColumnMapping,
+  DEFAULT_CURRENCY,
   detectHeaderRow,
+  formatLocale,
   type ImportRow,
   isCompleteMapping,
   normalizeRows,
@@ -57,7 +59,7 @@ export function ImportPage() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const account = (accounts.data ?? []).find((a) => a.id === accountId);
-  const currency = account?.currency ?? "INR";
+  const currency = account?.currency ?? DEFAULT_CURRENCY;
 
   const headers = parsed ? (parsed.rows[headerRow] ?? []) : [];
   const columnOptions = headers.map((h, i) => ({
@@ -559,8 +561,8 @@ export function ImportPage() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{b.filename || "Statement"}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {new Date(b.createdAt).toLocaleString("en-IN")} · {b.importedCount} added,{" "}
-                      {b.skippedCount} skipped
+                      {new Date(b.createdAt).toLocaleString(formatLocale(DEFAULT_CURRENCY))} ·{" "}
+                      {b.importedCount} added, {b.skippedCount} skipped
                     </span>
                   </span>
                   <Button

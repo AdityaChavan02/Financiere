@@ -1,7 +1,14 @@
 /** Shapes the API returns (kept next to the client so pages stay readable). Money is minor-unit strings. */
 export interface Me {
   user: { id: string; name: string; email: string; role: "owner" | "admin" | "member" | "viewer" };
-  household: { id: string; currency: string };
+  household: {
+    id: string;
+    currency: string;
+    timezone?: string;
+    locale?: string;
+    fiscalYearStartMonth?: number;
+  };
+  product?: { name: string };
 }
 
 export interface Account {
@@ -128,7 +135,17 @@ export interface BudgetLine {
 export interface Dashboard {
   currency: string;
   asOf: string;
-  cashflow: { month: string; incomeMinor: string; expenseMinor: string; netMinor: string }[];
+  cashflow: {
+    month: string;
+    incomeMinor: string;
+    expenseMinor: string;
+    netMinor: string;
+    /** money put into investments (inside expense) */
+    investedMinor?: string;
+    loanPaymentsMinor?: string;
+    /** income less spending, counting investing as kept */
+    keptMinor?: string;
+  }[];
   spendingByCategory: { categoryId: string | null; totalMinor: string; count: number }[];
   /** spending beyond the largest categories listed, so parts add up to the month */
   spendingOtherMinor: string;

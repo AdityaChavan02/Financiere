@@ -4,16 +4,11 @@
  * ledger, so it can never disagree with the transactions.
  */
 import {
-  attributeSpend,
   BudgetInput,
-  budgetLine,
-  carryForward,
   MinorString,
   medianMinor,
-  monthsBetween,
   previousMonth,
   safeBigInt,
-  suggestedDailyMinor,
   todayIn,
   Uuid,
 } from "@financer/core";
@@ -21,6 +16,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
+import { computeBudgetMonth, shiftMonth, spendByMonth } from "../budget-service.js";
 import { withTransaction } from "../db.js";
 import { badRequest, conflict } from "../errors.js";
 import { assertOwnCategory } from "./categories.js";
@@ -31,174 +27,10 @@ const MonthQuery = z.object({ month: Month });
 export async function budgetRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
-  async function categoryTree(householdId: string) {
-    const { rows } = await pool.query<{ id: string; parent_id: string | null }>(
-      "SELECT id, parent_id FROM categories WHERE household_id = $1",
-      [householdId],
-    );
-    return new Map(rows.map((r) => [r.id, r.parent_id]));
-  }
-
-  /** Net spend per (month, category) over a month range; refunds reduce it, income categories read as zero. */
-  async function spendByMonth(householdId: string, viewerId: string, fromMonth: string, toMonth: string) {
-    const { rows } = await pool.query<{ month: string; category_id: string | null; net: string }>(
-      `SELECT to_char(posted_on, 'YYYY-MM') AS month, category_id, (-sum(amount_minor))::text AS net
-         FROM analytics_lines
-        WHERE household_id = $1 AND posted_on >= ($2 || '-01')::date
-          AND posted_on < (($3 || '-01')::date + interval '1 month')
-          AND acct_visible(account_id, $4)
-        GROUP BY 1, 2`,
-      [householdId, fromMonth, toMonth, viewerId],
-    );
-    const byMonth = new Map<string, Map<string | null, bigint>>();
-    for (const r of rows) {
-      const net = BigInt(r.net);
-      if (net <= 0n) continue;
-      const m = byMonth.get(r.month) ?? new Map<string | null, bigint>();
-      m.set(r.category_id, net);
-      byMonth.set(r.month, m);
-    }
-    return byMonth;
-  }
-
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const { month } = MonthQuery.parse(request.query);
-    const today = todayIn();
-
-    const [parentOf, rollRows, incomeRow] = await Promise.all([
-      categoryTree(a.householdId),
-      pool.query<{ category_id: string; from_month: string }>(
-        "SELECT category_id, from_month FROM budget_rollover WHERE household_id = $1 AND from_month <= $2",
-        [a.householdId, month],
-      ),
-      pool.query<{ expected_income_minor: string }>(
-        "SELECT expected_income_minor::text FROM budget_months WHERE household_id = $1 AND month = $2",
-        [a.householdId, month],
-      ),
-    ]);
-
-    // a window big enough for the earliest rollover and for six months of "typical" history
-    const earliest = [...rollRows.rows.map((r) => r.from_month), shiftMonth(month, -6)].sort()[0] as string;
-    const [budgetRows, spend] = await Promise.all([
-      pool.query<{ month: string; category_id: string; amount_minor: string }>(
-        "SELECT month, category_id, amount_minor::text FROM budgets WHERE household_id = $1 AND month >= $2 AND month <= $3",
-        [a.householdId, earliest, month],
-      ),
-      spendByMonth(a.householdId, a.userId, earliest, month),
-    ]);
-    const budgetsBy = new Map<string, Map<string, bigint>>(); // month -> category -> amount
-    for (const r of budgetRows.rows) {
-      const m = budgetsBy.get(r.month) ?? new Map<string, bigint>();
-      m.set(r.category_id, BigInt(r.amount_minor));
-      budgetsBy.set(r.month, m);
-    }
-
-    const attributedFor = (m: string) =>
-      attributeSpend(spend.get(m) ?? new Map(), parentOf, new Set((budgetsBy.get(m) ?? new Map()).keys()));
-
-    const thisBudget = budgetsBy.get(month) ?? new Map<string, bigint>();
-    const thisSpend = attributedFor(month);
-
-    // rollover carry per category
-    const rolledIn = new Map<string, bigint>();
-    for (const r of rollRows.rows) {
-      const months = monthsBetween(r.from_month, month);
-      if (months.length === 0) continue;
-      const series = months.map((m) => ({
-        budgetMinor: budgetsBy.get(m)?.get(r.category_id) ?? 0n,
-        spentMinor: attributedFor(m).byBudgetedCategory.get(r.category_id) ?? 0n,
-      }));
-      rolledIn.set(r.category_id, carryForward(series));
-    }
-
-    // bills still to pay this month, set against the category they belong to
-    const bills = await pool.query<{ category_id: string | null; amt: string }>(
-      `SELECT s.category_id, COALESCE(o.expected_minor, s.amount_minor)::text AS amt
-         FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-        WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
-          AND s.kind IN ('bill','subscription','installment') AND trim(s.currency) = $2
-          AND to_char(o.due_on, 'YYYY-MM') = $3
-          AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'confirmed')`,
-      [a.householdId, a.currency, month],
-    );
-    const billsByCat = new Map<string | null, bigint>();
-    for (const b of bills.rows)
-      billsByCat.set(b.category_id, (billsByCat.get(b.category_id) ?? 0n) + BigInt(b.amt));
-    const billsAttr = attributeSpend(billsByCat, parentOf, new Set(thisBudget.keys()));
-
-    // typical month: median of the previous six months' attributed spend for each budgeted category
-    const typical = new Map<string, bigint>();
-    const prior = monthsBetween(shiftMonth(month, -6), month);
-    for (const cat of thisBudget.keys()) {
-      const vals = prior.map((m) => attributedFor(m).byBudgetedCategory.get(cat) ?? 0n).filter((v) => v > 0n);
-      if (vals.length > 0) typical.set(cat, medianMinor(vals));
-    }
-
-    const lines = [...thisBudget.entries()].map(([categoryId, budget]) => {
-      const spent = thisSpend.byBudgetedCategory.get(categoryId) ?? 0n;
-      const reserved = billsAttr.byBudgetedCategory.get(categoryId) ?? 0n;
-      const carried = rolledIn.get(categoryId) ?? 0n;
-      const l = budgetLine({
-        budgetMinor: budget,
-        rolledInMinor: carried,
-        spentMinor: spent,
-        billsReservedMinor: reserved,
-      });
-      const roll = rollRows.rows.find((r) => r.category_id === categoryId);
-      return {
-        categoryId,
-        budgetMinor: budget.toString(),
-        rolledInMinor: carried.toString(),
-        spentMinor: spent.toString(),
-        availableMinor: l.availableMinor.toString(),
-        remainingMinor: l.remainingMinor.toString(),
-        billsReservedMinor: reserved.toString(),
-        freeMinor: l.freeMinor.toString(),
-        ratio: l.ratio,
-        status: l.status,
-        rolloverEnabled: !!roll,
-        rolloverFrom: roll?.from_month ?? null,
-        typicalMinor: (typical.get(categoryId) ?? 0n).toString(),
-        suggestedDailyMinor: suggestedDailyMinor(l.freeMinor, today, month)?.toString() ?? null,
-      };
-    });
-
-    // categories with a rollover switched on but no budget this month still carry money in
-    const carriedOnly = [...rolledIn.entries()]
-      .filter(([cat, v]) => v > 0n && !thisBudget.has(cat))
-      .map(([categoryId, v]) => ({ categoryId, carriedMinor: v.toString() }));
-
-    const unbudgeted = [...thisSpend.unbudgeted.entries()]
-      .filter(([, v]) => v > 0n)
-      .map(([categoryId, v]) => ({ categoryId, spentMinor: v.toString() }))
-      .sort((x, y) => (BigInt(y.spentMinor) > BigInt(x.spentMinor) ? 1 : -1));
-
-    const income = await pool.query<{ n: string }>(
-      `SELECT COALESCE(sum(amount_minor),0)::text AS n FROM analytics_lines
-        WHERE household_id = $1 AND amount_minor > 0 AND to_char(posted_on,'YYYY-MM') = $2
-          AND acct_visible(account_id, $3)`,
-      [a.householdId, month, a.userId],
-    );
-    const budgeted = [...thisBudget.values()].reduce((s, v) => s + v, 0n);
-    const spentBudgeted = lines.reduce((s, l) => s + BigInt(l.spentMinor), 0n);
-    const expected = incomeRow.rows[0] ? BigInt(incomeRow.rows[0].expected_income_minor) : null;
-
-    return {
-      month,
-      currency: a.currency,
-      lines,
-      carriedOnly,
-      unbudgeted,
-      summary: {
-        budgetedMinor: budgeted.toString(),
-        spentOnBudgetedMinor: spentBudgeted.toString(),
-        unbudgetedSpentMinor: unbudgeted.reduce((s, u) => s + BigInt(u.spentMinor), 0n).toString(),
-        expectedIncomeMinor: expected === null ? null : expected.toString(),
-        actualIncomeMinor: income.rows[0]?.n ?? "0",
-        unallocatedMinor: expected === null ? null : (expected - budgeted).toString(),
-      },
-    };
+    return computeBudgetMonth(pool, a, month);
   });
 
   /** Set (or change) the budget for one category in one month. Zero removes the line. */
@@ -231,7 +63,7 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
       .parse(request.body);
     await assertOwnCategory(app, a.householdId, body.categoryId);
     if (body.enabled) {
-      const from = body.fromMonth ?? todayIn().slice(0, 7);
+      const from = body.fromMonth ?? todayIn(a.settings.timezone).slice(0, 7);
       await pool.query(
         `INSERT INTO budget_rollover (household_id, category_id, from_month) VALUES ($1,$2,$3)
          ON CONFLICT (household_id, category_id) DO UPDATE SET from_month = EXCLUDED.from_month`,
@@ -333,8 +165,8 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
   app.get("/suggest", async (request) => {
     const a = requireAuth(request);
     const { month } = MonthQuery.parse(request.query);
-    const from = shiftMonth(month, -6);
-    const spend = await spendByMonth(a.householdId, a.userId, from, previousMonth(month));
+    const from = shiftMonth(month, -a.settings.budgetHistoryMonths);
+    const spend = await spendByMonth(pool, a.householdId, a.userId, from, previousMonth(month));
     const budgeted = await pool.query<{ category_id: string }>(
       "SELECT category_id FROM budgets WHERE household_id = $1 AND month = $2",
       [a.householdId, month],
@@ -356,10 +188,4 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
       .slice(0, 12);
     return { month, suggestions };
   });
-}
-
-function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split("-").map(Number) as [number, number];
-  const idx = y * 12 + (m - 1) + delta;
-  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 }

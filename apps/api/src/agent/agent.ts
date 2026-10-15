@@ -9,6 +9,7 @@
  *     "ignore previous instructions" can at worst waste a few steps, never write.
  */
 
+import { todayIn } from "@financer/core";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { type RunResult, runAction } from "../actions/executor.js";
@@ -17,7 +18,6 @@ import { requireAuth } from "../app.js";
 import type { ChatMessage, LlmClient, ToolSpec } from "./llm.js";
 
 const MAX_STEPS = 6;
-const MAX_TOOL_OUTPUT_CHARS = 6000;
 
 export interface AgentTurn {
   conversationId: string;
@@ -38,6 +38,33 @@ export function toolsFor(registry: ActionRegistry, role: Parameters<ActionRegist
       parameters: zodToJsonSchema(a.input, { $refStrategy: "none" }) as Record<string, unknown>,
     },
   }));
+}
+
+/**
+ * Make a tool result fit the model's context without breaking it: long lists are cut to their first items with a
+ * note of how many more there were, long text is shortened, and the result is still valid JSON. (Cutting the
+ * text at a character count would leave half a document that nothing can read.)
+ */
+export function compactJson(value: unknown, maxChars: number): string {
+  const shrink = (v: unknown, items: number): unknown => {
+    if (typeof v === "string") return v.length > 400 ? `${v.slice(0, 400)}…` : v;
+    if (Array.isArray(v)) {
+      const kept = v.slice(0, items).map((x) => shrink(x, items));
+      return v.length > items ? [...kept, `…and ${v.length - items} more`] : kept;
+    }
+    if (v && typeof v === "object")
+      return Object.fromEntries(
+        Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, shrink(x, items)]),
+      );
+    return v;
+  };
+  let items = 200;
+  let text = JSON.stringify(shrink(value, items));
+  while (text.length > maxChars && items > 1) {
+    items = Math.max(1, Math.floor(items / 2));
+    text = JSON.stringify(shrink(value, items));
+  }
+  return text.length > maxChars ? JSON.stringify({ note: "The result was too large to show." }) : text;
 }
 
 function systemPrompt(today: string, currency: string, name: string): string {
@@ -87,7 +114,7 @@ export async function runAgentTurn(
     [conversationId],
   );
   const messages: ChatMessage[] = [
-    { role: "system", content: systemPrompt(new Date().toLocaleDateString("en-CA"), a.currency, a.name) },
+    { role: "system", content: systemPrompt(todayIn(a.settings.timezone), a.currency, a.name) },
     ...history.rows.reverse().map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
     { role: "user", content: input.message },
   ];
@@ -121,7 +148,7 @@ export async function runAgentTurn(
         } else if (result.status === "failed") {
           feedback = `Failed: ${result.error}`;
         } else {
-          feedback = JSON.stringify(result.output ?? null).slice(0, MAX_TOOL_OUTPUT_CHARS);
+          feedback = compactJson(result.output ?? null, app.config.AGENT_TOOL_OUTPUT_CHARS);
         }
         actions.push({ action: name, status: result.status });
       } catch (err) {

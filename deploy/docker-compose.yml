@@ -1,4 +1,4 @@
-# Financer: database + API + web. Everything stays on this machine.
+# Financiere: database + API + web. Everything stays on this machine.
 #   python deploy/make_env.py        # once: creates deploy/.env with random secrets
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 # The web UI is on http://localhost:3200 (bound to this machine only).
@@ -37,7 +37,9 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgres://financer:${FINANCER_DB_PASSWORD}@db:5432/financer
       FIELD_ENCRYPTION_KEY: ${FINANCER_FIELD_KEY:?run deploy/make_env.py first}
-      REGISTRATION: ${FINANCER_REGISTRATION:-open}
+      # first: only the first person (a private install); open: anyone signs up for their own household; closed
+      REGISTRATION: ${FINANCER_REGISTRATION:-first}
+      PRODUCT_NAME: ${FINANCER_PRODUCT_NAME:-Financiere}
       COOKIE_SECURE: ${FINANCER_COOKIE_SECURE:-false}
       LOG_LEVEL: info
       RATE_LIMIT_PER_MINUTE: ${FINANCER_RATE_LIMIT:-600}

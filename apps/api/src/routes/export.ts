@@ -9,6 +9,7 @@ import Papa from "papaparse";
 import { z } from "zod";
 import { requireRole } from "../app.js";
 import { audit } from "../audit.js";
+import { fileStem } from "../brand.js";
 
 /** Neutralise cells that spreadsheets would interpret as formulas. */
 export function safeCell(value: string): string {
@@ -41,6 +42,7 @@ interface ExportRow {
 
 export async function exportRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
+  const stem = fileStem(app.config.PRODUCT_NAME);
 
   async function fetchRows(
     householdId: string,
@@ -94,7 +96,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     const csv = `﻿${Papa.unparse([HEADER, ...rows.map(toLine)])}`;
     return reply
       .header("content-type", "text/csv; charset=utf-8")
-      .header("content-disposition", 'attachment; filename="financer-transactions.csv"')
+      .header("content-disposition", `attachment; filename="${stem}-transactions.csv"`)
       .send(csv);
   });
 
@@ -103,7 +105,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     const rows = await fetchRows(a.householdId, a.userId, Filter.parse(request.query));
     await audit(pool, request, "export.xlsx", "transaction", "", { rows: rows.length });
     const wb = new ExcelJS.Workbook();
-    wb.creator = "Financer";
+    wb.creator = app.config.PRODUCT_NAME;
     const ws = wb.addWorksheet("Transactions", { views: [{ state: "frozen", ySplit: 1 }] });
     ws.columns = [
       { header: "Date", key: "d", width: 12 },
@@ -132,7 +134,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     const buf = await wb.xlsx.writeBuffer();
     return reply
       .header("content-type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-      .header("content-disposition", 'attachment; filename="financer-transactions.xlsx"')
+      .header("content-disposition", `attachment; filename="${stem}-transactions.xlsx"`)
       .send(Buffer.from(buf));
   });
 
@@ -156,7 +158,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     await audit(pool, request, "export.backup", "household", a.householdId);
     return reply
       .header("content-type", "application/json; charset=utf-8")
-      .header("content-disposition", 'attachment; filename="financer-backup.json"')
+      .header("content-disposition", `attachment; filename="${stem}-backup.json"`)
       .send(JSON.stringify(data));
   });
 }

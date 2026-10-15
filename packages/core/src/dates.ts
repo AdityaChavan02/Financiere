@@ -1,3 +1,5 @@
+import { SETTINGS_DEFAULTS } from "./settings.js";
+
 /**
  * Calendar dates as plain "YYYY-MM-DD" strings ("ISO dates").
  *
@@ -130,8 +132,8 @@ export function lastMonths(date: IsoDate, n: number): string[] {
   return out;
 }
 
-/** Today's date in a given IANA time zone (default Asia/Kolkata), as an ISO date. */
-export function todayIn(timeZone = "Asia/Kolkata", now: Date = new Date()): IsoDate {
+/** Today's date in a given IANA time zone (default: the household default), as an ISO date. */
+export function todayIn(timeZone: string = SETTINGS_DEFAULTS.timezone, now: Date = new Date()): IsoDate {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",

@@ -8,6 +8,7 @@
  * It understands a few dozen phrasings of the questions people ask most. Anything else gets an honest "I can
  * answer these" list, so nobody is left guessing what to type.
  */
+import { DEFAULT_CURRENCY, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
 
 type Json = Record<string, unknown>;
@@ -27,9 +28,15 @@ function money(minor: unknown, currency: string): string {
   }).format(n);
 }
 
+/** The date the app told the assistant it is, so the answer never depends on the server's own clock or zone. */
+function todayFrom(messages: ChatMessage[]): string {
+  const sys = messages.find((m) => m.role === "system")?.content ?? "";
+  return /Today is (\d{4}-\d{2}-\d{2})/.exec(sys)?.[1] ?? todayIn();
+}
+
 function currencyFrom(messages: ChatMessage[]): string {
   const sys = messages.find((m) => m.role === "system")?.content ?? "";
-  return /household currency is ([A-Z]{3})/.exec(sys)?.[1] ?? "INR";
+  return /household currency is ([A-Z]{3})/.exec(sys)?.[1] ?? DEFAULT_CURRENCY;
 }
 
 function lastUser(messages: ChatMessage[]): { text: string; index: number } {
@@ -117,7 +124,8 @@ export class LocalIntentClient implements LlmClient {
     const { text, index } = lastUser(messages);
     const seen = results(messages, index);
     const intent = detectIntent(text);
-    const month = new Date().toLocaleDateString("en-CA").slice(0, 7);
+    const today = todayFrom(messages);
+    const month = today.slice(0, 7);
 
     // first look: ask for the data
     if (seen.length === 0 && !messages.slice(index + 1).some((m) => m.role === "tool")) {
@@ -176,7 +184,7 @@ export class LocalIntentClient implements LlmClient {
         toolCalls: [
           call("transaction.create", {
             accountId: first.id,
-            postedOn: new Date().toLocaleDateString("en-CA"),
+            postedOn: today,
             amountMinor: (-intent.amountMinor).toString(),
             payee: intent.term ? intent.term.replace(/\b\w/g, (c) => c.toUpperCase()) : "",
             memo: "Added by the assistant",
@@ -197,6 +205,7 @@ function compose(intent: Intent, seen: Json[], fallbackCurrency: string): string
         overview: {
           receivedMinor: string;
           spentMinor: string;
+          totalSpentMinor?: string;
           savedMinor: string;
           leftToSpendMinor: string;
           stillToPayMinor: string;
@@ -215,8 +224,10 @@ function compose(intent: Intent, seen: Json[], fallbackCurrency: string): string
     const c = home.currency;
     const o = home.overview;
     const lines = [
-      `So far this month you have received ${money(o.receivedMinor, c)} and spent ${money(o.spentMinor, c)}.`,
-      `After ${money(o.stillToPayMinor, c)} of bills still to pay, you have ${money(o.leftToSpendMinor, c)} left to spend${o.basis === "budget" ? " against your budget" : " (set a budget for a firmer number)"}.`,
+      `So far this month you have received ${money(o.receivedMinor, c)} and spent ${money(o.totalSpentMinor ?? o.spentMinor, c)} in all.`,
+      o.basis === "budget"
+        ? `You have ${money(o.leftToSpendMinor, c)} left to spend from your budgets, after ${money(o.spentMinor, c)} spent in them and ${money(o.stillToPayMinor, c)} of their bills still to pay.`
+        : `After ${money(o.stillToPayMinor, c)} of bills still to pay, you have ${money(o.leftToSpendMinor, c)} left to spend (set a budget for a firmer number).`,
     ];
     if (o.overdueCount > 0)
       lines.push(`${o.overdueCount} bill${o.overdueCount === 1 ? " is" : "s are"} overdue.`);

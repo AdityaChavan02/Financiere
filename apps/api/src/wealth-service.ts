@@ -11,6 +11,7 @@
  */
 import {
   type AssetClass,
+  assetClassOfAccount,
   convertMinor,
   LIABILITY_KINDS,
   netWorth,
@@ -19,8 +20,6 @@ import {
 } from "@financer/core";
 import type pg from "pg";
 import { loadRates } from "./fx-service.js";
-
-export const RATE_LOOKBACK_DAYS = 30;
 
 /** How a physical holding counts in the plan's allocation. */
 export const HOLDING_CLASS: Record<string, AssetClass | null> = {
@@ -60,6 +59,8 @@ export interface Wealth {
   accounts: WealthAccount[];
   /** home-currency totals per account kind, signed like balances */
   byKind: Map<string, bigint>;
+  /** invested accounts by the class they belong to (a PPF is debt, a demat is equity), home currency */
+  accountsByClass: Record<AssetClass, bigint>;
   holdingsByClass: Record<AssetClass, bigint>;
   holdingsValueMinor: bigint;
   propertiesValueMinor: bigint;
@@ -86,22 +87,29 @@ const emptyClasses = (): Record<AssetClass, bigint> => ({
 
 export async function computeWealth(
   pool: Pick<pg.Pool, "query">,
-  input: { householdId: string; userId: string; currency: string; today: string },
+  input: { householdId: string; userId: string; currency: string; today: string; fxLookbackDays: number },
 ): Promise<Wealth> {
-  const { householdId: h, userId: u, currency, today } = input;
-  const rates: RateRow[] = await loadRates(pool, h, today, RATE_LOOKBACK_DAYS);
+  const { householdId: h, userId: u, currency, today, fxLookbackDays } = input;
+  const rates: RateRow[] = await loadRates(pool, h, today, fxLookbackDays);
   let oldestRate: string | null = null;
   const toHome = (minor: bigint, cur: string): bigint | null => {
     if (cur === currency) return minor;
-    const hit = pickRate(rates, cur, currency, today, RATE_LOOKBACK_DAYS);
+    const hit = pickRate(rates, cur, currency, today, fxLookbackDays);
     if (!hit) return null;
     if (oldestRate === null || hit.date < oldestRate) oldestRate = hit.date;
     return convertMinor(minor, cur, currency, hit.rate);
   };
 
   const [acc, hold, rateRows, props] = await Promise.all([
-    pool.query<{ id: string; name: string; kind: string; currency: string; balance: string }>(
-      `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency, b.balance_minor::text AS balance
+    pool.query<{
+      id: string;
+      name: string;
+      kind: string;
+      subtype: string;
+      currency: string;
+      balance: string;
+    }>(
+      `SELECT a.id, a.name, a.kind, a.subtype, trim(a.currency) AS currency, b.balance_minor::text AS balance
          FROM accounts a JOIN account_balances b ON b.account_id = a.id
         WHERE a.household_id = $1 AND NOT a.archived AND NOT a.exclude_from_reports AND acct_visible(a.id, $2)`,
       [h, u],
@@ -126,11 +134,16 @@ export async function computeWealth(
   // accounts
   let otherCurrencyAccounts = 0;
   const byKind = new Map<string, bigint>();
+  const accountsByClass = emptyClasses();
   const accounts: WealthAccount[] = acc.rows.map((r) => {
     const bal = BigInt(r.balance);
     const home = toHome(bal, r.currency);
     if (home === null) otherCurrencyAccounts++;
-    else byKind.set(r.kind, (byKind.get(r.kind) ?? 0n) + home);
+    else {
+      byKind.set(r.kind, (byKind.get(r.kind) ?? 0n) + home);
+      const cls = assetClassOfAccount(r.kind, r.subtype);
+      if (cls && home > 0n) accountsByClass[cls] += home;
+    }
     return { id: r.id, name: r.name, kind: r.kind, currency: r.currency, balanceMinor: bal, homeMinor: home };
   });
   const accountNet = netWorth(
@@ -180,6 +193,7 @@ export async function computeWealth(
     asOf: today,
     accounts,
     byKind,
+    accountsByClass,
     holdingsByClass,
     holdingsValueMinor: holdingsValue,
     propertiesValueMinor: propertiesValue,

@@ -9,7 +9,7 @@ interface ThemeContextValue {
   /** What is actually shown right now. */
   resolved: "light" | "dark";
   setChoice: (c: ThemeChoice) => void;
-  /** Which colour theme (Financer, Nord, Catppuccin ...). Independent of light/dark. */
+  /** Which colour theme (Default, Nord, Catppuccin ...). Independent of light/dark. */
   themeId: string;
   setThemeId: (id: string) => void;
 }

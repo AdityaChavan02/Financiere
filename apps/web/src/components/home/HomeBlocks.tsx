@@ -16,7 +16,15 @@ export interface Home {
   month: string;
   overview: {
     receivedMinor: string;
+    /** what counts against the budget (or against income when there is no budget) */
     spentMinor: string;
+    /** everything spent this month, and the part of it outside any budget */
+    totalSpentMinor?: string;
+    outsideBudgetsMinor?: string;
+    /** bills still to pay that belong to no budget */
+    otherBillsToPayMinor?: string;
+    /** one-time purchases, left out of averages and budgets on purpose */
+    oneTimeMinor?: string;
     /** what was kept: money put into investments counts as kept, not spent */
     savedMinor: string;
     investedMinor?: string;
@@ -97,7 +105,7 @@ export function LeftToSpend({ home }: { home: Home }) {
           {over
             ? "You are over for the month. Bills still to come are included."
             : o.basis === "budget"
-              ? "Your budget, less what you have spent and the bills still to pay."
+              ? "What is left of your budgets, after what you have spent in them and the bills still to pay."
               : "What came in this month, less what you have spent and the bills still to pay. Set a budget for a firmer number."}
         </p>
       </div>
@@ -120,7 +128,9 @@ export function LeftToSpend({ home }: { home: Home }) {
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Spent</dt>
+            <dt className="text-xs text-muted-foreground">
+              {o.basis === "budget" ? "Spent in budgets" : "Spent"}
+            </dt>
             <dd>
               <MoneyText minor={o.spentMinor} currency={home.currency} tone="plain" />
             </dd>
@@ -132,6 +142,24 @@ export function LeftToSpend({ home }: { home: Home }) {
             </dd>
           </div>
         </dl>
+        {o.basis === "budget" && BigInt(o.outsideBudgetsMinor ?? "0") > 0n ? (
+          <p className="mt-3 text-xs text-muted-foreground" data-note="outside-budgets">
+            Another <MoneyText minor={o.outsideBudgetsMinor ?? "0"} currency={home.currency} tone="plain" />{" "}
+            was spent outside your budgets this month.
+          </p>
+        ) : null}
+        {BigInt(o.oneTimeMinor ?? "0") > 0n ? (
+          <p className="mt-1 text-xs text-muted-foreground" data-note="one-time">
+            <MoneyText minor={o.oneTimeMinor ?? "0"} currency={home.currency} tone="plain" /> of one-time
+            purchases this month are not counted in these figures.
+          </p>
+        ) : null}
+        {o.basis === "budget" && BigInt(o.otherBillsToPayMinor ?? "0") > 0n ? (
+          <p className="mt-1 text-xs text-muted-foreground" data-note="other-bills">
+            <MoneyText minor={o.otherBillsToPayMinor ?? "0"} currency={home.currency} tone="plain" /> of bills
+            that are not in a budget are still to pay.
+          </p>
+        ) : null}
       </div>
     </section>
   );

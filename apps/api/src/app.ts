@@ -7,7 +7,7 @@ import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
-import type { Role } from "@financer/core";
+import { type HouseholdSettings, type Role, resolveSettings } from "@financer/core";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import type pg from "pg";
 import { buildRegistry } from "./actions/catalog.js";
@@ -46,6 +46,7 @@ import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
 import { securityRoutes } from "./routes/security.js";
 import { semanticRoutes } from "./routes/semantic.js";
+import { settingsRoutes } from "./routes/settings.js";
 import { sharingRoutes } from "./routes/sharing.js";
 import { ssoRoutes } from "./routes/sso.js";
 import { stagingRoutes } from "./routes/staging.js";
@@ -63,6 +64,8 @@ export interface AuthContext {
   name: string;
   email: string;
   currency: string;
+  /** The household's rules of thumb (time zone, fiscal year, thresholds), defaults filled in. */
+  settings: HouseholdSettings;
   /** How this request was authenticated. API keys cannot touch security settings. */
   via: "session" | "api_key";
   /** For API keys: whether writes are allowed. */
@@ -116,6 +119,8 @@ export async function buildApp(deps: {
   /** Override the embedding model (tests pass a fake one); `null` switches search by meaning off. */
   embedder?: Embedder | null;
   registry?: ActionRegistry;
+  /** Called once for every route as it is registered; lets tests enumerate the API without parsing a printout. */
+  onRoute?: (route: { method: string | string[]; url: string }) => void;
 }): Promise<FastifyInstance> {
   const { config, pool } = deps;
   const registry = deps.registry ?? buildRegistry();
@@ -152,6 +157,10 @@ export async function buildApp(deps: {
   app.decorate("cipher", new FieldCipher(config.FIELD_ENCRYPTION_KEY ?? `${"0".repeat(63)}1`));
   app.decorate("blobs", new LocalBlobStore(config.STORAGE_DIR));
   app.decorateRequest("auth", null);
+  if (deps.onRoute) {
+    const notify = deps.onRoute;
+    app.addHook("onRoute", (r) => notify({ method: r.method, url: r.url }));
+  }
   app.setErrorHandler(errorHandler);
 
   await app.register(helmet, { contentSecurityPolicy: false }); // CSP is set by the web server, which serves the HTML
@@ -160,7 +169,8 @@ export async function buildApp(deps: {
   await app.register(multipart, { limits: { fileSize: config.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
 
   // --- session cookie or API key -> request.auth ----------------------------------------------
-  const AUTH_SELECT = `SELECT u.id AS user_id, u.household_id, u.role, u.name, u.email, h.currency`;
+  const AUTH_SELECT = `SELECT u.id AS user_id, u.household_id, u.role, u.name, u.email, h.currency,
+                              (SELECT hs.settings FROM household_settings hs WHERE hs.household_id = h.id) AS settings`;
   type AuthRow = {
     user_id: string;
     household_id: string;
@@ -168,6 +178,7 @@ export async function buildApp(deps: {
     name: string;
     email: string;
     currency: string;
+    settings: unknown;
   };
   const toAuth = (r: AuthRow, via: AuthContext["via"], scope?: "read" | "write"): AuthContext => ({
     userId: r.user_id,
@@ -176,6 +187,7 @@ export async function buildApp(deps: {
     name: r.name,
     email: r.email,
     currency: r.currency.trim(),
+    settings: resolveSettings(r.settings),
     via,
     scope,
   });
@@ -237,6 +249,7 @@ export async function buildApp(deps: {
 
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(authRoutes, { prefix: "/api/auth" });
+  await app.register(settingsRoutes, { prefix: "/api/settings" });
   await app.register(securityRoutes, { prefix: "/api/security" });
   await app.register(memberRoutes, { prefix: "/api/members" });
   await app.register(passkeyRoutes);

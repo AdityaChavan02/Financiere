@@ -38,7 +38,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/plan", async (request) => {
     const a = requireAuth(request);
     const q = Query.parse(request.query);
-    const today = todayIn();
+    const today = todayIn(a.settings.timezone);
     const h = a.householdId;
     const u = a.userId;
 
@@ -60,14 +60,16 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
 
     const [flow, policies, people, willDocs, series, pots, funds, wealth] = await Promise.all([
       pool.query<{ month: string; income: string; expense: string }>(
-        `SELECT to_char(posted_on,'YYYY-MM') AS month,
-                COALESCE(sum(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS income,
-                COALESCE(-sum(amount_minor) FILTER (WHERE amount_minor < 0), 0)::text AS expense
-           FROM analytics_lines
-          WHERE household_id = $1 AND acct_visible(account_id, $2)
-            AND posted_on >= date_trunc('month', $3::date) - interval '3 months' AND posted_on <= $3::date
+        // what living costs: money put into investments is saving, not a cost of living, so it stays out of expense
+        `SELECT to_char(l.posted_on,'YYYY-MM') AS month,
+                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0), 0)::text AS income,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
+                   AND t.kind <> 'investment_contribution'), 0)::text AS expense
+           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
+          WHERE l.household_id = $1 AND acct_visible(l.account_id, $2)
+            AND l.posted_on >= date_trunc('month', $3::date) - make_interval(months => $4::int) AND l.posted_on <= $3::date
           GROUP BY 1 ORDER BY 1`,
-        [h, u, today],
+        [h, u, today, a.settings.planBasisMonths],
       ),
       pool.query<{ kind: string; cover: string; nominee: string; status: string; currency: string }>(
         `SELECT kind, COALESCE(cover_minor, 0)::text AS cover, nominee, status, trim(currency) AS currency
@@ -112,7 +114,13 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
            FROM sinking_funds f WHERE f.household_id = $1 AND f.status = 'active'`,
         [h],
       ),
-      computeWealth(pool, { householdId: h, userId: u, currency: a.currency, today }),
+      computeWealth(pool, {
+        householdId: h,
+        userId: u,
+        currency: a.currency,
+        today,
+        fxLookbackDays: a.settings.fxLookbackDays,
+      }),
     ]);
 
     // income and spending: the average of the last full months we have, else this month so far
@@ -127,10 +135,12 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     // one calculation of what is held, shared with the dashboard so the two can never disagree
     const kindTotal = (k: string) => wealth.byKind.get(k) ?? 0n;
     const liquid = kindTotal("bank") + kindTotal("cash");
+    // physical holdings plus invested accounts, each in the class it really belongs to (a PPF is debt, not
+    // equity). A home you live in is not part of the pool that pays the bills, so owned real estate is
+    // reported beside the plan instead of growing inside it.
     const holdingsByClass: Record<AssetClass, bigint> = { ...wealth.holdingsByClass };
-    // invested accounts count as equity; a home you live in is not part of the pool that pays the bills,
-    // so owned real estate is reported beside the plan instead of growing inside it
-    holdingsByClass.equity += kindTotal("investment") + kindTotal("crypto");
+    for (const c of Object.keys(holdingsByClass) as AssetClass[])
+      holdingsByClass[c] += wealth.accountsByClass[c];
     const owed = (k: string) => (kindTotal(k) < 0n ? -kindTotal(k) : 0n);
     const liabilities = owed("loan") + owed("credit_card") + owed("other_liability");
 

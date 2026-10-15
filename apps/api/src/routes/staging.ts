@@ -226,7 +226,7 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
       const body = Commit.parse(request.body);
       const s = await loadSession(a.householdId, id);
       if (s.status === "committed") throw badRequest("This import was already completed");
-      const today = todayIn();
+      const today = todayIn(a.settings.timezone);
       const result = await withTransaction(pool, async (db) => {
         // claim the session so a double click cannot import twice
         const claim = await db.query(

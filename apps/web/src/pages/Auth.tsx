@@ -1,14 +1,16 @@
-import { LoginInput, RegisterInput } from "@financer/core";
+import { DEFAULT_CURRENCY, LoginInput, RegisterInput } from "@financer/core";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Fingerprint, KeyRound, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Logo, ThemeMenu } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
 import { ApiError, api } from "@/lib/api";
+import { useProductName } from "@/lib/brand";
 import { qk, useAuthStatus, useMe } from "@/lib/queries";
 
 function AuthFrame({
@@ -20,12 +22,13 @@ function AuthFrame({
   subtitle: string;
   children: React.ReactNode;
 }) {
+  const product = useProductName();
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-background">
       <header className="flex items-center justify-between px-5 py-4">
         <div className="flex items-center gap-2.5">
           <Logo />
-          <span className="text-lg font-semibold tracking-tight">Financer</span>
+          <span className="text-lg font-semibold tracking-tight">{product}</span>
         </div>
         <ThemeMenu />
       </header>
@@ -38,11 +41,23 @@ function AuthFrame({
       </main>
       <footer className="flex items-center justify-center gap-2 px-5 py-5 text-sm text-muted-foreground">
         <ShieldCheck className="size-4" aria-hidden="true" />
-        Your data stays on your own server.
+        Your records are private to your household.
       </footer>
     </div>
   );
 }
+
+/** Currencies offered at sign-up; the household can hold accounts in any other later. */
+const SIGNUP_CURRENCIES = [
+  { value: "INR", label: "Indian rupee (INR)" },
+  { value: "USD", label: "US dollar (USD)" },
+  { value: "GBP", label: "British pound (GBP)" },
+  { value: "EUR", label: "Euro (EUR)" },
+  { value: "AED", label: "UAE dirham (AED)" },
+  { value: "SGD", label: "Singapore dollar (SGD)" },
+  { value: "AUD", label: "Australian dollar (AUD)" },
+  { value: "CAD", label: "Canadian dollar (CAD)" },
+];
 
 function PasswordInput(props: React.ComponentProps<typeof Input>) {
   const [show, setShow] = useState(false);
@@ -265,6 +280,14 @@ export function LoginPage() {
           ) : null}
         </div>
       ) : null}
+      {status.data?.registrationOpen && !status.data.needsSetup ? (
+        <p className="mt-5 border-t border-border pt-5 text-center text-sm text-muted-foreground">
+          New here?{" "}
+          <Link to="/setup" className="font-medium text-primary-text underline">
+            Create your own account
+          </Link>
+        </p>
+      ) : null}
     </AuthFrame>
   );
 }
@@ -419,6 +442,7 @@ export function ResetPage() {
 export function SetupPage() {
   const me = useMe();
   const status = useAuthStatus();
+  const product = useProductName();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [values, setValues] = useState({
@@ -426,14 +450,15 @@ export function SetupPage() {
     name: "",
     email: "",
     password: "",
-    currency: "INR",
+    currency: DEFAULT_CURRENCY,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
   if (me.data) return <Navigate to="/" replace />;
-  if (status.data && !status.data.needsSetup) return <Navigate to="/login" replace />;
+  // a private install lets only the first person create a household; a hosted one lets anyone sign up
+  if (status.data && !status.data.registrationOpen) return <Navigate to="/login" replace />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -462,7 +487,10 @@ export function SetupPage() {
     setValues((v) => ({ ...v, [k]: e.target.value }));
 
   return (
-    <AuthFrame title="Set up Financer" subtitle="Create your household. This takes under a minute.">
+    <AuthFrame
+      title={status.data?.needsSetup ? `Set up ${product}` : "Create your account"}
+      subtitle="Create your household. This takes under a minute."
+    >
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field
           label="Household name"
@@ -474,6 +502,16 @@ export function SetupPage() {
         </Field>
         <Field label="Your name" error={errors.name} required>
           {(p) => <Input {...p} autoComplete="name" value={values.name} onChange={set("name")} />}
+        </Field>
+        <Field label="Currency" help="Your main currency. You can add accounts in others later.">
+          {(p) => (
+            <Select
+              {...p}
+              value={values.currency}
+              onValueChange={(c) => setValues((v) => ({ ...v, currency: c }))}
+              options={SIGNUP_CURRENCIES}
+            />
+          )}
         </Field>
         <Field label="Email" error={errors.email} required>
           {(p) => (

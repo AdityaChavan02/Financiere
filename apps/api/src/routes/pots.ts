@@ -37,12 +37,13 @@ export async function potRoutes(app: FastifyInstance): Promise<void> {
   /** A goal is visible when none of the accounts it draws on is hidden from this person. */
   const GOAL_VISIBLE = `NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $2))`;
 
-  const SELECT = `
+  /** The pace window (days of recent saving) comes from the household's settings: a validated whole number. */
+  const selectPots = (paceDays: number) => `
     SELECT p.id, p.goal_id, g.name AS goal_name, trim(g.currency) AS currency, p.name,
            p.target_minor::text, to_char(p.target_date,'YYYY-MM-DD') AS target_date, p.color, p.notes,
            COALESCE((SELECT sum(amount_minor) FROM goal_pot_entries e WHERE e.pot_id = p.id), 0)::text AS saved,
            COALESCE((SELECT sum(amount_minor) FROM goal_pot_entries e
-                      WHERE e.pot_id = p.id AND e.on_date > $3::date - 90), 0)::text AS added90
+                      WHERE e.pot_id = p.id AND e.on_date > $3::date - ${paceDays}), 0)::text AS added90
       FROM goal_pots p JOIN goals g ON g.id = p.goal_id
      WHERE p.household_id = $1 AND ${GOAL_VISIBLE}`;
 
@@ -86,12 +87,11 @@ export async function potRoutes(app: FastifyInstance): Promise<void> {
   // every pot in the household, most effort needed first
   app.get("/api/pots", async (request) => {
     const a = requireAuth(request);
-    const today = todayIn();
-    const { rows } = await pool.query<PotRow>(`${SELECT} ORDER BY p.created_at`, [
-      a.householdId,
-      a.userId,
-      today,
-    ]);
+    const today = todayIn(a.settings.timezone);
+    const { rows } = await pool.query<PotRow>(
+      `${selectPots(a.settings.goalPaceDays)} ORDER BY p.created_at`,
+      [a.householdId, a.userId, today],
+    );
     const ranked = rankByEffort(rows.map((r) => present(r, today)).map((p) => ({ ...p, status: p.status })));
     return { pots: ranked.map(out) };
   });
@@ -99,19 +99,17 @@ export async function potRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/goals/:id/pots", async (request) => {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
-    const today = todayIn();
+    const today = todayIn(a.settings.timezone);
     const goal = await pool.query<{ target_minor: string; currency: string }>(
       `SELECT g.target_minor::text, trim(g.currency) AS currency FROM goals g
         WHERE g.id = $1 AND g.household_id = $3 AND ${GOAL_VISIBLE}`,
       [id, a.userId, a.householdId],
     );
     if (!goal.rows[0]) throw notFound("That goal");
-    const { rows } = await pool.query<PotRow>(`${SELECT} AND p.goal_id = $4 ORDER BY p.sort, p.created_at`, [
-      a.householdId,
-      a.userId,
-      today,
-      id,
-    ]);
+    const { rows } = await pool.query<PotRow>(
+      `${selectPots(a.settings.goalPaceDays)} AND p.goal_id = $4 ORDER BY p.sort, p.created_at`,
+      [a.householdId, a.userId, today, id],
+    );
     const pots = rows.map((r) => present(r, today));
     const potTargets = pots.reduce((s, p) => s + BigInt(p.pot.targetMinor), 0n);
     const potSaved = pots.reduce((s, p) => s + BigInt(p.pot.savedMinor), 0n);
@@ -195,13 +193,14 @@ export async function potRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string } }>("/api/goal-pots/:id/entries", async (request, reply) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
-    const b = z
+    const b0 = z
       .object({
         amountMinor: MinorString.refine((s) => BigInt(s) !== 0n, "The amount cannot be zero"),
-        onDate: IsoDateString.default(todayIn()),
+        onDate: IsoDateString.optional(),
         note: z.string().trim().max(200).default(""),
       })
       .parse(request.body);
+    const b = { ...b0, onDate: b0.onDate ?? todayIn(a.settings.timezone) };
     if (!(await ownPot(a.householdId, a.userId, id))) throw notFound("That pot");
     const client = await pool.connect();
     let entryId: string | undefined;

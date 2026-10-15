@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { useProductName } from "@/lib/brand";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { qk, useMe } from "@/lib/queries";
 import { useSimpleMode } from "@/lib/simple-mode";
@@ -126,6 +127,7 @@ function useSidebarCollapsed(): [boolean, (v: boolean) => void] {
 
 export function AppShell() {
   const me = useMe();
+  const product = useProductName();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -216,7 +218,7 @@ export function AppShell() {
       >
         <div className={cn("flex h-14 items-center gap-2.5", collapsed ? "justify-center" : "px-4")}>
           <Logo />
-          {collapsed ? null : <span className="text-lg font-semibold tracking-tight">Financer</span>}
+          {collapsed ? null : <span className="text-lg font-semibold tracking-tight">{product}</span>}
         </div>
         <nav
           aria-label="Main"
@@ -423,7 +425,7 @@ export function AppShell() {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" className={cn("size-8", className)} role="img" aria-label="Financer">
+    <svg viewBox="0 0 64 64" className={cn("size-8", className)} role="img" aria-label={useProductName()}>
       <rect width="64" height="64" rx="14" className="fill-primary" />
       <path
         d="M18 20h28M18 32h20M18 44h12"

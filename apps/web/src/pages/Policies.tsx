@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -92,7 +93,7 @@ function daysTo(iso: string): number {
 export function PoliciesPage() {
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const list = useLedger<Data>("policies");
   const w = useLedgerWrites("policies");
   const people = usePeople();

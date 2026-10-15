@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Eye, History, Play, Plus, Trash2, Workflow } from "lucide-react";
 import { useState } from "react";
@@ -439,7 +440,7 @@ function summarise(g: Group): string {
 // ------------------------------------------------------------------ editor
 function RuleForm({ initial, onDone }: { initial?: RuleItem; onDone: () => void }) {
   const me = useMe();
-  const currency = me.data?.household.currency ?? "INR";
+  const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const [name, setName] = useState(initial?.name ?? "");
   const [group, setGroup] = useState<Group>(() => {
     const g = initial?.conditions ?? { match: "all", items: [blankCond()] };

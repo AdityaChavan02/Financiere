@@ -15,6 +15,9 @@ describe("cleanPayee", () => {
     ["Blue Tokai Coffee", "Blue Tokai Coffee"],
     ["UPI-GOOGLEPAY-9876543210@okaxis-Dinner", "Dinner"],
     ["ACH D- LIC OF INDIA-1234567890", "LIC Of India"],
+    ["UPI-GADGET-HUB-1", "Gadget Hub"],
+    ["UPI-RAMESH-KUMAR-9876543210", "Ramesh Kumar"],
+    ["UPI-SWIGGY-swiggy@ybl-YESB0YBLUPI-123456789012-Payment", "Swiggy"],
     ["", ""],
   ])("%s -> %s", (raw, expected) => {
     expect(cleanPayee(raw)).toBe(expected);

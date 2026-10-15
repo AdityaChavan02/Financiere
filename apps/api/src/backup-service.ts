@@ -110,6 +110,7 @@ export const TABLES: TableSpec[] = [
   { name: "pending_settlements", where: "item_id IN (SELECT id FROM pending_items WHERE household_id = $1)" },
   { name: "reminders", where: HH },
   { name: "boards", where: HH },
+  { name: "household_settings", where: HH },
   { name: "user_preferences", where: USR },
   { name: "notification_state", where: USR },
   { name: "documents", where: HH },
@@ -163,7 +164,7 @@ export async function sealBackup(payload: BackupPayload, passphrase: string): Pr
 
 export async function openBackup(file: Buffer, passphrase: string): Promise<BackupPayload> {
   if (file.length < MAGIC.length + 16 + 12 + 16 || !file.subarray(0, MAGIC.length).equals(MAGIC)) {
-    throw badRequest("That is not a Financer backup file");
+    throw badRequest("That is not a backup file from this app");
   }
   let o = MAGIC.length;
   const salt = file.subarray(o, o + 16);
@@ -263,7 +264,7 @@ export async function buildBackup(
     counts,
     tables,
     files,
-    note: "Sealed with the owner's passphrase. Restore into a fresh Financer install.",
+    note: "Sealed with the owner's passphrase. Restore into a fresh install of the same app.",
   };
 }
 

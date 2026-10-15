@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, MoreHorizontal, Pause, Play, Plus, Target } from "lucide-react";
 import { useState } from "react";
@@ -122,7 +123,7 @@ export function GoalsPage() {
           <EmptyState
             icon={<Target />}
             title="No goals yet"
-            description="Pick something you are saving for, choose which account holds the money, and Financer tracks how close you are."
+            description="Pick something you are saving for, choose which account holds the money, and the app tracks how close you are."
             action={
               canWrite ? (
                 <Button variant="primary" onClick={() => setEditing("new")}>
@@ -411,7 +412,7 @@ function GoalCard({
 function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
   const me = useMe();
   const accounts = useAccounts();
-  const home = me.data?.household.currency ?? "INR";
+  const home = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const fundable = (accounts.data ?? []).filter(
     (a: Account) =>
       !a.archived &&

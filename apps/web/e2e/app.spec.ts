@@ -55,7 +55,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 test("first run: setup page is accessible and creates the household", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/setup$/);
-  await expect(page.getByRole("heading", { name: "Set up Financer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Set up Financiere" })).toBeVisible();
   await expectNoA11yViolations(page, "setup (light)");
   await setTheme(page, "dark");
   await expectNoA11yViolations(page, "setup (dark)");
@@ -712,7 +712,7 @@ test("shell: full-width page, collapsible sidebar, search, reminders and alerts"
   await expectNoA11yViolations(page, "settings with Nord");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "nord");
-  await page.getByRole("radio", { name: /^Financer/ }).click();
+  await page.getByRole("radio", { name: /^Default/ }).click();
 });
 
 test("themes: every colour theme passes the accessibility scan in light and dark", async ({ page }) => {

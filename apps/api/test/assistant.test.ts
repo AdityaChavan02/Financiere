@@ -301,3 +301,16 @@ describe("search by meaning", () => {
     await p2.end();
   });
 });
+
+describe("long tool results", () => {
+  it("are cut item by item and stay valid JSON, so nothing downstream reads half a document", async () => {
+    const { compactJson } = await import("../src/agent/agent.js");
+    const big = { items: Array.from({ length: 500 }, (_, i) => ({ id: i, note: "x".repeat(300) })), ok: true };
+    const text = compactJson(big, 4000);
+    expect(text.length).toBeLessThanOrEqual(4000);
+    const parsed = JSON.parse(text) as { items: unknown[]; ok: boolean };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.items.length).toBeLessThan(500);
+    expect(String(parsed.items[parsed.items.length - 1])).toMatch(/more/);
+  });
+});

@@ -1,4 +1,4 @@
-import { AccountInput } from "@financer/core";
+import { AccountInput, DEFAULT_CURRENCY } from "@financer/core";
 import {
   Archive,
   ArrowLeftRight,
@@ -323,7 +323,7 @@ function AccountCard({
 
 function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => void }) {
   const me = useMe();
-  const home = me.data?.household.currency ?? "INR";
+  const home = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<Account["kind"]>(initial?.kind ?? "bank");
   const [currency, setCurrency] = useState(initial?.currency ?? home);
@@ -552,7 +552,7 @@ function TransferForm({ accounts, onDone }: { accounts: Account[]; onDone: () =>
   const [amount, setAmount] = useState<bigint | null>(null);
   const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [error, setError] = useState<string | undefined>();
-  const currency = accounts.find((a) => a.id === from)?.currency ?? "INR";
+  const currency = accounts.find((a) => a.id === from)?.currency ?? DEFAULT_CURRENCY;
   const save = useMoneyMutation(
     (body: object) => api("/api/transactions/transfers", { method: "POST", body }),
     { success: "Transfer recorded" },

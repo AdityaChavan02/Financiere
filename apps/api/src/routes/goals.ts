@@ -41,7 +41,7 @@ const GoalInput = z.object({
 
 export async function goalRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
-  const today = () => todayIn();
+  const today = (who: { settings: { timezone: string } }) => todayIn(who.settings.timezone);
 
   async function assertLinks(
     db: Pick<pg.Pool, "query">,
@@ -120,7 +120,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     await settlePledges(pool, a.householdId);
-    const goals = await loadGoals(pool, a.householdId, today(), undefined, a.userId);
+    const goals = await loadGoals(pool, a.householdId, today(a), undefined, a.userId);
     const live = goals.filter((g) => g.state === "active" || g.state === "paused");
     return {
       goals,
@@ -141,7 +141,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     const id = Uuid.parse(request.params.id);
     await settlePledges(pool, a.householdId);
-    const [goal] = await loadGoals(pool, a.householdId, today(), id, a.userId);
+    const [goal] = await loadGoals(pool, a.householdId, today(a), id, a.userId);
     if (!goal) throw notFound("Goal not found");
     return { goal };
   });
@@ -313,7 +313,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
         );
       }
       if (t.to === "completed") {
-        const [view] = await loadGoals(db, a.householdId, today(), id, a.userId);
+        const [view] = await loadGoals(db, a.householdId, today(a), id, a.userId);
         await db.query(
           "UPDATE goals SET state = 'completed', completed_minor = $2, completed_at = now() WHERE id = $1",
           [id, view?.backingMinor ?? "0"],
@@ -356,7 +356,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
           : undefined;
       if (!link) throw badRequest("Choose which account the money came from");
 
-      const [view] = await loadGoals(db, a.householdId, today(), id, a.userId);
+      const [view] = await loadGoals(db, a.householdId, today(a), id, a.userId);
       const backed = BigInt(view?.accounts.find((x) => x.accountId === link.account_id)?.backingMinor ?? "0");
       if (link.allocated_minor !== null) {
         const have = BigInt(link.allocated_minor);

@@ -441,3 +441,37 @@ test("budgets: plan income, set a budget, carry unused money forward", async ({ 
   await expect(page.getByText("Carries over")).toBeVisible();
   await expectNoA11yViolations(page, "budgets with rollover");
 });
+
+test("investments: add a security, record a buy, set a price, see the gain", async ({ page }) => {
+  await page.goto("/accounts?new=1");
+  await page.getByLabel(/^Name/).fill("Demat");
+  await page.getByRole("combobox", { name: /^Type/ }).click();
+  await page.getByRole("option", { name: "Investment", exact: true }).click();
+  await page.getByLabel(/Balance on the start date/).fill("100000");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await expect(page.getByText("Account added")).toBeVisible();
+
+  await page.goto("/investments");
+  await page.getByRole("button", { name: "Add a security" }).click();
+  await page.getByLabel(/^Ticker/).fill("INFY");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Security added")).toBeVisible();
+
+  await page.getByRole("button", { name: "Record a trade" }).click();
+  await page.getByRole("combobox", { name: /^Security/ }).click();
+  await page.getByRole("option", { name: /INFY/ }).click();
+  await page.getByLabel(/^Units/).fill("10");
+  await page.getByLabel(/^Price per unit/).fill("1500");
+  await page.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(page.getByText("Trade recorded")).toBeVisible();
+  await expect(page.getByRole("cell", { name: /INFY/ }).first()).toBeVisible();
+  await expectNoA11yViolations(page, "investments with holdings");
+
+  await page.getByRole("tab", { name: "Securities and prices" }).click();
+  await page.getByRole("button", { name: "Add price" }).click();
+  await page.getByLabel(/^Price of one unit/).fill("1650");
+  await page.getByRole("button", { name: "Save price" }).click();
+  await expect(page.getByText("Price saved")).toBeVisible();
+  await page.getByRole("tab", { name: "Holdings" }).click();
+  await expect(page.getByText("16,500.00").first()).toBeVisible();
+});

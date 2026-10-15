@@ -49,6 +49,8 @@ export function invalidateMoney(qc: QueryClient): Promise<void> {
       "merchants",
       "fx",
       "goals",
+      "investments",
+      "securities",
       "bills",
       "loan",
       "valuations",

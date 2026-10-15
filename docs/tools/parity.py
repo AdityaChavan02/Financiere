@@ -39,9 +39,9 @@ F = {
  ("Bills calendar / feed", D, "bills", ""),
 ],
 "Investments": [
- ("Securities, holdings, trades, security prices", M, "securities security security_prices holdings trades trading", ""),
- ("Investment statement and flows", M, "investments", ""),
- ("Market-data providers (prices, FX)", X, "", "free sources only; keys from owner"),
+ ("Securities, holdings, trades, security prices", D, "securities security security_prices holdings trades trading", ""),
+ ("Investment statement and flows", D, "investments", "value, cost, gain, allocation, FIFO gains, XIRR"),
+ ("Market-data providers (prices, FX)", X, "", "prices are entered by hand today; FX has an optional ECB source; providers arrive with connectors"),
 ],
 "Currency": [
  ("Multi-currency amounts per account", D, "currencies", ""),

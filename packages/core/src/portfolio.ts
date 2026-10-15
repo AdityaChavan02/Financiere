@@ -342,7 +342,9 @@ export function xirr(flows: readonly CashFlow[]): number | null {
   const f = flows.filter((c) => Number.isFinite(c.amount) && c.amount !== 0);
   if (f.length < 2) return null;
   if (!f.some((c) => c.amount < 0) || !f.some((c) => c.amount > 0)) return null;
-  const t0 = Date.parse(`${f.reduce((m, c) => (c.date < m ? c.date : m), (f[0] as CashFlow).date)}T00:00:00Z`);
+  const t0 = Date.parse(
+    `${f.reduce((m, c) => (c.date < m ? c.date : m), (f[0] as CashFlow).date)}T00:00:00Z`,
+  );
   const years = (d: string) => (Date.parse(`${d}T00:00:00Z`) - t0) / (365 * 86_400_000);
   const npv = (r: number) => f.reduce((s, c) => s + c.amount / (1 + r) ** years(c.date), 0);
   // bisection on a wide bracket: slow but cannot diverge

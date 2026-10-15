@@ -83,6 +83,8 @@ CREATE TABLE recurring_series (
   every           integer     CHECK (every IS NULL OR every BETWEEN 1 AND 99),
   unit            text        CHECK (unit IS NULL OR unit IN ('weekly','monthly','yearly')),
   anchor_date     date,
+  -- occurrences are generated from this day on (so adding a bill today does not invent overdue history)
+  tracked_from    date        NOT NULL DEFAULT current_date,
   weekend_adjust  text        NOT NULL DEFAULT 'none' CHECK (weekend_adjust IN ('none','before','after')),
   end_mode        text        NOT NULL DEFAULT 'never' CHECK (end_mode IN ('never','on_date','after_count')),
   end_on          date,

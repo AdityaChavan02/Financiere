@@ -277,6 +277,140 @@ export function buildRegistry(): ActionRegistry {
     http: { method: "GET", path: "/api/reports/dashboard" },
   });
 
+  // ---- goals
+  r.register({
+    name: "goal.list",
+    version: 1,
+    description:
+      "Savings goals with how much is set aside, what is left, the pace and whether each is on track.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["goals", "savings", "overview"],
+    http: { method: "GET", path: "/api/goals" },
+  });
+  r.register({
+    name: "goal.create",
+    version: 1,
+    description:
+      "Create a savings goal backed by accounts. accounts is a list of {accountId, allocatedMinor}; allocatedMinor null means the whole account.",
+    input: z.object({
+      name: z.string(),
+      targetMinor: z.string(),
+      targetDate: IsoDateString.nullable().optional(),
+      accounts: z
+        .array(z.object({ accountId: Uuid, allocatedMinor: z.string().nullable().optional() }))
+        .min(1),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["goals", "savings"],
+    http: { method: "POST", path: "/api/goals" },
+  });
+  r.register({
+    name: "goal.pledge",
+    version: 1,
+    description:
+      "Pledge an amount towards a goal from a linked account; it settles when the matching deposit arrives.",
+    input: z.object({ id: Uuid, accountId: Uuid, amountMinor: z.string() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["goals", "savings"],
+    http: { method: "POST", path: "/api/goals/{id}/pledges" },
+  });
+
+  // ---- bills and recurring payments
+  r.register({
+    name: "bills.upcoming",
+    version: 1,
+    description:
+      "Bills, subscriptions and income due in a date range with their state: upcoming, due, overdue, paid.",
+    input: z.object({ from: IsoDateString.optional(), to: IsoDateString.optional() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["bills", "recurring", "overview"],
+    http: { method: "GET", path: "/api/recurring/bills" },
+  });
+  r.register({
+    name: "bills.summary",
+    version: 1,
+    description: "How many bills are overdue or due this week, and what recurring payments cost per month.",
+    input: Empty,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["bills", "recurring", "overview", "subscriptions"],
+    http: { method: "GET", path: "/api/recurring/summary" },
+  });
+  r.register({
+    name: "recurring.list",
+    version: 1,
+    description:
+      "Recurring series: bills, subscriptions, income and instalments, with next due date and monthly cost.",
+    input: z.object({ status: z.enum(["suggested", "active", "paused", "cancelled", "ended"]).optional() }),
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["recurring", "bills", "subscriptions"],
+    http: { method: "GET", path: "/api/recurring" },
+  });
+  r.register({
+    name: "recurring.create",
+    version: 1,
+    description:
+      "Track a repeating payment. frequency is weekly, biweekly, semimonthly, monthly, quarterly, semiannual or annual; monthly needs dayOfMonth.",
+    input: z.object({
+      name: z.string(),
+      kind: z.enum(["bill", "subscription", "income", "installment"]).optional(),
+      amountMinor: z.string(),
+      frequency: z.enum([
+        "weekly",
+        "biweekly",
+        "semimonthly",
+        "monthly",
+        "quarterly",
+        "semiannual",
+        "annual",
+      ]),
+      dayOfMonth: z.number().int().optional(),
+      weekday: z.number().int().optional(),
+      accountId: Uuid.nullable().optional(),
+      payee: z.string().optional(),
+    }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["recurring", "bills", "subscriptions"],
+    http: { method: "POST", path: "/api/recurring" },
+  });
+  r.register({
+    name: "bill.mark_paid",
+    version: 1,
+    description: "Mark one due date as paid, optionally linking the transaction that paid it.",
+    input: z.object({ id: Uuid, transactionId: Uuid.optional() }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["bills", "recurring"],
+    http: { method: "POST", path: "/api/recurring/occurrences/{id}/pay" },
+  });
+  r.register({
+    name: "bill.skip",
+    version: 1,
+    description: "Skip one due date (it will not be paid this time).",
+    input: z.object({ id: Uuid }),
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["bills", "recurring"],
+    http: { method: "POST", path: "/api/recurring/occurrences/{id}/skip" },
+  });
+  r.register({
+    name: "recurring.detect",
+    version: 1,
+    description: "Look through past transactions for repeating payments and propose them as suggestions.",
+    input: Empty,
+    riskClass: "medium",
+    roles: WRITERS,
+    skillTags: ["recurring", "subscriptions"],
+    http: { method: "POST", path: "/api/recurring/detect" },
+  });
+
   // ---- business books
   r.register({
     name: "business.list",

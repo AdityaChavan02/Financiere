@@ -2,7 +2,8 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool, migrate } from "./db.js";
 import { fxRefreshHandler } from "./fx-service.js";
-import { startWorker } from "./jobs.js";
+import { enqueue, startWorker } from "./jobs.js";
+import { recurringMaintainHandler } from "./recurring-service.js";
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL);
@@ -16,10 +17,16 @@ if (result.applied.length > 0) app.log.info({ applied: result.applied }, "migrat
 const worker = config.RUN_WORKER
   ? startWorker(
       pool,
-      { "fx.refresh": fxRefreshHandler({ enabled: config.FX_PROVIDER !== "off" }) },
+      {
+        "fx.refresh": fxRefreshHandler({ enabled: config.FX_PROVIDER !== "off" }),
+        "recurring.maintain": recurringMaintainHandler,
+      },
       { log: (msg, extra) => app.log.warn(extra ?? {}, msg) },
     )
   : null;
+
+// the first daily run is queued at start-up; each run queues the next
+if (config.RUN_WORKER) await enqueue(pool, "recurring.maintain", {}, { dedupeKey: "daily" });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");

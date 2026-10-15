@@ -19,6 +19,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
 import { SERIES_COLUMNS, type SeriesRow, scheduleOf } from "../recurring-service.js";
+import { computeWealth } from "../wealth-service.js";
 
 const Query = z.object({
   months: z.coerce.number().int().min(1).max(MAX_HORIZON_MONTHS).default(120),
@@ -30,17 +31,6 @@ const Query = z.object({
 function wire<T>(v: T): unknown {
   return JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x)));
 }
-
-const HOLDING_CLASS: Record<string, AssetClass | null> = {
-  gold: "gold",
-  jewellery: "gold",
-  sgb: "gold",
-  silver: "silver",
-  bond: "debt",
-  fd: "debt",
-  rd: "debt",
-  other: null,
-};
 
 export async function planRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
@@ -68,7 +58,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     horizonEnd.setUTCMonth(horizonEnd.getUTCMonth() + q.months);
     const horizonIso = horizonEnd.toISOString().slice(0, 10);
 
-    const [flow, balances, policies, people, willDocs, series, pots, funds] = await Promise.all([
+    const [flow, policies, people, willDocs, series, pots, funds, wealth] = await Promise.all([
       pool.query<{ month: string; income: string; expense: string }>(
         `SELECT to_char(posted_on,'YYYY-MM') AS month,
                 COALESCE(sum(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS income,
@@ -78,14 +68,6 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
             AND posted_on >= date_trunc('month', $3::date) - interval '3 months' AND posted_on <= $3::date
           GROUP BY 1 ORDER BY 1`,
         [h, u, today],
-      ),
-      pool.query<{ kind: string; balance: string }>(
-        `SELECT a.kind, sum(b.balance_minor)::text AS balance
-           FROM accounts a JOIN account_balances b ON b.account_id = a.id
-          WHERE a.household_id = $1 AND NOT a.archived AND NOT a.exclude_from_reports
-            AND acct_visible(a.id, $2) AND trim(a.currency) = $3
-          GROUP BY a.kind`,
-        [h, u, a.currency],
       ),
       pool.query<{ kind: string; cover: string; nominee: string; status: string; currency: string }>(
         `SELECT kind, COALESCE(cover_minor, 0)::text AS cover, nominee, status, trim(currency) AS currency
@@ -130,6 +112,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
            FROM sinking_funds f WHERE f.household_id = $1 AND f.status = 'active'`,
         [h],
       ),
+      computeWealth(pool, { householdId: h, userId: u, currency: a.currency, today }),
     ]);
 
     // income and spending: the average of the last full months we have, else this month so far
@@ -141,47 +124,15 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     const income = sum((r) => r.income) / BigInt(monthsUsed);
     const expense = sum((r) => r.expense) / BigInt(monthsUsed);
 
-    const bal = new Map<string, bigint>();
-    for (const r of balances.rows) bal.set(r.kind, BigInt(r.balance));
-    const liquid = (bal.get("bank") ?? 0n) + (bal.get("cash") ?? 0n);
-    const holdingsByClass: Record<AssetClass, bigint> = {
-      cash: 0n,
-      debt: 0n,
-      gold: 0n,
-      silver: 0n,
-      equity: 0n,
-      property: 0n,
-    };
-    holdingsByClass.equity += bal.get("investment") ?? 0n;
-    const liabilities =
-      -((bal.get("loan") ?? 0n) < 0n ? (bal.get("loan") as bigint) : 0n) -
-      ((bal.get("credit_card") ?? 0n) < 0n ? (bal.get("credit_card") as bigint) : 0n);
-
-    // physical holdings valued at the latest daily rate
-    const rates = await pool.query<{ rate_key: string; rate_minor: string }>(
-      `SELECT DISTINCT ON (rate_key) rate_key, rate_minor::text FROM holding_rates
-        WHERE household_id = $1 AND on_date <= $2::date ORDER BY rate_key, on_date DESC`,
-      [h, today],
-    );
-    const rateBy = new Map(rates.rows.map((r) => [r.rate_key, BigInt(r.rate_minor)]));
-    const hold = await pool.query<{
-      kind: string;
-      qty: string;
-      rate_key: string;
-      unit_rate: string | null;
-      currency: string;
-    }>(
-      `SELECT kind, quantity_milli::text AS qty, rate_key, unit_rate_minor::text AS unit_rate, trim(currency) AS currency
-         FROM holdings WHERE household_id = $1 AND status IN ('held','pledged')`,
-      [h],
-    );
-    for (const r of hold.rows) {
-      const cls = HOLDING_CLASS[r.kind];
-      if (!cls || r.currency !== a.currency) continue;
-      const rate = rateBy.get(r.rate_key) ?? (r.unit_rate ? BigInt(r.unit_rate) : null);
-      if (rate === null) continue;
-      holdingsByClass[cls] += (BigInt(r.qty) * rate + 500n) / 1000n;
-    }
+    // one calculation of what is held, shared with the dashboard so the two can never disagree
+    const kindTotal = (k: string) => wealth.byKind.get(k) ?? 0n;
+    const liquid = kindTotal("bank") + kindTotal("cash");
+    const holdingsByClass: Record<AssetClass, bigint> = { ...wealth.holdingsByClass };
+    // invested accounts count as equity; a home you live in is not part of the pool that pays the bills,
+    // so owned real estate is reported beside the plan instead of growing inside it
+    holdingsByClass.equity += kindTotal("investment") + kindTotal("crypto");
+    const owed = (k: string) => (kindTotal(k) < 0n ? -kindTotal(k) : 0n);
+    const liabilities = owed("loan") + owed("credit_card") + owed("other_liability");
 
     // cover, nominees and dependants
     let term = 0n;
@@ -228,6 +179,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       monthlyExpenseMinor: expense,
       liquidMinor: liquid > 0n ? liquid : 0n,
       holdingsByClass,
+      realEstateMinor: wealth.realEstateMinor,
       liabilitiesMinor: liabilities,
       monthlyDebtServiceMinor: debtService,
       termCoverMinor: term,
@@ -252,7 +204,9 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
             ? `the last ${monthsUsed} full month${monthsUsed === 1 ? "" : "s"}`
             : "this month so far",
         dependants,
-        propertyAccountsExcluded: (bal.get("property") ?? 0n) > 0n,
+        propertyAccountsExcluded: wealth.realEstateMinor > 0n,
+        realEstateMinor: wealth.realEstateMinor.toString(),
+        rateAsOf: wealth.rateAsOf,
       },
       assumptions,
       defaults: DEFAULT_ASSUMPTIONS,

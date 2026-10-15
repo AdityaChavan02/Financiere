@@ -17,7 +17,11 @@ export interface Home {
   overview: {
     receivedMinor: string;
     spentMinor: string;
+    /** what was kept: money put into investments counts as kept, not spent */
     savedMinor: string;
+    investedMinor?: string;
+    loanPaymentsMinor?: string;
+    everydaySpentMinor?: string;
     stillToPayMinor: string;
     basis: "budget" | "income";
     envelopeMinor: string;

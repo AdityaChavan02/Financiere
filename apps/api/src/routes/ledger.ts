@@ -35,6 +35,8 @@ const PROPERTY = {
     kind: { col: "kind", kind: "text" },
     address: { col: "address", kind: "text" },
     personId: { col: "person_id", kind: "uuid" },
+    /** the account that already carries this property's value: not counted twice in net worth */
+    accountId: { col: "account_id", kind: "uuid" },
     purchasedOn: { col: "purchased_on", kind: "date" },
     purchaseMinor: { col: "purchase_minor", kind: "money" },
     valueMinor: { col: "value_minor", kind: "money" },
@@ -162,6 +164,15 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     if (rows.length !== wanted.length) throw badRequest("That person is not in this household");
   }
 
+  async function assertAccount(householdId: string, userId: string, id: string | null | undefined) {
+    if (!id) return;
+    const { rowCount } = await pool.query(
+      "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_visible(id, $3)",
+      [id, householdId, userId],
+    );
+    if (!rowCount) throw badRequest("That account does not exist");
+  }
+
   /** The columns and values for an insert or update, from a validated body. */
   function columns(spec: Spec, body: Record<string, unknown>, startAt: number) {
     const cols: string[] = [];
@@ -285,6 +296,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const body = PROPERTY.schema.parse(request.body);
     await assertPeople(a.householdId, [body.personId]);
+    await assertAccount(a.householdId, a.userId, body.accountId);
     const id = await create(PROPERTY.table, PROPERTY.fields, a.householdId, a.currency, body);
     await audit(pool, request, "property.create", "property", id);
     return reply.code(201).send({ id });
@@ -295,6 +307,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     const { id } = IdParam.parse(request.params);
     const body = PROPERTY.schema.partial().parse(request.body);
     await assertPeople(a.householdId, [body.personId]);
+    await assertAccount(a.householdId, a.userId, body.accountId);
     await update(PROPERTY.table, PROPERTY.fields, a.householdId, id, body);
     await audit(pool, request, "property.update", "property", id, { fields: Object.keys(body) });
     return { ok: true };

@@ -1,0 +1,191 @@
+# Financer: combined audit verdict and implementation plan
+
+| | |
+|---|---|
+| Date | 2026-10-16 |
+| Inputs | Claude dossier + Claude self-review, and five outside reviews of the dossier: **Grok**, **Kimi**, **Qwen**, an unnamed long review (`FINANCER-INDEPENDENT-ADVERSARIAL-REVIEW.md`, called **Review-M** below), and **GLM** (`.docx`) |
+| Directive from the owner | Do not delete features. Anything that is not connected, or whose data does not flow to where it must for the product to add value, must be fixed. |
+| Status | Phase 0 and Phase 1 are being executed in this session; the log is at the end |
+
+## 1. What the reviewers had, and what that means
+
+| Reviewer | Had the repo? | Ran anything? | Verified law? | Weight I give it |
+|---|---|---|---|---|
+| Claude (me) | Yes | Yes (tests, audit, restore drill, DB query) | No | Best on code facts; **not independent** |
+| Grok | No | No | No | Good synthesis, adds nothing new |
+| Qwen | No | No | No | Short; one overreach ("deceptive", "fraud") |
+| Kimi | No | No | Partly (DPDP, secondary sources) | Good ledger and abandonment points; legal timing contested below |
+| Review-M | No | No | Yes: DPDP commencement, SEBI definition (primary PDFs) | Most careful on law and on "reported vs reproduced" |
+| GLM | No | No | No (chose not to browse) | Best new ledger cases (J1 to J7), best integrity catches |
+
+None of the outside reviewers could open the code. Their findings are about the dossier's claims. **Where I could check a claim against the repo, I did.** Everything below is labelled by what I did myself (REPRO = reproduced in this session, CODE = read in code, REPORTED = from a reviewer only).
+
+## 2. Where the reviewers agree (taken as settled)
+
+| # | Consensus | My check |
+|---|---|---|
+| C1 | No paid job is evidenced; USEFUL unknown; BUSINESS not assessable | **Confirmed, and worse**: the owner's live database shows **one day of use** (15 Oct 2026), 1 session, 1 account, 21 transactions, **zero** budgets, goals, bills, properties, holdings or policies (REPRO, SQL counts only, no values read) |
+| C2 | Spend and net worth are defined in more than one place | CODE confirmed (F2/F3) |
+| C3 | No deletion, consent, or breach path blocks hosting others | CODE confirmed (F1) |
+| C4 | Restore was never drilled | **Now done (REPRO): restore of `pre-assistant-20261015-211439.dump` into a scratch database matched the live database on transactions (21), accounts (1), households (1), and total balances (52,666,007 minor units), and on migrations (18). The audit table differs (8 vs 13) only because the live app kept running after the dump.** |
+| C5 | Concurrent edits are last-write-wins | CODE confirmed |
+| C6 | AI data flow has no disclosure and no evaluation set | CODE confirmed |
+| C7 | Breadth and vocabulary load hurt first run | Agreed; addressed by *progressive disclosure*, not removal (see §4) |
+
+## 3. Where they disagree, and how I settle it
+
+| # | Disagreement | Settling evidence | My decision |
+|---|---|---|---|
+| D1 | **Is EMI-as-spend a bug?** Kimi: accounting error. Review-M: valid choice if labelled. GLM: the real harm is the **savings rate** (investments counted as spend make a household that invests 30% look like it saves ~0). | CODE: `in_analytics` includes `loan_payment` and `investment_contribution`; `home.ts` computes "kept" as `received − spent`. So GLM is right and it is a **live bug in the savings figure**, even if the budget behaviour is a choice. | Keep EMI and investments in *budget/left-to-spend* (they are real outflows); **show them as separate lines**; compute **savings/"kept" treating investment contributions as saved**. Done in Phase 1. |
+| D2 | **Does DPDP already bind?** Kimi: duties and a 72-hour clock apply now. Review-M (cites the Gazette): most provisions commence 13 May 2027; one earlier. | Not verifiable by me (no browsing). Reviewers conflict; Review-M cites primary documents, Kimi cites secondary. | **Treat the timing as lawyer-confirmed, but design now.** Deletion, consent record and breach SOP are built *before any second household*, regardless of the date. |
+| D3 | **Remove Board, business books, themes, semantic search?** (Grok, Kimi, Qwen, GLM yes; Review-M "hide, don't blindly merge") | Owner's directive: no deletion. | **Keep all.** Move them behind "Advanced/Optional" in the navigation and first-run path (config already exists: simple mode, dashboard layout). Nothing removed. |
+| D4 | **Merge overlapping models (property/holdings/pots/funds)?** (Grok, Kimi, Qwen: merge; Review-M: research first) | CODE: the overlap is real, but the *harm* is disconnected data, not the presence of two forms. | **Do not merge tables.** Connect them: one wealth calculation that every screen reads, explicit links (property ↔ account), and one place each totals come from. Merge only if sessions show people confused. |
+| D5 | **Is trust "fatal for multi-tenant" or "conditional"?** | It is a **gate**, not a defect: the product is single-household and loopback-only today. | **Conditional.** Gate: no second household until Phase 2 passes. |
+| D6 | **Plan roadmap: delay or keep?** (Kimi, Qwen, Review-M: hold back until lawyer) | Owner wants it; wording is education; SEBI classification is a lawyer's call. | **Keep for the owner's household; do not expose to others until a lawyer classifies it.** Also fix its data (property class is always 0, see §5). |
+| D7 | **"Safe by design" copy** (Qwen: deceptive) | Already softened in plan; confirm card shows structured fields. | Soften wording; no change to behaviour. |
+| D8 | **Cross-tenant sweep scope** (GLM: must include mutations) | Agreed, obviously right. | Include GET, PATCH, DELETE, POST. |
+
+## 4. My verdict
+
+| Verdict | Grade | Deciding evidence | What would move it |
+|---|---|---|---|
+| **TRUST** | **Conditional.** Strong at the storage layer (restore now proven for the owner's data; balances and privacy tested). Weak at the aggregate layer (spend, net worth, savings, plan inputs disagree) and **fails for strangers' data** until Phase 2. | CODE + REPRO | Agreement test passing; deletion proven; cross-tenant sweep |
+| **USEFUL** | **UNKNOWN, with an uncomfortable fact:** the only user has used the app for one day and entered almost nothing. "Useful" cannot be inferred from a product that has not been lived in. | E2-adjacent (REPRO, owner DB) | Four weeks of the owner entering real data, plus 5 observed sessions |
+| **BUSINESS** | **NOT ASSESSABLE.** | None | A hand-collected payment |
+
+**Strategy verdict.** Three things are simultaneously true and the plan must respect all three:
+1. The breadth is intentional and the owner wants it kept (D3). Fine.
+2. Breadth has a hidden cost the reviewers underplayed: **modules that are not wired to each other** produce numbers that are silently incomplete (a flat that counts in no total; a Plan that thinks the household owns zero real estate; a policy premium that never closes a bill). A person trusting these will be misled. This is the owner's own stated bar ("data isn't properly flowing"), and it is the first thing to fix.
+3. The product has never been *lived in*. The quickest evidence is the owner using it on real data. Fix the wiring so doing that is safe, then do it.
+
+**What I take from the reviews, and what I do not**
+
+| Taken | Why |
+|---|---|
+| One wealth number, one spend definition, one savings definition | Three reviewers plus code |
+| Show rate dates; flag stale | Cheap, user-facing trust |
+| Cross-tenant sweep including writes | GLM, right |
+| Own-usage query | GLM, done |
+| Restore drill | All, done |
+| Proposal-correctness eval (confirm cards show model-written descriptions) | GLM, a real gap |
+| Optimistic concurrency | All |
+| Content-level duplicate guard for cross-format imports (GLM J5) | Real gap; `external_key` differs between exports |
+| UPI reversals, refund policy, pending lines (GLM/Kimi) | Real statements contain them |
+| Financial-year reports; GST on subscription (GLM) | India-specific, cheap to do or note |
+| Connect disconnected modules (owner) | The owner's bar |
+
+| Not taken | Why |
+|---|---|
+| Remove Board/themes/business books/search | Owner directive; harm comes from disconnection, not existence |
+| Merge tables now | Risky migration for no evidenced gain (D4) |
+| Delete "dead" core functions wholesale | Some are building blocks; instead wire or cover them (Phase 3) |
+| "Fatal"/"fraud" framing | Overstates a single-household tool |
+| Build billing, bank linking, OCR, STT/TTS now | No evidence of demand; each needs money or legal answers first |
+| Stop feature work entirely | Not needed; the order is fix wiring, then live in it, then extend |
+
+## 5. Connectivity audit (the owner's criterion)
+
+CODE-verified by reading routes and grepping consumers. "Yes" means the module's data reaches that surface.
+
+| Module | Net worth (dashboard / assistant) | Plan | Home | Alerts | Search | Assistant tools | Backup | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| Accounts / balances | Yes | Partly (only bank, cash, investment, loan, card) | Yes | Some | Yes | Yes | Yes | OK, Plan misses `crypto`, `other_liability` |
+| **Properties** (value) | **No** | **No (Plan's property class is always 0)** | **No** | No | **No** | Partly (create) | Yes | **Disconnected**: a recorded flat counts nowhere |
+| **Holdings** (gold, bonds…) | **No** | Yes | No | Yes (maturity) | **No** | Yes (rate) | Yes | Plan and dashboard disagree |
+| **Policies** | n/a | Yes (cover checks) | No | Yes | **No** | Partly | Yes | **Premium not linked to a bill** |
+| **Sinking funds** | n/a | Yes | Yes | **No** | **No** | Yes (contribute) | Yes | Not part of goals or pots; own island |
+| **Pending items** | **No** | No | Yes | Yes | **No** | Yes (settle) | Yes | Not in left-to-spend |
+| Goal pots | n/a | Yes | Partly | Partly | Partly | Yes | Yes | OK |
+| Boards | n/a | n/a | n/a | n/a | Cards link out | Yes | Yes | OK |
+| Insights ×3 (home, `/insights`, alerts) | n/a | n/a | Yes | Yes | n/a | Yes | n/a | Same facts, different thresholds |
+
+Concrete defects found while building this table (CODE):
+- **W1.** `plan.ts` builds `holdingsByClass` and never fills `property`; houses and land are ignored, so the Plan's allocation for a property-owning family says "0% real estate".
+- **W2.** `properties.value_minor` feeds no total anywhere. No link to an account, so linking cannot be used to avoid double counting.
+- **W3.** Dashboard net worth counts accounts only; Plan adds holdings; neither adds properties.
+- **W4.** `home.ts` "kept" = received − spent, and spent includes investment contributions, so investing reduces "kept" (D1).
+- **W5.** Duplicate-charge insight uses `NOT is_transfer` only (ignores `excluded`, `one_time`, split parents).
+- **W6.** New-payee insight subquery lacks `acct_visible`.
+- **W7.** Dashboard discards the FX rate date that `pickRate` returns.
+- **W8.** Search does not cover properties, holdings, policies, sinking funds, pending items or pots.
+- **W9.** Alerts do not include sinking funds that are behind their pace.
+- **W10.** Policy premium is not linked to a recurring bill (already in SKIPPED.md).
+
+## 6. Implementation plan
+
+Priority logic: (1) make every number honest and connected, (2) prove recoverability and correctness of the pipeline, (3) make the product safe to hold others' data, (4) make first use easy without removing anything, (5) learn from real use, (6) extend. "Gate" means a later phase must not start until it passes.
+
+### Phase 0: Evidence and recovery (done now)
+| ID | Item | Status |
+|---|---|---|
+| 0.1 | Restore drill with balance comparison | **Done (REPRO)** |
+| 0.2 | Owner usage query | **Done (REPRO)**: 1 day, 1 session, no budgets/goals/bills/properties |
+| 0.3 | Combined review and plan | This document |
+
+### Phase 1: One truth for every number (executing now)
+| ID | Item | Fixes | Acceptance |
+|---|---|---|---|
+| 1.1 | `wealth-service`: one function that totals accounts (with FX and rate date), holdings at latest rates, and properties (value, not double-counted when linked to an account); returns a breakdown | W1, W2, W3, W7 | Dashboard, Plan and assistant read the same figure for one fixture |
+| 1.2 | Migration 019: `properties.account_id` (optional link; linked property is not added twice) + web select on the property form | W2 | A linked property is counted once |
+| 1.3 | Dashboard net worth returns `breakdown` and `rateAsOf`; web shows the breakdown and the rate date when older than a day | W3, W7 | Visible in UI; e2e |
+| 1.4 | Plan reads the wealth service; `property` class filled | W1 | Plan allocation shows real estate |
+| 1.5 | Savings/"kept" treats investment contributions as saved; "Spent" shows loans & investments as a separate line | W4 (D1) | Fixture: invest 30% → kept ≈ 30% |
+| 1.6 | Duplicate-charge insight uses the central definition | W5 | Excluded transaction not flagged |
+| 1.7 | `acct_visible` on new-payee subquery | W6 | Privacy test |
+| 1.8 | Search covers properties, holdings, policies, sinking funds, pending, pots | W8 | Search test |
+| 1.9 | Agreement test: home, reports, plan, assistant agree on spend, kept and net worth for a fixture month | C2 | Test in suite |
+| 1.10 | Soften "Safe by design" copy | D7 | Copy |
+
+### Phase 2: Connect the islands (next)
+| ID | Item | Fixes |
+|---|---|---|
+| 2.1 | Policy premium ↔ recurring bill (create/link on policy form; paying closes the bill) | W10 |
+| 2.2 | Sinking funds show in goals and alerts when behind pace; contribution can come from a transfer | W9 |
+| 2.3 | Pending items included in "left to spend" as expected in/out, with a switch | gap |
+| 2.4 | Property ↔ loan account link; property value history (reuse valuations) | SKIPPED |
+| 2.5 | One insight service (home, `/insights`, alerts read the same rules) | R-5 |
+| 2.6 | Plan includes `crypto`, `other_asset`, `other_liability` classes; protection checks use all visible accounts | W1 |
+| 2.7 | Assistant tools for property, holding, policy, pending, fund reads | coverage |
+| 2.8 | Content-level duplicate guard on import (date + amount + normalised payee within account) as a *review list*, not auto-delete | GLM J5 |
+
+### Phase 3: Ledger correctness for real statements
+| ID | Item |
+|---|---|
+| 3.1 | Optimistic concurrency (`updated_at` precondition, 409 on conflict) for transactions, budgets, goals |
+| 3.2 | UPI reversal/refund policy: document, then suggestion-only matching ("looks like a reversal of …") |
+| 3.3 | Pending vs posted state on transactions and in import |
+| 3.4 | Refund/cashback month attribution rule (GLM J1, J3) |
+| 3.5 | Household timezone setting; remove hard-coded Asia/Kolkata default dependence |
+| 3.6 | Financial-year (Apr–Mar) option in reports and plan; subscription GST note for pricing |
+| 3.7 | Fixtures for: split with excluded child, partial bill payment, one_time visibility, card partial repayment |
+| 3.8 | Wire or cover unused core functions (`budgetStatus`, `monthlyFlow`): call from SQL aggregates or add production-path tests |
+| 3.9 | Cross-tenant sweep over **all** methods |
+
+### Phase 4: Safe to host someone else (gate: owner decides to host)
+| ID | Item |
+|---|---|
+| 4.1 | Household/user deletion job with receipt; purge files, embeddings, transcripts, runs, sessions; backup retention stated |
+| 4.2 | Audit-log vs erasure: pseudonymise subject fields through a controlled function; trigger stays |
+| 4.3 | Consent record (notice version, time) incl. when an LLM/embedding endpoint is enabled; withdrawal |
+| 4.4 | Reset financial data (already in SKIPPED) |
+| 4.5 | Breach SOP and incident log; lawyer review |
+| 4.6 | Backup crypto review (KDF, passphrase policy, rotation) |
+| 4.7 | Lawyer: DPDP applicability and timing, SEBI view of Plan, AA route, trademark "Financer", clean-room |
+| 4.8 | Assistant: per-household opt-in for LLM, disclosure of fields sent, **proposal-correctness evaluation**, injection set run on a real model |
+
+### Phase 5: Use it, then simplify what real use shows
+| ID | Item |
+|---|---|
+| 5.1 | **Owner enters real data for 4 weeks** (the missing evidence) |
+| 5.2 | Ten privacy-safe product events; weekly review |
+| 5.3 | Five observed sessions with strangers' statements; hand-collected payment ask |
+| 5.4 | First-run path: import → one number; everything else behind an "Advanced" group (no removal) |
+| 5.5 | Default ~30 categories, depth on demand |
+| 5.6 | Real-phone run; bundle size and first-load time |
+
+### Phase 6: Extend only on evidence
+SKIPPED items re-ranked: learned categorising (only if sessions show categorising is the pain), scheduled reports (higher if CAs are a channel), email delivery (needed for hosting), connectors and billing (only after a payment and legal answers), OCR and speech (last).
+
+## 7. Execution log
+
+(updated as work lands; see end of file)

@@ -594,6 +594,44 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       ),
     ]);
 
+    // the family ledger and pots are household-wide records; pots follow their goal's account privacy
+    const [props, holds, pols, funds, pend, pots] = await Promise.all([
+      pool.query<{ id: string; name: string; kind: string; address: string }>(
+        `SELECT id, name, kind, address FROM properties
+          WHERE household_id = $1 AND (name ILIKE $2 OR address ILIKE $2) ORDER BY name LIMIT 4`,
+        [h, like],
+      ),
+      pool.query<{ id: string; name: string; kind: string }>(
+        `SELECT id, name, kind FROM holdings
+          WHERE household_id = $1 AND status IN ('held','pledged') AND name ILIKE $2 ORDER BY name LIMIT 4`,
+        [h, like],
+      ),
+      pool.query<{ id: string; name: string; insurer: string; kind: string }>(
+        `SELECT id, name, insurer, kind FROM policies
+          WHERE household_id = $1 AND (name ILIKE $2 OR insurer ILIKE $2) ORDER BY name LIMIT 4`,
+        [h, like],
+      ),
+      pool.query<{ id: string; name: string }>(
+        `SELECT id, name FROM sinking_funds WHERE household_id = $1 AND status = 'active' AND name ILIKE $2
+          ORDER BY name LIMIT 4`,
+        [h, like],
+      ),
+      pool.query<{ id: string; counterparty: string; description: string; direction: string }>(
+        `SELECT id, counterparty, description, direction FROM pending_items
+          WHERE household_id = $1 AND status = 'open' AND (counterparty ILIKE $2 OR description ILIKE $2)
+          ORDER BY due_on NULLS LAST LIMIT 4`,
+        [h, like],
+      ),
+      pool.query<{ id: string; name: string; goal: string }>(
+        `SELECT p.id, p.name, g.name AS goal FROM goal_pots p JOIN goals g ON g.id = p.goal_id
+          WHERE p.household_id = $1 AND p.name ILIKE $2
+            AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
+                             WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
+          ORDER BY p.name LIMIT 4`,
+        [h, like, u],
+      ),
+    ]);
+
     const enc = encodeURIComponent;
     const results = [
       ...tx.rows.map((r) => ({
@@ -653,6 +691,48 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         title: r.name,
         subtitle: r.kind,
         link: `/transactions?category=${r.id}`,
+      })),
+      ...props.rows.map((r) => ({
+        type: "property",
+        id: r.id,
+        title: r.name,
+        subtitle: [r.kind, r.address].filter(Boolean).join(" · "),
+        link: "/properties",
+      })),
+      ...holds.rows.map((r) => ({
+        type: "holding",
+        id: r.id,
+        title: r.name,
+        subtitle: r.kind,
+        link: "/holdings",
+      })),
+      ...pols.rows.map((r) => ({
+        type: "policy",
+        id: r.id,
+        title: r.name,
+        subtitle: [r.insurer, r.kind].filter(Boolean).join(" · "),
+        link: "/policies",
+      })),
+      ...funds.rows.map((r) => ({
+        type: "fund",
+        id: r.id,
+        title: r.name,
+        subtitle: "Sinking fund",
+        link: "/plan?tab=funds",
+      })),
+      ...pend.rows.map((r) => ({
+        type: "pending",
+        id: r.id,
+        title: r.counterparty || r.description || "Pending",
+        subtitle: r.direction === "receivable" ? "Owed to you" : "You owe",
+        link: "/bills?tab=pending",
+      })),
+      ...pots.rows.map((r) => ({
+        type: "pot",
+        id: r.id,
+        title: r.name,
+        subtitle: `Part of ${r.goal}`,
+        link: "/plan?tab=goals",
       })),
     ];
     return { q: raw, results };

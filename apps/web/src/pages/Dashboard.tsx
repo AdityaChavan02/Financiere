@@ -67,7 +67,8 @@ export function DashboardPage() {
   const thisMonth = d.cashflow[d.cashflow.length - 1];
   const income = BigInt(thisMonth?.incomeMinor ?? "0");
   const expense = BigInt(thisMonth?.expenseMinor ?? "0");
-  const saved = income - expense;
+  // the server's definition of "kept" (investments count as kept), so every screen shows the same figure
+  const saved = home.data ? BigInt(home.data.overview.savedMinor) : income - expense;
   const savingsPct = income > 0n ? Number((saved * 1000n) / income) / 10 : null;
   const empty = (accounts.data ?? []).length === 0;
   const listedSlices = d.spendingByCategory.map((c, i) => ({
@@ -120,13 +121,40 @@ export function DashboardPage() {
         label="Net worth"
         minor={d.netWorth.netMinor}
         currency={currency}
-        hint={`Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`}
+        hint={[
+          `Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`,
+          // a figure that leans on an old exchange rate says so
+          d.netWorth.rateAsOf && d.netWorth.rateAsOf < d.asOf
+            ? `rates from ${dateLabel(d.netWorth.rateAsOf)}`
+            : "",
+          d.netWorth.otherCurrencyAccounts > 0
+            ? `${d.netWorth.otherCurrencyAccounts} not counted (no rate)`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       />
     ),
     "kpi-received": () => (
       <Kpi label={`Received, ${month}`} minor={income} currency={currency} tone="positive" />
     ),
-    "kpi-spent": () => <Kpi label="Spent this month" minor={expense} currency={currency} />,
+    "kpi-spent": () => {
+      const o = h?.overview;
+      const loans = BigInt(o?.loanPaymentsMinor ?? "0");
+      const invested = BigInt(o?.investedMinor ?? "0");
+      const parts = [
+        loans > 0n ? `${shortFmt(loans.toString(), currency)} loan payments` : "",
+        invested > 0n ? `${shortFmt(invested.toString(), currency)} invested` : "",
+      ].filter(Boolean);
+      return (
+        <Kpi
+          label="Spent this month"
+          minor={expense}
+          currency={currency}
+          hint={parts.length > 0 ? `Includes ${parts.join(" and ")}` : undefined}
+        />
+      );
+    },
     "kpi-saved": () => (
       <Kpi
         label="Saved this month"

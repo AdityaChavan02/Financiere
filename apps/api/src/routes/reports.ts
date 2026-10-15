@@ -2,19 +2,11 @@
  * Read-only aggregates for the dashboard and reports. Heavy lifting is done in SQL (GROUP BY on
  * indexed columns); the shaping/percent logic is the shared core code so web and API agree.
  */
-import {
-  cleanPayee,
-  convertMinor,
-  LIABILITY_KINDS,
-  lastMonths,
-  netWorth,
-  pickRate,
-  todayIn,
-} from "@financer/core";
+import { cleanPayee, lastMonths, todayIn } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
-import { loadRates } from "../fx-service.js";
+import { computeWealth } from "../wealth-service.js";
 
 const Range = z.object({
   months: z.coerce.number().int().min(1).max(36).default(6),
@@ -37,7 +29,7 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
 
     const thisMonth = months[months.length - 1] as string;
     // independent reads run together on separate connections
-    const [flow, cats, balances, uncategorized, recent] = await Promise.all([
+    const [flow, cats, uncategorized, recent, wealth] = await Promise.all([
       pool.query<{ month: string; income: string; expense: string }>(
         `SELECT to_char(posted_on,'YYYY-MM') AS month,
                 COALESCE(sum(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS income,
@@ -56,14 +48,6 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
             AND acct_visible(account_id, $3)
           GROUP BY category_id ORDER BY sum(amount_minor) ASC LIMIT 12`,
         [a.householdId, `${thisMonth}-01`, a.userId],
-      ),
-      pool.query<{ id: string; name: string; kind: string; currency: string; balance: string }>(
-        `SELECT a.id, a.name, a.kind, trim(a.currency) AS currency,
-                b.balance_minor::text AS balance
-           FROM accounts a JOIN account_balances b ON b.account_id = a.id
-          WHERE a.household_id = $1 AND NOT a.archived AND NOT a.exclude_from_reports
-            AND acct_visible(a.id, $2)`,
-        [a.householdId, a.userId],
       ),
       pool.query<{ n: string }>(
         `SELECT count(*)::text AS n FROM transactions
@@ -84,33 +68,9 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
           ORDER BY t.posted_on DESC, t.id DESC LIMIT 8`,
         [a.householdId, a.userId],
       ),
+      computeWealth(pool, { householdId: a.householdId, userId: a.userId, currency: a.currency, today }),
     ]);
     const flowBy = new Map(flow.rows.map((r) => [r.month, r]));
-    // net worth is only meaningful within one currency; we report the household currency and flag the rest
-    const rates = await loadRates(pool, a.householdId, today, 30);
-    let unconverted = 0;
-    const inHome = new Map<string, bigint | null>();
-    for (const b of balances.rows) {
-      if (b.currency === a.currency) {
-        inHome.set(b.id, BigInt(b.balance));
-        continue;
-      }
-      const hit = pickRate(rates, b.currency, a.currency, today, 30);
-      if (hit) inHome.set(b.id, convertMinor(BigInt(b.balance), b.currency, a.currency, hit.rate));
-      else {
-        inHome.set(b.id, null);
-        unconverted++;
-      }
-    }
-    const nw = netWorth(
-      balances.rows.flatMap((b) => {
-        const v = inHome.get(b.id);
-        return v === null || v === undefined
-          ? []
-          : [{ balanceMinor: v, isLiability: LIABILITY_KINDS.includes(b.kind as never) }];
-      }),
-    );
-
     return {
       currency: a.currency,
       asOf: today,
@@ -137,19 +97,27 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         return (total > listed ? total - listed : 0n).toString();
       })(),
       netWorth: {
-        assetsMinor: nw.assetsMinor.toString(),
-        liabilitiesMinor: nw.liabilitiesMinor.toString(),
-        netMinor: nw.netMinor.toString(),
+        assetsMinor: wealth.assetsMinor.toString(),
+        liabilitiesMinor: wealth.liabilitiesMinor.toString(),
+        netMinor: wealth.netMinor.toString(),
         // accounts in another currency with no exchange rate yet: left out of the total, never guessed
-        otherCurrencyAccounts: unconverted,
+        otherCurrencyAccounts: wealth.otherCurrencyAccounts + wealth.otherCurrencyItems,
+        // where the figure comes from, so a screen can show its parts
+        breakdown: wealth.lines.map((l) => ({
+          key: l.key,
+          label: l.label,
+          valueMinor: l.valueMinor.toString(),
+        })),
+        // the oldest exchange rate that went into it (null when everything is in the household currency)
+        rateAsOf: wealth.rateAsOf,
       },
-      accounts: balances.rows.map((b) => ({
+      accounts: wealth.accounts.map((b) => ({
         id: b.id,
         name: b.name,
         kind: b.kind,
         currency: b.currency,
-        balanceMinor: b.balance,
-        homeBalanceMinor: inHome.get(b.id)?.toString() ?? null,
+        balanceMinor: b.balanceMinor.toString(),
+        homeBalanceMinor: b.homeMinor === null ? null : b.homeMinor.toString(),
       })),
       uncategorizedCount: Number(uncategorized.rows[0]?.n ?? 0),
       recent: recent.rows.map((r) => ({

@@ -49,7 +49,15 @@ interface Assumptions {
 interface PlanData {
   currency: string;
   horizons: { id: string; months: number; label: string }[];
-  basedOn: { months: number; monthsLabel: string; dependants: number; propertyAccountsExcluded: boolean };
+  basedOn: {
+    months: number;
+    monthsLabel: string;
+    dependants: number;
+    propertyAccountsExcluded: boolean;
+    /** real estate already owned, kept outside the pool the plan grows */
+    realEstateMinor?: string;
+    rateAsOf?: string | null;
+  };
   assumptions: Assumptions;
   defaults: Assumptions;
   disclaimer: string;
@@ -488,6 +496,17 @@ export function PlanRoadmap() {
             <MixBar title="Model" values={p.allocation.target} />
             <MixBar title="You hold" values={p.allocation.current} muted />
           </div>
+          {d.basedOn.realEstateMinor && BigInt(d.basedOn.realEstateMinor) > 0n ? (
+            <p
+              className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground"
+              data-note="real-estate"
+            >
+              You also own property worth about{" "}
+              <MoneyText minor={d.basedOn.realEstateMinor} currency={cur} tone="plain" />. It is counted in
+              your net worth but kept out of this mix, because a home you live in does not pay your bills. So
+              the model above does not suggest buying more.
+            </p>
+          ) : null}
           <ul className="grid gap-3 sm:grid-cols-2" aria-label="Asset classes">
             {CLASSES.filter((c) => p.allocation.target[c] > 0 || p.allocation.current[c] > 0).map((c) => {
               const delta = BigInt(p.allocation.deltaMinor[c]);

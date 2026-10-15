@@ -1,11 +1,16 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
+  Building2,
   CalendarClock,
+  Coins,
   FileText,
+  HandCoins,
   Landmark,
   type LucideIcon,
+  PiggyBank,
   Receipt,
   Search,
+  ShieldCheck,
   Sparkles,
   Store,
   Tags,
@@ -42,6 +47,12 @@ const TYPE: Record<string, { label: string; icon: LucideIcon }> = {
   document: { label: "Documents", icon: FileText },
   merchant: { label: "Payees", icon: Store },
   category: { label: "Categories", icon: Tags },
+  property: { label: "Properties", icon: Building2 },
+  holding: { label: "Gold, bonds and deposits", icon: Coins },
+  policy: { label: "Policies", icon: ShieldCheck },
+  fund: { label: "Sinking funds", icon: PiggyBank },
+  pending: { label: "Owed and due", icon: HandCoins },
+  pot: { label: "Pots", icon: Target },
 };
 
 export interface GlobalSearchHandle {

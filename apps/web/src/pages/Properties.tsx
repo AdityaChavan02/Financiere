@@ -28,6 +28,7 @@ interface Property {
   kind: string;
   address: string;
   personId: string | null;
+  accountId: string | null;
   purchasedOn: string | null;
   purchaseMinor: string | null;
   valueMinor: string | null;
@@ -71,6 +72,13 @@ const FIELDS: FieldDef[] = [
   { key: "purchaseMinor", label: "Bought for", type: "money", more: true },
   { key: "valueMinor", label: "Worth today", type: "money", help: "Your own estimate is fine." },
   { key: "valueOn", label: "Estimate as of", type: "date", more: true },
+  {
+    key: "accountId",
+    label: "Is this value already in one of your accounts",
+    type: "account",
+    help: "Choose the account if you already track this property as an account, so it is counted once in your net worth.",
+    more: true,
+  },
   { key: "notes", label: "Notes", type: "textarea", more: true },
 ];
 const COST_FIELDS: FieldDef[] = [

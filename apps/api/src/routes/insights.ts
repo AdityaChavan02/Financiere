@@ -48,13 +48,24 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
           GROUP BY c.name, c.id`,
         [h, today, u],
       ),
-      pool.query<{ spent: string; income: string; pspent: string; pincome: string }>(
+      pool.query<{
+        spent: string;
+        income: string;
+        pspent: string;
+        pincome: string;
+        inv: string;
+        pinv: string;
+      }>(
         `WITH m AS (SELECT date_trunc('month', $2::date)::date AS s)
          SELECT COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.s), 0)::text AS spent,
                 COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on >= m.s), 0)::text AS income,
                 (COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.s), 0) / 3)::bigint::text AS pspent,
-                (COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.s), 0) / 3)::bigint::text AS pincome
-           FROM analytics_lines l CROSS JOIN m
+                (COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.s), 0) / 3)::bigint::text AS pincome,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.s
+                   AND t.kind = 'investment_contribution'), 0)::text AS inv,
+                (COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.s
+                   AND t.kind = 'investment_contribution'), 0) / 3)::bigint::text AS pinv
+           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id CROSS JOIN m
           WHERE l.household_id = $1 AND l.posted_on >= m.s - interval '3 months' AND l.posted_on <= $2::date
             AND acct_visible(l.account_id, $3)`,
         [h, today, u],
@@ -73,7 +84,8 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
           WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND t.in_analytics AND t.amount_minor < 0
             AND t.posted_on >= date_trunc('month', $3::date) AND t.payee <> ''
             AND NOT EXISTS (SELECT 1 FROM transactions o
-                             WHERE o.household_id = t.household_id AND lower(o.payee) = lower(t.payee)
+                             WHERE o.household_id = t.household_id AND acct_visible(o.account_id, $2)
+                               AND lower(o.payee) = lower(t.payee)
                                AND o.posted_on < date_trunc('month', $3::date)
                                AND o.posted_on >= date_trunc('month', $3::date) - interval '3 months')
           GROUP BY t.payee ORDER BY sum(-t.amount_minor) DESC LIMIT 3`,
@@ -83,8 +95,8 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
         `SELECT t.payee, (-t.amount_minor)::text AS amount, count(*)::text AS n,
                 to_char(min(t.posted_on),'YYYY-MM-DD') AS first_on
            FROM transactions t
-          WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND t.amount_minor < 0 AND NOT t.is_transfer
-            AND t.posted_on >= $3::date - 30 AND t.payee <> ''
+          WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND t.amount_minor < 0 AND t.in_analytics
+            AND NOT t.is_split AND t.posted_on >= $3::date - 30 AND t.payee <> ''
           GROUP BY t.payee, t.amount_minor, t.account_id
          HAVING count(*) >= 2 AND max(t.posted_on) - min(t.posted_on) <= 3
           ORDER BY (-t.amount_minor) DESC LIMIT 3`,
@@ -118,6 +130,9 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
     const income = BigInt(month.rows[0]?.income ?? "0");
     const avgSpent = BigInt(month.rows[0]?.pspent ?? "0");
     const avgIncome = BigInt(month.rows[0]?.pincome ?? "0");
+    // money put into investments is saved, not spent, when measuring what the household keeps
+    const invested = BigInt(month.rows[0]?.inv ?? "0");
+    const avgInvested = BigInt(month.rows[0]?.pinv ?? "0");
 
     // 1. a category running well above its usual
     const rising = byCat.rows
@@ -191,15 +206,16 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
 
     // 6. how this month's saving compares
     if (income > 0n && avgIncome > 0n) {
-      const now = Number(((income - spent) * 100n) / income);
-      const before = Number(((avgIncome - avgSpent) * 100n) / avgIncome);
+      const now = Number(((income - (spent - invested)) * 100n) / income);
+      const before = Number(((avgIncome - (avgSpent - avgInvested)) * 100n) / avgIncome);
       if (Math.abs(now - before) >= 8)
         out.push({
           id: "saving-rate",
           tone: now > before ? "good" : "watch",
           title: `You are keeping ${now}% of income, ${now > before ? "up" : "down"} from about ${before}%`,
           detail: "This month so far, against the average of the three months before it.",
-          evidence: "Income less spending this month, against the same measure averaged over three months.",
+          evidence:
+            "Income less spending (money put into investments counts as kept), this month against the three months before.",
           link: "/plan",
           ask: "How is my saving rate changing?",
         });

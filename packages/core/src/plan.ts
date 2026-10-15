@@ -68,6 +68,8 @@ export interface PlanInputs {
   liquidMinor: bigint;
   /** what is held in each asset class (excluding the cash above) */
   holdingsByClass: Record<AssetClass, bigint>;
+  /** real estate already owned (a home, land): held outside the pool the plan grows, and not suggested again */
+  realEstateMinor?: bigint;
   liabilitiesMinor: bigint;
   monthlyDebtServiceMinor: bigint;
   termCoverMinor: bigint;
@@ -246,6 +248,11 @@ export function buildPlan(
 
   // ---- allocation: target for this span against what is held now
   const target = targetAllocation(months, a.riskProfile);
+  if ((inputs.realEstateMinor ?? 0n) > 0n && target.property > 0) {
+    // already owns real estate: do not tell the household to buy more; the share goes to debt
+    target.debt += target.property;
+    target.property = 0;
+  }
   const current: Record<AssetClass, number> = {
     cash: 0,
     debt: 0,

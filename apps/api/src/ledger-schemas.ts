@@ -11,6 +11,8 @@ export const PropertyInput = z.object({
   kind: z.enum(["home", "land", "vehicle", "commercial", "other"]).default("home"),
   address: Note(300).default(""),
   personId: Uuid.nullable().default(null),
+  /** the account that already carries this property's value, so it is not counted twice */
+  accountId: Uuid.nullable().default(null),
   purchasedOn: IsoDateString.nullable().default(null),
   purchaseMinor: NonNegative.nullable().default(null),
   valueMinor: NonNegative.nullable().default(null),

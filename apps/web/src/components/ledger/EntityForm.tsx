@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
-import { errorMessage, usePeople } from "@/lib/queries";
+import { errorMessage, useAccounts, usePeople } from "@/lib/queries";
 
 export interface FieldDef {
   key: string;
   label: string;
-  type: "text" | "textarea" | "money" | "date" | "number" | "select" | "person";
+  type: "text" | "textarea" | "money" | "date" | "number" | "select" | "person" | "account";
   options?: { value: string; label: string }[];
   required?: boolean;
   help?: string;
@@ -37,7 +37,8 @@ function toBody(fields: FieldDef[], draft: Draft): Record<string, unknown> {
   for (const f of fields) {
     const v = draft[f.key];
     if (f.type === "money") body[f.key] = v === null || v === undefined ? null : String(v);
-    else if (f.type === "date" || f.type === "person") body[f.key] = v === "" || v === null ? null : v;
+    else if (f.type === "date" || f.type === "person" || f.type === "account")
+      body[f.key] = v === "" || v === null ? null : v;
     else if (f.type === "number") body[f.key] = v === "" || v === null ? undefined : Number(v);
     else body[f.key] = v ?? "";
   }
@@ -103,6 +104,7 @@ function Inner({
   onDone: () => void;
 }) {
   const people = usePeople();
+  const accounts = useAccounts();
   const [draft, setDraft] = useState<Draft>(() => toDraft(fields, initial));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | undefined>();
@@ -231,6 +233,19 @@ function Inner({
                   allowEmpty
                   emptyLabel="Nobody in particular"
                   options={(people.data ?? []).map((x) => ({ value: x.id, label: x.name }))}
+                />
+              );
+            case "account":
+              return (
+                <Select
+                  {...p}
+                  value={String(v ?? "")}
+                  onValueChange={(x) => set(f.key, x)}
+                  allowEmpty
+                  emptyLabel="No, it is only recorded here"
+                  options={(accounts.data ?? [])
+                    .filter((x) => !x.archived)
+                    .map((x) => ({ value: x.id, label: x.name }))}
                 />
               );
             default:

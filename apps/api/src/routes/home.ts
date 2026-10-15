@@ -43,15 +43,28 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const u = a.userId;
 
     const [flow, cats, budgets, bills, series, uncat, setup, goals, pend, funds] = await Promise.all([
-      pool.query<{ inc: string; exp: string; pinc: string; pexp: string; pexp_full: string }>(
+      pool.query<{
+        inc: string;
+        exp: string;
+        pinc: string;
+        pexp: string;
+        pexp_full: string;
+        inv: string;
+        loans: string;
+      }>(
         `WITH m AS (SELECT date_trunc('month', $2::date)::date AS start)
          SELECT COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on >= m.start), 0)::text AS inc,
                 COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.start), 0)::text AS exp,
                 COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.start), 0)::text AS pinc,
                 COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.start
                    AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)), 0)::text AS pexp,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.start), 0)::text AS pexp_full
-           FROM analytics_lines l, m
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.start), 0)::text AS pexp_full,
+                -- money put into investments counts as spent for the budget but as saved for "what you kept"
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.start
+                   AND t.kind = 'investment_contribution'), 0)::text AS inv,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.start
+                   AND t.kind = 'loan_payment'), 0)::text AS loans
+           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id, m
           WHERE l.household_id = $1 AND l.posted_on >= m.start - interval '1 month' AND l.posted_on <= $2::date
             AND acct_visible(l.account_id, $3)`,
         [h, today, u],
@@ -158,6 +171,10 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const f = flow.rows[0];
     const received = BigInt(f?.inc ?? "0");
     const spent = BigInt(f?.exp ?? "0");
+    const invested = BigInt(f?.inv ?? "0");
+    const loanPayments = BigInt(f?.loans ?? "0");
+    // what the household kept: money put into investments is saved, not spent
+    const keptMinor = received - (spent - invested);
     const prevReceived = BigInt(f?.pinc ?? "0");
     const prevSpentSoFar = BigInt(f?.pexp ?? "0");
 
@@ -231,7 +248,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const insights: Insight[] = [];
     const spentCount = cats.rows.length;
     if (received > 0n && spentCount > 0) {
-      const kept = received - spent;
+      const kept = keptMinor;
       const rate = pct(kept > 0n ? kept : 0n, received);
       insights.push(
         kept >= 0n
@@ -366,7 +383,10 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
       overview: {
         receivedMinor: received.toString(),
         spentMinor: spent.toString(),
-        savedMinor: (received - spent).toString(),
+        savedMinor: keptMinor.toString(),
+        investedMinor: invested.toString(),
+        loanPaymentsMinor: loanPayments.toString(),
+        everydaySpentMinor: (spent - invested - loanPayments).toString(),
         stillToPayMinor: stillToPay.toString(),
         basis,
         envelopeMinor: envelope.toString(),

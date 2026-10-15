@@ -137,6 +137,10 @@ export interface Dashboard {
     liabilitiesMinor: string;
     netMinor: string;
     otherCurrencyAccounts: number;
+    /** where the figure comes from: accounts, gold/bonds/deposits, recorded properties */
+    breakdown?: { key: string; label: string; valueMinor: string }[];
+    /** oldest exchange rate used; null when everything is in the household currency */
+    rateAsOf?: string | null;
   };
   accounts: { id: string; name: string; kind: string; currency: string; balanceMinor: string }[];
   uncategorizedCount: number;

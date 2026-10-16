@@ -72,6 +72,8 @@ export interface Transaction {
   merchantId: string | null;
   notes: string;
   excluded: boolean;
+  /** when the record last changed, to catch two people editing at once */
+  updatedAt?: string;
   kind:
     | "standard"
     | "one_time"

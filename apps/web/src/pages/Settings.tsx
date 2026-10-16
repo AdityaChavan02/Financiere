@@ -6,6 +6,7 @@ import { MembersCard } from "@/components/Members";
 import { PageHeader } from "@/components/PageHeader";
 import { SecurityCards } from "@/components/SecuritySettings";
 import { HouseholdRules } from "@/components/settings/HouseholdRules";
+import { PrivacyCard } from "@/components/settings/PrivacyCard";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -196,6 +197,8 @@ export function SettingsPage() {
         </Card>
 
         <HouseholdRules />
+
+        <PrivacyCard />
 
         <Card id="appearance" className="scroll-mt-20 lg:col-span-2">
           <CardHeader

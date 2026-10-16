@@ -17,7 +17,7 @@ import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
-import { badRequest, notFound } from "../errors.js";
+import { badRequest, conflict, notFound } from "../errors.js";
 import { applyRulesToUncategorized, runRules } from "../rules-service.js";
 
 interface TxRow {
@@ -36,6 +36,7 @@ interface TxRow {
   excluded: boolean;
   kind: string;
   is_split: boolean;
+  updated_at: string;
   tag_ids: string[];
 }
 
@@ -57,6 +58,8 @@ function present(r: TxRow) {
     excluded: r.excluded,
     kind: r.kind,
     isSplit: r.is_split,
+    // microsecond precision, as text, so it can be sent back to detect a concurrent edit
+    updatedAt: r.updated_at,
     tagIds: r.tag_ids,
   };
 }
@@ -64,6 +67,7 @@ function present(r: TxRow) {
 const TX_COLUMNS = `t.id, t.account_id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text,
   t.payee, t.memo, t.category_id, t.is_transfer, t.transfer_group, t.categorized_by,
   t.merchant_id, t.notes, t.excluded, t.kind, t.is_split,
+  to_char(t.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
   COALESCE((SELECT array_agg(tt.tag_id) FROM transaction_tags tt WHERE tt.transaction_id = t.id), '{}') AS tag_ids`;
 
 /** Tags and merchants must belong to the caller's household; checked once, here, for create and edit. */
@@ -261,14 +265,35 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     // a person's correction is never overwritten by a later re-import
     sets.push("user_modified = true", "updated_at = now()");
     params.push(id, a.householdId, a.userId);
+    const idAt = params.length - 2;
+    const householdAt = params.length - 1;
+    const userAt = params.length;
+    let expectedClause = "";
+    if (patch.expectedUpdatedAt) {
+      params.push(patch.expectedUpdatedAt);
+      expectedClause = ` AND to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $${params.length}`;
+    }
     const found = await withTransaction(pool, async (db) => {
       const res = await db.query(
         `UPDATE transactions SET ${sets.join(", ")}
-          WHERE id = $${params.length - 2} AND household_id = $${params.length - 1}
-            AND acct_editable(account_id, $${params.length})`,
+          WHERE id = $${idAt} AND household_id = $${householdAt}
+            AND acct_editable(account_id, $${userAt})${expectedClause}`,
         params,
       );
-      if (res.rowCount === 0) return false;
+      if (res.rowCount === 0) {
+        // either it is not there, or someone changed it since this person opened it
+        if (patch.expectedUpdatedAt) {
+          const still = await db.query(
+            "SELECT 1 FROM transactions WHERE id = $1 AND household_id = $2 AND acct_editable(account_id, $3)",
+            [id, a.householdId, a.userId],
+          );
+          if (still.rowCount)
+            throw conflict(
+              "This was changed by someone else while you were editing it. Reload to see their change.",
+            );
+        }
+        return false;
+      }
       if (patch.tagIds !== undefined) {
         await db.query("DELETE FROM transaction_tags WHERE transaction_id = $1", [id]);
         if (patch.tagIds.length > 0) {

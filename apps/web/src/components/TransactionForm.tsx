@@ -116,6 +116,8 @@ export function TransactionForm({
               notes: body.notes,
               kind: body.kind,
               excluded: body.excluded,
+              // what was on screen when the person started: a change made meanwhile is reported, not overwritten
+              expectedUpdatedAt: initial.updatedAt,
             },
           })
         : api("/api/transactions", {

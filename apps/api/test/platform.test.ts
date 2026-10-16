@@ -49,6 +49,8 @@ beforeAll(async () => {
       openingDate: "2026-04-01",
     }),
   ).account.id;
+  // the household has agreed to use the language model
+  await owner.req("PATCH", "/api/settings", { set: { assistantUsesModel: true } });
   const hh = await app.pool.query<{ id: string }>("SELECT household_id AS id FROM users LIMIT 1");
   await app.pool.query(
     "INSERT INTO users (household_id, name, email, password_hash, role) VALUES ($1,'Vi','vi@example.com',$2,'viewer')",

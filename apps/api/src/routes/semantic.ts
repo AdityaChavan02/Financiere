@@ -14,7 +14,8 @@ export function semanticRoutes(embedder: Embedder | null) {
 
     app.get("/api/embeddings/status", async (request) => {
       const a = requireAuth(request);
-      if (!embedder) return { enabled: false, model: null, embedded: 0, total: 0 };
+      if (!embedder || !a.settings.assistantUsesModel)
+        return { enabled: false, model: null, embedded: 0, total: 0 };
       const { rows } = await pool.query<{ total: string; embedded: string }>(
         `SELECT (SELECT count(*) FROM transactions WHERE household_id = $1)::text AS total,
                 (SELECT count(*) FROM embeddings
@@ -31,15 +32,15 @@ export function semanticRoutes(embedder: Embedder | null) {
 
     /** Embed what is missing now, instead of waiting for the next scheduled run. */
     app.post("/api/embeddings/sync", async (request) => {
-      requireRole(request, "owner", "admin");
-      if (!embedder) return { enabled: false, embedded: 0 };
+      const a = requireRole(request, "owner", "admin");
+      if (!embedder || !a.settings.assistantUsesModel) return { enabled: false, embedded: 0 };
       return { enabled: true, embedded: await syncTransactionEmbeddings(pool, embedder, { maxBatches: 5 }) };
     });
 
     app.get("/api/search/semantic", async (request) => {
       const a = requireAuth(request);
       const { q } = z.object({ q: z.string().trim().min(2).max(200) }).parse(request.query);
-      if (!embedder) return { enabled: false, results: [] };
+      if (!embedder || !a.settings.assistantUsesModel) return { enabled: false, results: [] };
       const [vec] = await embedder.embed([q]);
       if (!vec) return { enabled: true, results: [] };
       const { rows } = await pool.query<{

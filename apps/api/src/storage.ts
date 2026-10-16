@@ -10,6 +10,8 @@ export interface BlobStore {
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
   delete(key: string): Promise<void>;
+  /** Remove everything stored under a prefix (one household's folder). */
+  deleteTree(prefix: string): Promise<void>;
 }
 
 export class LocalBlobStore implements BlobStore {
@@ -35,5 +37,8 @@ export class LocalBlobStore implements BlobStore {
   }
   async delete(key: string): Promise<void> {
     await rm(this.path(key), { force: true });
+  }
+  async deleteTree(prefix: string): Promise<void> {
+    await rm(this.path(prefix), { force: true, recursive: true });
   }
 }

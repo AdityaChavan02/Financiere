@@ -16,6 +16,8 @@ const Env = z.object({
    * "open": anyone can sign up and gets their own household (the hosted product); "closed": nobody.
    */
   REGISTRATION: z.enum(["first", "open", "closed"]).default("first"),
+  /** Version label of the terms and privacy notice people accept; bump it when the text changes. */
+  NOTICE_VERSION: z.string().trim().min(1).max(40).default("2026-10"),
   /** The product's name as shown to people (screens, authenticator apps, exports). */
   PRODUCT_NAME: z.string().trim().min(1).max(40).default("Financiere"),
   SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(30),

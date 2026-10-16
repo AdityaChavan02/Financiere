@@ -263,6 +263,21 @@ describe("insights", () => {
 });
 
 describe("search by meaning", () => {
+  it("stays off until the household agrees to let a language model see its records", async () => {
+    const off = owner.json<{ enabled: boolean }>(await owner.req("GET", "/api/embeddings/status"));
+    expect(off.enabled).toBe(false);
+    const sync = owner.json<{ embedded: number }>(await owner.req("POST", "/api/embeddings/sync"));
+    expect(sync.embedded).toBe(0);
+    const consent = await owner.req("POST", "/api/privacy/consent", {
+      kind: "assistant_model",
+      granted: true,
+    });
+    expect(consent.statusCode).toBe(200);
+    expect(owner.json<{ enabled: boolean }>(await owner.req("GET", "/api/embeddings/status")).enabled).toBe(
+      true,
+    );
+  });
+
   it("reports that it is on, embeds what is missing, and finds by meaning not words", async () => {
     let s = owner.json<{ enabled: boolean; embedded: number; total: number }>(
       await owner.req("GET", "/api/embeddings/status"),
@@ -305,7 +320,10 @@ describe("search by meaning", () => {
 describe("long tool results", () => {
   it("are cut item by item and stay valid JSON, so nothing downstream reads half a document", async () => {
     const { compactJson } = await import("../src/agent/agent.js");
-    const big = { items: Array.from({ length: 500 }, (_, i) => ({ id: i, note: "x".repeat(300) })), ok: true };
+    const big = {
+      items: Array.from({ length: 500 }, (_, i) => ({ id: i, note: "x".repeat(300) })),
+      ok: true,
+    };
     const text = compactJson(big, 4000);
     expect(text.length).toBeLessThanOrEqual(4000);
     const parsed = JSON.parse(text) as { items: unknown[]; ok: boolean };

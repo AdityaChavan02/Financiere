@@ -91,6 +91,7 @@ export async function seedDemo(api: DemoApi, opts: DemoOptions): Promise<DemoSum
     email: DEMO_LOGIN.email,
     password: DEMO_LOGIN.password,
     currency: "INR",
+    acceptNotice: true,
   });
   if (reg.status === 409 || reg.status === 403) {
     await ok("POST", "/api/auth/login", { email: DEMO_LOGIN.email, password: DEMO_LOGIN.password });

@@ -20,6 +20,100 @@ const Range = z.object({
 export async function reportRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
+  /**
+   * A financial year, month by month: income, spending, what went into investments and loans, and what was kept.
+   * The year starts in the month the household chose (April in India). `year` is the calendar year it starts in.
+   */
+  app.get("/fiscal-year", async (request) => {
+    const a = requireAuth(request);
+    const q = z.object({ year: z.coerce.number().int().min(1990).max(2200).optional() }).parse(request.query);
+    const today = todayIn(a.settings.timezone);
+    const startMonth = a.settings.fiscalYearStartMonth;
+    const thisYear = Number(today.slice(0, 4));
+    const thisMonth = Number(today.slice(5, 7));
+    const startYear = q.year ?? (thisMonth >= startMonth ? thisYear : thisYear - 1);
+
+    const monthsOf = (y: number) =>
+      Array.from({ length: 12 }, (_, i) => {
+        const m0 = startMonth - 1 + i;
+        return `${y + Math.floor(m0 / 12)}-${String((m0 % 12) + 1).padStart(2, "0")}`;
+      });
+    const rowsFor = async (y: number) => {
+      const months = monthsOf(y);
+      const from = `${months[0]}-01`;
+      const last = months[11] as string;
+      const { rows } = await pool.query<{
+        month: string;
+        income: string;
+        expense: string;
+        invested: string;
+        loans: string;
+      }>(
+        `SELECT to_char(l.posted_on,'YYYY-MM') AS month,
+                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0), 0)::text AS income,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0), 0)::text AS expense,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
+                   AND t.kind = 'investment_contribution'), 0)::text AS invested,
+                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND t.kind = 'loan_payment'), 0)::text AS loans
+           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
+          WHERE l.household_id = $1 AND l.posted_on >= $2::date
+            AND l.posted_on < ($3 || '-01')::date + interval '1 month' AND acct_visible(l.account_id, $4)
+          GROUP BY 1`,
+        [a.householdId, from, last, a.userId],
+      );
+      const by = new Map(rows.map((r) => [r.month, r]));
+      const out = months.map((m) => {
+        const r = by.get(m);
+        const income = BigInt(r?.income ?? "0");
+        const expense = BigInt(r?.expense ?? "0");
+        const invested = BigInt(r?.invested ?? "0");
+        const loans = BigInt(r?.loans ?? "0");
+        return { month: m, income, expense, invested, loans, kept: income - (expense - invested) };
+      });
+      const sum = (f: (r: (typeof out)[number]) => bigint) => out.reduce((t, r) => t + f(r), 0n);
+      return {
+        months: out,
+        totals: {
+          income: sum((r) => r.income),
+          expense: sum((r) => r.expense),
+          invested: sum((r) => r.invested),
+          loans: sum((r) => r.loans),
+          kept: sum((r) => r.kept),
+        },
+      };
+    };
+    const [cur, prev] = await Promise.all([rowsFor(startYear), rowsFor(startYear - 1)]);
+    const wire = (t: Awaited<ReturnType<typeof rowsFor>>["totals"]) => ({
+      incomeMinor: t.income.toString(),
+      expenseMinor: t.expense.toString(),
+      investedMinor: t.invested.toString(),
+      loanPaymentsMinor: t.loans.toString(),
+      keptMinor: t.kept.toString(),
+    });
+    const first = monthsOf(startYear)[0] as string;
+    const end = monthsOf(startYear)[11] as string;
+    return {
+      currency: a.currency,
+      startYear,
+      startsOn: `${first}-01`,
+      endsOn: end,
+      label:
+        startMonth === 1
+          ? String(startYear)
+          : `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`,
+      months: cur.months.map((r) => ({
+        month: r.month,
+        incomeMinor: r.income.toString(),
+        expenseMinor: r.expense.toString(),
+        investedMinor: r.invested.toString(),
+        loanPaymentsMinor: r.loans.toString(),
+        keptMinor: r.kept.toString(),
+      })),
+      totals: wire(cur.totals),
+      previous: { startYear: startYear - 1, totals: wire(prev.totals) },
+    };
+  });
+
   app.get("/dashboard", async (request) => {
     const a = requireAuth(request);
     const q = Range.parse(request.query);

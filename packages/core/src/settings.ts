@@ -88,6 +88,8 @@ export const HouseholdSettingsSchema = z.object({
   defaultTaxRateBp: z.number().int().min(0).max(10000).default(1800),
   /** Days after the issue date an invoice falls due, unless changed on the invoice. */
   invoiceDueDays: int(0, 365, 30),
+  /** The household has agreed to let the assistant use a language model: what it looks up is sent to it. */
+  assistantUsesModel: z.boolean().default(false),
   /** Count money you owe or are owed in "left to spend" when it is due this month. */
   pendingInLeftToSpend: z.boolean().default(false),
 });

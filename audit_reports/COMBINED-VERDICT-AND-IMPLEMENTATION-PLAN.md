@@ -212,3 +212,21 @@ Commit `6fc606b` (+ `ab0211b`), migration 019 applied to the live stack, backup 
 - e2e for the new property link field and plan note: API tests cover the behaviour; the UI path is not browser-tested.
 - Phase 2 onward: not started. Next in order: 2.1 policy premium ↔ bill (needs the bill form to accept a prefill), 2.2 sinking-fund alerts, 2.3 pending in left-to-spend, 2.5 one insight service, 2.8 duplicate review list.
 - A correction to this document: the first matrix said some assistant tools were missing; they existed.
+
+### 2026-10-16: Financiere, sign-up, settings, demo household, Phases 2–4 (partly)
+
+Done and tested (API 292, core 175, e2e 29):
+
+| Item | Result |
+|---|---|
+| Name | "Financiere" from configuration, shown everywhere a person sees it |
+| Login for many | sign-up modes `first`/`open`/`closed`; one email one login; terms and privacy accepted and recorded; households isolated (every id route swept) |
+| Household settings | migration 020; 40 rules of thumb editable in Settings; defaults in one place |
+| Shared services | one wealth, budget and insight calculation for every screen (1.1, 2.5) |
+| Bills | EMI, SIP and card transfers match their bills (2.x); a suggested payment is "confirm", not "overdue" |
+| Ledger | concurrency (3.1), household time zone (3.5), financial-year report (3.6), kept vs spent (1.5) |
+| Privacy | consent record, language model off until agreed with what is sent shown, erase household with receipt, restore into a shared install (4.1–4.3, 4.8 partly) |
+| Demo | `apps/api/src/demo` seeds a 27-year-old's family for a year; an independent-oracle test recomputes every headline figure |
+| Audit | `DATA-FLOW-AND-HARDCODING-AUDIT.md` |
+
+Still open: policy premium ↔ bill (2.1), sinking-fund alerts (2.2), property ↔ loan (2.4), UPI reversal / pending-posted / refund attribution (3.2–3.4), cross-format duplicate guard (2.8), breach SOP and counsel (4.5, 4.7), real model evaluation (4.8, 5), observed sessions (5.x).

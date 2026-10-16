@@ -83,6 +83,7 @@ describe("signing up and in", () => {
         email,
         password: "a long enough password 1",
         currency,
+        acceptNotice: true,
       });
     expect((await mk(a, "asha@example.com", "Asha home")).statusCode).toBe(201);
     expect((await mk(b, "ben@example.com", "Ben home", "USD")).statusCode).toBe(201);

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Download, Printer } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -6,7 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, Skeleton } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { download } from "@/lib/api";
+import { api, download } from "@/lib/api";
 import { fmt, monthLabel } from "@/lib/money";
 import { errorMessage, useDashboard } from "@/lib/queries";
 
@@ -15,12 +16,38 @@ export function ReportsPage() {
   const data = useDashboard(Number(months));
   const d = data.data;
 
+  // what was kept counts money put into investments as kept, the same figure the home screen shows
   const totals = d
     ? d.cashflow.reduce(
-        (a, m) => ({ inc: a.inc + BigInt(m.incomeMinor), exp: a.exp + BigInt(m.expenseMinor) }),
-        { inc: 0n, exp: 0n },
+        (a, m) => ({
+          inc: a.inc + BigInt(m.incomeMinor),
+          exp: a.exp + BigInt(m.expenseMinor),
+          kept: a.kept + BigInt(m.keptMinor ?? m.netMinor),
+        }),
+        { inc: 0n, exp: 0n, kept: 0n },
       )
     : null;
+  const fy = useQuery({
+    queryKey: ["fiscal-year"],
+    queryFn: () =>
+      api<{
+        currency: string;
+        label: string;
+        months: {
+          month: string;
+          incomeMinor: string;
+          expenseMinor: string;
+          investedMinor: string;
+          loanPaymentsMinor: string;
+          keptMinor: string;
+        }[];
+        totals: { incomeMinor: string; expenseMinor: string; investedMinor: string; keptMinor: string };
+        previous: {
+          startYear: number;
+          totals: { incomeMinor: string; expenseMinor: string; keptMinor: string };
+        };
+      }>("/api/reports/fiscal-year"),
+  });
 
   return (
     <>
@@ -63,11 +90,14 @@ export function ReportsPage() {
               <p className="tnum mt-1 text-2xl font-semibold">{fmt(totals.exp, d.currency)}</p>
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Net</p>
+              <p className="text-sm text-muted-foreground">Kept</p>
               <p
-                className={`tnum mt-1 text-2xl font-semibold ${totals.inc - totals.exp < 0n ? "text-danger" : "text-success"}`}
+                className={`tnum mt-1 text-2xl font-semibold ${totals.kept < 0n ? "text-danger" : "text-success"}`}
               >
-                {fmt(totals.inc - totals.exp, d.currency, "always")}
+                {fmt(totals.kept, d.currency, "always")}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Income less spending, with investing counted as kept.
               </p>
             </Card>
           </section>
@@ -82,6 +112,73 @@ export function ReportsPage() {
           </Card>
         </>
       )}
+
+      {fy.data ? (
+        <Card className="mt-6" data-section="financial-year">
+          <CardHeader
+            title={`Financial year ${fy.data.label}`}
+            description="Month by month, from the start of your financial year (set in Settings)."
+          />
+          <CardBody className="overflow-x-auto">
+            <table className="w-full min-w-[34rem] text-sm">
+              <caption className="sr-only">Income, spending, investing and what was kept, by month</caption>
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Month
+                  </th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">
+                    Income
+                  </th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">
+                    Spent
+                  </th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">
+                    Invested
+                  </th>
+                  <th scope="col" className="py-2 text-right font-medium">
+                    Kept
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {fy.data.months.map((m) => (
+                  <tr key={m.month} className="border-t border-border">
+                    <th scope="row" className="py-2 pr-3 text-left font-normal">
+                      {monthLabel(m.month)}
+                    </th>
+                    <td className="tnum py-2 pr-3 text-right">{fmt(m.incomeMinor, fy.data.currency)}</td>
+                    <td className="tnum py-2 pr-3 text-right">{fmt(m.expenseMinor, fy.data.currency)}</td>
+                    <td className="tnum py-2 pr-3 text-right">{fmt(m.investedMinor, fy.data.currency)}</td>
+                    <td className="tnum py-2 text-right">{fmt(m.keptMinor, fy.data.currency, "always")}</td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 border-border font-medium">
+                  <th scope="row" className="py-2 pr-3 text-left">
+                    Year
+                  </th>
+                  <td className="tnum py-2 pr-3 text-right">
+                    {fmt(fy.data.totals.incomeMinor, fy.data.currency)}
+                  </td>
+                  <td className="tnum py-2 pr-3 text-right">
+                    {fmt(fy.data.totals.expenseMinor, fy.data.currency)}
+                  </td>
+                  <td className="tnum py-2 pr-3 text-right">
+                    {fmt(fy.data.totals.investedMinor, fy.data.currency)}
+                  </td>
+                  <td className="tnum py-2 text-right">
+                    {fmt(fy.data.totals.keptMinor, fy.data.currency, "always")}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p className="mt-3 text-xs text-muted-foreground">
+              The year before kept {fmt(fy.data.previous.totals.keptMinor, fy.data.currency, "always")} from{" "}
+              {fmt(fy.data.previous.totals.incomeMinor, fy.data.currency)} of income.
+            </p>
+          </CardBody>
+        </Card>
+      ) : null}
 
       <Card className="mt-6">
         <CardHeader

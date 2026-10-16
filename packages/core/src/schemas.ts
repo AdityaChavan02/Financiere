@@ -46,6 +46,8 @@ export const RegisterInput = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(12, "Use at least 12 characters").max(200),
   currency: CurrencyCode.default(DEFAULT_CURRENCY),
+  /** The person accepts the terms and privacy notice. Required when anyone may sign up. */
+  acceptNotice: z.boolean().default(false),
 });
 export type RegisterInput = z.infer<typeof RegisterInput>;
 
@@ -133,6 +135,11 @@ export const TransactionPatch = z.object({
   excluded: z.boolean().optional(),
   kind: TransactionKind.optional(),
   tagIds: z.array(Uuid).max(20).optional(),
+  /**
+   * The `updatedAt` the person was looking at. When it is sent and the record has changed since, the edit is
+   * refused with a conflict instead of silently overwriting someone else's correction.
+   */
+  expectedUpdatedAt: z.string().max(40).optional(),
 });
 export type TransactionPatch = z.infer<typeof TransactionPatch>;
 

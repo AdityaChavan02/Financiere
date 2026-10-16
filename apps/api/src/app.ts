@@ -41,6 +41,7 @@ import { passkeyRoutes } from "./routes/passkeys.js";
 import { peopleRoutes } from "./routes/people.js";
 import { planRoutes } from "./routes/plan.js";
 import { potRoutes } from "./routes/pots.js";
+import { privacyRoutes } from "./routes/privacy.js";
 import { recurringRoutes } from "./routes/recurring.js";
 import { reportRoutes } from "./routes/reports.js";
 import { ruleRoutes } from "./routes/rules.js";
@@ -250,6 +251,7 @@ export async function buildApp(deps: {
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(settingsRoutes, { prefix: "/api/settings" });
+  await app.register(privacyRoutes, { prefix: "/api/privacy" });
   await app.register(securityRoutes, { prefix: "/api/security" });
   await app.register(memberRoutes, { prefix: "/api/members" });
   await app.register(passkeyRoutes);

@@ -26,8 +26,9 @@ const ChatBody = z.object({
 export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null) {
   return async function routes(app: FastifyInstance): Promise<void> {
     const { pool } = app;
-    // with no language model configured, built-in answers serve the common questions through the same pipeline
-    const answerer: LlmClient = llm ?? new LocalIntentClient();
+    // built-in answers serve the common questions through the same pipeline; a language model is used only
+    // when one is configured AND the household has agreed to what is sent to it
+    const builtIn: LlmClient = new LocalIntentClient();
 
     // ---- catalogue, filtered to what this user may do
     app.get("/actions", async (request) => {
@@ -91,16 +92,25 @@ export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null) {
 
     // ---- assistant
     app.get("/agent/status", async (request) => {
-      requireAuth(request);
-      return { configured: llm !== null, builtIn: llm === null, model: llm?.model ?? answerer.model };
+      const a = requireAuth(request);
+      const usesModel = llm !== null && a.settings.assistantUsesModel;
+      return {
+        /** a model is set up on this install */
+        configured: llm !== null,
+        /** and this household has agreed to use it */
+        enabled: usesModel,
+        builtIn: !usesModel,
+        model: usesModel ? (llm as LlmClient).model : builtIn.model,
+      };
     });
 
     app.post(
       "/agent/messages",
       { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
       async (request) => {
-        requireAuth(request);
+        const a = requireAuth(request);
         const body = ChatBody.parse(request.body);
+        const answerer = llm !== null && a.settings.assistantUsesModel ? llm : builtIn;
         return runAgentTurn(app, request, registry, answerer, body);
       },
     );

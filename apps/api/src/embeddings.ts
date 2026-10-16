@@ -89,6 +89,9 @@ export async function syncTransactionEmbeddings(
          FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
         WHERE NOT EXISTS (SELECT 1 FROM embeddings e
                            WHERE e.subject_type = 'transaction' AND e.subject_id = t.id AND e.model = $1)
+          -- only households that agreed to let a language model see their records
+          AND EXISTS (SELECT 1 FROM household_settings hs
+                       WHERE hs.household_id = t.household_id AND (hs.settings->>'assistantUsesModel')::boolean)
         ORDER BY t.posted_on DESC LIMIT $2`,
       [embedder.model, batch],
     );

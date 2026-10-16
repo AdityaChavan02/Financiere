@@ -303,7 +303,7 @@ export interface RestoreResult {
 export async function restoreBackup(
   client: pg.PoolClient,
   payload: BackupPayload,
-  deps: { cipher: FieldCipher; blobs: BlobStore; householdId?: string },
+  deps: { cipher: FieldCipher; blobs: BlobStore; householdId?: string; allowIntoExisting?: boolean },
 ): Promise<RestoreResult> {
   if (payload.version !== BACKUP_VERSION)
     throw badRequest(`This backup is version ${payload.version}; this app reads version ${BACKUP_VERSION}`);
@@ -315,8 +315,18 @@ export async function restoreBackup(
   if (!hh) throw badRequest("The backup has no household in it");
 
   const exists = await client.query("SELECT 1 FROM users LIMIT 1");
-  if (exists.rowCount)
-    throw badRequest("This install already has people in it. Restore into a fresh install.");
+  if (exists.rowCount) {
+    // an install that lets anyone sign up can take a household back in, as long as nothing in it clashes
+    if (!deps.allowIntoExisting)
+      throw badRequest("This install already has people in it. Restore into a fresh install.");
+    const emails = (payload.tables.users ?? []).map((u) => String(u.email ?? "").toLowerCase());
+    const clash = await client.query(
+      "SELECT 1 FROM households WHERE id = $1 UNION ALL SELECT 1 FROM users WHERE lower(email) = ANY($2::text[])",
+      [hh.id, emails],
+    );
+    if (clash.rowCount)
+      throw badRequest("This household, or one of its people, already has an account here.");
+  }
 
   // identity fields back under this install's key
   for (const p of payload.tables.people ?? []) {

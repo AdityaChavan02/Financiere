@@ -451,6 +451,7 @@ export function SetupPage() {
     email: "",
     password: "",
     currency: DEFAULT_CURRENCY,
+    acceptNotice: false,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | undefined>();
@@ -468,6 +469,11 @@ export function SetupPage() {
       const next: Record<string, string> = {};
       for (const i of parsed.error.issues) next[String(i.path[0])] ??= i.message;
       setErrors(next);
+      return;
+    }
+    // when anyone may sign up, the terms and privacy notice must be accepted
+    if (status.data?.registrationMode === "open" && !values.acceptNotice) {
+      setErrors({ acceptNotice: "Please accept the terms and privacy notice to continue." });
       return;
     }
     setErrors({});
@@ -540,6 +546,26 @@ export function SetupPage() {
             />
           )}
         </Field>
+        <div>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 size-4"
+              checked={values.acceptNotice}
+              onChange={(e) => setValues((v) => ({ ...v, acceptNotice: e.target.checked }))}
+              aria-describedby={errors.acceptNotice ? "notice-error" : undefined}
+            />
+            <span>
+              I accept the terms and the privacy notice. My records stay private to my household, and I can
+              export or erase them at any time.
+            </span>
+          </label>
+          {errors.acceptNotice ? (
+            <p id="notice-error" role="alert" className="mt-1 text-sm text-danger">
+              {errors.acceptNotice}
+            </p>
+          ) : null}
+        </div>
         {formError ? (
           <p role="alert" className="text-sm text-danger">
             {formError}

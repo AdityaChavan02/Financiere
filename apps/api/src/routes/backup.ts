@@ -16,7 +16,7 @@ import { safeCell } from "./export.js";
 const MAX_RESTORE_BYTES = 1024 * 1024 * 1024;
 
 export async function backupRoutes(app: FastifyInstance): Promise<void> {
-  const { pool, cipher, blobs } = app;
+  const { pool, cipher, blobs, config } = app;
   const stem = fileStem(app.config.PRODUCT_NAME);
 
   app.post(
@@ -57,7 +57,8 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const any = await pool.query("SELECT 1 FROM users LIMIT 1");
-      if (any.rowCount)
+      // an install that lets anyone sign up can take a household back in; the restore itself refuses a clash
+      if (any.rowCount && config.REGISTRATION !== "open")
         throw new HttpError(
           409,
           "not_fresh",
@@ -76,7 +77,11 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const result = await restoreBackup(client, payload, { cipher, blobs });
+        const result = await restoreBackup(client, payload, {
+          cipher,
+          blobs,
+          allowIntoExisting: config.REGISTRATION === "open",
+        });
         await client.query("COMMIT");
         // totals and holdings are derived: rebuild them from what was restored
         const { refreshHoldings } = await import("../investments-service.js");

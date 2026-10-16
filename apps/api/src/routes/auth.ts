@@ -63,6 +63,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       if (config.REGISTRATION === "closed") {
         throw forbidden("Registration is closed. Ask the household owner to add you.");
       }
+      if (config.REGISTRATION === "open" && !input.acceptNotice) {
+        throw badRequest("Please accept the terms and privacy notice to create an account");
+      }
       const result = await withTransaction(pool, async (client) => {
         if (config.REGISTRATION === "first") {
           // serialise first-run: only the very first registration can succeed
@@ -88,6 +91,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           [householdId, input.email, input.name, await hashPassword(input.password)],
         );
         await seedDefaultCategories(client, householdId);
+        // what was agreed to, and which version of the text it was
+        if (input.acceptNotice)
+          for (const kind of ["terms", "privacy"])
+            await client.query(
+              "INSERT INTO consents (household_id, user_id, kind, version, granted) VALUES ($1,$2,$3,$4,true)",
+              [householdId, u.rows[0]?.id, kind, config.NOTICE_VERSION],
+            );
         return { userId: u.rows[0]?.id as string, householdId };
       });
       await audit(pool, request, "auth.register", "user", result.userId);

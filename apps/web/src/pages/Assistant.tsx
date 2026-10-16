@@ -101,7 +101,8 @@ export function AssistantPage() {
 
   const status = useQuery({
     queryKey: ["agent-status"],
-    queryFn: () => api<{ configured: boolean; builtIn: boolean; model: string }>("/api/agent/status"),
+    queryFn: () =>
+      api<{ configured: boolean; enabled?: boolean; builtIn: boolean; model: string }>("/api/agent/status"),
     staleTime: 5 * 60_000,
   });
   const recent = useQuery({
@@ -451,8 +452,19 @@ export function AssistantPage() {
             </p>
             <p className="mt-1.5 text-sm text-muted-foreground">
               {status.data?.builtIn
-                ? "Built-in answers: common questions about your own records, with no language model needed. Connect one for open-ended questions."
+                ? "Built-in answers: common questions about your own records, answered on this server with nothing sent elsewhere."
                 : `The language model ${status.data?.model ?? ""}, running where you set it up.`}
+              {status.data?.builtIn && status.data.configured ? (
+                <>
+                  {" "}
+                  A language model is available for open-ended questions. You can allow it, and see exactly
+                  what it would receive, in{" "}
+                  <Link className="underline" to="/settings#privacy">
+                    Settings
+                  </Link>
+                  .
+                </>
+              ) : null}
             </p>
           </Card>
           {(recent.data?.conversations.length ?? 0) > 0 ? (

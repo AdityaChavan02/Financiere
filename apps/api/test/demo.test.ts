@@ -294,3 +294,30 @@ describe("what the demo household sees is what its records add up to", () => {
 function rs(n: number): string {
   return String(Math.round(n * 100));
 }
+
+describe("financial year", () => {
+  it("adds the year up month by month from the records, April to March", async () => {
+    const fy = await get("/api/reports/fiscal-year");
+    expect(fy.months).toHaveLength(12);
+    expect(fy.months[0].month.slice(5)).toBe("04");
+    expect(fy.months[11].month.slice(5)).toBe("03");
+    const rows = (
+      await pool.query(
+        `SELECT to_char(t.posted_on,'YYYY-MM') AS m, t.amount_minor::text AS a, t.kind, t.is_transfer, t.excluded
+           FROM transactions t WHERE t.posted_on >= $1::date AND t.posted_on < $2::date`,
+        [fy.startsOn, `${fy.endsOn}-28`],
+      )
+    ).rows;
+    const counted = rows.filter(
+      (r) =>
+        (!r.is_transfer || r.kind === "loan_payment" || r.kind === "investment_contribution") &&
+        !r.excluded &&
+        r.kind !== "one_time",
+    );
+    const income = counted.filter((r) => BigInt(r.a) > 0n).reduce((s, r) => s + BigInt(r.a), 0n);
+    expect(fy.totals.incomeMinor).toBe(income.toString());
+    const parts = fy.months.reduce((s: bigint, m: { keptMinor: string }) => s + BigInt(m.keptMinor), 0n);
+    expect(fy.totals.keptMinor).toBe(parts.toString());
+    expect(fy.label).toMatch(/^\d{4}-\d{2}$/);
+  });
+});

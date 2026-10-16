@@ -233,7 +233,7 @@ export function ComingUp({ home }: { home: Home }) {
               </p>
             ) : (
               <ul className="mt-2 divide-y divide-border">
-                {items.slice(0, 8).map((i) => (
+                {items.slice(0, 5).map((i) => (
                   <li key={i.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{i.name}</span>
@@ -247,9 +247,9 @@ export function ComingUp({ home }: { home: Home }) {
                 ))}
               </ul>
             )}
-            {items.length > 8 ? (
+            {items.length > 5 ? (
               <p className="pt-2 text-center text-xs text-muted-foreground">
-                and {items.length - 8} more on the Bills page
+                and {items.length - 5} more on the Bills page
               </p>
             ) : null}
           </TabsContent>

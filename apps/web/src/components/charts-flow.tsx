@@ -10,15 +10,29 @@ export interface SpendSlice {
 }
 
 /** Largest `keep - 1` slices, with the long tail folded into one so a chart never has twenty colours. */
-function toSlices(rows: SpendSlice[], keep = 7): SpendSlice[] {
+function mergeByName(input: SpendSlice[]): SpendSlice[] {
+  const merged = new Map<string, SpendSlice>();
+  for (const r of input) {
+    const have = merged.get(r.name);
+    merged.set(
+      r.name,
+      have ? { ...have, valueMinor: (BigInt(have.valueMinor) + BigInt(r.valueMinor)).toString() } : r,
+    );
+  }
+  return [...merged.values()];
+}
+
+function toSlices(input: SpendSlice[], keep = 7): SpendSlice[] {
+  // two slices with one name (the tail already folded by the server, and ours) are one slice
+  const rows = mergeByName(input);
   const sorted = [...rows].sort((a, b) => Number(BigInt(b.valueMinor) - BigInt(a.valueMinor)));
   if (sorted.length <= keep) return sorted;
   const head = sorted.slice(0, keep - 1);
   const rest = sorted.slice(keep - 1).reduce((s, r) => s + BigInt(r.valueMinor), 0n);
-  return [
+  return mergeByName([
     ...head,
     { name: "Everything else", valueMinor: rest.toString(), color: "var(--muted-foreground)" },
-  ];
+  ]).sort((a, b) => Number(BigInt(b.valueMinor) - BigInt(a.valueMinor)));
 }
 
 /** Where the money went, as a ring and a weighted list. The list is the accessible version of the ring. */

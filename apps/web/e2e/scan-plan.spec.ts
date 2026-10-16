@@ -367,7 +367,7 @@ test("properties: loan, what you own after it, and the value over time", async (
     openingDate: "2020-01-01",
   });
   await post(page, "/api/ledger/properties", {
-    name: "Flat in Pune",
+    name: "Loan-backed flat",
     kind: "home",
     purchasedOn: "2022-01-01",
     purchaseMinor: "500000000",
@@ -376,7 +376,7 @@ test("properties: loan, what you own after it, and the value over time", async (
     loanAccountId: loan.account.id,
   });
   await page.goto("/properties");
-  const card = page.locator('[data-entity="property"]', { hasText: "Flat in Pune" });
+  const card = page.locator('[data-entity="property"]', { hasText: "Loan-backed flat" });
   await expect(card.getByText("You own")).toBeVisible();
   await expect(card.getByText(/Owed on Home loan/)).toBeVisible();
   await expect(card.getByRole("img", { name: /value over time/ })).toBeVisible();

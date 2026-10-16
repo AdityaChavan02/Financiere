@@ -42,6 +42,9 @@ interface Result {
   merchantsCreated: number;
   rulesCreated: number;
   transfersFound: number;
+  promoted?: number;
+  possibleDuplicates?: number;
+  refundsFound?: number;
 }
 
 const FORMAT_LABEL: Record<string, string> = {
@@ -191,6 +194,7 @@ export function ImportOther() {
                 {done.transactions} transaction{done.transactions === 1 ? "" : "s"}
                 {done.trades ? `, ${done.trades} trade${done.trades === 1 ? "" : "s"}` : ""}
                 {done.duplicates ? `, ${done.duplicates} already there` : ""}
+                {done.promoted ? `, ${done.promoted} pending payment${done.promoted === 1 ? "" : "s"} posted` : ""}
                 {done.accountsCreated
                   ? `, ${done.accountsCreated} new account${done.accountsCreated === 1 ? "" : "s"}`
                   : ""}
@@ -200,6 +204,12 @@ export function ImportOther() {
                 {done.rulesCreated ? `, ${done.rulesCreated} rule${done.rulesCreated === 1 ? "" : "s"}` : ""}
                 {done.transfersFound
                   ? `. ${done.transfersFound} possible transfer${done.transfersFound === 1 ? "" : "s"} to confirm in Transactions`
+                  : ""}
+                {done.possibleDuplicates
+                  ? `. ${done.possibleDuplicates} row${done.possibleDuplicates === 1 ? "" : "s"} may already be in your books: keep or remove ${done.possibleDuplicates === 1 ? "it" : "them"} at the top of this page`
+                  : ""}
+                {done.refundsFound
+                  ? `. ${done.refundsFound} credit${done.refundsFound === 1 ? "" : "s"} may be refunds, to match in Transactions`
                   : ""}
                 .
               </p>

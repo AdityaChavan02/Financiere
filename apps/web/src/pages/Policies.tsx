@@ -1,6 +1,7 @@
 import { DEFAULT_CURRENCY } from "@financer/core";
 import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import { EntityFormDialog, type FieldDef } from "@/components/ledger/EntityForm";
 import { MoneyText } from "@/components/money";
@@ -31,6 +32,8 @@ interface Policy {
   currency: string;
   notes: string;
   annualPremiumMinor: string;
+  /** the bill made from this premium, when there is one */
+  billId: string | null;
 }
 interface Data {
   currency: string;
@@ -183,6 +186,14 @@ export function PoliciesPage() {
                 <dd>{p.endsOn ? dateLabel(p.endsOn) : "Not set"}</dd>
               </div>
             </dl>
+            {p.billId ? (
+              <p className="text-xs text-muted-foreground">
+                The premium is tracked as a bill: paying it closes the bill and moves the date on.{" "}
+                <Link className="text-primary-text underline-offset-2 hover:underline" to="/bills">
+                  See it in Bills
+                </Link>
+              </p>
+            ) : null}
             {p.policyNo || p.nominee ? (
               <p className="text-xs text-muted-foreground">
                 {p.policyNo ? `Policy ${p.policyNo}` : ""}

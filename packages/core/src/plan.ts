@@ -248,6 +248,8 @@ export function buildPlan(
   assumptions: PlanAssumptions,
   horizonMonths: number,
   horizonLabel?: string,
+  /** a plan template's own mix, used instead of the one worked out from the span and risk profile */
+  options?: { target?: Record<AssetClass, number> | null },
 ): Plan {
   const months = Math.min(MAX_HORIZON_MONTHS, Math.max(1, Math.round(horizonMonths)));
   const label =
@@ -266,7 +268,7 @@ export function buildPlan(
   const debtRatio = income > 0n ? pct((num(inputs.monthlyDebtServiceMinor) / num(income)) * 100) : null;
 
   // ---- allocation: target for this span against what is held now
-  const target = targetAllocation(months, a.riskProfile);
+  const target = options?.target ? { ...options.target } : targetAllocation(months, a.riskProfile);
   if ((inputs.realEstateMinor ?? 0n) > 0n && target.property > 0) {
     // already owns real estate: do not tell the household to buy more; the share goes to debt
     target.debt += target.property;

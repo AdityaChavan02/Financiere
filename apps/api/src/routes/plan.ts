@@ -5,7 +5,9 @@
 import {
   type AssetClass,
   buildPlan,
+  applyTemplateAssumptions,
   DEFAULT_ASSUMPTIONS,
+  evaluateGuardrails,
   HORIZONS,
   MAX_HORIZON_MONTHS,
   monthlyEquivalentMinor,
@@ -13,11 +15,13 @@ import {
   PLAN_DISCLAIMER,
   type PlanInputs,
   potStatus,
+  templateBlendedReturn,
   todayIn,
 } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
+import { activeTemplate, findTemplate } from "../plan-template-service.js";
 import { SERIES_COLUMNS, type SeriesRow, scheduleOf } from "../recurring-service.js";
 import { computeWealth } from "../wealth-service.js";
 
@@ -25,6 +29,8 @@ const Query = z.object({
   months: z.coerce.number().int().min(1).max(MAX_HORIZON_MONTHS).default(120),
   /** optional: try assumptions without saving them (a JSON object, URL-encoded) */
   assumptions: z.string().max(2000).optional(),
+  /** look at the plan as another template would make it, without choosing it */
+  template: z.string().max(64).optional(),
 });
 
 /** bigint-safe JSON: money leaves the server as strings. */
@@ -202,8 +208,24 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       goalsDueInHorizonMinor: due,
     };
 
-    const plan = buildPlan(inputs, assumptions, q.months);
+    // the way of looking after money the person chose: its mix replaces the span-based one, and its guardrails
+    // are checked against these same figures
+    const chosen = await activeTemplate(pool, h, u);
+    const looking = q.template && q.template !== chosen.id ? await findTemplate(pool, h, u, q.template) : null;
+    const template = looking ?? chosen;
+    // looking at another template: its settings are laid over the person's, so the figures are what choosing it would give
+    const shown = looking ? applyTemplateAssumptions(assumptions, looking) : assumptions;
+    const plan = buildPlan(inputs, shown, q.months, undefined, { target: template.allocation });
     return {
+      template: {
+        id: template.id,
+        inUse: template.id === chosen.id,
+        name: template.name,
+        builtIn: template.builtIn,
+        fixedMix: template.allocation !== null,
+        expectedReturnPct: templateBlendedReturn(template, shown),
+        guardrails: evaluateGuardrails(plan, template),
+      },
       currency: a.currency,
       asOf: today,
       horizons: HORIZONS,
@@ -218,7 +240,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
         realEstateMinor: wealth.realEstateMinor.toString(),
         rateAsOf: wealth.rateAsOf,
       },
-      assumptions,
+      assumptions: shown,
       defaults: DEFAULT_ASSUMPTIONS,
       disclaimer: PLAN_DISCLAIMER,
       plan: wire(plan),

@@ -24,6 +24,7 @@ import {
   useHome,
 } from "@/components/home/HomeBlocks";
 import { MoneyText } from "@/components/money";
+import { Trend } from "@/components/viz";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
@@ -137,7 +138,13 @@ export function DashboardPage() {
       />
     ),
     "kpi-received": () => (
-      <Kpi label={`Received, ${month}`} minor={income} currency={currency} tone="positive" />
+      <Kpi
+        label={`Received, ${month}`}
+        minor={income}
+        currency={currency}
+        tone="positive"
+        trend={{ pct: pctChange(income, h?.overview.compare, "received"), goodWhen: "up" }}
+      />
     ),
     "kpi-spent": () => {
       const o = h?.overview;
@@ -153,6 +160,7 @@ export function DashboardPage() {
           minor={expense}
           currency={currency}
           hint={parts.length > 0 ? `Includes ${parts.join(" and ")}` : undefined}
+          trend={{ pct: pctChange(expense, h?.overview.compare, "spent"), goodWhen: "down" }}
         />
       );
     },
@@ -364,16 +372,22 @@ export function DashboardPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-12 gap-3 sm:gap-4" data-section="dashboard-widgets">
-          {shown.map((w) => (
-            <section
-              key={w.id}
-              data-widget={w.id}
-              className={cn("min-w-0", SIZE_CLASS[widgetSize(layout, w.id)])}
-            >
-              {w.node}
-            </section>
-          ))}
+        <div className="@container">
+          {/* dense flow fills any gap a wide card would leave; every card stretches to its row */}
+          <div
+            className="grid grid-cols-12 gap-3 [grid-auto-flow:row_dense] sm:gap-4"
+            data-section="dashboard-widgets"
+          >
+            {shown.map((w) => (
+              <section
+                key={w.id}
+                data-widget={w.id}
+                className={cn("min-w-0 [&>*]:h-full", SIZE_CLASS[widgetSize(layout, w.id)])}
+              >
+                {w.node}
+              </section>
+            ))}
+          </div>
         </div>
       )}
 
@@ -386,6 +400,18 @@ export function DashboardPage() {
       />
     </>
   );
+}
+
+/** Percent change on last month up to the same day; null when there is nothing fair to compare. */
+function pctChange(
+  now: bigint,
+  compare: { receivedSameDaysMinor: string; spentSameDaysMinor: string; reliable: boolean } | undefined,
+  which: "received" | "spent",
+): number | null {
+  if (!compare?.reliable) return null;
+  const before = BigInt(which === "received" ? compare.receivedSameDaysMinor : compare.spentSameDaysMinor);
+  if (before <= 0n) return null;
+  return Number(((now - before) * 1000n) / before) / 10;
 }
 
 function shortFmt(minor: string, currency: string): string {
@@ -405,6 +431,7 @@ function Kpi({
   hint,
   tone,
   colored,
+  trend,
 }: {
   label: string;
   minor?: string | bigint;
@@ -414,6 +441,8 @@ function Kpi({
   hint?: string;
   tone?: "positive";
   colored?: boolean;
+  /** change on last month at the same point in the month, and which direction is good news */
+  trend?: { pct: number | null; goodWhen: "up" | "down" } | undefined;
 }) {
   const v = minor === undefined ? 0n : BigInt(minor);
   return (
@@ -438,7 +467,12 @@ function Kpi({
           />
         )}
       </p>
-      {hint ? <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p> : null}
+      {trend && trend.pct !== null ? (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Trend pct={trend.pct} goodWhen={trend.goodWhen} /> vs last month so far
+        </p>
+      ) : null}
+      {hint ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{hint}</p> : null}
     </Card>
   );
 }

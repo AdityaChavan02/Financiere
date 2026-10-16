@@ -16,6 +16,10 @@ export interface FieldDef {
   placeholder?: string;
   /** tucked under "More details" so the first screen stays short; never use on required fields */
   more?: boolean;
+  /** for account fields: only these kinds of account are offered */
+  accountKinds?: string[];
+  /** for account and person fields: what "none" is called */
+  emptyLabel?: string;
 }
 
 type Draft = Record<string, string | bigint | null>;
@@ -242,9 +246,9 @@ function Inner({
                   value={String(v ?? "")}
                   onValueChange={(x) => set(f.key, x)}
                   allowEmpty
-                  emptyLabel="No, it is only recorded here"
+                  emptyLabel={f.emptyLabel ?? "No, it is only recorded here"}
                   options={(accounts.data ?? [])
-                    .filter((x) => !x.archived)
+                    .filter((x) => !x.archived && (!f.accountKinds || f.accountKinds.includes(x.kind)))
                     .map((x) => ({ value: x.id, label: x.name }))}
                 />
               );

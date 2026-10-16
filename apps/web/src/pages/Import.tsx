@@ -17,6 +17,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { ImportOther } from "@/components/ImportOther";
 import { MoneyText } from "@/components/money";
+import { DuplicateReview } from "@/components/DuplicateReview";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -53,7 +54,14 @@ export function ImportPage() {
   const [mapping, setMapping] = useState<Partial<ColumnMapping>>({});
   const [parsing, setParsing] = useState(false);
   const [committing, setCommitting] = useState(false);
-  const [result, setResult] = useState<{ imported: number; skipped: number; batchId: string } | null>(null);
+  const [result, setResult] = useState<{
+    imported: number;
+    skipped: number;
+    batchId: string;
+    promoted?: number;
+    possibleDuplicates?: number;
+    refundsFound?: number;
+  } | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -167,6 +175,8 @@ export function ImportPage() {
         title="Import a statement"
         description="CSV or Excel (.xlsx) from your bank. Nothing is saved until you confirm."
       />
+
+      <DuplicateReview canWrite />
 
       <ol className="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label="Progress">
         {STEPS.map((s, i) => (
@@ -536,6 +546,24 @@ export function ImportPage() {
             <p className="text-muted-foreground">
               {result.imported} added{result.skipped > 0 ? `, ${result.skipped} already in your books` : ""}.
             </p>
+            {(result.promoted ?? 0) > 0 ? (
+              <p className="text-muted-foreground">
+                {result.promoted} pending {result.promoted === 1 ? "payment was" : "payments were"} posted by this
+                statement instead of being added again.
+              </p>
+            ) : null}
+            {(result.possibleDuplicates ?? 0) > 0 ? (
+              <p role="alert" className="text-warning">
+                {result.possibleDuplicates} {result.possibleDuplicates === 1 ? "row looks" : "rows look"} like
+                something you already had. Keep or remove them in the list at the top of this page.
+              </p>
+            ) : null}
+            {(result.refundsFound ?? 0) > 0 ? (
+              <p className="text-muted-foreground">
+                {result.refundsFound} {result.refundsFound === 1 ? "credit looks" : "credits look"} like a refund;
+                you can match {result.refundsFound === 1 ? "it" : "them"} on the Transactions page.
+              </p>
+            ) : null}
             <div className="mt-2 flex flex-wrap justify-center gap-2">
               <Button asChild variant="primary">
                 <Link to={`/transactions?account=${accountId}`}>See transactions</Link>

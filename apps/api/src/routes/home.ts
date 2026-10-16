@@ -38,6 +38,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         exp: string;
         pinc: string;
         pexp: string;
+        pinc_same: string;
         pexp_full: string;
         inv: string;
         loans: string;
@@ -46,6 +47,8 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
          SELECT COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on >= m.start), 0)::text AS inc,
                 COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.start), 0)::text AS exp,
                 COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.start), 0)::text AS pinc,
+                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.start
+                   AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)), 0)::text AS pinc_same,
                 COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.start
                    AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)), 0)::text AS pexp,
                 COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.start), 0)::text AS pexp_full,
@@ -246,6 +249,12 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         stillToPayMinor: countedBills.toString(),
         // bills still to pay that belong to no budget: not taken off a budget, but money that has to go out
         oneTimeMinor: (oneTime.rows[0]?.n ?? "0").toString(),
+        // last month up to the same day of the month, so a part-month is never set against a whole one
+        compare: {
+          receivedSameDaysMinor: (f?.pinc_same ?? "0").toString(),
+          spentSameDaysMinor: (f?.pexp ?? "0").toString(),
+          reliable: Number(today.slice(8, 10)) >= a.settings.insightMinDayOfMonth,
+        },
         otherBillsToPayMinor: (basis === "budget" ? stillToPay - countedBills : 0n).toString(),
         pendingPayableDueMinor: holdBack.toString(),
         basis,

@@ -14,6 +14,7 @@ import { withTransaction } from "../db.js";
 import { badRequest, HttpError, notFound } from "../errors.js";
 import { refreshHoldings } from "../investments-service.js";
 import { loadRules, pickCategory, runRules } from "../rules-service.js";
+import { flagImportDuplicates, promotePending, suggestRefunds } from "../statement-reality-service.js";
 
 const MAX_ROWS = 20_000;
 const MAX_COLUMNS = 60;
@@ -130,7 +131,22 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         const cats: (string | null)[] = [];
         const by: string[] = [];
         const extKeys: string[] = [];
+        // purchases entered earlier as pending are posted by their statement row, not added again
+        const absorbed = await promotePending(
+          client,
+          a.householdId,
+          input.accountId,
+          input.rows.map((r, i) => ({
+            key: keys[i] as string,
+            date: r.date,
+            amountMinor: BigInt(r.amountMinor),
+            text: `${r.description} ${r.reference}`.trim(),
+          })),
+          batchId,
+          a.settings.pendingMatchDays,
+        );
         input.rows.forEach((r, i) => {
+          if (absorbed.has(keys[i] as string)) return;
           const cat = pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor), {
             postedOn: r.date,
             accountId: input.accountId,
@@ -165,19 +181,34 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           ],
         );
         const imported = ins.rowCount ?? 0;
+        const promoted = absorbed.size;
         await client.query(
           "UPDATE import_batches SET imported_count = $1, skipped_count = $2 WHERE id = $3",
-          [imported, input.rows.length - imported, batchId],
+          [imported + promoted, input.rows.length - imported - promoted, batchId],
         );
-        return { batchId, imported, skipped: input.rows.length - imported };
+        return { batchId, imported, promoted, skipped: input.rows.length - imported - promoted };
       });
       // everything else the rules can do (tags, merchants, exclusions...) for the freshly imported rows
       await runRules(pool, a.householdId, { importBatchId: result.batchId, record: "import" });
+      // rows that may already be held under another key, and credits that may be refunds: listed for a yes or no
+      const added = await pool.query<{ id: string }>(
+        "SELECT id FROM transactions WHERE household_id = $1 AND import_batch_id = $2",
+        [a.householdId, result.batchId],
+      );
+      const ids = added.rows.map((r) => r.id);
+      const possibleDuplicates = await flagImportDuplicates(
+        pool,
+        a.householdId,
+        result.batchId,
+        ids,
+        a.settings.importDuplicateDays,
+      );
+      const refundsFound = await suggestRefunds(pool, a.householdId, a.settings, { txIds: ids });
       await audit(pool, request, "import.commit", "import_batch", result.batchId, {
         imported: result.imported,
         skipped: result.skipped,
       });
-      return reply.status(201).send(result);
+      return reply.status(201).send({ ...result, possibleDuplicates, refundsFound });
     },
   );
 

@@ -121,6 +121,8 @@ export const TransactionInput = z.object({
   notes: z.string().trim().max(2000).default(""),
   kind: TransactionKind.default("standard"),
   tagIds: z.array(Uuid).max(20).default([]),
+  /** "pending" until the statement shows it (a card hold, a UPI payment not yet settled) */
+  state: z.enum(["pending", "posted"]).default("posted"),
 });
 export type TransactionInput = z.infer<typeof TransactionInput>;
 
@@ -135,6 +137,7 @@ export const TransactionPatch = z.object({
   excluded: z.boolean().optional(),
   kind: TransactionKind.optional(),
   tagIds: z.array(Uuid).max(20).optional(),
+  state: z.enum(["pending", "posted"]).optional(),
   /**
    * The `updatedAt` the person was looking at. When it is sent and the record has changed since, the edit is
    * refused with a conflict instead of silently overwriting someone else's correction.

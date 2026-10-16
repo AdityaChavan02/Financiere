@@ -13,6 +13,8 @@ export const PropertyInput = z.object({
   personId: Uuid.nullable().default(null),
   /** the account that already carries this property's value, so it is not counted twice */
   accountId: Uuid.nullable().default(null),
+  /** the loan account that finances it, so equity (value less what is owed) can be shown */
+  loanAccountId: Uuid.nullable().default(null),
   purchasedOn: IsoDateString.nullable().default(null),
   purchaseMinor: NonNegative.nullable().default(null),
   valueMinor: NonNegative.nullable().default(null),

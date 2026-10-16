@@ -74,6 +74,7 @@ export function TransactionForm({
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [oneTime, setOneTime] = useState(initial?.kind === "one_time");
   const [excluded, setExcluded] = useState(initial?.excluded ?? false);
+  const [pending, setPending] = useState(initial?.state === "pending");
   // advanced fields stay folded away unless this transaction already uses them
   const [more, setMore] = useState(
     !!(
@@ -82,6 +83,7 @@ export function TransactionForm({
         initial.tagIds.length ||
         initial.notes ||
         initial.excluded ||
+        initial.state === "pending" ||
         initial.kind !== "standard")
     ),
   );
@@ -101,6 +103,7 @@ export function TransactionForm({
       notes: string;
       kind: string;
       excluded: boolean;
+      state: "pending" | "posted";
     }) =>
       initial
         ? api(`/api/transactions/${initial.id}`, {
@@ -116,6 +119,7 @@ export function TransactionForm({
               notes: body.notes,
               kind: body.kind,
               excluded: body.excluded,
+              state: body.state,
               // what was on screen when the person started: a change made meanwhile is reported, not overwritten
               expectedUpdatedAt: initial.updatedAt,
             },
@@ -133,6 +137,7 @@ export function TransactionForm({
               tagIds: body.tagIds,
               notes: body.notes,
               kind: body.kind,
+              state: body.state,
             },
           }),
     { success: initial ? "Transaction updated" : "Transaction added" },
@@ -161,6 +166,7 @@ export function TransactionForm({
         notes,
         kind: oneTime ? "one_time" : initial && initial.kind !== "one_time" ? initial.kind : "standard",
         excluded,
+        state: pending ? "pending" : "posted",
       },
       {
         onSuccess: onDone,
@@ -369,6 +375,21 @@ export function TransactionForm({
               <span className="font-medium">One-off</span>
               <span className="block text-muted-foreground">
                 Real money, but do not let it skew budgets and monthly averages (a laptop, a deposit).
+              </span>
+            </span>
+          </label>
+          <label htmlFor="tx-pending" className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <Checkbox
+              id="tx-pending"
+              checked={pending}
+              onCheckedChange={(v) => setPending(v === true)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium">Not on my statement yet</span>
+              <span className="block text-muted-foreground">
+                A payment that has gone through but the bank has not posted. When the statement shows it, it
+                is matched to this one, not added twice.
               </span>
             </span>
           </label>

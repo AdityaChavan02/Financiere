@@ -27,6 +27,7 @@ import {
   valueMinor,
 } from "@financer/core";
 import type pg from "pg";
+import { promotePending } from "./statement-reality-service.js";
 import { badRequest } from "./errors.js";
 import { loadSplits, loadTrades, refreshHoldings } from "./investments-service.js";
 
@@ -190,12 +191,16 @@ export interface CommitOptions {
   userId: string;
   filename: string;
   today: string;
+  /** how many days apart a pending purchase and its statement row may be and still count as the same */
+  pendingMatchDays?: number;
 }
 
 export interface CommitResult {
   batchId: string;
   transactions: number;
   duplicates: number;
+  /** pending purchases the statement has now posted (updated in place, not added again) */
+  promoted: number;
   trades: number;
   accountsCreated: number;
   categoriesCreated: number;
@@ -217,6 +222,7 @@ export async function commitStaged(
     batchId: "",
     transactions: 0,
     duplicates: 0,
+    promoted: 0,
     trades: 0,
     accountsCreated: 0,
     categoriesCreated: 0,
@@ -380,12 +386,12 @@ export async function commitStaged(
     byAccount.set(t.account, list);
   }
   const touched = new Set<string>();
-  for (const [name, txs] of byAccount) {
+  for (const [name, allTxs] of byAccount) {
     const acct = resolved.get(name);
     if (!acct) continue;
     touched.add(acct.id);
     // keys: a source-provided id when there is one, else the same content key the statement import uses
-    const rows: ImportRow[] = txs.map((t, i) => ({
+    const rows: ImportRow[] = allTxs.map((t, i) => ({
       line: i + 1,
       date: t.date,
       description: t.payee,
@@ -394,7 +400,26 @@ export async function commitStaged(
       balanceMinor: null,
     }));
     const contentKeys = rowKeys(rows);
-    const keys = txs.map((t, i) => (t.externalId ? `ext:${t.externalId}` : (contentKeys[i] as string)));
+    const allKeys = allTxs.map((t, i) => (t.externalId ? `ext:${t.externalId}` : (contentKeys[i] as string)));
+
+    // a purchase entered earlier as pending is the same event as its statement row: post it, do not add it again
+    const absorbed = await promotePending(
+      db,
+      householdId,
+      acct.id,
+      allTxs.map((t, i) => ({
+        key: allKeys[i] as string,
+        date: t.date,
+        amountMinor: t.amountMinor,
+        text: `${t.payee} ${t.memo}`.trim(),
+      })),
+      result.batchId,
+      o.pendingMatchDays ?? 4,
+    );
+    result.promoted += absorbed.size;
+    const live = allTxs.map((_, i) => i).filter((i) => !absorbed.has(allKeys[i] as string));
+    const txs = live.map((i) => allTxs[i] as StagedTransaction);
+    const keys = live.map((i) => allKeys[i] as string);
 
     // categories for each row (a category's kind follows the sign of its first use)
     const catFor: (string | null)[] = [];
@@ -561,7 +586,7 @@ export async function commitStaged(
 
   await db.query("UPDATE import_batches SET imported_count = $2, skipped_count = $3 WHERE id = $1", [
     result.batchId,
-    result.transactions + result.trades,
+    result.transactions + result.trades + result.promoted,
     result.duplicates,
   ]);
   result.touchedAccounts = [...touched];

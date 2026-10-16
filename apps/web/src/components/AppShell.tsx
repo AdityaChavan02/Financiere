@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { qk, useMe } from "@/lib/queries";
+import { SideSlotProvider } from "@/lib/side-slot";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -133,6 +134,7 @@ export function AppShell() {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [foldedGroups, toggleGroup] = useFoldedGroups();
   const { simple } = useSimpleMode();
@@ -366,14 +368,25 @@ export function AppShell() {
           </div>
         </header>
 
-        <main
-          id="main"
-          ref={mainRef}
-          tabIndex={-1}
-          className="w-full px-3 pb-28 pt-4 outline-none sm:px-4 lg:px-5 lg:pb-8"
-        >
-          <Outlet />
-        </main>
+        {/* page and, when one is open, the right-hand panel beside it: the panel starts under the top bar and
+            the page narrows rather than being covered */}
+        <SideSlotProvider slot={slot}>
+          <div className="flex items-start gap-3 px-3 sm:px-4 lg:px-5 print:block print:px-0">
+            <main
+              id="main"
+              ref={mainRef}
+              tabIndex={-1}
+              className="min-w-0 flex-1 pb-28 pt-4 outline-none lg:pb-8 print:p-0"
+            >
+              <Outlet />
+            </main>
+            <aside
+              ref={setSlot}
+              aria-label="Details panel"
+              className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[22rem] shrink-0 py-4 lg:flex lg:flex-col lg:gap-3 lg:empty:hidden xl:w-[26rem] print:hidden"
+            />
+          </div>
+        </SideSlotProvider>
       </div>
 
       {/* mobile bottom navigation: five destinations, always icon + label */}

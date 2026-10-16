@@ -6,7 +6,15 @@
  * (viewers read, everyone else writes). All amounts are integer minor units, serialised as strings. Holding
  * quantities are integer thousandths so value arithmetic is exact.
  */
-import { IsoDateString, MinorString, todayIn, Uuid } from "@financer/core";
+import {
+  IsoDateString,
+  MinorString,
+  type PropertyGrowth,
+  propertyEquityMinor,
+  propertyGrowth,
+  todayIn,
+  Uuid,
+} from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
@@ -23,6 +31,8 @@ import {
   SinkingFundInput,
 } from "../ledger-schemas.js";
 import { visiblePersonIds } from "../people-access.js";
+import { syncPolicyBill } from "../policy-bill-service.js";
+import { maintainHousehold } from "../recurring-service.js";
 
 type Kind = "text" | "date" | "money" | "int" | "uuid";
 type Spec = Record<string, { col: string; kind: Kind }>;
@@ -37,6 +47,8 @@ const PROPERTY = {
     personId: { col: "person_id", kind: "uuid" },
     /** the account that already carries this property's value: not counted twice in net worth */
     accountId: { col: "account_id", kind: "uuid" },
+    /** the loan that finances it */
+    loanAccountId: { col: "loan_account_id", kind: "uuid" },
     purchasedOn: { col: "purchased_on", kind: "date" },
     purchaseMinor: { col: "purchase_minor", kind: "money" },
     valueMinor: { col: "value_minor", kind: "money" },
@@ -173,6 +185,29 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     if (!rowCount) throw badRequest("That account does not exist");
   }
 
+  /** What a person tells us about a property's price and worth becomes points on its history. */
+  async function recordPropertyValues(
+    id: string,
+    householdId: string,
+    body: {
+      purchasedOn?: string | null;
+      purchaseMinor?: string | null;
+      valueMinor?: string | null;
+      valueOn?: string | null;
+    },
+    today: string,
+  ) {
+    const put = (on: string, minor: string, source: string) =>
+      pool.query(
+        `INSERT INTO property_values (household_id, property_id, valued_on, value_minor, source)
+         SELECT $1, p.id, $3::date, $4::bigint, $5 FROM properties p WHERE p.id = $2 AND p.household_id = $1
+         ON CONFLICT (property_id, valued_on) DO UPDATE SET value_minor = EXCLUDED.value_minor`,
+        [householdId, id, on, minor, source],
+      );
+    if (body.purchasedOn && body.purchaseMinor) await put(body.purchasedOn, body.purchaseMinor, "purchase");
+    if (body.valueMinor) await put(body.valueOn ?? today, body.valueMinor, "estimate");
+  }
+
   /** The columns and values for an insert or update, from a validated body. */
   function columns(spec: Spec, body: Record<string, unknown>, startAt: number) {
     const cols: string[] = [];
@@ -265,10 +300,39 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
           )
         ).rows
       : [];
+    // value history and the loan balance for each property
+    const history = ids.length
+      ? (
+          await pool.query<{ property_id: string; valued_on: string; value: string }>(
+            `SELECT property_id, to_char(valued_on,'YYYY-MM-DD') AS valued_on, value_minor::text AS value
+               FROM property_values WHERE property_id = ANY($1::uuid[]) ORDER BY valued_on`,
+            [ids],
+          )
+        ).rows
+      : [];
+    const loans = new Map(
+      (
+        await pool.query<{ id: string; name: string; balance: string }>(
+          `SELECT a.id, a.name, b.balance_minor::text AS balance
+             FROM accounts a JOIN account_balances b ON b.account_id = a.id
+            WHERE a.household_id = $1 AND acct_visible(a.id, $2)`,
+          [a.householdId, a.userId],
+        )
+      ).rows.map((l) => [l.id, l]),
+    );
     const per: Record<string, number> = { monthly: 12, quarterly: 4, semiannual: 2, annual: 1, one_off: 0 };
     return {
       properties: rows.map((r) => {
         const mine = costs.filter((c) => c.property_id === r.id);
+        const points = history
+          .filter((h) => h.property_id === r.id)
+          .map((h) => ({ on: h.valued_on, valueMinor: BigInt(h.value) }));
+        const growth: PropertyGrowth = propertyGrowth(points);
+        const loan = r.loan_account_id ? loans.get(r.loan_account_id as string) : undefined;
+        const equity = propertyEquityMinor(
+          r.value_minor ? BigInt(r.value_minor as string) : null,
+          loan ? BigInt(loan.balance) : null,
+        );
         const yearly = (dir: string) =>
           mine
             .filter((c) => c.direction === dir)
@@ -276,6 +340,21 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
         return {
           ...shape(PROPERTY.fields, r),
           documents: r.documents,
+          loan: loan
+            ? {
+                accountId: loan.id,
+                name: loan.name,
+                owedMinor: (BigInt(loan.balance) < 0n ? -BigInt(loan.balance) : 0n).toString(),
+              }
+            : null,
+          equityMinor: equity === null ? null : equity.toString(),
+          growth: {
+            totalChangePct: growth.totalChangePct,
+            yearChangePct: growth.yearChangePct,
+            perYearPct: growth.perYearPct,
+            first: growth.first ? { on: growth.first.on, valueMinor: growth.first.valueMinor.toString() } : null,
+          },
+          history: points.slice(-24).map((p) => ({ on: p.on, valueMinor: p.valueMinor.toString() })),
           costs: mine.map((c) => ({
             id: c.id,
             label: c.label,
@@ -297,7 +376,9 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     const body = PROPERTY.schema.parse(request.body);
     await assertPeople(a.householdId, [body.personId]);
     await assertAccount(a.householdId, a.userId, body.accountId);
+    await assertAccount(a.householdId, a.userId, body.loanAccountId);
     const id = await create(PROPERTY.table, PROPERTY.fields, a.householdId, a.currency, body);
+    await recordPropertyValues(id, a.householdId, body, todayIn(a.settings.timezone));
     await audit(pool, request, "property.create", "property", id);
     return reply.code(201).send({ id });
   });
@@ -308,7 +389,9 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     const body = PROPERTY.schema.partial().parse(request.body);
     await assertPeople(a.householdId, [body.personId]);
     await assertAccount(a.householdId, a.userId, body.accountId);
+    await assertAccount(a.householdId, a.userId, body.loanAccountId);
     await update(PROPERTY.table, PROPERTY.fields, a.householdId, id, body);
+    await recordPropertyValues(id, a.householdId, body, todayIn(a.settings.timezone));
     await audit(pool, request, "property.update", "property", id, { fields: Object.keys(body) });
     return { ok: true };
   });
@@ -320,6 +403,56 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     await audit(pool, request, "property.delete", "property", id);
     return { ok: true };
   });
+
+  // value history: a new estimate or valuation, which also becomes the property's current worth
+  const LATEST = `UPDATE properties p SET value_minor = v.value_minor, value_on = v.valued_on
+         FROM (SELECT value_minor, valued_on FROM property_values WHERE property_id = $1 ORDER BY valued_on DESC LIMIT 1) v
+        WHERE p.id = $1 AND p.household_id = $2`;
+
+  app.post<{ Params: { id: string } }>("/api/ledger/properties/:id/values", async (request, reply) => {
+    const a = requireWriter(request);
+    const { id } = IdParam.parse(request.params);
+    const b = z
+      .object({
+        valuedOn: IsoDateString,
+        valueMinor: MinorString,
+        source: z.enum(["estimate", "valuation", "sale"]).default("estimate"),
+        note: z.string().trim().max(200).default(""),
+      })
+      .parse(request.body);
+    const owned = await pool.query("SELECT 1 FROM properties WHERE id = $1 AND household_id = $2", [
+      id,
+      a.householdId,
+    ]);
+    if (!owned.rowCount) throw notFound("That property");
+    await pool.query(
+      `INSERT INTO property_values (household_id, property_id, valued_on, value_minor, source, note)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (property_id, valued_on)
+         DO UPDATE SET value_minor = EXCLUDED.value_minor, source = EXCLUDED.source, note = EXCLUDED.note`,
+      [a.householdId, id, b.valuedOn, b.valueMinor, b.source, b.note],
+    );
+    await pool.query(LATEST, [id, a.householdId]);
+    await audit(pool, request, "property.value", "property", id, { on: b.valuedOn });
+    return reply.code(201).send({ ok: true });
+  });
+
+  app.delete<{ Params: { id: string; valueId: string } }>(
+    "/api/ledger/properties/:id/values/:valueId",
+    async (request) => {
+      const a = requireWriter(request);
+      const { id } = IdParam.parse({ id: request.params.id });
+      const valueId = Uuid.parse(request.params.valueId);
+      const res = await pool.query(
+        "DELETE FROM property_values WHERE id = $1 AND property_id = $2 AND household_id = $3",
+        [valueId, id, a.householdId],
+      );
+      if (!res.rowCount) throw notFound("That value");
+      await pool.query(LATEST, [id, a.householdId]);
+      await audit(pool, request, "property.value.delete", "property", id);
+      return { ok: true };
+    },
+  );
 
   const CostInput = z.object({
     label: z.string().trim().min(1).max(100),
@@ -471,7 +604,9 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/ledger/policies", async (request) => {
     const a = requireAuth(request);
     const { rows } = await pool.query(
-      `SELECT ${selectList(POLICY.fields)} FROM policies WHERE household_id = $1
+      `SELECT ${selectList(POLICY.fields)},
+              (SELECT s.id FROM recurring_series s WHERE s.policy_id = policies.id AND s.status IN ('active','paused') LIMIT 1) AS bill_id
+         FROM policies WHERE household_id = $1
         ORDER BY status = 'active' DESC, next_due_on NULLS LAST, lower(name)`,
       [a.householdId],
     );
@@ -486,7 +621,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
         yearly += annual;
         if (r.cover_minor) cover += BigInt(r.cover_minor as string);
       }
-      return { ...shape(POLICY.fields, r), annualPremiumMinor: annual.toString() };
+      return { ...shape(POLICY.fields, r), annualPremiumMinor: annual.toString(), billId: r.bill_id ?? null };
     });
     return {
       currency: a.currency,
@@ -500,6 +635,9 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     const body = POLICY.schema.parse(request.body);
     await assertPeople(a.householdId, [body.personId]);
     const id = await create(POLICY.table, POLICY.fields, a.householdId, a.currency, body);
+    // its premium becomes a bill, so it is tracked, matched to the payment and closed when paid
+    await syncPolicyBill(pool, a.householdId, id, a.settings, todayIn(a.settings.timezone));
+    await maintainHousehold(pool, a.householdId, todayIn(a.settings.timezone));
     await audit(pool, request, "policy.create", "policy", id);
     return reply.code(201).send({ id });
   });
@@ -510,6 +648,8 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     const body = POLICY.schema.partial().parse(request.body);
     await assertPeople(a.householdId, [body.personId]);
     await update(POLICY.table, POLICY.fields, a.householdId, id, body);
+    // the bill follows the policy: a new premium, date or status changes it too
+    await syncPolicyBill(pool, a.householdId, id, a.settings, todayIn(a.settings.timezone));
     await audit(pool, request, "policy.update", "policy", id, { fields: Object.keys(body) });
     return { ok: true };
   });
@@ -517,6 +657,17 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string } }>("/api/ledger/policies/:id", async (request) => {
     const a = requireWriter(request);
     const { id } = IdParam.parse(request.params);
+    // the bill goes with the policy
+    await pool.query(
+      "UPDATE recurring_series SET status = 'cancelled', cancelled_on = $3 WHERE policy_id = $1 AND household_id = $2 AND status <> 'cancelled'",
+      [id, a.householdId, todayIn(a.settings.timezone)],
+    );
+    await pool.query(
+      `DELETE FROM recurring_occurrences o USING recurring_series s
+        WHERE o.series_id = s.id AND s.policy_id = $1 AND s.household_id = $2 AND o.status = 'scheduled'
+          AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id)`,
+      [id, a.householdId],
+    );
     await remove(POLICY.table, a.householdId, id);
     await audit(pool, request, "policy.delete", "policy", id);
     return { ok: true };

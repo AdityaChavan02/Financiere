@@ -181,16 +181,17 @@ export interface DashboardLayout {
 
 export const DEFAULT_ORDER = [
   "getting-started",
-  "left-to-spend",
+  // the four headline figures share one row, so no card is stretched to the height of a long list beside it
   "kpi-networth",
   "kpi-received",
   "kpi-spent",
   "kpi-saved",
+  "left-to-spend",
+  "coming-up",
   "kpi-savings-rate",
   "kpi-due-week",
   "kpi-overdue",
   "kpi-uncategorised",
-  "coming-up",
   "insights",
   "pending",
   "sinking-funds",
@@ -235,9 +236,13 @@ export function widgetSize(layout: DashboardLayout, id: string): WidgetSize {
   return layout.sizes[id] ?? WIDGETS.find((w) => w.id === id)?.defaultSize ?? "m";
 }
 
+/**
+ * Widget widths follow the space the dashboard actually has (a container query), not the screen: with a side
+ * panel open the page is narrower, and the cards re-flow instead of squeezing.
+ */
 export const SIZE_CLASS: Record<WidgetSize, string> = {
-  s: "col-span-6 lg:col-span-3",
-  m: "col-span-12 lg:col-span-6",
+  s: "col-span-6 @3xl:col-span-3",
+  m: "col-span-12 @3xl:col-span-6",
   l: "col-span-12",
 };
 

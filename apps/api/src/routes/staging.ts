@@ -26,6 +26,7 @@ import {
   summarise,
 } from "../import-service.js";
 import { runRules } from "../rules-service.js";
+import { flagImportDuplicates, suggestRefunds } from "../statement-reality-service.js";
 import { autoMatchTransfers } from "../transfers-service.js";
 import { readCsv, readXlsx } from "./importing.js";
 
@@ -241,6 +242,7 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
           userId: a.userId,
           filename: s.filename,
           today,
+          pendingMatchDays: a.settings.pendingMatchDays,
         });
         await db.query("UPDATE import_sessions SET batch_id = $2 WHERE id = $1", [id, r.batchId]);
         return r;
@@ -248,13 +250,30 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
       // everything the rules and the transfer matcher can do for the new rows
       await runRules(pool, a.householdId, { importBatchId: result.batchId, record: "import" });
       const pairs = await autoMatchTransfers(pool, a.householdId, today);
+      // rows that may already be held under another key, and credits that may be refunds: listed for a yes or no
+      const added = await pool.query<{ id: string }>(
+        "SELECT id FROM transactions WHERE household_id = $1 AND import_batch_id = $2",
+        [a.householdId, result.batchId],
+      );
+      const possibleDuplicates = await flagImportDuplicates(
+        pool,
+        a.householdId,
+        result.batchId,
+        added.rows.map((r) => r.id),
+        a.settings.importDuplicateDays,
+      );
+      const refundsFound = await suggestRefunds(pool, a.householdId, a.settings, {
+        txIds: added.rows.map((r) => r.id),
+      });
       await audit(pool, request, "import.staged", "import_batch", result.batchId, {
         format: s.staged.format,
         transactions: result.transactions,
         trades: result.trades,
         duplicates: result.duplicates,
       });
-      return reply.status(201).send({ ...result, transfersFound: pairs.matched });
+      return reply
+        .status(201)
+        .send({ ...result, transfersFound: pairs.matched, possibleDuplicates, refundsFound });
     },
   );
 

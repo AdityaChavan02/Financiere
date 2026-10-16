@@ -25,6 +25,8 @@ export interface Home {
     otherBillsToPayMinor?: string;
     /** one-time purchases, left out of averages and budgets on purpose */
     oneTimeMinor?: string;
+    /** last month up to the same day, to compare like with like */
+    compare?: { receivedSameDaysMinor: string; spentSameDaysMinor: string; reliable: boolean };
     /** what was kept: money put into investments counts as kept, not spent */
     savedMinor: string;
     investedMinor?: string;

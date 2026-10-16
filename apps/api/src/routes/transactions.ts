@@ -19,6 +19,7 @@ import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, conflict, notFound } from "../errors.js";
 import { applyRulesToUncategorized, runRules } from "../rules-service.js";
+import { suggestRefunds } from "../statement-reality-service.js";
 
 interface TxRow {
   id: string;
@@ -36,6 +37,10 @@ interface TxRow {
   excluded: boolean;
   kind: string;
   is_split: boolean;
+  state: string;
+  /** what refunds have been matched against this purchase, and what of this credit has been matched to purchases */
+  refunded_minor: string;
+  refund_of_minor: string;
   updated_at: string;
   tag_ids: string[];
 }
@@ -58,6 +63,9 @@ function present(r: TxRow) {
     excluded: r.excluded,
     kind: r.kind,
     isSplit: r.is_split,
+    state: r.state,
+    refundedMinor: r.refunded_minor,
+    refundOfMinor: r.refund_of_minor,
     // microsecond precision, as text, so it can be sent back to detect a concurrent edit
     updatedAt: r.updated_at,
     tagIds: r.tag_ids,
@@ -66,7 +74,9 @@ function present(r: TxRow) {
 
 const TX_COLUMNS = `t.id, t.account_id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text,
   t.payee, t.memo, t.category_id, t.is_transfer, t.transfer_group, t.categorized_by,
-  t.merchant_id, t.notes, t.excluded, t.kind, t.is_split,
+  t.merchant_id, t.notes, t.excluded, t.kind, t.is_split, t.state,
+  COALESCE((SELECT sum(l.amount_minor) FROM refund_links l WHERE l.original_tx_id = t.id AND l.state = 'confirmed'), 0)::text AS refunded_minor,
+  COALESCE((SELECT sum(l.amount_minor) FROM refund_links l WHERE l.refund_tx_id = t.id AND l.state = 'confirmed'), 0)::text AS refund_of_minor,
   to_char(t.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
   COALESCE((SELECT array_agg(tt.tag_id) FROM transaction_tags tt WHERE tt.transaction_id = t.id), '{}') AS tag_ids`;
 
@@ -185,8 +195,8 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     const id = await withTransaction(pool, async (db) => {
       const ins = await db.query<{ id: string }>(
         `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id,
-                                   categorized_by, created_by, merchant_id, notes, kind, locked_attrs)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+                                   categorized_by, created_by, merchant_id, notes, kind, locked_attrs, state)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
         [
           a.householdId,
           input.accountId,
@@ -201,6 +211,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
           input.notes,
           input.kind,
           locked,
+          input.state,
         ],
       );
       const newId = ins.rows[0]?.id as string;
@@ -213,6 +224,8 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       return newId;
     });
     await runRules(pool, a.householdId, { ids: [id] });
+    // a credit may be the refund of something already bought: suggest the match, never apply it
+    await suggestRefunds(pool, a.householdId, a.settings, { txIds: [id] });
     const created = await pool.query<TxRow>(`SELECT ${TX_COLUMNS} FROM transactions t WHERE t.id = $1`, [id]);
     const row = created.rows[0] as TxRow;
     await audit(pool, request, "transaction.create", "transaction", row.id);
@@ -248,6 +261,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     if (patch.notes !== undefined) push("notes", patch.notes);
     if (patch.excluded !== undefined) push("excluded", patch.excluded);
     if (patch.kind !== undefined) push("kind", patch.kind);
+    if (patch.state !== undefined) push("state", patch.state);
     if (sets.length === 0 && patch.tagIds === undefined) return { ok: true };
     await assertOwned(pool, a.householdId, patch.tagIds, patch.merchantId);
     const lockNow: string[] = [];

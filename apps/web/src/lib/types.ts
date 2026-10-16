@@ -83,6 +83,11 @@ export interface Transaction {
     | "reconciliation";
   isSplit: boolean;
   tagIds: string[];
+  /** pending until the statement shows it */
+  state?: "pending" | "posted";
+  /** the part of this purchase that refunds have been matched against, and the part of this credit matched to purchases */
+  refundedMinor?: string;
+  refundOfMinor?: string;
 }
 
 export interface Tag {

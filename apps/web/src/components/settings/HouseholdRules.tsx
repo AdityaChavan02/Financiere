@@ -295,6 +295,46 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
       },
     ],
   },
+  {
+    title: "Statements, refunds and duplicates",
+    description: "How the app treats money that comes back, rows that arrive twice and payments not yet posted.",
+    fields: [
+      {
+        key: "refundAttribution",
+        label: "A confirmed refund counts",
+        help: "original: against the purchase it undoes, in that month and category. received: as money received the day it arrives.",
+        kind: "text",
+        list: ["original", "received"],
+      },
+      {
+        key: "refundLookbackDays",
+        label: "Look for a refund's purchase up to",
+        help: "A credit is matched to a purchase made this many days before it.",
+        kind: "number",
+        min: 1,
+        max: 365,
+        unit: "days",
+      },
+      {
+        key: "pendingMatchDays",
+        label: "Match a pending payment within",
+        help: "A statement row posts a pending payment of the same amount this many days apart.",
+        kind: "number",
+        min: 0,
+        max: 31,
+        unit: "days",
+      },
+      {
+        key: "importDuplicateDays",
+        label: "Flag a repeated imported row within",
+        help: "Same amount as a row already held, this many days apart, and you are asked.",
+        kind: "number",
+        min: 0,
+        max: 7,
+        unit: "days",
+      },
+    ],
+  },
 ];
 
 const MONTHS = [

@@ -40,6 +40,8 @@ import { merchantRoutes, tagRoutes, transactionExtraRoutes } from "./routes/orga
 import { passkeyRoutes } from "./routes/passkeys.js";
 import { peopleRoutes } from "./routes/people.js";
 import { planRoutes } from "./routes/plan.js";
+import { planTemplateRoutes } from "./routes/planTemplates.js";
+import { statementRealityRoutes } from "./routes/statementRealities.js";
 import { potRoutes } from "./routes/pots.js";
 import { privacyRoutes } from "./routes/privacy.js";
 import { recurringRoutes } from "./routes/recurring.js";
@@ -283,6 +285,8 @@ export async function buildApp(deps: {
   await app.register(suggestRoutes);
   await app.register(potRoutes);
   await app.register(planRoutes);
+  await app.register(planTemplateRoutes);
+  await app.register(statementRealityRoutes);
   await app.register(insightRoutes);
   await app.register(semanticRoutes(embedder));
   await app.register(peopleRoutes, { prefix: "/api/people" });

@@ -32,11 +32,11 @@ import { api } from "@/lib/api";
 import { fmt, fmtCompact } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-type AssetClass = "cash" | "debt" | "gold" | "silver" | "equity" | "property";
-const CLASSES: AssetClass[] = ["cash", "debt", "gold", "silver", "equity", "property"];
+export type AssetClass = "cash" | "debt" | "gold" | "silver" | "equity" | "property";
+export const CLASSES: AssetClass[] = ["cash", "debt", "gold", "silver", "equity", "property"];
 type Profile = "conservative" | "balanced" | "growth";
 
-interface Assumptions {
+export interface Assumptions {
   inflationPct: number;
   incomeGrowthPct: number;
   returns: Record<AssetClass, number>;
@@ -46,7 +46,7 @@ interface Assumptions {
   healthCoverMonths: number;
   riskProfile: Profile;
 }
-interface PlanData {
+export interface PlanData {
   currency: string;
   horizons: { id: string; months: number; label: string }[];
   basedOn: {
@@ -61,6 +61,22 @@ interface PlanData {
   assumptions: Assumptions;
   defaults: Assumptions;
   disclaimer: string;
+  template?: {
+    id: string;
+    inUse: boolean;
+    name: string;
+    builtIn: boolean;
+    fixedMix: boolean;
+    expectedReturnPct: number | null;
+    guardrails: {
+      id: string;
+      title: string;
+      status: "ok" | "gap" | "info";
+      have: string | null;
+      want: string;
+      message: string;
+    }[];
+  };
   plan: {
     horizonMonths: number;
     horizonLabel: string;
@@ -114,7 +130,7 @@ interface PlanData {
   };
 }
 
-const CLASS_INFO: Record<AssetClass, { name: string; what: string }> = {
+export const CLASS_INFO: Record<AssetClass, { name: string; what: string }> = {
   cash: {
     name: "Cash and liquid savings",
     what: "For emergencies and money needed within a year: bank balances, short deposits.",
@@ -138,7 +154,7 @@ const CLASS_INFO: Record<AssetClass, { name: string; what: string }> = {
   },
 };
 
-const CLASS_COLOUR: Record<AssetClass, string> = {
+export const CLASS_COLOUR: Record<AssetClass, string> = {
   cash: "var(--chart-6)",
   debt: "var(--chart-2)",
   gold: "var(--chart-3)",
@@ -147,12 +163,16 @@ const CLASS_COLOUR: Record<AssetClass, string> = {
   property: "var(--chart-5)",
 };
 
-function usePlan(months: number, tryAssumptions?: Assumptions) {
+export function usePlan(months: number, tryAssumptions?: Assumptions, templateId?: string) {
   return useQuery({
-    queryKey: ["plan", months, tryAssumptions ? JSON.stringify(tryAssumptions) : "saved"],
+    queryKey: ["plan", months, tryAssumptions ? JSON.stringify(tryAssumptions) : "saved", templateId ?? "active"],
     queryFn: () =>
       api<PlanData>("/api/plan", {
-        query: { months, assumptions: tryAssumptions ? JSON.stringify(tryAssumptions) : undefined },
+        query: {
+          months,
+          assumptions: tryAssumptions ? JSON.stringify(tryAssumptions) : undefined,
+          template: templateId,
+        },
       }),
     staleTime: 30_000,
   });
@@ -196,6 +216,16 @@ export function PlanRoadmap() {
 
   return (
     <div className="space-y-5" data-section="roadmap">
+      {d.template ? (
+        <p className="text-sm text-muted-foreground">
+          Following <strong className="text-foreground">{d.template.name}</strong>
+          {d.template.fixedMix ? ", which sets the mix below" : ""}.{" "}
+          <Link className="text-primary-text underline-offset-2 hover:underline" to="/plan">
+            Change the strategy
+          </Link>
+        </p>
+      ) : null}
+
       {/* the span */}
       <section aria-label="How far ahead to look">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -903,7 +933,7 @@ function AssumptionsDialog({
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">
               Conservative holds less in shares than balanced; growth holds more. It changes the model mix
-              only.
+              only, and not when a strategy template has set its own mix.
             </p>
           </fieldset>
 

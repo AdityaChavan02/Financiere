@@ -90,6 +90,17 @@ export const HouseholdSettingsSchema = z.object({
   invoiceDueDays: int(0, 365, 30),
   /** The household has agreed to let the assistant use a language model: what it looks up is sent to it. */
   assistantUsesModel: z.boolean().default(false),
+  /**
+   * Where a confirmed refund is counted: against the purchase it undoes ("original", the month and category it was
+   * spent in) or as money received on the day it arrived ("received").
+   */
+  refundAttribution: z.enum(["original", "received"]).default("original"),
+  /** A refund or reversal is looked for among purchases up to this many days before it. */
+  refundLookbackDays: int(1, 365, 60),
+  /** A pending purchase is matched to a statement row up to this many days away. */
+  pendingMatchDays: int(0, 31, 4),
+  /** An imported row is flagged as a possible duplicate when a held row has the same amount within this many days. */
+  importDuplicateDays: int(0, 7, 1),
   /** Count money you owe or are owed in "left to spend" when it is due this month. */
   pendingInLeftToSpend: z.boolean().default(false),
 });

@@ -8,6 +8,8 @@ import {
   Clock,
   Coins,
   FileText,
+  GitCompareArrows,
+  PiggyBank,
   HandCoins,
   ShieldCheck,
   Sparkles,
@@ -38,6 +40,8 @@ export interface FeedItem {
     | "proposal"
     | "reminder"
     | "policy"
+    | "fund"
+    | "review"
     | "pending"
     | "holding";
   severity: "urgent" | "soon" | "info";
@@ -71,6 +75,8 @@ export const ICONS = {
   policy: ShieldCheck,
   pending: HandCoins,
   holding: Coins,
+  fund: PiggyBank,
+  review: GitCompareArrows,
 } as const;
 
 export const SEVERITY: Record<FeedItem["severity"], string> = {

@@ -19,6 +19,7 @@ import {
   type WeekendAdjust,
 } from "@financer/core";
 import type pg from "pg";
+import { advancePolicyAfterPayment, ensurePolicyBills } from "./policy-bill-service.js";
 import { loadHouseholdSettings } from "./settings-service.js";
 
 type Db = Pick<pg.Pool, "query">;
@@ -53,9 +54,11 @@ export interface SeriesRow {
   days_late: number;
   notify_days: number;
   grace_days: number;
+  /** the policy whose premium this bill is, if any */
+  policy_id?: string | null;
 }
 
-export const SERIES_COLUMNS = `id, household_id, name, kind, status, account_id, merchant_id, payee, trim(currency) AS currency,
+export const SERIES_COLUMNS = `id, household_id, policy_id, name, kind, status, account_id, merchant_id, payee, trim(currency) AS currency,
   amount_minor::text, amount_strategy, tolerance_bp, frequency, day_of_month, second_day_of_month, weekday,
   month_of_year, every, unit, to_char(anchor_date,'YYYY-MM-DD') AS anchor_date,
   to_char(tracked_from,'YYYY-MM-DD') AS tracked_from, weekend_adjust, end_mode,
@@ -156,8 +159,8 @@ async function closeIfCovered(
   s: SeriesRow,
   source: "auto" | "user",
 ): Promise<boolean> {
-  const occ = await db.query<{ expected_minor: string | null; status: string }>(
-    "SELECT expected_minor::text, status FROM recurring_occurrences WHERE id = $1",
+  const occ = await db.query<{ expected_minor: string | null; status: string; due_on: string }>(
+    "SELECT expected_minor::text, status, to_char(due_on,'YYYY-MM-DD') AS due_on FROM recurring_occurrences WHERE id = $1",
     [occurrenceId],
   );
   const o = occ.rows[0];
@@ -175,6 +178,8 @@ async function closeIfCovered(
     [occurrenceId, expected.toString(), source],
   );
   await db.query("UPDATE recurring_series SET occurrence_count = occurrence_count + 1 WHERE id = $1", [s.id]);
+  // a premium that is paid moves its policy on to the next due date
+  await advancePolicyAfterPayment(db, s, o.due_on);
   return true;
 }
 
@@ -442,6 +447,8 @@ export const recurringMaintainHandler: import("./jobs.js").JobHandler = async (_
   for (const r of rows) {
     // "today" is the household's own day, not the server's
     const cfg = await loadHouseholdSettings(pool, r.household_id);
+    // every active policy with a premium has its bill, so a premium can never be missed
+    await ensurePolicyBills(pool, r.household_id, cfg, todayIn(cfg.timezone));
     const res = await maintainHousehold(pool, r.household_id, todayIn(cfg.timezone));
     generated += res.generated;
     confirmed += res.confirmed;

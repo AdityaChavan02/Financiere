@@ -1,6 +1,8 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useIsDesktop, useSideSlot } from "@/lib/side-slot";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
@@ -8,7 +10,36 @@ import { Button } from "./button";
  * Dialog and Sheet (side drawer) on Radix: focus is trapped and restored, Escape closes,
  * the page behind is inert, and the title/description are announced by screen readers.
  */
-export const Dialog = DialogPrimitive.Root;
+const OpenContext = createContext(false);
+
+/** Root that also tells the content whether it is open, so a side panel can be drawn beside the page. */
+export function Dialog({
+  open: openProp,
+  defaultOpen,
+  onOpenChange,
+  children,
+}: {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  const [inner, setInner] = useState(defaultOpen ?? false);
+  const open = openProp ?? inner;
+  return (
+    <OpenContext.Provider value={open}>
+      <DialogPrimitive.Root
+        open={open}
+        onOpenChange={(v) => {
+          setInner(v);
+          onOpenChange?.(v);
+        }}
+      >
+        {children}
+      </DialogPrimitive.Root>
+    </OpenContext.Provider>
+  );
+}
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
@@ -32,6 +63,12 @@ export function DialogContent({
   /** "right" renders a full-height sheet; omit for a centred dialog. */
   side?: "right";
 }) {
+  const open = useContext(OpenContext);
+  const desktop = useIsDesktop();
+  const slot = useSideSlot();
+  if (side === "right" && desktop && slot) {
+    return open ? createPortal(<InlinePanel title={title} description={description}>{children}</InlinePanel>, slot) : null;
+  }
   return (
     <DialogPrimitive.Portal>
       <Overlay />
@@ -65,6 +102,56 @@ export function DialogContent({
         <div className="overflow-y-auto p-5">{children}</div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
+  );
+}
+
+/** The panel drawn in the right-hand column on a wide screen: not modal, the page beside it stays usable. */
+function InlinePanel({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
+  }, []);
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-label={title}
+      data-side-panel="dialog"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !e.defaultPrevented) {
+          e.stopPropagation();
+          (e.currentTarget.querySelector("[data-panel-close]") as HTMLElement | null)?.click();
+        }
+      }}
+      className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-card text-card-foreground shadow-card animate-slide-in focus:outline-none"
+    >
+      <header className="flex items-start justify-between gap-4 border-b border-border p-4">
+        <div className="min-w-0">
+          <DialogPrimitive.Title className="text-base font-semibold tracking-tight">{title}</DialogPrimitive.Title>
+          {description ? (
+            <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">
+              {description}
+            </DialogPrimitive.Description>
+          ) : null}
+        </div>
+        <DialogPrimitive.Close asChild>
+          <Button variant="ghost" size="icon" aria-label="Close" data-panel-close>
+            <X />
+          </Button>
+        </DialogPrimitive.Close>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+    </section>
   );
 }
 

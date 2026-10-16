@@ -6,7 +6,7 @@
  * stored (`notification_state`). Everything is filtered with `acct_visible`, so a private account never leaks
  * into someone else's bell or search box.
  */
-import { cleanPayee, IsoDateString, todayIn, Uuid } from "@financer/core";
+import { cleanPayee, formatMoney, IsoDateString, money, potStatus, todayIn, Uuid } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { type AuthContext, requireAuth, requireWriter } from "../app.js";
@@ -27,7 +27,9 @@ interface FeedItem {
     | "reminder"
     | "policy"
     | "pending"
-    | "holding";
+    | "holding"
+    | "fund"
+    | "review";
   severity: Severity;
   title: string;
   body: string;
@@ -284,7 +286,12 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     for (const r of policies.rows) {
-      if (r.due) {
+      // a premium that is a bill is alerted as a bill once it is near; the policy alert covers the weeks before, so
+      // one payment never shows twice
+      const premiumTitle = `${r.name} premium`;
+      const alreadyBill = (due: string) =>
+        items.some((i) => i.kind === "bill" && i.title === premiumTitle && i.dueOn === due);
+      if (r.due && !alreadyBill(r.due)) {
         const d = diff(r.due);
         if (d <= ahead)
           items.push({
@@ -342,6 +349,86 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         currency: null,
       });
     }
+    // sinking funds that are behind pace: what each still needs a month, against what has been going in
+    const funds = await pool.query<{
+      id: string;
+      name: string;
+      target: string;
+      saved: string;
+      added: string;
+      target_on: string;
+      currency: string;
+    }>(
+      `SELECT f.id, f.name, f.target_minor::text AS target, to_char(f.target_on,'YYYY-MM-DD') AS target_on, trim(f.currency) AS currency,
+              COALESCE((SELECT sum(amount_minor) FROM sinking_contributions c WHERE c.fund_id = f.id), 0)::text AS saved,
+              COALESCE((SELECT sum(amount_minor) FROM sinking_contributions c
+                         WHERE c.fund_id = f.id AND c.on_date > $2::date - $3::int), 0)::text AS added
+         FROM sinking_funds f WHERE f.household_id = $1 AND f.status = 'active' AND f.target_on IS NOT NULL`,
+      [householdId, today, a.settings.goalPaceDays],
+    );
+    for (const f of funds.rows) {
+      const st = potStatus(
+        {
+          targetMinor: BigInt(f.target),
+          savedMinor: BigInt(f.saved),
+          targetDate: f.target_on,
+          // the pace is read over the household's own window, as a quarter's worth so the pot maths stays one rule
+          addedLast90Minor: (BigInt(f.added) * 90n) / BigInt(a.settings.goalPaceDays),
+        },
+        today,
+      );
+      if (st.state !== "behind" && st.state !== "overdue") continue;
+      items.push({
+        key: `fund:${f.id}:${st.state}:${today.slice(0, 7)}`,
+        kind: "fund",
+        severity: st.state === "overdue" ? "urgent" : "soon",
+        title: st.state === "overdue" ? `${f.name} has passed its date` : `${f.name} is behind pace`,
+        body:
+          st.state === "overdue"
+            ? "Part of it is still to be saved."
+            : `It needs ${formatMoney(money(st.neededPerMonthMinor ?? 0n, f.currency))} a month to be ready on time; about ${formatMoney(money(st.pacePerMonthMinor, f.currency))} has been going in.`,
+        link: "/plan?tab=funds",
+        dueOn: f.target_on,
+        amountMinor: st.remainingMinor.toString(),
+        currency: f.currency,
+      });
+    }
+
+    // things the app matched or flagged that wait for a person's yes
+    const reviews = await pool.query<{ refunds: string; dupes: string }>(
+      `SELECT (SELECT count(*) FROM refund_links l JOIN transactions t ON t.id = l.refund_tx_id
+                WHERE l.household_id = $1 AND l.state = 'suggested' AND acct_visible(t.account_id, $2))::text AS refunds,
+              (SELECT count(*) FROM import_duplicates d JOIN transactions t ON t.id = d.new_tx_id
+                WHERE d.household_id = $1 AND d.state = 'open' AND acct_visible(t.account_id, $2))::text AS dupes`,
+      [householdId, userId],
+    );
+    const nRefunds = Number(reviews.rows[0]?.refunds ?? 0);
+    const nDupes = Number(reviews.rows[0]?.dupes ?? 0);
+    if (nRefunds > 0)
+      items.push({
+        key: `review:refunds:${nRefunds}`,
+        kind: "review",
+        severity: "info",
+        title: `${plural(nRefunds, "credit")} may be refunds`,
+        body: "Confirm the match and each refund counts against the purchase it undoes.",
+        link: "/transactions?review=refunds",
+        dueOn: null,
+        amountMinor: null,
+        currency: null,
+      });
+    if (nDupes > 0)
+      items.push({
+        key: `review:duplicates:${nDupes}`,
+        kind: "review",
+        severity: "soon",
+        title: `${plural(nDupes, "imported row")} may already be in your records`,
+        body: "Keep both, or remove the new copy.",
+        link: "/import?review=duplicates",
+        dueOn: null,
+        amountMinor: null,
+        currency: null,
+      });
+
     const waiting = Number(proposals.rows[0]?.n ?? 0);
     if (waiting > 0) {
       items.push({

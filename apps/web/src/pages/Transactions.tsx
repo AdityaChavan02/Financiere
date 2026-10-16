@@ -8,6 +8,7 @@ import { CategorySelect } from "@/components/CategorySelect";
 import { CatIcon } from "@/components/CatIcon";
 import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
+import { RefundReview } from "@/components/RefundReview";
 import { TransactionExtras } from "@/components/TransactionExtras";
 import { TransactionForm } from "@/components/TransactionForm";
 import { LinkTransferPanel, TransferReviewDialog } from "@/components/TransferReview";
@@ -161,6 +162,8 @@ export function TransactionsPage() {
           </>
         }
       />
+
+      <RefundReview canWrite />
 
       {(pending.data?.pendingCount ?? 0) > 0 ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-primary-soft px-4 py-3 text-sm">
@@ -359,6 +362,7 @@ export function TransactionsPage() {
                         ) : t.memo ? (
                           <span className="block truncate text-xs text-muted-foreground">{t.memo}</span>
                         ) : null}
+                        <TxFlags t={t} currency={currencyOf(t)} />
                       </td>
                       <td className="hidden whitespace-nowrap py-2 pr-3 text-muted-foreground md:table-cell">
                         {acctById.get(t.accountId)?.name}
@@ -421,6 +425,7 @@ export function TransactionsPage() {
                       {dateLabel(t.postedOn)} ·{" "}
                       {t.isTransfer ? "Transfer" : (cat?.name ?? "Needs a category")}
                     </span>
+                    <TxFlags t={t} currency={currencyOf(t)} />
                   </button>
                   <MoneyText minor={t.amountMinor} currency={currencyOf(t)} noSign />
                 </li>
@@ -506,3 +511,25 @@ export function TransactionsPage() {
 
 // ApiError re-exported for tests that assert on message handling
 export { ApiError };
+
+/** Pending, refunded and refund-of marks: small, and always words as well as colour. */
+function TxFlags({ t, currency }: { t: Transaction; currency: string }) {
+  const refunded = BigInt(t.refundedMinor ?? "0");
+  const refundOf = BigInt(t.refundOfMinor ?? "0");
+  if (t.state !== "pending" && refunded === 0n && refundOf === 0n) return null;
+  return (
+    <span className="mt-0.5 flex flex-wrap gap-1">
+      {t.state === "pending" ? <Badge tone="warning">Pending</Badge> : null}
+      {refunded > 0n ? (
+        <Badge tone="success">
+          Refunded <MoneyText minor={refunded} currency={currency} noSign tone="plain" />
+        </Badge>
+      ) : null}
+      {refundOf > 0n ? (
+        <Badge tone="success">
+          Refund of a purchase <MoneyText minor={refundOf} currency={currency} noSign tone="plain" />
+        </Badge>
+      ) : null}
+    </span>
+  );
+}

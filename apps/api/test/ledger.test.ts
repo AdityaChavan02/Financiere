@@ -140,9 +140,10 @@ describe("policies", () => {
     const feed = owner.json<{ items: { kind: string; title: string }[] }>(
       await owner.req("GET", "/api/notifications"),
     );
-    const titles = feed.items.filter((i) => i.kind === "policy").map((i) => i.title);
-    expect(titles).toContain("Term plan premium");
-    expect(titles).toContain("Family floater premium");
+    // a premium is alerted as a policy weeks ahead, and as a bill once its payment is near (never both for one date)
+    const titles = feed.items.filter((i) => i.kind === "policy" || i.kind === "bill").map((i) => i.title);
+    expect(titles.filter((t) => t === "Term plan premium")).toHaveLength(1);
+    expect(titles.filter((t) => t === "Family floater premium")).toHaveLength(1);
   });
 });
 

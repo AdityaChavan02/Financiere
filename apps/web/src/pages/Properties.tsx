@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { EntityFormDialog, type FieldDef } from "@/components/ledger/EntityForm";
 import { MoneyText } from "@/components/money";
+import { Trend } from "@/components/viz";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
@@ -30,6 +31,11 @@ interface Property {
   address: string;
   personId: string | null;
   accountId: string | null;
+  loanAccountId: string | null;
+  loan: { accountId: string; name: string; owedMinor: string } | null;
+  equityMinor: string | null;
+  growth: { totalChangePct: number | null; yearChangePct: number | null; perYearPct: number | null };
+  history: { on: string; valueMinor: string }[];
   purchasedOn: string | null;
   purchaseMinor: string | null;
   valueMinor: string | null;
@@ -80,7 +86,30 @@ const FIELDS: FieldDef[] = [
     help: "Choose the account if you already track this property as an account, so it is counted once in your net worth.",
     more: true,
   },
+  {
+    key: "loanAccountId",
+    label: "Loan on it",
+    type: "account",
+    accountKinds: ["loan"],
+    emptyLabel: "No loan",
+    help: "Pick its loan account and the page shows what you own after what you owe.",
+    more: true,
+  },
   { key: "notes", label: "Notes", type: "textarea", more: true },
+];
+const VALUE_FIELDS: FieldDef[] = [
+  { key: "valuedOn", label: "As of", type: "date", required: true },
+  { key: "valueMinor", label: "Worth", type: "money", required: true, help: "Your own estimate or a valuation." },
+  {
+    key: "source",
+    label: "Where the figure comes from",
+    type: "select",
+    options: [
+      { value: "estimate", label: "My estimate" },
+      { value: "valuation", label: "A valuation" },
+      { value: "sale", label: "A sale" },
+    ],
+  },
 ];
 const COST_FIELDS: FieldDef[] = [
   { key: "label", label: "What for", type: "text", required: true, placeholder: "Society maintenance" },
@@ -108,6 +137,7 @@ export function PropertiesPage() {
   const [editing, setEditing] = useState<Property | "new" | null>(null);
   const [deleting, setDeleting] = useState<Property | null>(null);
   const [costFor, setCostFor] = useState<Property | null>(null);
+  const [valueFor, setValueFor] = useState<Property | null>(null);
   const [docsFor, setDocsFor] = useState<Property | null>(null);
   const removeCost = useMutation({
     mutationFn: (id: string) => api(`/api/ledger/property-costs/${id}`, { method: "DELETE" }),
@@ -169,9 +199,48 @@ export function PropertiesPage() {
                           tone="plain"
                           className="text-base"
                         />
+                        <Trend pct={p.growth.yearChangePct ?? p.growth.totalChangePct} suffix={p.growth.yearChangePct !== null ? " in a year" : " since bought"} />
                       </div>
                     ) : null}
                   </div>
+
+                  {p.history.length > 1 ? (
+                    <div className="mt-3">
+                      <ValueLine points={p.history} label={`${p.name} value over time`} />
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {p.growth.perYearPct !== null ? `About ${p.growth.perYearPct}% a year since it was bought. ` : ""}
+                        {canWrite ? (
+                          <button type="button" className="cursor-pointer text-primary-text underline-offset-2 hover:underline" onClick={() => setValueFor(p)}>
+                            Record a new value
+                          </button>
+                        ) : null}
+                      </p>
+                    </div>
+                  ) : canWrite && p.valueMinor ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      <button type="button" className="cursor-pointer text-primary-text underline-offset-2 hover:underline" onClick={() => setValueFor(p)}>
+                        Record a new value
+                      </button>{" "}
+                      each year to see how it is growing.
+                    </p>
+                  ) : null}
+
+                  {p.loan && p.equityMinor !== null ? (
+                    <dl className="mt-3 grid grid-cols-3 gap-2 rounded-md bg-muted p-3 text-sm">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Worth</dt>
+                        <dd><MoneyText minor={p.valueMinor ?? "0"} currency={p.currency} tone="plain" /></dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Owed on {p.loan.name}</dt>
+                        <dd><MoneyText minor={p.loan.owedMinor} currency={p.currency} tone="plain" /></dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">You own</dt>
+                        <dd className="font-semibold"><MoneyText minor={p.equityMinor} currency={p.currency} tone="plain" /></dd>
+                      </div>
+                    </dl>
+                  ) : null}
 
                   <div className="mt-4">
                     <div className="flex items-center justify-between">
@@ -295,6 +364,18 @@ export function PropertiesPage() {
         }}
       />
       <EntityFormDialog
+        open={valueFor !== null}
+        onOpenChange={(o) => !o && setValueFor(null)}
+        title={`Record a value: ${valueFor?.name ?? ""}`}
+        fields={VALUE_FIELDS}
+        initial={{ source: "estimate", valuedOn: new Date().toLocaleDateString("en-CA") }}
+        currency={valueFor?.currency ?? currency}
+        onSave={async (body) => {
+          if (valueFor) await w.action.mutateAsync({ id: valueFor.id, path: "values", body });
+          toast.success("Value recorded");
+        }}
+      />
+      <EntityFormDialog
         open={costFor !== null}
         onOpenChange={(o) => !o && setCostFor(null)}
         title={`Who pays what: ${costFor?.name ?? ""}`}
@@ -324,5 +405,29 @@ export function PropertiesPage() {
         onConfirm={() => deleting && w.remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
       />
     </>
+  );
+}
+
+/** A small line of what it was worth over time; the figures are in the sentence beside it. */
+function ValueLine({ points, label }: { points: { on: string; valueMinor: string }[]; label: string }) {
+  const vals = points.map((p) => Number(BigInt(p.valueMinor)));
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const span = hi - lo || 1;
+  const t0 = Date.parse(points[0]?.on ?? "");
+  const t1 = Date.parse(points[points.length - 1]?.on ?? "");
+  const dt = t1 - t0 || 1;
+  const xy = points.map((p, i) => {
+    const x = 4 + ((Date.parse(p.on) - t0) / dt) * 232;
+    const y = 36 - ((vals[i] ?? 0) - lo) / span * 30;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  return (
+    <svg viewBox="0 0 240 44" role="img" aria-label={label} className="h-11 w-full text-success-ink">
+      <polyline points={xy.join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {xy.map((pt) => (
+        <circle key={pt} cx={pt.split(",")[0]} cy={pt.split(",")[1]} r="2.5" fill="currentColor" />
+      ))}
+    </svg>
   );
 }

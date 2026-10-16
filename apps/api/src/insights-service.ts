@@ -398,7 +398,10 @@ export async function computeInsights(
     out.push({
       id: "confirm-payments",
       tone: "info",
-      title: `${toConfirm} payment${toConfirm === 1 ? "" : "s"} look like bills you owe: confirm ${toConfirm === 1 ? "it" : "them"}`,
+      title:
+        toConfirm === 1
+          ? "1 payment looks like a bill you owe: confirm it"
+          : `${toConfirm} payments look like bills you owe: confirm them`,
       detail: "A matching payment was found, but not close enough to be sure. One tap closes each bill.",
       evidence: "Payments within the bill's dates whose amount or name is close but not exact.",
       link: "/bills",

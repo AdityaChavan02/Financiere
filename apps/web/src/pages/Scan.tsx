@@ -31,6 +31,8 @@ import { SidePanel } from "@/components/ui/side-panel";
 import { api } from "@/lib/api";
 import {
   chooseTier,
+  detectGpu,
+  deviceHints,
   getEngine,
   getTierPreference,
   loadManifest,
@@ -71,7 +73,11 @@ export function ScanPage() {
   const manifest = useQuery({ queryKey: ["ocr-manifest"], queryFn: loadManifest, staleTime: 60_000 });
   const installed = (Object.keys(manifest.data?.tiers ?? {}) as TierId[]).filter((t) => t in TIERS);
   const [pref, setPref] = useState<TierPreference>(getTierPreference());
-  const tier = chooseTier(installed, pref);
+  const [gpu, setGpu] = useState(false);
+  useEffect(() => {
+    void detectGpu().then(setGpu);
+  }, []);
+  const tier = chooseTier(installed, pref, { ...deviceHints(), gpu });
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [files, setFiles] = useState<File[]>([]);

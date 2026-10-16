@@ -6,8 +6,10 @@
 import * as ort from "onnxruntime-web";
 
 ort.env.wasm.wasmPaths = "/ort/";
-// one thread: more needs the page to be cross-origin isolated, which would break sign-in pop-ups
-ort.env.wasm.numThreads = 1;
+// threads need the page to be cross-origin isolated (the server sends the headers); without it, one thread
+ort.env.wasm.numThreads = self.crossOriginIsolated
+  ? Math.min(4, Math.max(1, navigator.hardwareConcurrency ?? 2))
+  : 1;
 ort.env.wasm.proxy = false;
 
 export { ort };

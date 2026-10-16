@@ -37,7 +37,7 @@ Sources: PaddleOCR PP-OCRv6 documentation and technical report (arXiv 2606.13108
 | Only confirmed details are saved | The server receives the **fields** the person confirmed, through the same endpoints as typing them in. The one helper route, `/api/scan/suggest`, is sent a payee, an amount, a date and a card's last four digits, and answers with the account, category and any matching payment. |
 | The image is kept only if asked | "Keep the photo with the record" is off by default (on only for a document that has nothing else to become). When on, it is stored encrypted like every other attachment. |
 | Identity documents are never read | The classifier recognises an Aadhaar, PAN, passport or licence and the reader for it returns nothing; the document can only be filed. |
-| Models are installed once per install | `pnpm --filter @financer/web ocr:models` downloads them, checking each file's size and SHA-256 against the source's published values. |
+| Models are installed once per install | `pnpm --filter @financer/web ocr:models` downloads them, checking each file's size and SHA-256 against the source's published values. Installed on this install on 2026-10-16. |
 
 ## 3. How a document becomes records
 
@@ -68,7 +68,7 @@ These are 100% **because the failures the samples exposed were fixed** (a lease 
 
 **Not measured, and the honest limit.** The samples were written by the same people who wrote the readers, so they overstate real accuracy. The figures that decide whether this works in life are (a) the engine's character accuracy on a photograph taken in poor light, and (b) the extractors' hit rate on real documents from real shops, insurers and landlords. Neither can be known until real documents are tried. The way to learn it: keep a folder of 50 real documents (with the owner's consent and personal details blurred), run them through `understandDocument`, and add each failure to `fixtures.*.ts` with its expected values. The test then scores every change against all of them.
 
-**Not yet verified end to end in a browser.** The reader needs the model files, which are fetched per install (section 5). Until they are installed, the Scan page works for pasted text and for PDFs that already contain text, and says plainly that photo reading is not set up.
+**Verified end to end (2026-10-16).** With the models installed, a receipt image drawn onto a canvas and uploaded to the Scan page was read by the real on-device reader and came out right (merchant, date, total, "the items add up") when clean, sideways, upside down, out of focus, and small and soft; the live site did the same for a second receipt in 5.9 s. Speeds and the comparison with the other engines are in `OCR-ENGINE-COMPARISON.md`. These are drawn images, not phone photos in a dim shop: real photos are still the test that matters.
 
 ## 5. Installing the models
 

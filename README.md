@@ -55,7 +55,7 @@ docker compose -p financer -f deploy/docker-compose.yml --env-file deploy/.env u
 ```
 
 The models are PaddleOCR's (Apache-2.0) from `huggingface.co/snowfluke/ppu-paddle-ocr-models`. Details, the privacy design
-and what has and has not been measured: `audit_reports/OCR-AND-DOCUMENT-READING.md`.
+and what has and has not been measured: `audit_reports/OCR-AND-DOCUMENT-READING.md`. Why this engine and not the other nine: `audit_reports/OCR-ENGINE-COMPARISON.md`.
 
 ## Develop
 

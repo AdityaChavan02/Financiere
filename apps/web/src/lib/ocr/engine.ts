@@ -65,9 +65,24 @@ interface DeviceHints {
   gpu: boolean;
 }
 
+let gpuProbe: Promise<boolean> | null = null;
+
+/** Whether this browser can really give us a GPU (not just have the API): the best level is only fast with one. */
+export function detectGpu(): Promise<boolean> {
+  gpuProbe ??= (async () => {
+    try {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
+      return !!gpu && !!(await gpu.requestAdapter());
+    } catch {
+      return false;
+    }
+  })();
+  return gpuProbe;
+}
+
 export function deviceHints(): DeviceHints {
   const nav = navigator as Navigator & { deviceMemory?: number; gpu?: unknown };
-  return { memoryGB: nav.deviceMemory ?? 4, cores: nav.hardwareConcurrency ?? 4, gpu: "gpu" in nav };
+  return { memoryGB: nav.deviceMemory ?? 4, cores: nav.hardwareConcurrency ?? 4, gpu: false };
 }
 
 /**

@@ -60,7 +60,11 @@ export function Donut({
 }) {
   const live = slices.filter((s) => s.value > 0);
   return (
-    <div role="img" aria-label={summary} className={cn("relative mx-auto aspect-square w-full max-w-44", className)}>
+    <div
+      role="img"
+      aria-label={summary}
+      className={cn("relative mx-auto aspect-square w-full max-w-44", className)}
+    >
       <div aria-hidden="true" className="size-full">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart accessibilityLayer={false}>
@@ -101,10 +105,16 @@ export function DonutLegend({ slices, className }: { slices: DonutSlice[]; class
         .map((s) => (
           <li key={s.name} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+              <span
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ background: s.color }}
+                aria-hidden="true"
+              />
               <span className="truncate">{s.name}</span>
             </span>
-            <span className="tnum shrink-0 text-muted-foreground">{Math.round((s.value / total) * 100)}%</span>
+            <span className="tnum shrink-0 text-muted-foreground">
+              {Math.round((s.value / total) * 100)}%
+            </span>
           </li>
         ))}
     </ul>

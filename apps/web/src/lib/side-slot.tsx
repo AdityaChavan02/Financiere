@@ -18,7 +18,9 @@ export function useSideSlot(): HTMLElement | null {
 export const DESKTOP_QUERY = "(min-width: 1024px)";
 
 export function useIsDesktop(): boolean {
-  const [yes, setYes] = useState(() => (typeof window === "undefined" ? true : window.matchMedia(DESKTOP_QUERY).matches));
+  const [yes, setYes] = useState(() =>
+    typeof window === "undefined" ? true : window.matchMedia(DESKTOP_QUERY).matches,
+  );
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP_QUERY);
     const on = () => setYes(mq.matches);

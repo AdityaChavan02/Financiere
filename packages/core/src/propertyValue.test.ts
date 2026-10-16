@@ -18,11 +18,18 @@ describe("property growth", () => {
   it("says nothing it cannot back: one point, or no point a year old", () => {
     expect(propertyGrowth([pts[0] as never]).totalChangePct).toBeNull();
     expect(propertyGrowth(pts.slice(2)).yearChangePct).toBe(8.96);
-    expect(propertyGrowth([pts[2] as never, { on: "2026-02-01", valueMinor: 6_800_000_00n }]).yearChangePct).toBeNull();
+    expect(
+      propertyGrowth([pts[2] as never, { on: "2026-02-01", valueMinor: 6_800_000_00n }]).yearChangePct,
+    ).toBeNull();
     expect(propertyGrowth([]).latest).toBeNull();
   });
   it("short histories give no yearly rate", () => {
-    expect(propertyGrowth([{ on: "2026-09-01", valueMinor: 100n }, { on: "2026-10-01", valueMinor: 120n }]).perYearPct).toBeNull();
+    expect(
+      propertyGrowth([
+        { on: "2026-09-01", valueMinor: 100n },
+        { on: "2026-10-01", valueMinor: 120n },
+      ]).perYearPct,
+    ).toBeNull();
   });
   it("equity is value less what the loan still owes", () => {
     expect(propertyEquityMinor(7_300_000_00n, -2_500_000_00n)).toBe(4_800_000_00n);

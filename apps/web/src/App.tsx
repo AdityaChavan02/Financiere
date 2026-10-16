@@ -13,6 +13,7 @@ const TransactionsPage = lazy(() =>
   import("./pages/Transactions").then((m) => ({ default: m.TransactionsPage })),
 );
 const AccountsPage = lazy(() => import("./pages/Accounts").then((m) => ({ default: m.AccountsPage })));
+const ScanPage = lazy(() => import("./pages/Scan").then((m) => ({ default: m.ScanPage })));
 const ImportPage = lazy(() => import("./pages/Import").then((m) => ({ default: m.ImportPage })));
 const CategoriesPage = lazy(() => import("./pages/Categories").then((m) => ({ default: m.CategoriesPage })));
 const ReportsPage = lazy(() => import("./pages/Reports").then((m) => ({ default: m.ReportsPage })));
@@ -118,6 +119,7 @@ export function App() {
             ["assistant", <AssistantPage key="as" />],
             ["insights", <InsightsPage key="in" />],
             ["board", <BoardPage key="b" />],
+            ["scan", <ScanPage key="sc" />],
           ] as const
         ).map(([path, el]) => (
           <Route key={path} path={path} element={<Lazy>{el}</Lazy>} />

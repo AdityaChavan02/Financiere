@@ -11,3 +11,8 @@ deploy/.env
 
 test-results/
 playwright-report/
+
+# on-device reader: models are fetched per install, wasm is copied at build
+apps/web/public/models/
+apps/web/public/ort/
+apps/web/public/pdf/

@@ -2,6 +2,7 @@ export * from "./accountTypes.js";
 export * from "./budgeting.js";
 export * from "./categoryCatalogue.js";
 export * from "./dates.js";
+export * from "./documents/index.js";
 export * from "./formats.js";
 export * from "./fx.js";
 export * from "./goals.js";

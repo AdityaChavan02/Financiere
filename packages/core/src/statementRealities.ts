@@ -7,14 +7,61 @@
 import { normalizeText } from "./rules.js";
 
 /** Words that make a credit read as money coming back rather than new income. */
-const RETURN_WORDS = /\b(refund(ed)?|reversal|reversed|rev|chargeback|cashback|cash back|rrn|failed|cancelled|canceled|returned|return)\b/i;
+const RETURN_WORDS =
+  /\b(refund(ed)?|reversal|reversed|rev|chargeback|cashback|cash back|rrn|failed|cancelled|canceled|returned|return)\b/i;
 
 /** Words in a narration that say how the money moved, not who it moved to. */
 const GENERIC = new Set([
-  "upi", "pay", "payment", "payments", "to", "from", "refund", "reversal", "rev", "cashback", "back", "cash",
-  "ref", "txn", "bank", "ltd", "pvt", "india", "limited", "imps", "neft", "rtgs", "debit", "credit", "card", "pos",
-  "ecom", "the", "and", "for", "ybl", "okhdfcbank", "oksbi", "okaxis", "okicici", "paytm", "failed", "return",
-  "returned", "cancelled", "canceled", "chargeback", "order", "id", "no", "dr", "cr", "by", "transfer", "purchase",
+  "upi",
+  "pay",
+  "payment",
+  "payments",
+  "to",
+  "from",
+  "refund",
+  "reversal",
+  "rev",
+  "cashback",
+  "back",
+  "cash",
+  "ref",
+  "txn",
+  "bank",
+  "ltd",
+  "pvt",
+  "india",
+  "limited",
+  "imps",
+  "neft",
+  "rtgs",
+  "debit",
+  "credit",
+  "card",
+  "pos",
+  "ecom",
+  "the",
+  "and",
+  "for",
+  "ybl",
+  "okhdfcbank",
+  "oksbi",
+  "okaxis",
+  "okicici",
+  "paytm",
+  "failed",
+  "return",
+  "returned",
+  "cancelled",
+  "canceled",
+  "chargeback",
+  "order",
+  "id",
+  "no",
+  "dr",
+  "cr",
+  "by",
+  "transfer",
+  "purchase",
 ]);
 
 export function mentionsReturn(text: string): boolean {
@@ -43,7 +90,8 @@ export function payeeSimilarity(a: string, b: string): number {
   return shared / Math.min(ta.length, tb.length);
 }
 
-const days = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const days = (a: string, b: string) =>
+  Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 export interface RefundSide {
   /** payee and memo joined */
@@ -72,7 +120,11 @@ export interface RefundMatch {
  * (the same amount, the same payee, or the words of a return): one alone is a coincidence. The purchase must
  * come first, within the look-back, and have room left for the refund.
  */
-export function scoreRefund(refund: RefundSide, original: RefundCandidate, lookbackDays: number): RefundMatch | null {
+export function scoreRefund(
+  refund: RefundSide,
+  original: RefundCandidate,
+  lookbackDays: number,
+): RefundMatch | null {
   const gap = days(original.date, refund.date);
   if (gap < 0 || gap > lookbackDays) return null;
   if (refund.amountMinor <= 0n || original.remainingMinor <= 0n) return null;
@@ -84,14 +136,27 @@ export function scoreRefund(refund: RefundSide, original: RefundCandidate, lookb
   const signals = (exact ? 1 : 0) + (sim >= 0.5 ? 1 : 0) + (word ? 1 : 0);
   if (signals < 2) return null;
   const score = (exact ? 3 : 0) + (sim >= 0.5 ? 3 : sim > 0 ? 1 : 0) + (word ? 2 : 0) + (gap <= 2 ? 1 : 0);
-  const why = [exact ? "same amount" : "", sim >= 0.5 ? "same payee" : "", word ? "narration says refund or reversal" : ""]
+  const why = [
+    exact ? "same amount" : "",
+    sim >= 0.5 ? "same payee" : "",
+    word ? "narration says refund or reversal" : "",
+  ]
     .filter(Boolean)
     .join(", ");
-  return { id: original.id, score, amountMinor: refund.amountMinor, reason: `${why}; ${gap === 0 ? "same day" : `${gap} day${gap === 1 ? "" : "s"} later`}` };
+  return {
+    id: original.id,
+    score,
+    amountMinor: refund.amountMinor,
+    reason: `${why}; ${gap === 0 ? "same day" : `${gap} day${gap === 1 ? "" : "s"} later`}`,
+  };
 }
 
 /** The one purchase a credit most likely undoes, or null when nothing fits or two fit equally well. */
-export function chooseRefund(refund: RefundSide, candidates: RefundCandidate[], lookbackDays: number): RefundMatch | null {
+export function chooseRefund(
+  refund: RefundSide,
+  candidates: RefundCandidate[],
+  lookbackDays: number,
+): RefundMatch | null {
   const scored = candidates
     .map((c) => ({ m: scoreRefund(refund, c, lookbackDays), gap: days(c.date, refund.date) }))
     .filter((x): x is { m: RefundMatch; gap: number } => x.m !== null)

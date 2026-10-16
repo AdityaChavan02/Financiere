@@ -352,7 +352,9 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
             totalChangePct: growth.totalChangePct,
             yearChangePct: growth.yearChangePct,
             perYearPct: growth.perYearPct,
-            first: growth.first ? { on: growth.first.on, valueMinor: growth.first.valueMinor.toString() } : null,
+            first: growth.first
+              ? { on: growth.first.on, valueMinor: growth.first.valueMinor.toString() }
+              : null,
           },
           history: points.slice(-24).map((p) => ({ on: p.on, valueMinor: p.valueMinor.toString() })),
           costs: mine.map((c) => ({

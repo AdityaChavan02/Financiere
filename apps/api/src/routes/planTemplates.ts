@@ -2,16 +2,17 @@
  * Plan templates: list the built-in ones and the person's own, choose one, and make a new one from a few answers
  * about how they feel about money. Choosing a template lays its settings over the person's plan assumptions.
  */
+
+import { randomUUID } from "node:crypto";
 import {
   applyTemplateAssumptions,
-  type PlanTemplate,
   DEFAULT_ASSUMPTIONS,
   designTemplate,
   normaliseAssumptions,
+  type PlanTemplate,
   TemplateAnswersSchema,
   templateBlendedReturn,
 } from "@financer/core";
-import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
@@ -41,7 +42,10 @@ export async function planTemplateRoutes(app: FastifyInstance): Promise<void> {
       "SELECT value FROM user_preferences WHERE user_id = $1 AND key = 'plan.assumptions'",
       [userId],
     );
-    const next = applyTemplateAssumptions(normaliseAssumptions(saved.rows[0]?.value ?? DEFAULT_ASSUMPTIONS), template);
+    const next = applyTemplateAssumptions(
+      normaliseAssumptions(saved.rows[0]?.value ?? DEFAULT_ASSUMPTIONS),
+      template,
+    );
     await pool.query(
       `INSERT INTO user_preferences (user_id, key, value) VALUES ($1, 'plan.assumptions', $2::jsonb)
        ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
@@ -80,7 +84,12 @@ export async function planTemplateRoutes(app: FastifyInstance): Promise<void> {
     requireAuth(request);
     const answers = TemplateAnswersSchema.parse(request.body);
     const t = designTemplate(answers, "preview");
-    return { template: { ...t, expectedReturnPct: templateBlendedReturn(t, applyTemplateAssumptions(DEFAULT_ASSUMPTIONS, t)) } };
+    return {
+      template: {
+        ...t,
+        expectedReturnPct: templateBlendedReturn(t, applyTemplateAssumptions(DEFAULT_ASSUMPTIONS, t)),
+      },
+    };
   });
 
   app.post("/api/plan/templates", async (request, reply) => {
@@ -99,7 +108,9 @@ export async function planTemplateRoutes(app: FastifyInstance): Promise<void> {
     );
     if (activate) await setActive(a.userId, t);
     await audit(pool, request, "plan.template.create", "plan_template", id, { name: t.name });
-    return reply.status(201).send({ template: t, activeId: activate ? id : await activeTemplateId(pool, a.userId) });
+    return reply
+      .status(201)
+      .send({ template: t, activeId: activate ? id : await activeTemplateId(pool, a.userId) });
   });
 
   /** Change the answers; the template is rebuilt the same way. */
@@ -139,7 +150,10 @@ export async function planTemplateRoutes(app: FastifyInstance): Promise<void> {
     );
     if (!rowCount) throw notFound("That template");
     if ((await activeTemplateId(pool, a.userId)) === id) {
-      await pool.query("DELETE FROM user_preferences WHERE user_id = $1 AND key = $2", [a.userId, TEMPLATE_PREF]);
+      await pool.query("DELETE FROM user_preferences WHERE user_id = $1 AND key = $2", [
+        a.userId,
+        TEMPLATE_PREF,
+      ]);
     }
     await audit(pool, request, "plan.template.delete", "plan_template", id);
     return { ok: true };

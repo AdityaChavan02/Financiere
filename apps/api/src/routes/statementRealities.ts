@@ -132,8 +132,10 @@ export async function statementRealityRoutes(app: FastifyInstance): Promise<void
                  AND amount_minor < 0 AND NOT is_transfer AND NOT is_split)::text AS original`,
       [body.refundTxId, body.originalTxId, a.householdId, a.userId],
     );
-    if (!rows[0]?.refund) throw badRequest("The refund must be a credit you can edit, and not a split or a transfer");
-    if (!rows[0]?.original) throw badRequest("The purchase must be a payment you can edit, and not a split or a transfer");
+    if (!rows[0]?.refund)
+      throw badRequest("The refund must be a credit you can edit, and not a split or a transfer");
+    if (!rows[0]?.original)
+      throw badRequest("The purchase must be a payment you can edit, and not a split or a transfer");
     const room = await refundRoom(pool, body.originalTxId, body.refundTxId, null);
     const most = room.originalLeft < room.refundLeft ? room.originalLeft : room.refundLeft;
     const amount = body.amountMinor ? safeBigInt(body.amountMinor) : most;
@@ -223,15 +225,18 @@ export async function statementRealityRoutes(app: FastifyInstance): Promise<void
     return r.rowCount ?? 0;
   }
 
-  app.post<{ Params: { id: string; action: string } }>("/api/import/duplicates/:id/:action", async (request) => {
-    const a = requireWriter(request);
-    const { id } = IdParam.parse({ id: request.params.id });
-    const action = Action.parse(request.params.action);
-    const n = await decide(a.householdId, a.userId, [id], action);
-    if (n === 0) throw notFound("That pair");
-    await audit(pool, request, `import.duplicate.${action}`, "import_duplicate", id);
-    return { ok: true };
-  });
+  app.post<{ Params: { id: string; action: string } }>(
+    "/api/import/duplicates/:id/:action",
+    async (request) => {
+      const a = requireWriter(request);
+      const { id } = IdParam.parse({ id: request.params.id });
+      const action = Action.parse(request.params.action);
+      const n = await decide(a.householdId, a.userId, [id], action);
+      if (n === 0) throw notFound("That pair");
+      await audit(pool, request, `import.duplicate.${action}`, "import_duplicate", id);
+      return { ok: true };
+    },
+  );
 
   /** Decide every open pair from one import at once; `onlyStrong` leaves the unsure ones for a closer look. */
   app.post<{ Params: { batchId: string; action: string } }>(
@@ -246,7 +251,12 @@ export async function statementRealityRoutes(app: FastifyInstance): Promise<void
             AND ($3::boolean IS FALSE OR strong)`,
         [a.householdId, batchId, body.onlyStrong],
       );
-      const n = await decide(a.householdId, a.userId, open.rows.map((r) => r.id), action);
+      const n = await decide(
+        a.householdId,
+        a.userId,
+        open.rows.map((r) => r.id),
+        action,
+      );
       await audit(pool, request, `import.duplicate.batch.${action}`, "import_batch", batchId, { count: n });
       return { decided: n };
     },

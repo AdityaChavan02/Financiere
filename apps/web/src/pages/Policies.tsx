@@ -189,7 +189,7 @@ export function PoliciesPage() {
             {p.billId ? (
               <p className="text-xs text-muted-foreground">
                 The premium is tracked as a bill: paying it closes the bill and moves the date on.{" "}
-                <Link className="text-primary-text underline-offset-2 hover:underline" to="/bills">
+                <Link className="text-primary-text underline underline-offset-2" to="/bills">
                   See it in Bills
                 </Link>
               </p>

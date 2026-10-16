@@ -6,11 +6,11 @@ import { toast } from "sonner";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { EntityFormDialog, type FieldDef } from "@/components/ledger/EntityForm";
 import { MoneyText } from "@/components/money";
-import { Trend } from "@/components/viz";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
+import { Trend } from "@/components/viz";
 import { api } from "@/lib/api";
 import { useLedger, useLedgerWrites } from "@/lib/ledger";
 import { dateLabel } from "@/lib/money";
@@ -99,7 +99,13 @@ const FIELDS: FieldDef[] = [
 ];
 const VALUE_FIELDS: FieldDef[] = [
   { key: "valuedOn", label: "As of", type: "date", required: true },
-  { key: "valueMinor", label: "Worth", type: "money", required: true, help: "Your own estimate or a valuation." },
+  {
+    key: "valueMinor",
+    label: "Worth",
+    type: "money",
+    required: true,
+    help: "Your own estimate or a valuation.",
+  },
   {
     key: "source",
     label: "Where the figure comes from",
@@ -199,7 +205,10 @@ export function PropertiesPage() {
                           tone="plain"
                           className="text-base"
                         />
-                        <Trend pct={p.growth.yearChangePct ?? p.growth.totalChangePct} suffix={p.growth.yearChangePct !== null ? " in a year" : " since bought"} />
+                        <Trend
+                          pct={p.growth.yearChangePct ?? p.growth.totalChangePct}
+                          suffix={p.growth.yearChangePct !== null ? " in a year" : " since bought"}
+                        />
                       </div>
                     ) : null}
                   </div>
@@ -208,9 +217,15 @@ export function PropertiesPage() {
                     <div className="mt-3">
                       <ValueLine points={p.history} label={`${p.name} value over time`} />
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {p.growth.perYearPct !== null ? `About ${p.growth.perYearPct}% a year since it was bought. ` : ""}
+                        {p.growth.perYearPct !== null
+                          ? `About ${p.growth.perYearPct}% a year since it was bought. `
+                          : ""}
                         {canWrite ? (
-                          <button type="button" className="cursor-pointer text-primary-text underline-offset-2 hover:underline" onClick={() => setValueFor(p)}>
+                          <button
+                            type="button"
+                            className="cursor-pointer text-primary-text underline underline-offset-2"
+                            onClick={() => setValueFor(p)}
+                          >
                             Record a new value
                           </button>
                         ) : null}
@@ -218,7 +233,11 @@ export function PropertiesPage() {
                     </div>
                   ) : canWrite && p.valueMinor ? (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      <button type="button" className="cursor-pointer text-primary-text underline-offset-2 hover:underline" onClick={() => setValueFor(p)}>
+                      <button
+                        type="button"
+                        className="cursor-pointer text-primary-text underline underline-offset-2"
+                        onClick={() => setValueFor(p)}
+                      >
                         Record a new value
                       </button>{" "}
                       each year to see how it is growing.
@@ -229,15 +248,21 @@ export function PropertiesPage() {
                     <dl className="mt-3 grid grid-cols-3 gap-2 rounded-md bg-muted p-3 text-sm">
                       <div>
                         <dt className="text-xs text-muted-foreground">Worth</dt>
-                        <dd><MoneyText minor={p.valueMinor ?? "0"} currency={p.currency} tone="plain" /></dd>
+                        <dd>
+                          <MoneyText minor={p.valueMinor ?? "0"} currency={p.currency} tone="plain" />
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-xs text-muted-foreground">Owed on {p.loan.name}</dt>
-                        <dd><MoneyText minor={p.loan.owedMinor} currency={p.currency} tone="plain" /></dd>
+                        <dd>
+                          <MoneyText minor={p.loan.owedMinor} currency={p.currency} tone="plain" />
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-xs text-muted-foreground">You own</dt>
-                        <dd className="font-semibold"><MoneyText minor={p.equityMinor} currency={p.currency} tone="plain" /></dd>
+                        <dd className="font-semibold">
+                          <MoneyText minor={p.equityMinor} currency={p.currency} tone="plain" />
+                        </dd>
                       </div>
                     </dl>
                   ) : null}
@@ -419,12 +444,19 @@ function ValueLine({ points, label }: { points: { on: string; valueMinor: string
   const dt = t1 - t0 || 1;
   const xy = points.map((p, i) => {
     const x = 4 + ((Date.parse(p.on) - t0) / dt) * 232;
-    const y = 36 - ((vals[i] ?? 0) - lo) / span * 30;
+    const y = 36 - (((vals[i] ?? 0) - lo) / span) * 30;
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   return (
     <svg viewBox="0 0 240 44" role="img" aria-label={label} className="h-11 w-full text-success-ink">
-      <polyline points={xy.join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline
+        points={xy.join(" ")}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
       {xy.map((pt) => (
         <circle key={pt} cx={pt.split(",")[0]} cy={pt.split(",")[1]} r="2.5" fill="currentColor" />
       ))}

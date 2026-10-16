@@ -4,8 +4,8 @@
  */
 import {
   type AssetClass,
-  buildPlan,
   applyTemplateAssumptions,
+  buildPlan,
   DEFAULT_ASSUMPTIONS,
   evaluateGuardrails,
   HORIZONS,
@@ -211,7 +211,8 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
     // the way of looking after money the person chose: its mix replaces the span-based one, and its guardrails
     // are checked against these same figures
     const chosen = await activeTemplate(pool, h, u);
-    const looking = q.template && q.template !== chosen.id ? await findTemplate(pool, h, u, q.template) : null;
+    const looking =
+      q.template && q.template !== chosen.id ? await findTemplate(pool, h, u, q.template) : null;
     const template = looking ?? chosen;
     // looking at another template: its settings are laid over the person's, so the figures are what choosing it would give
     const shown = looking ? applyTemplateAssumptions(assumptions, looking) : assumptions;

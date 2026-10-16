@@ -51,15 +51,18 @@ afterAll(async () => close());
 
 describe("plan templates", () => {
   it("lists at least five built-in templates, with the life-stage plan in use to begin with", async () => {
-    const r = a.json<{ activeId: string; templates: TemplateView[] }>(await a.req("GET", "/api/plan/templates"));
+    const r = a.json<{ activeId: string; templates: TemplateView[] }>(
+      await a.req("GET", "/api/plan/templates"),
+    );
     expect(r.templates.filter((t) => t.builtIn).length).toBeGreaterThanOrEqual(5);
     expect(r.activeId).toBe("life-stage");
   });
 
   it("choosing a template changes the plan's target mix and checks its guardrails", async () => {
-    const before = a.json<{ plan: { allocation: { target: Record<string, number> } }; template: { id: string } }>(
-      await a.req("GET", "/api/plan?months=240"),
-    );
+    const before = a.json<{
+      plan: { allocation: { target: Record<string, number> } };
+      template: { id: string };
+    }>(await a.req("GET", "/api/plan?months=240"));
     expect(before.template.id).toBe("life-stage");
 
     const put = await a.req("PUT", "/api/plan/templates/active", { id: "patient-compounder" });
@@ -88,7 +91,9 @@ describe("plan templates", () => {
     expect(looked.template).toMatchObject({ id: "four-quarters", inUse: false });
     expect(looked.plan.allocation.target).toMatchObject({ equity: 25, gold: 25 });
     // the one in use did not change
-    const still = a.json<{ template: { id: string; inUse: boolean } }>(await a.req("GET", "/api/plan?months=240"));
+    const still = a.json<{ template: { id: string; inUse: boolean } }>(
+      await a.req("GET", "/api/plan?months=240"),
+    );
     expect(still.template).toMatchObject({ id: "patient-compounder", inUse: true });
   });
 
@@ -109,13 +114,16 @@ describe("plan templates", () => {
     expect(t.activeId).toBe(t.template.id);
     expect(t.template.builtIn).toBe(false);
 
-    const list = a.json<{ activeId: string; templates: TemplateView[] }>(await a.req("GET", "/api/plan/templates"));
+    const list = a.json<{ activeId: string; templates: TemplateView[] }>(
+      await a.req("GET", "/api/plan/templates"),
+    );
     expect(list.templates.find((x) => x.id === t.template.id)?.name).toBe("Calm and steady");
     expect(list.activeId).toBe(t.template.id);
 
-    const plan = a.json<{ plan: { allocation: { target: Record<string, number> } }; template: { id: string } }>(
-      await a.req("GET", "/api/plan?months=240"),
-    );
+    const plan = a.json<{
+      plan: { allocation: { target: Record<string, number> } };
+      template: { id: string };
+    }>(await a.req("GET", "/api/plan?months=240"));
     expect(plan.template.id).toBe(t.template.id);
     expect(plan.plan.allocation.target.equity).toBe(t.template.allocation?.equity);
   });
@@ -137,7 +145,12 @@ describe("plan templates", () => {
     const list = a.json<{ templates: TemplateView[] }>(await a.req("GET", "/api/plan/templates"));
     const mine = list.templates.find((t) => !t.builtIn) as TemplateView;
     const edit = a.json<{ template: TemplateView }>(
-      await a.req("PUT", `/api/plan/templates/${mine.id}`, { ...answers, name: "Bolder", tolerableFallPct: 40, priority: "growth" }),
+      await a.req("PUT", `/api/plan/templates/${mine.id}`, {
+        ...answers,
+        name: "Bolder",
+        tolerableFallPct: 40,
+        priority: "growth",
+      }),
     );
     expect(edit.template.name).toBe("Bolder");
     expect((edit.template.allocation?.equity ?? 0) > (mine.allocation?.equity ?? 0)).toBe(true);
@@ -148,6 +161,8 @@ describe("plan templates", () => {
   });
 
   it("rejects answers that make no sense", async () => {
-    expect((await a.req("POST", "/api/plan/templates", { ...answers, tolerableFallPct: 500 })).statusCode).toBe(400);
+    expect(
+      (await a.req("POST", "/api/plan/templates", { ...answers, tolerableFallPct: 500 })).statusCode,
+    ).toBe(400);
   });
 });

@@ -4,8 +4,8 @@
  */
 import {
   type AssetClass,
-  builtInTemplate,
   BUILT_IN_TEMPLATES,
+  builtInTemplate,
   completeAllocation,
   DEFAULT_TEMPLATE_ID,
   type PlanTemplate,

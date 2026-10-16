@@ -27,9 +27,9 @@ import {
   valueMinor,
 } from "@financer/core";
 import type pg from "pg";
-import { promotePending } from "./statement-reality-service.js";
 import { badRequest } from "./errors.js";
 import { loadSplits, loadTrades, refreshHoldings } from "./investments-service.js";
+import { promotePending } from "./statement-reality-service.js";
 
 type Db = Pick<pg.Pool, "query">;
 type Cell = string | number | null;

@@ -220,17 +220,18 @@ export const BUILT_IN_TEMPLATES: readonly PlanTemplate[] = [
       "Keep costs very low: index funds, not tips",
       "Keep a separate emergency fund so you never sell shares in a bad year",
     ],
-    suits: [
-      "A horizon of 15 years or more",
-      "A steady income",
-      "People who stay calm when prices fall",
-    ],
+    suits: ["A horizon of 15 years or more", "A steady income", "People who stay calm when prices fall"],
     notFor: [
       "Anyone who may need this money in under 7 to 10 years",
       "People who check balances daily and feel the urge to act",
     ],
     allocation: mix({ equity: 90, debt: 10 }),
-    assumptions: { emergencyMonths: 6, withdrawalRatePct: 3.5, riskProfile: "growth", returns: { equity: 11 } },
+    assumptions: {
+      emergencyMonths: 6,
+      withdrawalRatePct: 3.5,
+      riskProfile: "growth",
+      returns: { equity: 11 },
+    },
     guardrails: [
       {
         id: "equity",
@@ -618,7 +619,9 @@ export function evaluateGuardrails(plan: Plan, t: PlanTemplate): GuardrailResult
       status: met ? ("ok" as const) : ("gap" as const),
       have,
       want,
-      message: met ? `You meet this (${have}). ${g.why}` : `You are at ${have}; this way of investing asks for ${want}. ${g.why}`,
+      message: met
+        ? `You meet this (${have}). ${g.why}`
+        : `You are at ${have}; this way of investing asks for ${want}. ${g.why}`,
     };
   });
 }
@@ -641,7 +644,10 @@ export const TemplateAnswersSchema = z.object({
   emergencyMonths: z.number().int().min(3).max(24),
   savingsRatePct: z.number().int().min(5).max(70),
   /** things you would never hold */
-  avoid: z.array(z.enum(["equity", "gold"])).max(2).default([]),
+  avoid: z
+    .array(z.enum(["equity", "gold"]))
+    .max(2)
+    .default([]),
   /** your own words about how you think about money; shown on the template */
   note: z.string().trim().max(400).optional(),
 });
@@ -656,7 +662,8 @@ export function designAllocation(a: TemplateAnswers): Record<AssetClass, number>
   equity *= a.onCrash === "sell" ? 0.7 : a.onCrash === "buy" ? 1.1 : 1;
   equity *= a.priority === "safety" ? 0.8 : a.priority === "growth" ? 1.1 : 1;
   // money needed soon is not put at risk, however brave the person feels: the span caps it after everything else
-  const horizonCap = a.yearsAhead < 3 ? 15 : a.yearsAhead < 5 ? 35 : a.yearsAhead < 7 ? 50 : a.yearsAhead < 10 ? 65 : 90;
+  const horizonCap =
+    a.yearsAhead < 3 ? 15 : a.yearsAhead < 5 ? 35 : a.yearsAhead < 7 ? 50 : a.yearsAhead < 10 ? 65 : 90;
   equity = a.avoid.includes("equity") ? 0 : Math.min(horizonCap, Math.max(0, Math.floor(equity / 5) * 5));
 
   let gold = a.avoid.includes("gold")
@@ -785,7 +792,9 @@ export const StoredTemplateSchema = z.object({
   asks: z.array(z.string().max(300)).max(12),
   suits: z.array(z.string().max(300)).max(12),
   notFor: z.array(z.string().max(300)).max(12),
-  allocation: z.record(z.enum(["cash", "debt", "gold", "silver", "equity", "property"]), z.number().min(0).max(100)).nullable(),
+  allocation: z
+    .record(z.enum(["cash", "debt", "gold", "silver", "equity", "property"]), z.number().min(0).max(100))
+    .nullable(),
   assumptions: z.record(z.string(), z.unknown()),
   guardrails: z.array(
     z.object({
@@ -814,6 +823,8 @@ export const StoredTemplateSchema = z.object({
 });
 
 /** A stored mix made whole: classes it does not mention are zero. */
-export function completeAllocation(raw: Partial<Record<AssetClass, number>> | null): Record<AssetClass, number> | null {
+export function completeAllocation(
+  raw: Partial<Record<AssetClass, number>> | null,
+): Record<AssetClass, number> | null {
   return raw ? mix(raw) : null;
 }

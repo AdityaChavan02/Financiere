@@ -10,7 +10,13 @@ import { Button } from "./button";
  * Dialog and Sheet (side drawer) on Radix: focus is trapped and restored, Escape closes,
  * the page behind is inert, and the title/description are announced by screen readers.
  */
-const OpenContext = createContext(false);
+const OpenContext = createContext<{ open: boolean; close: () => void }>({
+  open: false,
+  close: () => undefined,
+});
+
+/** The side panel currently drawn beside the page. Opening another one closes it, so two forms never stack. */
+let activePanel: { close: () => void } | null = null;
 
 /** Root that also tells the content whether it is open, so a side panel can be drawn beside the page. */
 export function Dialog({
@@ -27,7 +33,15 @@ export function Dialog({
   const [inner, setInner] = useState(defaultOpen ?? false);
   const open = openProp ?? inner;
   return (
-    <OpenContext.Provider value={open}>
+    <OpenContext.Provider
+      value={{
+        open,
+        close: () => {
+          setInner(false);
+          onOpenChange?.(false);
+        },
+      }}
+    >
       <DialogPrimitive.Root
         open={open}
         onOpenChange={(v) => {
@@ -63,11 +77,18 @@ export function DialogContent({
   /** "right" renders a full-height sheet; omit for a centred dialog. */
   side?: "right";
 }) {
-  const open = useContext(OpenContext);
+  const { open, close } = useContext(OpenContext);
   const desktop = useIsDesktop();
   const slot = useSideSlot();
   if (side === "right" && desktop && slot) {
-    return open ? createPortal(<InlinePanel title={title} description={description}>{children}</InlinePanel>, slot) : null;
+    return open
+      ? createPortal(
+          <InlinePanel title={title} description={description} close={close}>
+            {children}
+          </InlinePanel>,
+          slot,
+        )
+      : null;
   }
   return (
     <DialogPrimitive.Portal>
@@ -110,12 +131,24 @@ function InlinePanel({
   title,
   description,
   children,
+  close,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
+  close: () => void;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    const me = { close: () => closeRef.current() };
+    if (activePanel) activePanel.close();
+    activePanel = me;
+    return () => {
+      if (activePanel === me) activePanel = null;
+    };
+  }, []);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.focus({ preventScroll: true });
@@ -125,6 +158,8 @@ function InlinePanel({
     <section
       ref={ref}
       tabIndex={-1}
+      role="dialog"
+      aria-modal="false"
       aria-label={title}
       data-side-panel="dialog"
       onKeyDown={(e) => {
@@ -137,7 +172,9 @@ function InlinePanel({
     >
       <header className="flex items-start justify-between gap-4 border-b border-border p-4">
         <div className="min-w-0">
-          <DialogPrimitive.Title className="text-base font-semibold tracking-tight">{title}</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="text-base font-semibold tracking-tight">
+            {title}
+          </DialogPrimitive.Title>
           {description ? (
             <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">
               {description}

@@ -47,8 +47,12 @@ describe("refund matching", () => {
   });
 
   it("one signal alone is a coincidence: a salary of the same amount is not a refund", () => {
-    expect(scoreRefund({ text: "SALARY OCT", date: "2026-09-14", amountMinor: 129900n }, orig(), 60)).toBeNull();
-    expect(scoreRefund({ text: "NEFT FROM RAVI", date: "2026-09-14", amountMinor: 50000n }, orig(), 60)).toBeNull();
+    expect(
+      scoreRefund({ text: "SALARY OCT", date: "2026-09-14", amountMinor: 129900n }, orig(), 60),
+    ).toBeNull();
+    expect(
+      scoreRefund({ text: "NEFT FROM RAVI", date: "2026-09-14", amountMinor: 50000n }, orig(), 60),
+    ).toBeNull();
   });
 
   it("a part refund offsets part of the purchase; a larger credit cannot be its refund", () => {

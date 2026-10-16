@@ -24,7 +24,6 @@ import {
   useHome,
 } from "@/components/home/HomeBlocks";
 import { MoneyText } from "@/components/money";
-import { Trend } from "@/components/viz";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
@@ -36,13 +35,15 @@ import {
   DropdownMenuTrigger,
   Tooltip,
 } from "@/components/ui/menu";
+import { Donut, DonutLegend, Trend } from "@/components/viz";
 import { SIZE_CLASS, useDashboardLayout, widgetSize } from "@/lib/dashboard-layout";
-import { dateLabel, monthLabel } from "@/lib/money";
+import { dateLabel, fmt, monthLabel } from "@/lib/money";
 import { useAccounts, useCategories, useDashboard, useMe } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export function DashboardPage() {
-  const dash = useDashboard(6);
+  const [months, setMonths] = useState<3 | 6 | 12>(6);
+  const dash = useDashboard(months);
   const cats = useCategories();
   const accounts = useAccounts();
   const me = useMe();
@@ -210,17 +211,125 @@ export function DashboardPage() {
     insights: () => (h ? <Insights home={h} /> : null),
     pending: () => (h ? <PendingBlock home={h} /> : null),
     "sinking-funds": () => (h ? <SinkingBlock home={h} /> : null),
-    "cashflow-chart": () => (
-      <Card>
-        <CardHeader
-          title="Money in and out"
-          description="Last 6 months. Transfers between your own accounts are not counted."
-        />
-        <CardBody>
-          <CashflowChart data={d.cashflow} currency={currency} />
-        </CardBody>
-      </Card>
-    ),
+    "cashflow-chart": () => {
+      // how the months in view went: encouraging when most were kept in, plain when spending ran ahead
+      const rows = d.cashflow.filter((r) => BigInt(r.incomeMinor) > 0n || BigInt(r.expenseMinor) > 0n);
+      const over = rows.filter((r) => BigInt(r.expenseMinor) > BigInt(r.incomeMinor)).length;
+      const inTotal = rows.reduce((t, r) => t + BigInt(r.incomeMinor), 0n);
+      const outTotal = rows.reduce((t, r) => t + BigInt(r.expenseMinor), 0n);
+      const keptPct = inTotal > 0n ? Number(((inTotal - outTotal) * 1000n) / inTotal) / 10 : null;
+      return (
+        <Card>
+          <CardHeader
+            title="Money in and out"
+            description="Transfers between your own accounts are not counted."
+            action={
+              <div role="radiogroup" aria-label="Months shown" className="flex gap-1">
+                {([3, 6, 12] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={months === n}
+                    onClick={() => setMonths(n)}
+                    className={cn(
+                      "min-h-8 cursor-pointer rounded-full border px-2.5 text-xs font-medium",
+                      months === n
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border hover:bg-accent",
+                    )}
+                  >
+                    {n}M
+                  </button>
+                ))}
+              </div>
+            }
+          />
+          <CardBody>
+            <CashflowChart data={d.cashflow} currency={currency} />
+            {keptPct !== null && rows.length > 0 ? (
+              <p
+                className={cn(
+                  "mt-3 flex items-start gap-1.5 text-sm",
+                  keptPct >= 10 && over === 0
+                    ? "text-success-ink"
+                    : over > 0
+                      ? "text-warning"
+                      : "text-muted-foreground",
+                )}
+              >
+                <Trend pct={keptPct} suffix=" of income kept" />
+                <span>
+                  {over === 0
+                    ? `Over these ${rows.length} months you spent less than you earned each time.`
+                    : `Spending ran ahead of income in ${over} of the last ${rows.length} months.`}
+                </span>
+              </p>
+            ) : null}
+          </CardBody>
+        </Card>
+      );
+    },
+    "networth-mix": () => {
+      const KIND: Record<string, string> = {
+        bank: "Bank and cash",
+        cash: "Bank and cash",
+        investment: "Investments",
+        crypto: "Investments",
+        property: "Property",
+        vehicle: "Vehicles and other",
+        other_asset: "Vehicles and other",
+        other: "Vehicles and other",
+      };
+      const sums = new Map<string, number>();
+      for (const a of accounts.data ?? []) {
+        const home = BigInt(
+          (a as { homeBalanceMinor?: string | null }).homeBalanceMinor ??
+            (a.currency === currency ? a.balanceMinor : "0"),
+        );
+        const name = KIND[a.kind];
+        if (!name || home <= 0n) continue;
+        sums.set(name, (sums.get(name) ?? 0) + Number(home) / 100);
+      }
+      for (const b of d.netWorth.breakdown ?? []) {
+        if (b.key === "accounts" || BigInt(b.valueMinor) <= 0n) continue;
+        const name = b.key === "properties" ? "Property" : b.label;
+        sums.set(name, (sums.get(name) ?? 0) + Number(BigInt(b.valueMinor)) / 100);
+      }
+      const slices = [...sums.entries()]
+        .sort((x, y) => y[1] - x[1])
+        .map(([name, value], i) => ({ name, value, color: `var(--chart-${(i % 8) + 1})` }));
+      if (slices.length === 0) return null;
+      return (
+        <Card>
+          <CardHeader title="What you own" description="By kind, before what you owe." />
+          <CardBody className="grid items-center gap-4 sm:grid-cols-2">
+            <Donut
+              slices={slices}
+              centreLabel="Own"
+              centreValue={shortFmt(d.netWorth.assetsMinor, currency)}
+              summary={`You own ${fmt(d.netWorth.assetsMinor, currency)}: ${slices.map((s) => `${s.name} ${Math.round((s.value / slices.reduce((t, x) => t + x.value, 0)) * 100)}%`).join(", ")}.`}
+            />
+            <div>
+              <DonutLegend slices={slices} />
+              {BigInt(d.netWorth.liabilitiesMinor) > 0n ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  You owe <MoneyText minor={d.netWorth.liabilitiesMinor} currency={currency} tone="plain" />,
+                  so you are worth{" "}
+                  <MoneyText
+                    minor={d.netWorth.netMinor}
+                    currency={currency}
+                    tone="plain"
+                    className="font-semibold"
+                  />
+                  .
+                </p>
+              ) : null}
+            </div>
+          </CardBody>
+        </Card>
+      );
+    },
     "spending-donut": () => (
       <Card>
         <CardHeader title="Where it went" description={`${month}, by category`} />

@@ -28,7 +28,8 @@ interface Tx {
   refundedMinor: string;
   refundOfMinor: string;
 }
-const txs = async () => c.json<{ transactions: Tx[] }>(await c.req("GET", "/api/transactions?limit=100")).transactions;
+const txs = async () =>
+  c.json<{ transactions: Tx[] }>(await c.req("GET", "/api/transactions?limit=100")).transactions;
 const post = async (body: Record<string, unknown>) => {
   const r = await c.req("POST", "/api/transactions", { accountId: bank, memo: "", ...body });
   expect(r.statusCode).toBe(201);
@@ -85,7 +86,9 @@ describe("a policy's premium is a bill", () => {
     expect(r.statusCode).toBe(201);
     policyId = c.json<{ id: string }>(r).id;
 
-    const list = c.json<{ policies: { id: string; billId: string | null }[] }>(await c.req("GET", "/api/ledger/policies"));
+    const list = c.json<{ policies: { id: string; billId: string | null }[] }>(
+      await c.req("GET", "/api/ledger/policies"),
+    );
     expect(list.policies.find((p) => p.id === policyId)?.billId).toBeTruthy();
 
     const bills = c.json<{ items: { name: string; dueOn: string }[] }>(
@@ -93,13 +96,19 @@ describe("a policy's premium is a bill", () => {
     );
     expect(bills.items.filter((b) => b.name === "Star Health premium").map((b) => b.dueOn)).toEqual([due]);
 
-    const alerts = c.json<{ items: { title: string; kind: string }[] }>(await c.req("GET", "/api/notifications"));
-    expect(alerts.items.filter((i) => i.title === "Star Health premium").map((i) => i.kind)).toEqual(["bill"]);
+    const alerts = c.json<{ items: { title: string; kind: string }[] }>(
+      await c.req("GET", "/api/notifications"),
+    );
+    expect(alerts.items.filter((i) => i.title === "Star Health premium").map((i) => i.kind)).toEqual([
+      "bill",
+    ]);
   });
 
   it("changing the premium changes the bill", async () => {
     await c.req("PATCH", `/api/ledger/policies/${policyId}`, { premiumMinor: "1350000" });
-    const series = c.json<{ series: { name: string; amountMinor: string }[] }>(await c.req("GET", "/api/recurring"));
+    const series = c.json<{ series: { name: string; amountMinor: string }[] }>(
+      await c.req("GET", "/api/recurring"),
+    );
     expect(series.series.find((s) => s.name === "Star Health premium")?.amountMinor).toBe("1350000");
   });
 
@@ -111,14 +120,20 @@ describe("a policy's premium is a bill", () => {
     );
     const mine = bills.items.find((b) => b.name === "Star Health premium" && b.dueOn === due);
     expect(mine?.state).toBe("paid");
-    const list = c.json<{ policies: { id: string; nextDueOn: string }[] }>(await c.req("GET", "/api/ledger/policies"));
+    const list = c.json<{ policies: { id: string; nextDueOn: string }[] }>(
+      await c.req("GET", "/api/ledger/policies"),
+    );
     expect(list.policies.find((p) => p.id === policyId)?.nextDueOn).toBe(addYear(due));
   });
 
   it("deleting the policy takes its bill with it", async () => {
     await c.req("DELETE", `/api/ledger/policies/${policyId}`);
-    const series = c.json<{ series: { name: string; status: string }[] }>(await c.req("GET", "/api/recurring"));
-    expect(series.series.filter((s) => s.name === "Star Health premium" && s.status === "active")).toEqual([]);
+    const series = c.json<{ series: { name: string; status: string }[] }>(
+      await c.req("GET", "/api/recurring"),
+    );
+    expect(series.series.filter((s) => s.name === "Star Health premium" && s.status === "active")).toEqual(
+      [],
+    );
   });
 });
 
@@ -136,18 +151,28 @@ describe("a property, its loan and its value over time", () => {
     });
     expect(r.statusCode).toBe(201);
     id = c.json<{ id: string }>(r).id;
-    expect((await c.req("POST", `/api/ledger/properties/${id}/values`, { valuedOn: ymd(-1), valueMinor: "730000000", source: "valuation" })).statusCode).toBe(201);
+    expect(
+      (
+        await c.req("POST", `/api/ledger/properties/${id}/values`, {
+          valuedOn: ymd(-1),
+          valueMinor: "730000000",
+          source: "valuation",
+        })
+      ).statusCode,
+    ).toBe(201);
 
-    const p = c.json<{
-      properties: {
-        id: string;
-        valueMinor: string;
-        equityMinor: string;
-        loan: { owedMinor: string; name: string } | null;
-        history: { valueMinor: string }[];
-        growth: { totalChangePct: number | null; yearChangePct: number | null };
-      }[];
-    }>(await c.req("GET", "/api/ledger/properties")).properties.find((x) => x.id === id);
+    const p = c
+      .json<{
+        properties: {
+          id: string;
+          valueMinor: string;
+          equityMinor: string;
+          loan: { owedMinor: string; name: string } | null;
+          history: { valueMinor: string }[];
+          growth: { totalChangePct: number | null; yearChangePct: number | null };
+        }[];
+      }>(await c.req("GET", "/api/ledger/properties"))
+      .properties.find((x) => x.id === id);
     expect(p?.valueMinor).toBe("730000000");
     expect(p?.loan).toMatchObject({ name: "Home loan", owedMinor: "250000000" });
     // 7.3 crore less 2.5 crore owed
@@ -158,14 +183,21 @@ describe("a property, its loan and its value over time", () => {
   });
 
   it("the loan must be an account the person can see", async () => {
-    const bad = await c.req("PATCH", `/api/ledger/properties/${id}`, { loanAccountId: "00000000-0000-4000-8000-000000000000" });
+    const bad = await c.req("PATCH", `/api/ledger/properties/${id}`, {
+      loanAccountId: "00000000-0000-4000-8000-000000000000",
+    });
     expect(bad.statusCode).toBe(400);
   });
 });
 
 describe("pending until it posts", () => {
   it("the statement row posts the pending purchase instead of adding a second one", async () => {
-    const pending = await post({ postedOn: ymd(-3), amountMinor: "-45000", payee: "SWIGGY", state: "pending" });
+    const pending = await post({
+      postedOn: ymd(-3),
+      amountMinor: "-45000",
+      payee: "SWIGGY",
+      state: "pending",
+    });
     expect(pending.state).toBe("pending");
     const r = await c.req("POST", "/api/import/commit", {
       accountId: bank,
@@ -194,9 +226,9 @@ describe("a refund counts against the purchase it undoes", () => {
     expect(mid.expense - before.expense).toBe(129900n);
     expect(mid.income - before.income).toBe(129900n);
 
-    const list = c.json<{ suggested: { id: string; refund: { id: string }; original: { id: string }; reason: string }[] }>(
-      await c.req("GET", "/api/refunds"),
-    );
+    const list = c.json<{
+      suggested: { id: string; refund: { id: string }; original: { id: string }; reason: string }[];
+    }>(await c.req("GET", "/api/refunds"));
     const s = list.suggested.find((x) => x.refund.id === refund.id);
     expect(s?.original.id).toBe(purchase.id);
     expect(s?.reason).toMatch(/same amount/);
@@ -230,7 +262,11 @@ describe("a refund counts against the purchase it undoes", () => {
     const again = await flow();
     // back to money received and money spent
     expect(again.expense - (await flow()).expense).toBe(0n);
-    const manual = await c.req("POST", "/api/refunds", { refundTxId: refund.id, originalTxId: purchase.id, amountMinor: "999999" });
+    const manual = await c.req("POST", "/api/refunds", {
+      refundTxId: refund.id,
+      originalTxId: purchase.id,
+      amountMinor: "999999",
+    });
     expect(manual.statusCode).toBe(400);
     const ok = await c.req("POST", "/api/refunds", { refundTxId: refund.id, originalTxId: purchase.id });
     expect(ok.statusCode).toBe(201);
@@ -257,18 +293,24 @@ describe("the same row from two imports", () => {
       filename: "statement.pdf",
       rows: [{ date: d, description: "UPI-ZOMATO-557421", reference: "", amountMinor: "-30000" }],
     });
-    expect(c.json<{ imported: number; possibleDuplicates: number }>(b)).toMatchObject({ imported: 1, possibleDuplicates: 1 });
+    expect(c.json<{ imported: number; possibleDuplicates: number }>(b)).toMatchObject({
+      imported: 1,
+      possibleDuplicates: 1,
+    });
 
-    const dups = c.json<{ total: number; groups: { batchId: string; strongCount: number; items: { id: string; strong: boolean }[] }[] }>(
-      await c.req("GET", "/api/import/duplicates"),
-    );
+    const dups = c.json<{
+      total: number;
+      groups: { batchId: string; strongCount: number; items: { id: string; strong: boolean }[] }[];
+    }>(await c.req("GET", "/api/import/duplicates"));
     expect(dups.total).toBe(1);
     expect(dups.groups[0]?.items[0]?.strong).toBe(true);
     const before = (await txs()).filter((t) => t.amountMinor === "-30000").length;
     expect(before).toBe(2);
 
     // "remove" takes away the new copy
-    const rm = await c.req("POST", `/api/import/duplicates/batch/${dups.groups[0]?.batchId}/remove`, { onlyStrong: true });
+    const rm = await c.req("POST", `/api/import/duplicates/batch/${dups.groups[0]?.batchId}/remove`, {
+      onlyStrong: true,
+    });
     expect(c.json<{ decided: number }>(rm).decided).toBe(1);
     expect((await txs()).filter((t) => t.amountMinor === "-30000")).toHaveLength(1);
     expect(c.json<{ total: number }>(await c.req("GET", "/api/import/duplicates")).total).toBe(0);
@@ -286,7 +328,9 @@ describe("the same row from two imports", () => {
       filename: "b.csv",
       rows: [{ date: d, description: "BUS FARE", reference: "", amountMinor: "-5000" }],
     });
-    const dups = c.json<{ groups: { items: { id: string; strong: boolean }[] }[] }>(await c.req("GET", "/api/import/duplicates"));
+    const dups = c.json<{ groups: { items: { id: string; strong: boolean }[] }[] }>(
+      await c.req("GET", "/api/import/duplicates"),
+    );
     const item = dups.groups[0]?.items[0];
     expect(item?.strong).toBe(false);
     expect((await c.req("POST", `/api/import/duplicates/${item?.id}/keep`, {})).statusCode).toBe(200);
@@ -297,10 +341,19 @@ describe("the same row from two imports", () => {
 
 describe("a sinking fund behind pace", () => {
   it("raises an alert with what it needs each month, and the alert goes once it is caught up", async () => {
-    const r = await c.req("POST", "/api/ledger/sinking-funds", { name: "School fees", targetMinor: "6000000", targetOn: ymd(60) });
+    const r = await c.req("POST", "/api/ledger/sinking-funds", {
+      name: "School fees",
+      targetMinor: "6000000",
+      targetOn: ymd(60),
+    });
     expect(r.statusCode).toBe(201);
     const id = c.json<{ id: string }>(r).id;
-    const alerts = async () => c.json<{ items: { kind: string; title: string; body: string }[] }>(await c.req("GET", "/api/notifications")).items.filter((i) => i.kind === "fund");
+    const alerts = async () =>
+      c
+        .json<{ items: { kind: string; title: string; body: string }[] }>(
+          await c.req("GET", "/api/notifications"),
+        )
+        .items.filter((i) => i.kind === "fund");
     const first = await alerts();
     expect(first).toHaveLength(1);
     expect(first[0]?.title).toBe("School fees is behind pace");

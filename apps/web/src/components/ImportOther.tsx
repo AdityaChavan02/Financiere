@@ -194,7 +194,9 @@ export function ImportOther() {
                 {done.transactions} transaction{done.transactions === 1 ? "" : "s"}
                 {done.trades ? `, ${done.trades} trade${done.trades === 1 ? "" : "s"}` : ""}
                 {done.duplicates ? `, ${done.duplicates} already there` : ""}
-                {done.promoted ? `, ${done.promoted} pending payment${done.promoted === 1 ? "" : "s"} posted` : ""}
+                {done.promoted
+                  ? `, ${done.promoted} pending payment${done.promoted === 1 ? "" : "s"} posted`
+                  : ""}
                 {done.accountsCreated
                   ? `, ${done.accountsCreated} new account${done.accountsCreated === 1 ? "" : "s"}`
                   : ""}

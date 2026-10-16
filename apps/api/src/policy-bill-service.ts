@@ -95,7 +95,17 @@ export async function syncPolicyBill(
               -- tracking starts no later than the date the policy says is next due
               tracked_from = LEAST(tracked_from, $8::date)
         WHERE id = $1`,
-      [existing.id, fields.name, fields.payee, fields.amount, fields.frequency, fields.day, fields.month, fields.anchor, p.currency],
+      [
+        existing.id,
+        fields.name,
+        fields.payee,
+        fields.amount,
+        fields.frequency,
+        fields.day,
+        fields.month,
+        fields.anchor,
+        p.currency,
+      ],
     );
     // dates that no longer follow the policy are dropped unless a payment is already attached to them
     await db.query(
@@ -103,7 +113,9 @@ export async function syncPolicyBill(
           AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id)`,
       [existing.id],
     );
-    const s = (await db.query<SeriesRow>(`SELECT ${SERIES_COLUMNS} FROM recurring_series WHERE id = $1`, [existing.id])).rows[0];
+    const s = (
+      await db.query<SeriesRow>(`SELECT ${SERIES_COLUMNS} FROM recurring_series WHERE id = $1`, [existing.id])
+    ).rows[0];
     if (s) await generateOccurrences(db, s, today);
     return { result: "updated", seriesId: existing.id };
   }
@@ -128,13 +140,18 @@ export async function syncPolicyBill(
     ],
   );
   const id = made.rows[0]?.id as string;
-  const s = (await db.query<SeriesRow>(`SELECT ${SERIES_COLUMNS} FROM recurring_series WHERE id = $1`, [id])).rows[0];
+  const s = (await db.query<SeriesRow>(`SELECT ${SERIES_COLUMNS} FROM recurring_series WHERE id = $1`, [id]))
+    .rows[0];
   if (s) await generateOccurrences(db, s, today);
   return { result: "created", seriesId: id };
 }
 
 /** A premium was paid: the policy's next due date is the bill's next date after the one just closed. */
-export async function advancePolicyAfterPayment(db: Db, s: SeriesRow & { policy_id?: string | null }, paidDueOn: string): Promise<void> {
+export async function advancePolicyAfterPayment(
+  db: Db,
+  s: SeriesRow & { policy_id?: string | null },
+  paidDueOn: string,
+): Promise<void> {
   if (!s.policy_id) return;
   const next = nextAfter(scheduleOf(s), paidDueOn);
   await db.query(

@@ -230,3 +230,29 @@ Done and tested (API 292, core 175, e2e 29):
 | Audit | `DATA-FLOW-AND-HARDCODING-AUDIT.md` |
 
 Still open: policy premium ↔ bill (2.1), sinking-fund alerts (2.2), property ↔ loan (2.4), UPI reversal / pending-posted / refund attribution (3.2–3.4), cross-format duplicate guard (2.8), breach SOP and counsel (4.5, 4.7), real model evaluation (4.8, 5), observed sessions (5.x).
+
+### 2026-10-16 (evening): templates, panels beside the page, connections, statement realities, document reading
+
+Done and tested (core, API and web suites green at the time of writing; see the end of this entry for counts and anything not run):
+
+| Item | Result |
+|---|---|
+| **Plan templates** | Seven researched strategy templates (life-stage, Fortress balance sheet, Patient compounder, Index and forget, All seasons, Four quarters, Indian household core) with the mind-set, what each asks, who it suits, sourced approximate figures and guardrails checked against real records; your own from a questionnaire (`plan_templates`, migration 022). The Plan page opens on **Strategy**: the choices in a right-hand panel, the chosen one in the main area. `PLAN-TEMPLATES-RESEARCH.md` |
+| **Panels** | Every right-hand panel (about 35 forms and drawers) now opens under the top bar and the page narrows beside it with a small gap, instead of covering it; on a phone it is a full sheet. One shell slot (`side-slot.tsx`) and one `Dialog` change, so no screen was edited one by one |
+| **Dashboard** | Cards re-flow by the width they actually have (container queries), fill gaps (dense flow), share a row height; the four headline figures sit in one row; month-on-month arrows compare like with like (same day of last month); donut and trend components for reuse |
+| **2.1 policy ↔ bill** | A policy's premium is a bill (migration 023 `recurring_series.policy_id`): made from the policy, follows its changes, closed when paid (the policy's next due date moves on), removed with the policy; never made twice; one alert per payment |
+| **2.2 sinking funds** | "Behind pace" and "past its date" alerts with what is needed a month, using the same rule as pots |
+| **2.4 property ↔ loan** | A property names its loan account; equity (value less what is owed); a value history (`property_values`) with growth in a year and a year-on-year rate; "Record a new value" |
+| **3.2 refunds and reversals** | A credit that looks like the refund of an earlier purchase is **suggested** (same amount, same payee, the words of a return; two independent signals needed; ties refused), confirmed or rejected by a person; a confirmed refund counts against the purchase's month and category (`refundAttribution` setting) |
+| **3.3 pending vs posted** | A payment can be pending; the statement row that posts it updates it instead of adding a second one |
+| **2.8 duplicate imports** | Rows a second import may have brought in under another key (a PDF after a CSV) are flagged for keep/remove, "sure" ones removable in one click |
+| **Document reading** | Scan page: photo, PDF or pasted text, read on the device (PaddleOCR PP-OCRv6 in a worker, three levels), classified, extracted by kind, checked to add up, suggested an account and category, shown beside the photo, entered after confirmation; a receipt for a payment already recorded is attached, not counted twice. `OCR-AND-DOCUMENT-READING.md` |
+
+**Not done, with reasons**
+- **Photo reading has not been run end to end**: it needs the model files (`pnpm --filter @financer/web ocr:models`, about 176 MB for all three levels), which are fetched per install and were not downloaded without the owner's say-so. Pasted text, PDFs with text and every extractor are tested.
+- Real-world accuracy of the readers is unmeasured (the sample set is written by the same authors; see §4 of the OCR record).
+- 3.4 cashback with no purchase to match is left as income; attribution applies only to confirmed links.
+- Posted-balance reconciliation for pending items (the account balance includes pending payments).
+- Business invoices become a payment or a bill, not a business-books entry.
+- Hindi (Devanagari) documents need the Devanagari recognition model; not wired in.
+- Counsel's reading of SEBI classification of the Plan page, DPDP applicability and the trademark: still not obtained.

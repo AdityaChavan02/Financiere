@@ -37,7 +37,25 @@ printed at the end and lives in `apps/api/src/demo/demo-seed.ts`. It needs sign-
 - **Import**: bank CSV/XLSX statements with column mapping, running-balance verification, duplicate-safe re-import and undo.
 - **Family**: people with encrypted identity details and encrypted documents; visibility is owner/admin, the person themself, and parents.
 - **Business books**: double-entry ledger (balancing, immutability and period close enforced by the database), GST invoices and bills, payments, journal, P&L, balance sheet, trial balance, GST summary, receivables ageing.
-- **UI**: light and dark, keyboard and screen-reader friendly (axe-scanned in tests), command palette, mobile layout.
+- **Plan**: a Strategy tab with seven researched templates (and your own), a roadmap, budgets, goals and sinking funds. See `audit_reports/PLAN-TEMPLATES-RESEARCH.md`.
+- **Scan**: photograph or upload a bill, receipt, policy, rent agreement, salary slip or statement. It is read **on the device** (nothing is sent anywhere to be read), sorted, checked to add up, and entered after you confirm. See "Reading documents" below.
+- **Statement realities**: refunds matched to the purchase they undo, pending payments posted by the statement, rows two imports may both have brought in, policy premiums as bills, properties with their loan and value history.
+- **UI**: right-hand panels open beside the page, not over it; light and dark, keyboard and screen-reader friendly (axe-scanned in tests), command palette, mobile layout.
+
+## Reading documents (photos, PDFs)
+
+Reading happens in the browser with PaddleOCR PP-OCRv6 through ONNX Runtime Web. The runtime, the PDF worker and the
+models are served by the app itself, so no third party is contacted. Pasted text and PDFs that already contain text
+work without any setup. **To read photos, install the models once per install:**
+
+```
+pnpm --filter @financer/web ocr:models            # fast + balanced + best (about 176 MB), checked against the source's SHA-256
+pnpm --filter @financer/web ocr:models small      # or just one level
+docker compose -p financer -f deploy/docker-compose.yml --env-file deploy/.env up -d --build   # the web image includes them
+```
+
+The models are PaddleOCR's (Apache-2.0) from `huggingface.co/snowfluke/ppu-paddle-ocr-models`. Details, the privacy design
+and what has and has not been measured: `audit_reports/OCR-AND-DOCUMENT-READING.md`.
 
 ## Develop
 

@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, Skeleton } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -19,11 +20,10 @@ import { Field, Input, Textarea } from "@/components/ui/form";
 import { SidePanel } from "@/components/ui/side-panel";
 import { Donut, DonutLegend, type DonutSlice, Trend } from "@/components/viz";
 import { api } from "@/lib/api";
-import { errorMessage } from "@/lib/queries";
 import { fmtCompact } from "@/lib/money";
+import { errorMessage } from "@/lib/queries";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { type AssetClass, CLASS_COLOUR, CLASS_INFO, CLASSES, type PlanData, usePlan } from "./PlanRoadmap";
 
 type Mix = Record<AssetClass, number>;
@@ -93,7 +93,10 @@ export function PlanStrategy() {
     mutationFn: (id: string) => api("/api/plan/templates/active", { method: "PUT", body: { id } }),
     onSuccess: async () => {
       setParams({}, { replace: true });
-      await Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["plan"] })]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: KEY }),
+        qc.invalidateQueries({ queryKey: ["plan"] }),
+      ]);
       toast.success("Your plan now follows this template");
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -103,7 +106,10 @@ export function PlanStrategy() {
     onSuccess: async () => {
       setDeleting(null);
       setParams({}, { replace: true });
-      await Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["plan"] })]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: KEY }),
+        qc.invalidateQueries({ queryKey: ["plan"] }),
+      ]);
       toast.success("Template deleted");
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -112,7 +118,8 @@ export function PlanStrategy() {
   if (list.isPending || !list.data) return <Skeleton className="h-96" />;
   const { activeId, templates } = list.data;
   const viewId = params.get("t") ?? activeId;
-  const view = templates.find((t) => t.id === viewId) ?? templates.find((t) => t.id === activeId) ?? templates[0];
+  const view =
+    templates.find((t) => t.id === viewId) ?? templates.find((t) => t.id === activeId) ?? templates[0];
   if (!view) return null;
 
   return (
@@ -266,7 +273,8 @@ function TemplateBody({
   const metCount = guards.filter((g) => g.status === "ok").length;
   const measurable = guards.filter((g) => g.status !== "info").length;
   const target: Mix | null = t.allocation ?? d?.plan.allocation.target ?? null;
-  const have: Mix | null = d && BigInt(d.plan.allocation.investedMinor) > 0n ? d.plan.allocation.current : null;
+  const have: Mix | null =
+    d && BigInt(d.plan.allocation.investedMinor) > 0n ? d.plan.allocation.current : null;
   const growth = d?.plan.blendedReturnPct ?? t.expectedReturnPct;
 
   return (
@@ -321,7 +329,9 @@ function TemplateBody({
           />
           <CardBody>
             {target ? (
-              <div className={cn("grid items-start gap-4", have ? "sm:grid-cols-2" : "sm:grid-cols-[11rem_1fr]")}>
+              <div
+                className={cn("grid items-start gap-4", have ? "sm:grid-cols-2" : "sm:grid-cols-[11rem_1fr]")}
+              >
                 <div>
                   <Donut
                     slices={sliceOf(target)}
@@ -369,7 +379,9 @@ function TemplateBody({
                     onClick={() => setYears(y)}
                     className={cn(
                       "min-h-8 cursor-pointer rounded-full border px-2.5 text-xs font-medium",
-                      y === years ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent",
+                      y === years
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border hover:bg-accent",
                     )}
                   >
                     {y}y
@@ -388,8 +400,8 @@ function TemplateBody({
             </div>
             {t.history.approxReturnPct ? (
               <p className="text-sm text-muted-foreground">
-                Historically about {t.history.approxReturnPct[0]} to {t.history.approxReturnPct[1]}% a year for the
-                real-world version of this.
+                Historically about {t.history.approxReturnPct[0]} to {t.history.approxReturnPct[1]}% a year
+                for the real-world version of this.
               </p>
             ) : null}
             {d ? (
@@ -397,10 +409,14 @@ function TemplateBody({
                 <Projection plan={d} years={years} currency={cur} />
                 <p className="text-sm">
                   In {years} years, about{" "}
-                  <strong className="tnum">{fmtCompact(d.plan.atHorizon.nominalMinor, cur)}</strong> on today's
-                  pace, of which you put in{" "}
-                  <span className="tnum">{fmtCompact(d.plan.atHorizon.contributedMinor, cur)}</span> and growth adds{" "}
-                  <span className="tnum text-success-ink">{fmtCompact(d.plan.atHorizon.growthMinor, cur)}</span>.
+                  <strong className="tnum">{fmtCompact(d.plan.atHorizon.nominalMinor, cur)}</strong> on
+                  today's pace, of which you put in{" "}
+                  <span className="tnum">{fmtCompact(d.plan.atHorizon.contributedMinor, cur)}</span> and
+                  growth adds{" "}
+                  <span className="tnum text-success-ink">
+                    {fmtCompact(d.plan.atHorizon.growthMinor, cur)}
+                  </span>
+                  .
                 </p>
               </>
             ) : preview ? null : (
@@ -412,7 +428,10 @@ function TemplateBody({
 
       {preview ? (
         <Card>
-          <CardHeader title="The rules it will check" description="Measured against your real figures once saved." />
+          <CardHeader
+            title="The rules it will check"
+            description="Measured against your real figures once saved."
+          />
           <CardBody>
             <ul className="space-y-2 text-sm">
               {t.guardrails.map((g) => (
@@ -452,11 +471,20 @@ function TemplateBody({
                 {guards.map((g) => (
                   <li key={g.id} className="flex items-start gap-3 py-2.5 text-sm">
                     {g.status === "ok" ? (
-                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-success-ink" aria-label="On track" />
+                      <CircleCheck
+                        className="mt-0.5 size-4 shrink-0 text-success-ink"
+                        aria-label="On track"
+                      />
                     ) : g.status === "gap" ? (
-                      <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-label="Needs attention" />
+                      <CircleAlert
+                        className="mt-0.5 size-4 shrink-0 text-warning"
+                        aria-label="Needs attention"
+                      />
                     ) : (
-                      <CircleHelp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="Not measured yet" />
+                      <CircleHelp
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        aria-label="Not measured yet"
+                      />
                     )}
                     <span>
                       <span className="font-medium">{g.title}.</span>{" "}
@@ -523,7 +551,7 @@ function TemplateBody({
                       href={s.url}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="inline-flex items-center gap-1 text-primary-text underline-offset-2 hover:underline"
+                      className="inline-flex items-center gap-1 text-primary-text underline underline-offset-2"
                     >
                       {s.title} <ExternalLink className="size-3" aria-hidden="true" />
                     </a>
@@ -545,7 +573,9 @@ function Projection({ plan, years, currency }: { plan: PlanData; years: number; 
   const rows = plan.plan.projection.map((p) => ({
     year: Math.round((p.month / 12) * 10) / 10,
     value: Number(BigInt(p.nominalMinor)) / 100,
-    put: Number(BigInt(p.contributedMinor)) / 100 + Number(BigInt(plan.plan.projection[0]?.nominalMinor ?? "0")) / 100,
+    put:
+      Number(BigInt(p.contributedMinor)) / 100 +
+      Number(BigInt(plan.plan.projection[0]?.nominalMinor ?? "0")) / 100,
   }));
   return (
     <div
@@ -556,7 +586,12 @@ function Projection({ plan, years, currency }: { plan: PlanData; years: number; 
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} accessibilityLayer={false}>
           <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="year" tickFormatter={(v) => `${v}y`} tick={{ fontSize: 11 }} stroke="var(--border)" />
+          <XAxis
+            dataKey="year"
+            tickFormatter={(v) => `${v}y`}
+            tick={{ fontSize: 11 }}
+            stroke="var(--border)"
+          />
           <YAxis
             width={52}
             tick={{ fontSize: 11 }}
@@ -566,7 +601,12 @@ function Projection({ plan, years, currency }: { plan: PlanData; years: number; 
           <Tooltip
             formatter={(v: number, n: string) => [fmtCompact(BigInt(Math.round(v * 100)), currency), n]}
             labelFormatter={(l) => `After ${l} years`}
-            contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }}
+            contentStyle={{
+              background: "var(--card)",
+              border: "1px solid var(--border)",
+              borderRadius: 8,
+              fontSize: 12,
+            }}
           />
           <Area
             type="monotone"
@@ -624,7 +664,9 @@ function Choice<T extends string | number>({
             onClick={() => onChange(o.value)}
             className={cn(
               "min-h-10 cursor-pointer rounded-md border px-3 py-1.5 text-left text-sm",
-              value === o.value ? "border-primary bg-primary-soft text-primary-text" : "border-border hover:bg-accent",
+              value === o.value
+                ? "border-primary bg-primary-soft text-primary-text"
+                : "border-border hover:bg-accent",
             )}
           >
             {o.label}
@@ -662,9 +704,15 @@ function Wizard({
     mutationFn: () =>
       editId
         ? api<{ template: { id: string } }>(`/api/plan/templates/${editId}`, { method: "PUT", body: a })
-        : api<{ template: { id: string } }>("/api/plan/templates", { method: "POST", body: { ...a, activate: true } }),
+        : api<{ template: { id: string } }>("/api/plan/templates", {
+            method: "POST",
+            body: { ...a, activate: true },
+          }),
     onSuccess: async (r) => {
-      await Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["plan"] })]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: KEY }),
+        qc.invalidateQueries({ queryKey: ["plan"] }),
+      ]);
       toast.success(editId ? "Template updated" : "Template created and in use");
       onDone(null);
       void r;
@@ -682,7 +730,13 @@ function Wizard({
     >
       <Field label="Name it" required>
         {(f) => (
-          <Input {...f} value={a.name} maxLength={60} placeholder="For example: Slow and steady" onChange={(e) => set({ name: e.target.value })} />
+          <Input
+            {...f}
+            value={a.name}
+            maxLength={60}
+            placeholder="For example: Slow and steady"
+            onChange={(e) => set({ name: e.target.value })}
+          />
         )}
       </Field>
       <Choice
@@ -713,9 +767,19 @@ function Wizard({
           { value: "surprises", label: "Being protected from surprises" },
         ]}
       />
-      <Field label="When will you start needing this money?" help="In years. Money needed soon is never put at risk.">
+      <Field
+        label="When will you start needing this money?"
+        help="In years. Money needed soon is never put at risk."
+      >
         {(f) => (
-          <Input {...f} inputMode="numeric" value={String(a.yearsAhead)} onChange={(e) => set({ yearsAhead: Math.min(60, Math.max(1, num(e.target.value, a.yearsAhead))) })} />
+          <Input
+            {...f}
+            inputMode="numeric"
+            value={String(a.yearsAhead)}
+            onChange={(e) =>
+              set({ yearsAhead: Math.min(60, Math.max(1, num(e.target.value, a.yearsAhead))) })
+            }
+          />
         )}
       </Field>
       <Choice
@@ -730,12 +794,26 @@ function Wizard({
       <div className="grid grid-cols-2 gap-3">
         <Field label="Emergency fund (months)">
           {(f) => (
-            <Input {...f} inputMode="numeric" value={String(a.emergencyMonths)} onChange={(e) => set({ emergencyMonths: Math.min(24, Math.max(3, num(e.target.value, a.emergencyMonths))) })} />
+            <Input
+              {...f}
+              inputMode="numeric"
+              value={String(a.emergencyMonths)}
+              onChange={(e) =>
+                set({ emergencyMonths: Math.min(24, Math.max(3, num(e.target.value, a.emergencyMonths))) })
+              }
+            />
           )}
         </Field>
         <Field label="Save (% of income)">
           {(f) => (
-            <Input {...f} inputMode="numeric" value={String(a.savingsRatePct)} onChange={(e) => set({ savingsRatePct: Math.min(70, Math.max(5, num(e.target.value, a.savingsRatePct))) })} />
+            <Input
+              {...f}
+              inputMode="numeric"
+              value={String(a.savingsRatePct)}
+              onChange={(e) =>
+                set({ savingsRatePct: Math.min(70, Math.max(5, num(e.target.value, a.savingsRatePct))) })
+              }
+            />
           )}
         </Field>
       </div>
@@ -752,14 +830,23 @@ function Wizard({
               type="checkbox"
               className="size-4"
               checked={a.avoid.includes(k)}
-              onChange={(e) => set({ avoid: e.target.checked ? [...a.avoid, k] : a.avoid.filter((x) => x !== k) })}
+              onChange={(e) =>
+                set({ avoid: e.target.checked ? [...a.avoid, k] : a.avoid.filter((x) => x !== k) })
+              }
             />
             {label}
           </label>
         ))}
       </fieldset>
       <Field label="In your own words (optional)" help="Shown on your template, so you remember why.">
-        {(f) => <Textarea {...f} maxLength={400} value={a.note ?? ""} onChange={(e) => set({ note: e.target.value })} />}
+        {(f) => (
+          <Textarea
+            {...f}
+            maxLength={400}
+            value={a.note ?? ""}
+            onChange={(e) => set({ note: e.target.value })}
+          />
+        )}
       </Field>
       <div className="flex gap-2 border-t border-border pt-4">
         <Button type="submit" variant="primary" loading={save.isPending} disabled={!valid}>
@@ -779,7 +866,8 @@ function WizardPreview({ answers }: { answers: Answers }) {
   const q = useQuery({
     queryKey: ["plan-template-preview", JSON.stringify(wanted)],
     enabled: valid,
-    queryFn: () => api<{ template: TemplateView }>("/api/plan/templates/preview", { method: "POST", body: wanted }),
+    queryFn: () =>
+      api<{ template: TemplateView }>("/api/plan/templates/preview", { method: "POST", body: wanted }),
     placeholderData: (prev) => prev,
   });
   if (!valid)

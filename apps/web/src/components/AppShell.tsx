@@ -9,11 +9,12 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  ScanLine,
   Settings,
   Sun,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
@@ -333,6 +334,13 @@ export function AppShell() {
             <GlobalSearch ref={searchRef} />
           </div>
           <div className="flex items-center gap-0.5">
+            <Tooltip content="Scan a document">
+              <Button asChild variant="ghost" size="icon" aria-label="Scan a document">
+                <Link to="/scan">
+                  <ScanLine />
+                </Link>
+              </Button>
+            </Tooltip>
             <Tooltip content="Quick actions (Ctrl Shift K)">
               <Button
                 variant="ghost"
@@ -382,7 +390,7 @@ export function AppShell() {
             </main>
             <aside
               ref={setSlot}
-              aria-label="Details panel"
+              aria-label="Side area"
               className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[22rem] shrink-0 py-4 lg:flex lg:flex-col lg:gap-3 lg:empty:hidden xl:w-[26rem] print:hidden"
             />
           </div>

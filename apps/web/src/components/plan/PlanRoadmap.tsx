@@ -165,7 +165,12 @@ export const CLASS_COLOUR: Record<AssetClass, string> = {
 
 export function usePlan(months: number, tryAssumptions?: Assumptions, templateId?: string) {
   return useQuery({
-    queryKey: ["plan", months, tryAssumptions ? JSON.stringify(tryAssumptions) : "saved", templateId ?? "active"],
+    queryKey: [
+      "plan",
+      months,
+      tryAssumptions ? JSON.stringify(tryAssumptions) : "saved",
+      templateId ?? "active",
+    ],
     queryFn: () =>
       api<PlanData>("/api/plan", {
         query: {
@@ -220,7 +225,7 @@ export function PlanRoadmap() {
         <p className="text-sm text-muted-foreground">
           Following <strong className="text-foreground">{d.template.name}</strong>
           {d.template.fixedMix ? ", which sets the mix below" : ""}.{" "}
-          <Link className="text-primary-text underline-offset-2 hover:underline" to="/plan">
+          <Link className="text-primary-text underline underline-offset-2" to="/plan">
             Change the strategy
           </Link>
         </p>

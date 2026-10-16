@@ -31,5 +31,10 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: "jsdom", setupFiles: ["./src/test-setup.ts"], globals: false },
+  test: {
+    exclude: ["e2e/**", "node_modules/**", "dist/**"],
+    environment: "jsdom",
+    setupFiles: ["./src/test-setup.ts"],
+    globals: false,
+  },
 });

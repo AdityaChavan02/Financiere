@@ -162,6 +162,14 @@ export const WIDGETS: WidgetDef[] = [
     defaultOn: true,
   },
   {
+    id: "networth-mix",
+    title: "What you own",
+    description: "Your assets by kind, as a ring.",
+    group: "charts",
+    defaultSize: "m",
+    defaultOn: true,
+  },
+  {
     id: "flow-sankey",
     title: "Where the money flowed",
     description: "What came in and where it went or stayed.",
@@ -197,6 +205,7 @@ export const DEFAULT_ORDER = [
   "sinking-funds",
   "cashflow-chart",
   "spending-donut",
+  "networth-mix",
   "flow-sankey",
   "accounts",
   "latest-activity",

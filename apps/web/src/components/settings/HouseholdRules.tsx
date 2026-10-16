@@ -297,7 +297,8 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
   },
   {
     title: "Statements, refunds and duplicates",
-    description: "How the app treats money that comes back, rows that arrive twice and payments not yet posted.",
+    description:
+      "How the app treats money that comes back, rows that arrive twice and payments not yet posted.",
     fields: [
       {
         key: "refundAttribution",

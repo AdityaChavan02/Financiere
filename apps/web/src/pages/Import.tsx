@@ -15,9 +15,9 @@ import { CheckCircle2, FileSpreadsheet, TriangleAlert, Undo2, Upload } from "luc
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { DuplicateReview } from "@/components/DuplicateReview";
 import { ImportOther } from "@/components/ImportOther";
 import { MoneyText } from "@/components/money";
-import { DuplicateReview } from "@/components/DuplicateReview";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -548,8 +548,8 @@ export function ImportPage() {
             </p>
             {(result.promoted ?? 0) > 0 ? (
               <p className="text-muted-foreground">
-                {result.promoted} pending {result.promoted === 1 ? "payment was" : "payments were"} posted by this
-                statement instead of being added again.
+                {result.promoted} pending {result.promoted === 1 ? "payment was" : "payments were"} posted by
+                this statement instead of being added again.
               </p>
             ) : null}
             {(result.possibleDuplicates ?? 0) > 0 ? (
@@ -560,8 +560,8 @@ export function ImportPage() {
             ) : null}
             {(result.refundsFound ?? 0) > 0 ? (
               <p className="text-muted-foreground">
-                {result.refundsFound} {result.refundsFound === 1 ? "credit looks" : "credits look"} like a refund;
-                you can match {result.refundsFound === 1 ? "it" : "them"} on the Transactions page.
+                {result.refundsFound} {result.refundsFound === 1 ? "credit looks" : "credits look"} like a
+                refund; you can match {result.refundsFound === 1 ? "it" : "them"} on the Transactions page.
               </p>
             ) : null}
             <div className="mt-2 flex flex-wrap justify-center gap-2">

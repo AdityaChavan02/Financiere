@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { MoneyText } from "@/components/money";
-import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useAccounts } from "@/lib/queries";
@@ -46,8 +46,19 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
     onError: (e) => toast.error(errorMessage(e)),
   });
   const batch = useMutation({
-    mutationFn: ({ batchId, action, onlyStrong }: { batchId: string; action: "keep" | "remove"; onlyStrong: boolean }) =>
-      api<{ decided: number }>(`/api/import/duplicates/batch/${batchId}/${action}`, { method: "POST", body: { onlyStrong } }),
+    mutationFn: ({
+      batchId,
+      action,
+      onlyStrong,
+    }: {
+      batchId: string;
+      action: "keep" | "remove";
+      onlyStrong: boolean;
+    }) =>
+      api<{ decided: number }>(`/api/import/duplicates/batch/${batchId}/${action}`, {
+        method: "POST",
+        body: { onlyStrong },
+      }),
     onSuccess: (r, v) => done(`${r.decided} ${v.action === "remove" ? "new copies removed" : "pairs kept"}`),
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -57,7 +68,11 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
   const label = (b: Brief) => b.payee || b.memo || "(no description)";
 
   return (
-    <section aria-label="Rows that may already be in your books" data-section="duplicate-review" className="mb-6">
+    <section
+      aria-label="Rows that may already be in your books"
+      data-section="duplicate-review"
+      className="mb-6"
+    >
       {groups.map((g) => (
         <Card key={g.batchId ?? "none"} className="mb-4">
           <CardHeader
@@ -71,7 +86,9 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
                       size="sm"
                       variant="primary"
                       loading={batch.isPending}
-                      onClick={() => batch.mutate({ batchId: g.batchId as string, action: "remove", onlyStrong: true })}
+                      onClick={() =>
+                        batch.mutate({ batchId: g.batchId as string, action: "remove", onlyStrong: true })
+                      }
                     >
                       Remove the {g.strongCount} sure {g.strongCount === 1 ? "copy" : "copies"}
                     </Button>
@@ -79,7 +96,9 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => batch.mutate({ batchId: g.batchId as string, action: "keep", onlyStrong: false })}
+                    onClick={() =>
+                      batch.mutate({ batchId: g.batchId as string, action: "keep", onlyStrong: false })
+                    }
                   >
                     Keep all of them
                   </Button>
@@ -105,10 +124,18 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
                   </div>
                   {canWrite ? (
                     <span className="flex gap-1">
-                      <Button size="sm" variant="secondary" onClick={() => one.mutate({ id: i.id, action: "remove" })}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => one.mutate({ id: i.id, action: "remove" })}
+                      >
                         Remove the new one
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => one.mutate({ id: i.id, action: "keep" })}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => one.mutate({ id: i.id, action: "keep" })}
+                      >
                         Keep both
                       </Button>
                     </span>

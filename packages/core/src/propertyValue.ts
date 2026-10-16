@@ -20,8 +20,10 @@ export interface PropertyGrowth {
   perYearPct: number | null;
 }
 
-const days = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
-const pct = (from: bigint, to: bigint) => (from > 0n ? Math.round((Number(to - from) / Number(from)) * 10000) / 100 : null);
+const days = (a: string, b: string) =>
+  Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const pct = (from: bigint, to: bigint) =>
+  from > 0n ? Math.round((Number(to - from) / Number(from)) * 10000) / 100 : null;
 
 export function propertyGrowth(points: readonly ValuePoint[]): PropertyGrowth {
   const sorted = [...points].sort((a, b) => a.on.localeCompare(b.on));
@@ -33,7 +35,9 @@ export function propertyGrowth(points: readonly ValuePoint[]): PropertyGrowth {
   const total = pct(first.valueMinor, latest.valueMinor);
   // the value closest to a year before the latest, but only if the history reaches back that far
   const yearAgo = days(latest.on, latest.on) - 365;
-  const target = new Date(Date.parse(`${latest.on}T00:00:00Z`) + yearAgo * 86_400_000).toISOString().slice(0, 10);
+  const target = new Date(Date.parse(`${latest.on}T00:00:00Z`) + yearAgo * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const older = sorted.filter((p) => p.on <= target).pop();
   const span = days(first.on, latest.on);
   const perYear =
@@ -50,7 +54,10 @@ export function propertyGrowth(points: readonly ValuePoint[]): PropertyGrowth {
 }
 
 /** What the owner has in the property: its value less what is still owed on its loan (never below zero owed). */
-export function propertyEquityMinor(valueMinor: bigint | null, loanBalanceMinor: bigint | null): bigint | null {
+export function propertyEquityMinor(
+  valueMinor: bigint | null,
+  loanBalanceMinor: bigint | null,
+): bigint | null {
   if (valueMinor === null) return null;
   const owed = loanBalanceMinor !== null && loanBalanceMinor < 0n ? -loanBalanceMinor : 0n;
   return valueMinor - owed;

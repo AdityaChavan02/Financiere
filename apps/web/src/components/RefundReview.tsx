@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { MoneyText } from "@/components/money";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useAccounts } from "@/lib/queries";
@@ -38,7 +38,11 @@ export function RefundReview({ canWrite }: { canWrite: boolean }) {
       api(`/api/refunds/${id}/${action}`, { method: "POST", body: {} }),
     onSuccess: async (_r, v) => {
       await qc.invalidateQueries();
-      toast.success(v.action === "confirm" ? "Matched: the refund now counts against that purchase" : "Left as money received");
+      toast.success(
+        v.action === "confirm"
+          ? "Matched: the refund now counts against that purchase"
+          : "Left as money received",
+      );
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -59,7 +63,8 @@ export function RefundReview({ canWrite }: { canWrite: boolean }) {
         {list.length} {list.length === 1 ? "credit looks" : "credits look"} like a refund
       </h2>
       <p className="mt-0.5 text-muted-foreground">
-        Say yes and each refund is counted against the purchase it undoes, in that month, instead of as income.
+        Say yes and each refund is counted against the purchase it undoes, in that month, instead of as
+        income.
       </p>
       <ul className="mt-3 divide-y divide-border rounded-md bg-card">
         {shown.map((l) => (
@@ -72,7 +77,12 @@ export function RefundReview({ canWrite }: { canWrite: boolean }) {
               </p>
               <p className="truncate text-muted-foreground">
                 undoes {name(l.original)}, {dateLabel(l.original.postedOn)},{" "}
-                <MoneyText minor={l.original.amountMinor} currency={currency(l.original)} noSign tone="plain" />{" "}
+                <MoneyText
+                  minor={l.original.amountMinor}
+                  currency={currency(l.original)}
+                  noSign
+                  tone="plain"
+                />{" "}
                 <span className="text-xs">({l.reason})</span>
               </p>
             </div>
@@ -81,7 +91,9 @@ export function RefundReview({ canWrite }: { canWrite: boolean }) {
                 <Button
                   size="sm"
                   variant="primary"
-                  loading={decide.isPending && decide.variables?.id === l.id && decide.variables.action === "confirm"}
+                  loading={
+                    decide.isPending && decide.variables?.id === l.id && decide.variables.action === "confirm"
+                  }
                   onClick={() => decide.mutate({ id: l.id, action: "confirm" })}
                 >
                   <Check aria-hidden="true" /> Yes, match

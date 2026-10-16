@@ -77,7 +77,7 @@ test("empty dashboard is accessible, then add an account", async ({ page }) => {
   await page.getByLabel("Bank or provider").fill("HDFC Bank");
   await page.getByLabel("Last 4 digits").fill("6900");
   await page.getByLabel("Balance on the start date").fill("100000");
-  await page.getByRole("button", { name: "Add account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
   await expect(page.getByRole("heading", { name: "HDFC Savings" })).toBeVisible();
   await expect(page.getByText("₹1,00,000.00").first()).toBeVisible();
 });
@@ -87,7 +87,7 @@ test("add a transaction by hand", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Add a transaction" })).toBeVisible();
   await page.getByLabel("Amount").fill("250.50");
   await page.getByLabel("Payee or description").fill("Blue Tokai Coffee");
-  await page.getByRole("button", { name: "Add transaction" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add transaction" }).click();
   await expect(page.getByText("Transaction added")).toBeVisible();
   const table = page.getByRole("table");
   await expect(table.getByRole("button", { name: "Blue Tokai Coffee" })).toBeVisible();
@@ -134,7 +134,7 @@ test("rules: build one with two conditions, preview it, and run it", async ({ pa
   await page.getByLabel("Condition 2 value").fill("5000");
   await page.getByRole("combobox", { name: "Action 1 value" }).click();
   await page.getByRole("option", { name: "Food & dining", exact: true }).click();
-  await page.getByRole("button", { name: "Save rule" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save rule" }).click();
   await expect(page.getByText("Rule saved")).toBeVisible();
   await expectNoA11yViolations(page, "rules");
   await page.getByRole("button", { name: /Preview Swiggy to food/ }).click();
@@ -170,7 +170,7 @@ test("family: add a person with private details, reveal them, store a document",
   await page.getByRole("combobox", { name: "Relationship to you" }).click();
   await page.getByRole("option", { name: "Son", exact: true }).click();
   await page.getByLabel("Date of birth").fill("2025-06-01");
-  await page.getByRole("button", { name: "Add person" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add person" }).click();
   await expect(page.getByRole("heading", { name: "Aarav Test" })).toBeVisible();
 
   await page.getByRole("button", { name: "Edit" }).click();
@@ -318,7 +318,7 @@ test("business books: add business, customer, invoice, receipt, reports", async 
   await page.goto("/business");
   await page.getByRole("button", { name: "Add your business" }).click();
   await page.getByLabel(/Business name/).fill("Acme Traders");
-  await page.getByRole("button", { name: "Add business" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add business" }).click();
   await expect(page.getByRole("heading", { name: "Acme Traders" })).toBeVisible();
 
   await page.getByRole("tab", { name: /Customers/ }).click();
@@ -334,7 +334,7 @@ test("business books: add business, customer, invoice, receipt, reports", async 
   await page.getByLabel("Item 1 description").fill("Consulting");
   await page.getByLabel("Item 1 unit price").fill("1000");
   await expect(page.getByText("1,180.00").first()).toBeVisible();
-  await page.getByRole("button", { name: "Create invoice" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Create invoice" }).click();
   await expect(page.getByText("INV-0001").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Record receipt" }).click();
@@ -372,7 +372,7 @@ test("organise: create a tag, tag a transaction, split it across categories", as
   await page.getByLabel("Part 1 amount").fill("200");
   await page.getByLabel("Part 2 amount").fill("250");
   await expect(page.getByText("Adds up exactly")).toBeVisible();
-  await page.getByRole("button", { name: "Save split" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save split" }).click();
   await expect(page.getByText("Split saved")).toBeVisible();
 });
 
@@ -387,7 +387,7 @@ test("accounts by type: loan plan, property value, and a foreign account that ne
   await page.getByLabel("Term (months)").fill("240");
   await page.getByLabel("Original loan amount").fill("1000000");
   await page.getByLabel(/Balance on the start date/).fill("1000000");
-  await page.getByRole("button", { name: "Add account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
   await expect(page.getByText("Account added")).toBeVisible();
 
   await page.getByRole("button", { name: "Plan", exact: true }).click();
@@ -400,18 +400,18 @@ test("accounts by type: loan plan, property value, and a foreign account that ne
   await page.getByRole("combobox", { name: /^Type/ }).click();
   await page.getByRole("option", { name: "Property", exact: true }).click();
   await page.getByLabel("Balance on the start date").fill("0");
-  await page.getByRole("button", { name: "Add account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
   await expect(page.getByText("Account added")).toBeVisible();
   await page.getByRole("button", { name: "Update value" }).first().click();
   await page.getByLabel(/^Value/).fill("5000000");
-  await page.getByRole("button", { name: "Save value" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save value" }).click();
   await expect(page.getByText("Value updated")).toBeVisible();
 
   await page.goto("/accounts?new=1");
   await page.getByLabel(/^Name/).fill("US savings");
   await page.getByLabel(/^Currency/).fill("USD");
   await page.getByLabel("Balance on the start date").fill("1000");
-  await page.getByRole("button", { name: "Add account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
   await expect(page.getByText("Account added")).toBeVisible();
   await expect(page.getByText(/No rate yet for USD/)).toBeVisible();
   await page.getByLabel(/^Rate in/).fill("83.25");
@@ -429,7 +429,7 @@ test("goals and bills: set a goal, add a subscription, mark it paid", async ({ p
   await page.getByLabel(/^Name/).fill("Holiday");
   await page.getByLabel(/^Amount/).fill("50000");
   await page.getByRole("checkbox").first().click();
-  await page.getByRole("button", { name: "Create goal" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Create goal" }).click();
   await expect(page.getByText("Goal created")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Holiday" })).toBeVisible();
   await expectNoA11yViolations(page, "goals with a card");
@@ -464,7 +464,7 @@ test("budgets: plan income, set a budget, carry unused money forward", async ({ 
   await page.getByRole("combobox", { name: /Category/ }).click();
   await page.getByRole("option", { name: "Groceries", exact: true }).click();
   await page.getByLabel(/Amount for the month/).fill("5000");
-  await page.getByRole("button", { name: "Save budget" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save budget" }).click();
   await expect(page.getByText("Budget saved")).toBeVisible();
   await page
     .getByRole("switch", { name: /Carry unused .* money into next month/ })
@@ -480,7 +480,7 @@ test("investments: add a security, record a buy, set a price, see the gain", asy
   await page.getByRole("combobox", { name: /^Type/ }).click();
   await page.getByRole("option", { name: "Investment", exact: true }).click();
   await page.getByLabel(/Balance on the start date/).fill("100000");
-  await page.getByRole("button", { name: "Add account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add account" }).click();
   await expect(page.getByText("Account added")).toBeVisible();
 
   await page.goto("/investments");
@@ -502,7 +502,7 @@ test("investments: add a security, record a buy, set a price, see the gain", asy
   await page.getByRole("tab", { name: "Securities and prices" }).click();
   await page.getByRole("button", { name: "Add price" }).click();
   await page.getByLabel(/^Price of one unit/).fill("1650");
-  await page.getByRole("button", { name: "Save price" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save price" }).click();
   await expect(page.getByText("Price saved")).toBeVisible();
   await page.getByRole("tab", { name: "Holdings" }).click();
   await expect(page.getByText("16,500.00").first()).toBeVisible();
@@ -621,7 +621,7 @@ test("access: invite someone, share an account privately, they sign in and see o
   await page.goto("/settings");
   await page.getByRole("button", { name: "Invite" }).click();
   await page.getByLabel(/Email address/).fill("kiran@example.com");
-  await page.getByRole("button", { name: "Create invitation" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Create invitation" }).click();
   const link = (await page.locator("code").last().textContent()) ?? "";
   expect(link).toMatch(/\/join\?token=/);
   await expectNoA11yViolations(page, "settings with people");
@@ -663,7 +663,7 @@ test("shell: full-width page, collapsible sidebar, search, reminders and alerts"
   // the page uses the whole main area: no centred column with wide empty margins
   const main = page.locator("main#main");
   const box = await main.boundingBox();
-  expect(box?.width ?? 0).toBeGreaterThan(1600 - 240 - 8);
+  expect(box?.width ?? 0).toBeGreaterThan(1600 - 240 - 48);
 
   // the sidebar collapses to icons and remembers it after a reload
   const toggle = page.getByTestId("sidebar-toggle");
@@ -762,7 +762,7 @@ test("home: left to spend, coming up, insights; plan tabs; simple mode; print", 
   // plan: one page, two tabs, and the old links still arrive
   await page.goto("/plan");
   await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Roadmap" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Strategy" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Monthly budget" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Budgets" })).toBeVisible();
   await page.getByRole("tab", { name: "Goals" }).click();
@@ -900,7 +900,7 @@ test("plan: add a budget from the header", async ({ page }) => {
   await page.getByRole("combobox", { name: /Category/ }).click();
   await page.getByRole("option", { name: "Groceries", exact: true }).click();
   await page.getByLabel(/Amount for the month/).fill("5000");
-  await page.getByRole("button", { name: "Save budget" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save budget" }).click();
   await expect(page.getByRole("button", { name: "Change budget for Groceries" })).toBeVisible();
 });
 
@@ -972,7 +972,7 @@ test("plan: roadmap over any span, assumptions, protection, next steps; goal pot
 }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.goto("/plan");
+  await page.goto("/plan?tab=roadmap");
   await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Roadmap" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('[data-section="independence"]')).toBeVisible();

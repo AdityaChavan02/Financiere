@@ -19,7 +19,14 @@ const inputs: PlanInputs = {
   monthlyIncomeMinor: 10_000_000n,
   monthlyExpenseMinor: 6_000_000n,
   liquidMinor: 36_000_000n, // six months
-  holdingsByClass: { cash: 0n, debt: 5_000_000n, gold: 2_000_000n, silver: 0n, equity: 3_000_000n, property: 0n },
+  holdingsByClass: {
+    cash: 0n,
+    debt: 5_000_000n,
+    gold: 2_000_000n,
+    silver: 0n,
+    equity: 3_000_000n,
+    property: 0n,
+  },
   liabilitiesMinor: 0n,
   monthlyDebtServiceMinor: 1_000_000n,
   termCoverMinor: 0n,
@@ -70,7 +77,12 @@ describe("built-in templates", () => {
     // Buffett: 90% index fund, 10% short-term government bonds
     expect(builtInTemplate("patient-compounder")?.allocation).toMatchObject({ equity: 90, debt: 10 });
     // Browne: a quarter each in shares, bonds, gold and cash
-    expect(builtInTemplate("four-quarters")?.allocation).toMatchObject({ equity: 25, debt: 25, gold: 25, cash: 25 });
+    expect(builtInTemplate("four-quarters")?.allocation).toMatchObject({
+      equity: 25,
+      debt: 25,
+      gold: 25,
+      cash: 25,
+    });
     // Bogle: the classic 60/40
     expect(builtInTemplate("index-and-forget")?.allocation).toMatchObject({ equity: 60, debt: 40 });
     // Dalio replica: about 30% shares, 55% bonds, 15% gold and commodities
@@ -111,7 +123,11 @@ describe("guardrails", () => {
     expect(r.debt?.status).toBe("ok");
 
     const empty = buildPlan(
-      { ...inputs, holdingsByClass: { cash: 0n, debt: 0n, gold: 0n, silver: 0n, equity: 0n, property: 0n }, liquidMinor: 0n },
+      {
+        ...inputs,
+        holdingsByClass: { cash: 0n, debt: 0n, gold: 0n, silver: 0n, equity: 0n, property: 0n },
+        liquidMinor: 0n,
+      },
       DEFAULT_ASSUMPTIONS,
       120,
     );
@@ -138,7 +154,12 @@ describe("making your own template", () => {
       for (const onCrash of ["sell", "wait", "buy"] as const)
         for (const priority of ["safety", "steady", "growth", "surprises"] as const)
           for (const yearsAhead of [1, 4, 8, 20])
-            for (const avoid of [[], ["equity"], ["gold"], ["equity", "gold"]] as TemplateAnswers["avoid"][]) {
+            for (const avoid of [
+              [],
+              ["equity"],
+              ["gold"],
+              ["equity", "gold"],
+            ] as TemplateAnswers["avoid"][]) {
               const a = { ...answers, tolerableFallPct: fall, onCrash, priority, yearsAhead, avoid };
               const m = designAllocation(a);
               expect(sum(m)).toBe(100);
@@ -150,15 +171,35 @@ describe("making your own template", () => {
   });
 
   it("a nervous person with a short horizon gets less in shares than a calm person with a long one", () => {
-    const nervous = designAllocation({ ...answers, onCrash: "sell", tolerableFallPct: 10, yearsAhead: 2, priority: "safety" });
-    const bold = designAllocation({ ...answers, onCrash: "buy", tolerableFallPct: 40, yearsAhead: 25, priority: "growth" });
+    const nervous = designAllocation({
+      ...answers,
+      onCrash: "sell",
+      tolerableFallPct: 10,
+      yearsAhead: 2,
+      priority: "safety",
+    });
+    const bold = designAllocation({
+      ...answers,
+      onCrash: "buy",
+      tolerableFallPct: 40,
+      yearsAhead: 25,
+      priority: "growth",
+    });
     expect(nervous.equity).toBeLessThan(bold.equity);
     expect(nervous.equity).toBeLessThanOrEqual(15);
     expect(bold.equity).toBeGreaterThanOrEqual(65);
   });
 
   it("short money never goes into shares, whatever the nerve", () => {
-    expect(designAllocation({ ...answers, onCrash: "buy", tolerableFallPct: 60, yearsAhead: 1, priority: "growth" }).equity).toBeLessThanOrEqual(15);
+    expect(
+      designAllocation({
+        ...answers,
+        onCrash: "buy",
+        tolerableFallPct: 60,
+        yearsAhead: 1,
+        priority: "growth",
+      }).equity,
+    ).toBeLessThanOrEqual(15);
   });
 
   it("uneven income lifts the emergency fund and tightens the loan rule", () => {

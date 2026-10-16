@@ -60,7 +60,7 @@ product name (`PRODUCT_NAME`, served to the screens; exports, authenticator labe
 | Pots and goals | n/a | yes | partly | partly | **yes** | yes | yes (date) | yes | yes |
 | Bills | n/a | yes (debt service) | yes | yes | yes | yes | yes | yes | yes |
 
-Still **not** connected (open, with reasons): policy premium to a bill; sinking-fund alerts when behind pace; property to loan account and value history; pots do not move real money. These are listed in `COMBINED-VERDICT-AND-IMPLEMENTATION-PLAN.md` Phase 2.
+Connected since (see the plan log, 2026-10-16 evening): a policy's premium is a bill; sinking funds raise "behind pace" alerts; a property names its loan and keeps a value history; refunds are matched to the purchase they undo; pending payments are posted by the statement; rows a second import may have repeated are listed for a decision. Still **not** connected: pots do not move real money.
 
 ## 4. Safety, tenancy and login
 
@@ -79,7 +79,7 @@ Still **not** connected (open, with reasons): policy premium to a bill; sinking-
 
 - Email delivery of sign-in links and reminders (needs SMTP; invitations are still handed over by the owner).
 - A real language model and embedding model have never been run against this build; the evaluation set (injection, cross-household, proposal correctness) is designed, not run.
-- Pending vs posted transactions, UPI reversal matching, refund month attribution, cross-format duplicate guard: designed, not built.
+- (Done since: pending vs posted, refund matching and month attribution, cross-format duplicate review. Open: the account balance still includes pending payments; cashback with no purchase to match stays income.)
 - Backups taken before an erasure still contain the data until they are deleted; the receipt and the screen say so. A stated retention period needs the owner's decision.
 - Counsel's reading of DPDP applicability, SEBI classification of the Plan page, trademark of the name: not obtained.
 - Restore drill: done once on the owner's data (matched); not yet repeated after migrations 019–021.

@@ -441,15 +441,10 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title="Dashboard"
+        title={`Welcome back, ${me.data?.user.name.trim().split(/\s+/)[0] || "there"}`}
         description={`As of ${dateLabel(d.asOf)}`}
         actions={
           <>
-            <Button asChild variant="secondary">
-              <Link to="/import">
-                <FileUp aria-hidden="true" /> Import statement
-              </Link>
-            </Button>
             <Button asChild variant="primary">
               <Link to="/transactions?new=1">
                 <Plus aria-hidden="true" /> Add transaction
@@ -476,6 +471,11 @@ export function DashboardPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button asChild variant="secondary">
+              <Link to="/import">
+                <FileUp aria-hidden="true" /> Import statement
+              </Link>
+            </Button>
           </>
         }
       />

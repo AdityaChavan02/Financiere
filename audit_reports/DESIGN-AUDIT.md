@@ -308,3 +308,9 @@ The owner requested removal of the sidebar underline, thinner settings divider, 
 
 Verification for this refinement: focused Biome lint and TypeScript checks passed; Docker rebuilt the production UI and API images, and 3300 serves the login page and generated CSS (including the green hover and hidden-scrollbar rules). All services reached healthy status. Authenticated interaction and assistive-technology testing are not claimed.
 
+## 10. Import navigation, greeting, and legacy Excel support (2026-10-17)
+
+Import is now in the Money section immediately after Transactions. The dashboard header greets the signed-in person by first name and puts Import statement at the far right of its action row. The statement and staged import parsers now read legacy BIFF `.xls`, modern `.xlsx`, and HTML tables commonly emitted by banks with an `.xls` filename. Spreadsheet row and column caps remain enforced; statement review, balance checks, and duplicate safeguards are not bypassed. Calendar dates from spreadsheets are formatted from local date fields to avoid timezone-induced day shifts.
+
+Verification: both synthetic BIFF `.xls` and HTML-table `.xls` parser tests pass. Docker API and web typechecks/production builds pass; the isolated 3300 API is healthy and `/login` returns 200. Port 3200 also still returns 200 and was not rebuilt. A full authenticated upload/reconciliation against a real bank statement has not been performed.
+

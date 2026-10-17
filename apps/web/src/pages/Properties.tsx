@@ -183,9 +183,9 @@ export function PropertiesPage() {
           />
         </Card>
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2" aria-label="Properties">
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Properties">
           {items.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="min-w-0">
               <Card data-entity="property">
                 <CardBody>
                   <div className="flex items-start justify-between gap-3">

@@ -50,7 +50,10 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     f: z.infer<typeof Filter>,
   ): Promise<ExportRow[]> {
     const params: unknown[] = [householdId, viewerId];
-    const where = ["t.household_id = $1", "acct_visible(t.account_id, $2)"];
+    const where = [
+      "t.household_id = $1",
+      "($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))",
+    ];
     if (f.from) {
       params.push(f.from);
       where.push(`t.posted_on >= $${params.length}`);

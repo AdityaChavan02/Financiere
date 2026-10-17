@@ -184,7 +184,7 @@ export function TransactionsPage() {
         <form
           role="search"
           aria-label="Filter transactions"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
           onSubmit={(e) => e.preventDefault()}
         >
           <div className="relative lg:col-span-2">
@@ -219,7 +219,7 @@ export function TransactionsPage() {
             emptyLabel="All categories"
             placeholder="All categories"
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2">
             <Input
               aria-label="From date"
               type="date"
@@ -351,7 +351,7 @@ export function TransactionsPage() {
                         <button
                           type="button"
                           onClick={() => setEditing(t)}
-                          className="block max-w-full cursor-pointer truncate text-left font-medium hover:underline"
+                          className="-my-1.5 block min-w-6 max-w-full cursor-pointer truncate py-1.5 text-left font-medium hover:underline"
                         >
                           {t.payeeClean || t.payee || "(no description)"}
                         </button>

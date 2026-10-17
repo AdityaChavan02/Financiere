@@ -96,9 +96,9 @@ export function CashflowChart({ data, currency }: { data: CashflowDatum[]; curre
                 }}
                 formatter={(v: number) => fmt(BigInt(Math.round(v * 100)), currency)}
               />
-              <Legend iconType="circle" wrapperStyle={{ fontSize: 13, color: "var(--muted-foreground)" }} />
-              <Bar dataKey="Income" fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-              <Bar dataKey="Spending" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+              <Legend iconType="circle" wrapperStyle={{ fontSize: 12, color: "var(--muted-foreground)" }} />
+              <Bar dataKey="Income" fill="var(--money-in)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+              <Bar dataKey="Spending" fill="var(--chart-spend)" radius={[4, 4, 0, 0]} maxBarSize={28} />
             </BarChart>
           </ResponsiveContainer>
         </div>

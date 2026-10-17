@@ -126,7 +126,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       `SELECT a.name, a.kind, trim(a.currency) AS currency, b.balance_minor::text AS balance, a.institution,
               to_char(a.opening_date,'YYYY-MM-DD') AS date
          FROM accounts a JOIN account_balances b ON b.account_id = a.id
-        WHERE a.household_id = $1 AND acct_visible(a.id, $2) ORDER BY a.name`,
+        WHERE a.household_id = $1 AND ($2::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($2::uuid))) ORDER BY a.name`,
       [a.householdId, a.userId],
     );
     await audit(pool, request, "export.accounts", "account", "", { rows: rows.length });
@@ -270,7 +270,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       `SELECT to_char(t.trade_date,'YYYY-MM-DD') AS d, a.name AS account, s.ticker, t.qty::text, t.price::text,
               t.fee_minor::text AS fee, trim(a.currency) AS cur
          FROM trades t JOIN accounts a ON a.id = t.account_id JOIN securities s ON s.id = t.security_id
-        WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) ORDER BY t.trade_date, t.created_at`,
+        WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) ORDER BY t.trade_date, t.created_at`,
       [a.householdId, a.userId],
     );
     return send(
@@ -312,7 +312,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
               t.amount_minor::text AS amt, t.payee, t.memo, c.name AS cat
          FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.household_id = $1 AND a.kind NOT IN ('investment','crypto','property','vehicle','other_asset','other_liability','other')
-          AND acct_visible(t.account_id, $2)
+          AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))
         ORDER BY a.name, t.posted_on, t.id`,
       [a.householdId, a.userId],
     );

@@ -226,9 +226,9 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       `SELECT b.id, b.account_id, b.filename, b.row_count, b.imported_count, b.skipped_count, b.created_at::text
          FROM import_batches b WHERE b.household_id = $1
           AND NOT EXISTS (SELECT 1 FROM transactions t
-                           WHERE t.import_batch_id = b.id AND NOT acct_visible(t.account_id, $2))
+                           WHERE t.import_batch_id = b.id AND NOT ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))))
           AND NOT EXISTS (SELECT 1 FROM trades t
-                           WHERE t.import_batch_id = b.id AND NOT acct_visible(t.account_id, $2))
+                           WHERE t.import_batch_id = b.id AND NOT ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))))
         ORDER BY b.created_at DESC LIMIT 50`,
       [a.householdId, a.userId],
     );

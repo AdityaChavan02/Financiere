@@ -1,8 +1,9 @@
+# Financiere DESIGN COPY (project financer-design, port 3300): same app, separate containers, images, database and cookie.
 # Financiere: database + API + web. Everything stays on this machine.
 #   python deploy/make_env.py        # once: creates deploy/.env with random secrets
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-# The web UI is on http://localhost:3200 (bound to this machine only).
-name: financer
+# The web UI is on http://localhost:3300 (bound to this machine only).
+name: financer-design
 
 services:
   db:
@@ -28,7 +29,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: api
-    image: financer-api:local
+    image: financer-design-api:local
     restart: unless-stopped
     depends_on:
       db:
@@ -41,6 +42,7 @@ services:
       REGISTRATION: ${FINANCER_REGISTRATION:-first}
       PRODUCT_NAME: ${FINANCER_PRODUCT_NAME:-Financiere}
       COOKIE_SECURE: ${FINANCER_COOKIE_SECURE:-false}
+      SESSION_COOKIE_NAME: ${FINANCER_SESSION_COOKIE:-fl_session_design}
       LOG_LEVEL: info
       RATE_LIMIT_PER_MINUTE: ${FINANCER_RATE_LIMIT:-600}
       STORAGE_DIR: /data
@@ -64,20 +66,19 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: web
-    image: financer-web:local
+    image: financer-design-web:local
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${FINANCER_WEB_PORT:-3200}:8080"
+      - "127.0.0.1:${FINANCER_WEB_PORT:-3300}:8080"
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
     networks: [internal]
 
 volumes:
-  financer-db:        # old PostgreSQL 16 data, kept as a backup until you delete it
   financer-db18:
   financer-files:
 

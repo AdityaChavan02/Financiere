@@ -17,6 +17,7 @@ import { CustomiseDashboard } from "@/components/home/CustomiseDashboard";
 import {
   ComingUp,
   GettingStarted,
+  gettingStartedVisible,
   Insights,
   LeftToSpend,
   PendingBlock,
@@ -117,7 +118,7 @@ export function DashboardPage() {
 
   /** Each widget returns its content, or null when it has nothing to show (and then takes no space). */
   const render: Record<string, () => ReactNode> = {
-    "getting-started": () => (h ? <GettingStarted home={h} /> : null),
+    "getting-started": () => (h && gettingStartedVisible(h) ? <GettingStarted home={h} /> : null),
     "left-to-spend": () => (h ? <LeftToSpend home={h} /> : <Skeleton className="h-full min-h-48" />),
     "kpi-networth": () => (
       <Kpi
@@ -491,7 +492,7 @@ export function DashboardPage() {
               <section
                 key={w.id}
                 data-widget={w.id}
-                className={cn("min-w-0 [&>*]:h-full", SIZE_CLASS[widgetSize(layout, w.id)])}
+                className={cn("min-w-0 empty:hidden [&>*]:h-full", SIZE_CLASS[widgetSize(layout, w.id)])}
               >
                 {w.node}
               </section>

@@ -1,7 +1,8 @@
 /** Server state: React Query hooks. Mutations invalidate exactly what they change. */
 import { setFormatLocale } from "@financer/core";
-import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { Home } from "../components/home/HomeBlocks";
 import { ApiError, api } from "./api";
 import type {
   Account,
@@ -67,18 +68,20 @@ export function errorMessage(err: unknown): string {
   return "Something went wrong";
 }
 
+export const meQuery = queryOptions({
+  queryKey: qk.me,
+  queryFn: async () => {
+    const me = await api<Me>("/api/auth/me");
+    // number and date formats follow the household's own choice from now on
+    setFormatLocale(me.household.locale);
+    return me;
+  },
+  retry: false,
+  staleTime: 5 * 60_000,
+});
+
 export function useMe() {
-  return useQuery({
-    queryKey: qk.me,
-    queryFn: async () => {
-      const me = await api<Me>("/api/auth/me");
-      // number and date formats follow the household's own choice from now on
-      setFormatLocale(me.household.locale);
-      return me;
-    },
-    retry: false,
-    staleTime: 5 * 60_000,
-  });
+  return useQuery(meQuery);
 }
 
 /** The household's rules of thumb (rates offered on invoices, thresholds...), defaults filled in. */
@@ -105,18 +108,28 @@ export function useAuthStatus() {
   });
 }
 
-export function useAccounts() {
-  return useQuery({
-    queryKey: qk.accounts,
-    queryFn: async () => (await api<{ accounts: Account[] }>("/api/accounts")).accounts,
+// Query definitions are shared with the early loader (lib/prefetch.ts), so what it fetches is what the screen reads.
+export const accountsQuery = queryOptions({
+  queryKey: qk.accounts,
+  queryFn: async () => (await api<{ accounts: Account[] }>("/api/accounts")).accounts,
+});
+export const categoriesQuery = queryOptions({
+  queryKey: qk.categories,
+  queryFn: async () => (await api<{ categories: Category[] }>("/api/categories")).categories,
+});
+export const dashboardQuery = (months = 6) =>
+  queryOptions({
+    queryKey: qk.dashboard(months),
+    queryFn: () => api<Dashboard>("/api/reports/dashboard", { query: { months } }),
   });
+export const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => api<Home>("/api/home") });
+
+export function useAccounts() {
+  return useQuery(accountsQuery);
 }
 
 export function useCategories() {
-  return useQuery({
-    queryKey: qk.categories,
-    queryFn: async () => (await api<{ categories: Category[] }>("/api/categories")).categories,
-  });
+  return useQuery(categoriesQuery);
 }
 
 export function useTags() {
@@ -141,10 +154,7 @@ export function useRules() {
 }
 
 export function useDashboard(months = 6) {
-  return useQuery({
-    queryKey: qk.dashboard(months),
-    queryFn: () => api<Dashboard>("/api/reports/dashboard", { query: { months } }),
-  });
+  return useQuery(dashboardQuery(months));
 }
 
 export function useBudgets(month: string) {

@@ -247,7 +247,7 @@ function AccountCard({
               <meta.icon className="size-5" />
             </span>
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold">{a.name}</h3>
+              <h2 className="truncate text-sm font-semibold">{a.name}</h2>
               <p className="truncate text-xs text-muted-foreground">
                 {a.institution || meta.label}
                 {a.last4 ? ` ····${a.last4}` : ""}

@@ -217,7 +217,7 @@ export async function peopleRoutes(app: FastifyInstance): Promise<void> {
               b.balance_minor::text AS balance
          FROM accounts a JOIN account_balances b ON b.account_id = a.id
         WHERE a.household_id = $1 AND a.owner_person_id = $2 AND NOT a.archived
-          AND acct_visible(a.id, $3) ORDER BY a.name`,
+          AND ($3::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($3::uuid))) ORDER BY a.name`,
       [a.householdId, id, a.userId],
     );
     if (see) await audit(pool, request, "person.view_details", "person", id);

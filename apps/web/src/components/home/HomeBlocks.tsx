@@ -6,8 +6,8 @@ import { MoneyText } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
-import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
+import { homeQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export interface Home {
@@ -74,7 +74,7 @@ export interface Home {
 }
 
 export function useHome() {
-  return useQuery({ queryKey: ["home"], queryFn: () => api<Home>("/api/home") });
+  return useQuery(homeQuery);
 }
 
 /** The one number most people open the app for. */
@@ -308,6 +308,16 @@ export function Insights({ home }: { home: Home }) {
 const DISMISS_KEY = "financer.gettingStarted.dismissed";
 
 /** A short checklist for a new household. Goes away when done, or when you close it. */
+/** Whether the getting-started list has anything to show: some required step is open and it has not been dismissed. */
+export function gettingStartedVisible(home: Home): boolean {
+  try {
+    if (localStorage.getItem(DISMISS_KEY) === "1") return false;
+  } catch {
+    /* storage unavailable: the list is simply shown */
+  }
+  return !home.setup.steps.filter((s) => !s.optional).every((s) => s.done);
+}
+
 export function GettingStarted({ home }: { home: Home }) {
   const [hidden, setHidden] = useState(() => {
     try {

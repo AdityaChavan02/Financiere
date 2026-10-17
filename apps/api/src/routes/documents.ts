@@ -111,7 +111,7 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     const { rows } = await pool.query<DocRow>(
       `SELECT ${DOC_COLUMNS} FROM documents d
-        WHERE d.id = $1 AND d.household_id = $2 AND acct_visible(d.account_id, $3)`,
+        WHERE d.id = $1 AND d.household_id = $2 AND ($3::uuid IS NULL OR d.account_id IS NULL OR d.account_id IN (SELECT visible_accounts($3::uuid)))`,
       [id, a.householdId, a.userId],
     );
     const doc = rows[0];
@@ -141,7 +141,9 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
       where.push(`d.account_id = $${params.length}`);
     }
     params.push(a.userId);
-    where.push(`acct_visible(d.account_id, $${params.length})`);
+    where.push(
+      `($${params.length}::uuid IS NULL OR d.account_id IS NULL OR d.account_id IN (SELECT visible_accounts($${params.length}::uuid)))`,
+    );
     if (visible !== "all") {
       params.push(visible);
       where.push(
@@ -212,7 +214,7 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
     }
     if (meta.accountId) {
       const ok = await pool.query(
-        "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_visible(id, $3)",
+        "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND ($3::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($3::uuid)))",
         [meta.accountId, a.householdId, a.userId],
       );
       if (!ok.rowCount) throw badRequest("That account does not exist");

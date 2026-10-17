@@ -144,7 +144,7 @@ export function BillsCalendar() {
                                   <li
                                     key={it.id}
                                     className={cn(
-                                      "truncate rounded px-1 py-0.5 text-[11px] leading-tight",
+                                      "truncate rounded px-1 py-0.5 text-caption leading-tight",
                                       it.kind === "income"
                                         ? "bg-success-soft text-success"
                                         : it.state === "overdue" || it.state === "missed"
@@ -163,7 +163,7 @@ export function BillsCalendar() {
                                   </li>
                                 ))}
                                 {items.length > 3 ? (
-                                  <li className="px-1 text-[11px] text-muted-foreground">
+                                  <li className="px-1 text-caption text-muted-foreground">
                                     +{items.length - 3} more
                                   </li>
                                 ) : null}

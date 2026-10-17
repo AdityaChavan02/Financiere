@@ -57,7 +57,7 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
                 COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND t.kind = 'loan_payment'), 0)::text AS loans
            FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
           WHERE l.household_id = $1 AND l.posted_on >= $2::date
-            AND l.posted_on < ($3 || '-01')::date + interval '1 month' AND acct_visible(l.account_id, $4)
+            AND l.posted_on < ($3 || '-01')::date + interval '1 month' AND ($4::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($4::uuid)))
           GROUP BY 1`,
         [a.householdId, from, last, a.userId],
       );
@@ -134,7 +134,7 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
                    AND t.kind = 'loan_payment'), 0)::text AS loans
            FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
           WHERE l.household_id = $1 AND l.posted_on >= $2 AND l.posted_on <= $3
-            AND acct_visible(l.account_id, $4)
+            AND ($4::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($4::uuid)))
           GROUP BY 1`,
         [a.householdId, firstDay, today, a.userId],
       ),
@@ -143,14 +143,14 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
            FROM analytics_lines
           WHERE household_id = $1 AND amount_minor < 0
             AND posted_on >= $2::date AND posted_on <= ($2::date + interval '1 month' - interval '1 day')
-            AND acct_visible(account_id, $3)
+            AND ($3::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($3::uuid)))
           GROUP BY category_id ORDER BY sum(amount_minor) ASC LIMIT 12`,
         [a.householdId, `${thisMonth}-01`, a.userId],
       ),
       pool.query<{ n: string }>(
         `SELECT count(*)::text AS n FROM transactions
           WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer AND NOT excluded AND NOT is_split
-            AND acct_visible(account_id, $2)`,
+            AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))`,
         [a.householdId, a.userId],
       ),
       pool.query<{
@@ -162,7 +162,7 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         account_id: string;
       }>(
         `SELECT t.id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text, t.payee, t.category_id, t.account_id
-           FROM transactions t WHERE t.household_id = $1 AND acct_visible(t.account_id, $2)
+           FROM transactions t WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))
           ORDER BY t.posted_on DESC, t.id DESC LIMIT 8`,
         [a.householdId, a.userId],
       ),

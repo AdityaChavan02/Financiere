@@ -38,7 +38,7 @@ export async function suggestRoutes(app: FastifyInstance): Promise<void> {
       ]),
       pool.query<{ category_id: string; n: string }>(
         `SELECT category_id, count(*)::text AS n FROM transactions t
-          WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND t.category_id IS NOT NULL
+          WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) AND t.category_id IS NOT NULL
             AND (lower(t.payee) = lower($3) OR ($4::text IS NOT NULL AND t.payee ILIKE $4))
           GROUP BY category_id ORDER BY count(*) DESC LIMIT 3`,
         [a.householdId, a.userId, q.payee, like],
@@ -48,7 +48,7 @@ export async function suggestRoutes(app: FastifyInstance): Promise<void> {
            FROM transactions t
            JOIN transaction_tags tt ON tt.transaction_id = t.id
            JOIN tags g ON g.id = tt.tag_id
-          WHERE t.household_id = $1 AND acct_visible(t.account_id, $2)
+          WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))
             AND (lower(t.payee) = lower($3) OR ($4::text IS NOT NULL AND t.payee ILIKE $4))
           GROUP BY g.id, g.name ORDER BY count(*) DESC LIMIT 3`,
         [a.householdId, a.userId, q.payee, like],

@@ -589,12 +589,12 @@ function Projection({ plan, years, currency }: { plan: PlanData; years: number; 
           <XAxis
             dataKey="year"
             tickFormatter={(v) => `${v}y`}
-            tick={{ fontSize: 11 }}
+            tick={{ fontSize: 12 }}
             stroke="var(--border)"
           />
           <YAxis
             width={52}
-            tick={{ fontSize: 11 }}
+            tick={{ fontSize: 12 }}
             stroke="var(--border)"
             tickFormatter={(v) => fmtCompact(BigInt(Math.round(Number(v) * 100)), currency)}
           />

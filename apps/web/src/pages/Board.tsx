@@ -208,7 +208,7 @@ function EntityNodeView({ data, selected }: NodeProps<BoardNode>) {
       )}
     >
       <Handles />
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">
         {data.entityType ?? "item"}
       </p>
       <p className="mt-0.5 break-words text-sm font-semibold">{data.title}</p>

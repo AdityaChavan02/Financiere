@@ -54,7 +54,7 @@ export async function spendByMonth(
        FROM analytics_lines
       WHERE household_id = $1 AND posted_on >= ($2 || '-01')::date
         AND posted_on < (($3 || '-01')::date + interval '1 month')
-        AND acct_visible(account_id, $4)
+        AND ($4::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($4::uuid)))
       GROUP BY 1, 2`,
     [householdId, fromMonth, toMonth, viewerId],
   );
@@ -72,7 +72,8 @@ export async function spendByMonth(
 /** Everything the budgets screen shows for one month. */
 export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string) {
   const today = todayIn(a.settings.timezone);
-  const [parentOf, rollRows, incomeRow] = await Promise.all([
+  // the bills and this month's income do not depend on the others, so they start with them
+  const [parentOf, rollRows, incomeRow, bills, income] = await Promise.all([
     categoryTree(db, a.householdId),
     db.query<{ category_id: string; from_month: string }>(
       "SELECT category_id, from_month FROM budget_rollover WHERE household_id = $1 AND from_month <= $2",
@@ -81,6 +82,22 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
     db.query<{ expected_income_minor: string }>(
       "SELECT expected_income_minor::text FROM budget_months WHERE household_id = $1 AND month = $2",
       [a.householdId, month],
+    ),
+    db.query<{ category_id: string | null; amt: string }>(
+      `SELECT s.category_id, COALESCE(o.expected_minor, s.amount_minor)::text AS amt
+         FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
+        WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
+          AND s.kind IN ('bill','subscription','installment') AND trim(s.currency) = $2
+          AND o.due_on >= ($3 || '-01')::date AND o.due_on < (($3 || '-01')::date + interval '1 month')
+          AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'confirmed')`,
+      [a.householdId, a.currency, month],
+    ),
+    db.query<{ n: string }>(
+      `SELECT COALESCE(sum(amount_minor),0)::text AS n FROM analytics_lines
+        WHERE household_id = $1 AND amount_minor > 0 AND posted_on >= ($2 || '-01')::date
+          AND posted_on < (($2 || '-01')::date + interval '1 month')
+          AND ($3::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($3::uuid)))`,
+      [a.householdId, month, a.userId],
     ),
   ]);
 
@@ -122,15 +139,6 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
   }
 
   // bills still to pay this month, set against the category they belong to
-  const bills = await db.query<{ category_id: string | null; amt: string }>(
-    `SELECT s.category_id, COALESCE(o.expected_minor, s.amount_minor)::text AS amt
-       FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-      WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
-        AND s.kind IN ('bill','subscription','installment') AND trim(s.currency) = $2
-        AND to_char(o.due_on, 'YYYY-MM') = $3
-        AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'confirmed')`,
-    [a.householdId, a.currency, month],
-  );
   const billsByCat = new Map<string | null, bigint>();
   for (const b of bills.rows)
     billsByCat.set(b.category_id, (billsByCat.get(b.category_id) ?? 0n) + BigInt(b.amt));
@@ -183,12 +191,6 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
     .map(([categoryId, v]) => ({ categoryId, spentMinor: v.toString() }))
     .sort((x, y) => (BigInt(y.spentMinor) > BigInt(x.spentMinor) ? 1 : -1));
 
-  const income = await db.query<{ n: string }>(
-    `SELECT COALESCE(sum(amount_minor),0)::text AS n FROM analytics_lines
-      WHERE household_id = $1 AND amount_minor > 0 AND to_char(posted_on,'YYYY-MM') = $2
-        AND acct_visible(account_id, $3)`,
-    [a.householdId, month, a.userId],
-  );
   const budgeted = [...thisBudget.values()].reduce((s, v) => s + v, 0n);
   const spentBudgeted = lines.reduce((s, l) => s + BigInt(l.spentMinor), 0n);
   const expected = incomeRow.rows[0] ? BigInt(incomeRow.rows[0].expected_income_minor) : null;

@@ -111,7 +111,10 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const q = TransactionQuery.parse(request.query);
-    const where: string[] = ["t.household_id = $1", "acct_visible(t.account_id, $2)"];
+    const where: string[] = [
+      "t.household_id = $1",
+      "($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))",
+    ];
     const params: unknown[] = [a.householdId, a.userId];
     const add = (sql: string, value: unknown) => {
       params.push(value);

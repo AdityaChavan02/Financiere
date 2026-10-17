@@ -164,7 +164,7 @@ export async function loadPortfolio(
               COALESCE(t.total_minor,0)::text AS txsum
          FROM accounts a LEFT JOIN account_totals t ON t.account_id = a.id
         WHERE a.household_id = $1 AND a.kind IN ('investment','crypto') AND NOT a.archived
-          AND acct_visible(a.id, $2)`,
+          AND ($2::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($2::uuid)))`,
       [householdId, viewerId],
     ),
     db.query<{ id: string; ticker: string; name: string; asset_class: string; sub_class: string }>(

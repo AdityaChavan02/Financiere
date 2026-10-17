@@ -57,6 +57,20 @@ docker compose -p financer -f deploy/docker-compose.yml --env-file deploy/.env u
 The models are PaddleOCR's (Apache-2.0) from `huggingface.co/snowfluke/ppu-paddle-ocr-models`. Details, the privacy design
 and what has and has not been measured: `audit_reports/OCR-AND-DOCUMENT-READING.md`. Why this engine and not the other nine: `audit_reports/OCR-ENGINE-COMPARISON.md`.
 
+## Speed
+
+Years of history must open as fast as a month. The privacy check that ran once per transaction, a date index hidden
+behind a shared query, and an unindexed search made the home screen take 1.6 s on 60,000 transactions; it is now about
+45 ms. `apps/api/test/scale.test.ts` holds those screens to a budget on 40,000 transactions. The numbers, how they were
+taken, and the plan for keeping each person's data only on their own devices (the engine runs on PGlite, tested):
+`audit_reports/PERFORMANCE-AND-LOCAL-FIRST.md`.
+
+```
+node tools/bench-api.mjs http://127.0.0.1:3200 15     # every screen's data, p50/p95
+LATENCY_MS=80 node tools/bench-web.mjs http://127.0.0.1:3200   # screen loads in a browser, on a slower link
+node tools/bench-nav.mjs http://127.0.0.1:3200        # click to content inside the open app
+```
+
 ## Develop
 
 ```

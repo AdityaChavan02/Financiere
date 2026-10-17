@@ -28,7 +28,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
          JOIN accounts ia ON ia.id = i.account_id
          JOIN accounts oa ON oa.id = o.account_id
         WHERE x.household_id = $1 ${q.status ? "AND x.status = $2" : ""}
-          AND acct_visible(i.account_id, $${q.status ? 3 : 2}) AND acct_visible(o.account_id, $${q.status ? 3 : 2})
+          AND ($${q.status ? 3 : 2}::uuid IS NULL OR i.account_id IS NULL OR i.account_id IN (SELECT visible_accounts($${q.status ? 3 : 2}::uuid))) AND ($${q.status ? 3 : 2}::uuid IS NULL OR o.account_id IS NULL OR o.account_id IN (SELECT visible_accounts($${q.status ? 3 : 2}::uuid)))
         ORDER BY CASE x.status WHEN 'pending' THEN 0 ELSE 1 END, o.posted_on DESC LIMIT 300`,
       q.status ? [a.householdId, q.status, a.userId] : [a.householdId, a.userId],
     );
@@ -37,7 +37,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
          JOIN transactions i ON i.id = x.inflow_transaction_id
          JOIN transactions o ON o.id = x.outflow_transaction_id
         WHERE x.household_id = $1 AND x.status = 'pending'
-          AND acct_visible(i.account_id, $2) AND acct_visible(o.account_id, $2)`,
+          AND ($2::uuid IS NULL OR i.account_id IS NULL OR i.account_id IN (SELECT visible_accounts($2::uuid))) AND ($2::uuid IS NULL OR o.account_id IS NULL OR o.account_id IN (SELECT visible_accounts($2::uuid)))`,
       [a.householdId, a.userId],
     );
     return { transfers: rows, pendingCount: Number(pending.rows[0]?.n ?? 0) };
@@ -131,7 +131,7 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
               AND abs(c.posted_on - t.posted_on) <= $4::int AND NOT c.is_transfer AND NOT c.is_split
          JOIN accounts ca ON ca.id = c.account_id
         WHERE t.id = $1 AND t.household_id = $2 AND NOT t.is_transfer
-          AND acct_visible(t.account_id, $3) AND acct_visible(c.account_id, $3)
+          AND ($3::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($3::uuid))) AND ($3::uuid IS NULL OR c.account_id IS NULL OR c.account_id IN (SELECT visible_accounts($3::uuid)))
         ORDER BY (abs(c.amount_minor) = abs(t.amount_minor)) DESC, abs(c.posted_on - t.posted_on), c.posted_on DESC
         LIMIT 20`,
       [id, a.householdId, a.userId, a.settings.transferMatchDays * 2],

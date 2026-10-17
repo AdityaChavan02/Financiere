@@ -179,7 +179,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
   async function assertAccount(householdId: string, userId: string, id: string | null | undefined) {
     if (!id) return;
     const { rowCount } = await pool.query(
-      "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_visible(id, $3)",
+      "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND ($3::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($3::uuid)))",
       [id, householdId, userId],
     );
     if (!rowCount) throw badRequest("That account does not exist");
@@ -282,7 +282,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
     const { rows } = await pool.query(
       `SELECT ${selectList(PROPERTY.fields)},
               (SELECT count(*) FROM documents d
-                WHERE d.property_id = properties.id AND acct_visible(d.account_id, $2)
+                WHERE d.property_id = properties.id AND ($2::uuid IS NULL OR d.account_id IS NULL OR d.account_id IN (SELECT visible_accounts($2::uuid)))
                   AND ($3::uuid[] IS NULL OR (d.person_id IS NULL AND d.doc_type <> 'identity')
                        OR d.person_id = ANY($3::uuid[])))::int AS documents
          FROM properties WHERE household_id = $1 ORDER BY lower(name)`,
@@ -315,7 +315,7 @@ export async function ledgerRoutes(app: FastifyInstance): Promise<void> {
         await pool.query<{ id: string; name: string; balance: string }>(
           `SELECT a.id, a.name, b.balance_minor::text AS balance
              FROM accounts a JOIN account_balances b ON b.account_id = a.id
-            WHERE a.household_id = $1 AND acct_visible(a.id, $2)`,
+            WHERE a.household_id = $1 AND ($2::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($2::uuid)))`,
           [a.householdId, a.userId],
         )
       ).rows.map((l) => [l.id, l]),

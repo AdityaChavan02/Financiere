@@ -25,10 +25,14 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const { rows } = await pool.query<CategoryRow>(
+      // one pass over the household's transactions, counted per category, instead of one count per category
       `SELECT c.id, c.name, c.kind, c.parent_id, c.color, c.icon, c.system_key,
-              (SELECT count(*) FROM transactions t
-                WHERE t.category_id = c.id AND acct_visible(t.account_id, $2))::text AS transaction_count
-         FROM categories c WHERE c.household_id = $1 ORDER BY c.kind, lower(c.name)`,
+              COALESCE(n.n, 0)::text AS transaction_count
+         FROM categories c
+         LEFT JOIN (SELECT t.category_id, count(*) AS n FROM transactions t
+                     WHERE t.household_id = $1 AND t.category_id IS NOT NULL AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))
+                     GROUP BY t.category_id) n ON n.category_id = c.id
+        WHERE c.household_id = $1 ORDER BY c.kind, lower(c.name)`,
       [a.householdId, a.userId],
     );
     return {

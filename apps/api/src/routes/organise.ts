@@ -112,7 +112,7 @@ export async function merchantRoutes(app: FastifyInstance): Promise<void> {
     const { rows } = await pool.query(
       `SELECT m.id, m.name, m.color, m.website_url AS "websiteUrl", count(t.id)::int AS "usedCount"
          FROM merchants m
-         LEFT JOIN transactions t ON t.merchant_id = m.id AND acct_visible(t.account_id, $2)
+         LEFT JOIN transactions t ON t.merchant_id = m.id AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))
         WHERE m.household_id = $1 GROUP BY m.id ORDER BY lower(m.name)`,
       [a.householdId, a.userId],
     );
@@ -359,7 +359,7 @@ export async function transactionExtraRoutes(app: FastifyInstance): Promise<void
       const { rows } = await pool.query<{ filename: string; content_type: string; storage_key: string }>(
         `SELECT filename, content_type, storage_key FROM transaction_attachments
         WHERE id = $1 AND transaction_id = $2 AND household_id = $3
-          AND acct_visible((SELECT account_id FROM transactions x WHERE x.id = transaction_id), $4)`,
+          AND ($4::uuid IS NULL OR (SELECT account_id FROM transactions x WHERE x.id = transaction_id) IS NULL OR (SELECT account_id FROM transactions x WHERE x.id = transaction_id) IN (SELECT visible_accounts($4::uuid)))`,
         [attId, id, a.householdId, a.userId],
       );
       const r = rows[0];

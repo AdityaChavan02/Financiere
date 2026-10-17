@@ -105,7 +105,7 @@ export async function loadGoals(
             completed_at::text, color, icon, notes
        FROM goals g WHERE g.household_id = $1 ${onlyId ? "AND g.id = $2" : ""}
         AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
-                         WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $${onlyId ? 3 : 2}))
+                         WHERE ga.goal_id = g.id AND NOT ($${onlyId ? 3 : 2}::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($${onlyId ? 3 : 2}::uuid))))
       ORDER BY CASE state WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, lower(name)`,
     onlyId ? [householdId, onlyId, viewerId] : [householdId, viewerId],
   );

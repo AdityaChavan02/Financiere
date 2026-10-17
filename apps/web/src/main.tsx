@@ -7,6 +7,8 @@ import "./index.css";
 import { App } from "./App";
 import { TooltipProvider } from "./components/ui/menu";
 import { ApiError } from "./lib/api";
+import { restoreCache, startPersisting } from "./lib/persist";
+import { startEarly } from "./lib/prefetch";
 import { SimpleModeProvider } from "./lib/simple-mode";
 import { ThemeProvider, useTheme } from "./lib/theme";
 
@@ -25,6 +27,11 @@ function ThemedToaster() {
   const { resolved } = useTheme();
   return <Toaster theme={resolved} position="bottom-right" closeButton toastOptions={{ duration: 4500 }} />;
 }
+
+// last session's data back first, then the sign-in check, the screen's code and its data all start together
+await restoreCache(queryClient);
+startPersisting(queryClient);
+startEarly(queryClient);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing");

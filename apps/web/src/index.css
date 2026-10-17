@@ -16,6 +16,15 @@
  *   --success / --danger / --warning  status colours (always paired with an icon or text, never colour alone)
  */
 :root {
+  /* motion tokens: instant 80 (press), fast 120 (hover, toggle), base 180 (panels, tabs), slow 280 (page), chart 500 */
+  --duration-instant: 80ms;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --duration-chart: 500ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
   /* Warm paper, ink, one emerald accent. Overridden live by lib/themes.ts when another theme is chosen. */
   --background: #f7f7f4;
   --foreground: #171715;
@@ -51,6 +60,8 @@
   --chart-6: #0b7f94;
   --chart-7: #c2410c;
   --chart-8: #4d7c0f;
+  /* money out in a chart: ordinary ink, not an alarm (green is money in, red is only for something wrong) */
+  --chart-spend: #6b7068;
   --shadow: 0 1px 2px rgb(23 23 21 / 0.04), 0 1px 3px rgb(23 23 21 / 0.05);
   --shadow-lg: 0 12px 32px rgb(23 23 21 / 0.12);
   --radius: 0.75rem;
@@ -91,6 +102,7 @@
   --chart-6: #4cc9e0;
   --chart-7: #fb923c;
   --chart-8: #a3e635;
+  --chart-spend: #9ea39a;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.55);
 }
@@ -125,11 +137,50 @@
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  /*
+   * Radius: 4 checkbox and inline chip, 8 controls (button, input, tab, menu), 12 cards and panels, 16 dialogs and
+   * sheets, full for pills and avatars. An inner shape's radius is its container's minus the padding between them.
+   */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --shadow-card: var(--shadow);
   --shadow-pop: var(--shadow-lg);
+
+  /*
+   * Type scale (Geist, about 1.25 above 16). Sizes are chosen by role; nothing is smaller than 12 px.
+   * caption 12 · body-sm 14 · body 16 · title 20 · headline 24 · figure 32 · display 48 (one hero number a screen).
+   */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-headline: 1.5rem;
+  --text-headline--line-height: 2rem;
+  --text-figure: 2rem;
+  --text-figure--line-height: 2.25rem;
+  --text-display: 3rem;
+  --text-display--line-height: 3.25rem;
+
+  /*
+   * Spacing is on a 4 px base (4 8 12 16 20 24 32 48 64). Named by purpose so layout and component spacing are
+   * decided separately: card = inside a card, card-compact = on phones, stack = between items in a group,
+   * section = between groups, gutter = page edge.
+   */
+  --spacing-card: 1.25rem;
+  --spacing-card-compact: 1rem;
+  --spacing-stack: 0.75rem;
+  --spacing-section: 1.5rem;
+  --spacing-gutter: 1rem;
+
+  /* Motion exists for feedback, orientation and the first draw of a chart; nothing else. */
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
@@ -149,6 +200,13 @@
     font-feature-settings: "ss01";
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--brand);
+    cursor: pointer;
   }
   /* money and other figures line up in columns */
   .tnum {
@@ -207,13 +265,13 @@
   }
 }
 .animate-fade-in {
-  animation: fade-in 160ms ease-out;
+  animation: fade-in var(--duration-fast) var(--ease-out);
 }
 .animate-pop-in {
-  animation: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pop-in var(--duration-base) var(--ease-out);
 }
 .animate-slide-in {
-  animation: slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slide-in-right var(--duration-base) var(--ease-out);
 }
 
 /* thin, unobtrusive scrollbars */

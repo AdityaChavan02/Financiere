@@ -105,7 +105,7 @@ export async function scanRoutes(app: FastifyInstance): Promise<void> {
         if (key.length >= 3) {
           const h = await pool.query<{ id: string; name: string }>(
             `SELECT c.id, c.name FROM transactions t JOIN categories c ON c.id = t.category_id
-              WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND lower(t.payee) LIKE $3
+              WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) AND lower(t.payee) LIKE $3
               GROUP BY c.id, c.name ORDER BY count(*) DESC, max(t.posted_on) DESC LIMIT 1`,
             [a.householdId, a.userId, `%${key.replace(/[\\%_]/g, (m) => `\\${m}`)}%`],
           );
@@ -144,7 +144,7 @@ export async function scanRoutes(app: FastifyInstance): Promise<void> {
                 t.account_id, ac.name AS account_name, t.state,
                 (SELECT count(*)::int FROM transaction_attachments x WHERE x.transaction_id = t.id) AS attachments
            FROM transactions t JOIN accounts ac ON ac.id = t.account_id
-          WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND NOT t.is_transfer
+          WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) AND NOT t.is_transfer
             AND t.amount_minor = $3::bigint AND abs(t.posted_on - $4::date) <= $5::int
           ORDER BY abs(t.posted_on - $4::date), t.posted_on DESC LIMIT 8`,
         [a.householdId, a.userId, signed.toString(), b.date, window],
@@ -176,7 +176,7 @@ export async function scanRoutes(app: FastifyInstance): Promise<void> {
     if (b.kind === "bill" && b.payee) {
       const s = await pool.query<{ id: string; name: string; payee: string; amount: string; kind: string }>(
         `SELECT id, name, payee, amount_minor::text AS amount, kind FROM recurring_series
-          WHERE household_id = $1 AND status = 'active' AND acct_visible(account_id, $2)`,
+          WHERE household_id = $1 AND status = 'active' AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))`,
         [a.householdId, a.userId],
       );
       series = s.rows

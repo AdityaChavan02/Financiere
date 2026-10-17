@@ -53,7 +53,22 @@ export async function computeInsights(
   const c2 = (m: bigint | string, c: string = cur) => money(m, c, locale);
   const hist = cfg.insightHistoryMonths;
 
-  const [byCat, month, outflows, priceChanges, cash, uncat, recentTx, history] = await Promise.all([
+  // every read this needs starts now, together; the rules below only wait for what they use
+  const [
+    byCat,
+    month,
+    outflows,
+    priceChanges,
+    cash,
+    uncat,
+    recentTx,
+    history,
+    budgetMonth,
+    overdue,
+    looksPaid,
+    subs,
+    goal,
+  ] = await Promise.all([
     // each category this month so far, against its usual over the same days of the earlier months
     pool.query<{
       name: string | null;
@@ -63,10 +78,10 @@ export async function computeInsights(
       obs: string;
       cat_months: string;
     }>(
-      `WITH m AS (SELECT date_trunc('month', $2::date)::date AS s, extract(day FROM $2::date)::int AS d),
+      `WITH m AS NOT MATERIALIZED (SELECT date_trunc('month', $2::date)::date AS s, extract(day FROM $2::date)::int AS d),
             obs AS (SELECT GREATEST(count(DISTINCT date_trunc('month', l.posted_on)), 1) AS n
                       FROM analytics_lines l, m
-                     WHERE l.household_id = $1 AND acct_visible(l.account_id, $3)
+                     WHERE l.household_id = $1 AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
                        AND l.posted_on < m.s AND l.posted_on >= m.s - make_interval(months => $4::int))
        SELECT c.name, c.id,
               COALESCE(-sum(l.amount_minor) FILTER (WHERE l.posted_on >= m.s), 0)::text AS cur,
@@ -77,7 +92,7 @@ export async function computeInsights(
          FROM analytics_lines l CROSS JOIN m LEFT JOIN categories c ON c.id = l.category_id
         WHERE l.household_id = $1 AND l.amount_minor < 0
           AND l.posted_on >= m.s - make_interval(months => $4::int) AND l.posted_on <= $2::date
-          AND acct_visible(l.account_id, $3)
+          AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
         GROUP BY c.name, c.id`,
       [h, today, u, hist],
     ),
@@ -93,10 +108,10 @@ export async function computeInsights(
       obs: string;
       has_history: boolean;
     }>(
-      `WITH m AS (SELECT date_trunc('month', $2::date)::date AS s, extract(day FROM $2::date)::int AS d),
+      `WITH m AS NOT MATERIALIZED (SELECT date_trunc('month', $2::date)::date AS s, extract(day FROM $2::date)::int AS d),
             obs AS (SELECT count(DISTINCT date_trunc('month', l.posted_on)) AS n
                       FROM analytics_lines l, m
-                     WHERE l.household_id = $1 AND acct_visible(l.account_id, $3)
+                     WHERE l.household_id = $1 AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
                        AND l.posted_on < m.s AND l.posted_on >= m.s - make_interval(months => $4::int)),
             div AS (SELECT GREATEST(n, 1) AS n FROM obs)
        SELECT COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.s), 0)::text AS spent,
@@ -116,14 +131,14 @@ export async function computeInsights(
               ((SELECT n FROM obs) > 0) AS has_history
          FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id CROSS JOIN m
         WHERE l.household_id = $1 AND l.posted_on >= m.s - make_interval(months => $4::int)
-          AND l.posted_on <= $2::date AND acct_visible(l.account_id, $3)`,
+          AND l.posted_on <= $2::date AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))`,
       [h, today, u, hist],
     ),
     // this month's outgoing payments, one row each, for the biggest payment and first-time payees
     pool.query<{ payee: string; amount: string; posted_on: string }>(
       `SELECT t.payee, (-t.amount_minor)::text AS amount, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on
          FROM transactions t
-        WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND t.in_analytics AND NOT t.is_split
+        WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) AND t.in_analytics AND NOT t.is_split
           AND NOT t.is_transfer AND t.amount_minor < 0 AND t.posted_on >= date_trunc('month', $3::date)
         ORDER BY t.amount_minor ASC LIMIT 500`,
       [h, u, today],
@@ -132,7 +147,7 @@ export async function computeInsights(
       `SELECT s.name, c.previous_minor::text AS previous, c.new_minor::text AS now,
               to_char(c.effective_on,'YYYY-MM-DD') AS on, trim(s.currency) AS currency
          FROM recurring_price_changes c JOIN recurring_series s ON s.id = c.series_id
-        WHERE c.household_id = $1 AND c.effective_on >= $3::date - 60 AND acct_visible(s.account_id, $2)
+        WHERE c.household_id = $1 AND c.effective_on >= $3::date - 60 AND ($2::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($2::uuid)))
         ORDER BY c.effective_on DESC LIMIT 3`,
       [h, u, today],
     ),
@@ -140,20 +155,20 @@ export async function computeInsights(
       `SELECT COALESCE(sum(b.balance_minor), 0)::text AS liquid
          FROM accounts a JOIN account_balances b ON b.account_id = a.id
         WHERE a.household_id = $1 AND a.kind IN ('bank','cash') AND NOT a.archived AND NOT a.exclude_from_reports
-          AND acct_visible(a.id, $2) AND trim(a.currency) = $3`,
+          AND ($2::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($2::uuid))) AND trim(a.currency) = $3`,
       [h, u, cur],
     ),
     pool.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM transactions
         WHERE household_id = $1 AND category_id IS NULL AND NOT is_transfer AND NOT excluded AND NOT is_split
-          AND acct_visible(account_id, $2)`,
+          AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))`,
       [h, u],
     ),
     // the last few weeks, for duplicate charges
     pool.query<{ payee: string; amount: string; account_id: string; posted_on: string }>(
       `SELECT t.payee, (-t.amount_minor)::text AS amount, t.account_id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on
          FROM transactions t
-        WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND t.in_analytics AND NOT t.is_split
+        WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) AND t.in_analytics AND NOT t.is_split
           AND t.amount_minor < 0 AND t.payee <> '' AND t.posted_on >= $3::date - 30
         ORDER BY t.posted_on`,
       [h, u, today],
@@ -161,11 +176,43 @@ export async function computeInsights(
     // payees paid before this month, so first-time payees can be told from regulars
     pool.query<{ payee: string }>(
       `SELECT DISTINCT t.payee FROM transactions t
-        WHERE t.household_id = $1 AND acct_visible(t.account_id, $2) AND t.amount_minor < 0 AND t.payee <> ''
+        WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) AND t.amount_minor < 0 AND t.payee <> ''
           AND t.posted_on < date_trunc('month', $3::date)
           AND t.posted_on >= date_trunc('month', $3::date) - make_interval(months => $4::int)
         LIMIT 20000`,
       [h, u, today, hist],
+    ),
+    computeBudgetMonth(pool, a, today.slice(0, 7)),
+    pool.query<{ n: string; amt: string }>(
+      `SELECT count(*)::text AS n, COALESCE(sum(COALESCE(o.expected_minor, s.amount_minor)), 0)::text AS amt
+         FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
+        WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
+          AND s.kind IN ('bill','subscription','installment') AND trim(s.currency) = $4
+          AND o.due_on < $2::date AND o.due_on >= $2::date - 60 AND ($3::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($3::uuid)))
+          AND NOT EXISTS (SELECT 1 FROM recurring_allocations x
+                           WHERE x.occurrence_id = o.id AND x.state IN ('confirmed','suggested'))`,
+      [h, today, u, cur],
+    ),
+    pool.query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
+        WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active' AND ($2::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($2::uuid)))
+          AND EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'suggested')`,
+      [h, u],
+    ),
+    pool.query<SeriesRow>(
+      `SELECT ${SERIES_COLUMNS} FROM recurring_series
+        WHERE household_id = $1 AND status = 'active' AND kind = 'subscription' AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))
+          AND trim(currency) = $3`,
+      [h, u, cur],
+    ),
+    pool.query<{ name: string; target_date: string; days: number }>(
+      `SELECT g.name, to_char(g.target_date,'YYYY-MM-DD') AS target_date, (g.target_date - $2::date) AS days
+         FROM goals g
+        WHERE g.household_id = $1 AND g.state = 'active' AND g.target_date IS NOT NULL AND g.target_date >= $2::date
+          AND NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT ($3::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($3::uuid))))
+        ORDER BY g.target_date LIMIT 1`,
+      [h, today, u],
     ),
   ]);
 
@@ -348,7 +395,6 @@ export async function computeInsights(
     });
 
   // 8. budgets: over budget this month, judged the same way the budgets screen judges them
-  const budgetMonth = await computeBudgetMonth(pool, a, today.slice(0, 7));
   const overLines = budgetMonth.lines.filter((l) => l.status === "over");
   if (overLines.length > 0) {
     const names = await pool.query<{ id: string; name: string }>(
@@ -373,26 +419,9 @@ export async function computeInsights(
   }
 
   // 9. bills past their due date
-  const overdue = await pool.query<{ n: string; amt: string }>(
-    `SELECT count(*)::text AS n, COALESCE(sum(COALESCE(o.expected_minor, s.amount_minor)), 0)::text AS amt
-       FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-      WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
-        AND s.kind IN ('bill','subscription','installment') AND trim(s.currency) = $4
-        AND o.due_on < $2::date AND o.due_on >= $2::date - 60 AND acct_visible(s.account_id, $3)
-        AND NOT EXISTS (SELECT 1 FROM recurring_allocations x
-                         WHERE x.occurrence_id = o.id AND x.state IN ('confirmed','suggested'))`,
-    [h, today, u, cur],
-  );
   const overdueCount = Number(overdue.rows[0]?.n ?? 0);
 
   // 9b. payments that look like a bill but wait for a yes
-  const looksPaid = await pool.query<{ n: string }>(
-    `SELECT count(*)::text AS n
-       FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-      WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active' AND acct_visible(s.account_id, $2)
-        AND EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'suggested')`,
-    [h, u],
-  );
   const toConfirm = Number(looksPaid.rows[0]?.n ?? 0);
   if (toConfirm > 0)
     out.push({
@@ -419,12 +448,6 @@ export async function computeInsights(
     });
 
   // 10. what the subscriptions add up to each month
-  const subs = await pool.query<SeriesRow>(
-    `SELECT ${SERIES_COLUMNS} FROM recurring_series
-      WHERE household_id = $1 AND status = 'active' AND kind = 'subscription' AND acct_visible(account_id, $2)
-        AND trim(currency) = $3`,
-    [h, u, cur],
-  );
   if (subs.rows.length > 0) {
     const monthly = subs.rows.reduce(
       (t, x) => t + monthlyEquivalentMinor(BigInt(x.amount_minor), scheduleOf(x)),
@@ -442,14 +465,6 @@ export async function computeInsights(
   }
 
   // 11. a goal whose date is close
-  const goal = await pool.query<{ name: string; target_date: string; days: number }>(
-    `SELECT g.name, to_char(g.target_date,'YYYY-MM-DD') AS target_date, (g.target_date - $2::date) AS days
-       FROM goals g
-      WHERE g.household_id = $1 AND g.state = 'active' AND g.target_date IS NOT NULL AND g.target_date >= $2::date
-        AND NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
-      ORDER BY g.target_date LIMIT 1`,
-    [h, today, u],
-  );
   const g0 = goal.rows[0];
   if (g0 && g0.days <= 60)
     out.push({

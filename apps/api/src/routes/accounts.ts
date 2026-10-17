@@ -82,7 +82,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const { rows } = await pool.query<AccountRow>(
-      `${selectWithBalance(2)} WHERE a.household_id = $1 AND acct_visible(a.id, $2)
+      `${selectWithBalance(2)} WHERE a.household_id = $1 AND ($2::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($2::uuid)))
         ORDER BY a.archived, a.kind, lower(a.name)`,
       [a.householdId, a.userId],
     );

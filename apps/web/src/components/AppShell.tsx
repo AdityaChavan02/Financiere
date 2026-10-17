@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,
-  Command,
   LogOut,
   Menu,
   Monitor,
@@ -9,12 +8,13 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
-  ScanLine,
   Settings,
+  Sparkles,
   Sun,
+  X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
@@ -41,6 +41,7 @@ import {
 
 // phones: four primary destinations + a "More" menu with the rest (a bottom bar holds at most five items)
 const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/plan"];
+const AssistantDock = lazy(() => import("@/pages/Assistant").then((m) => ({ default: m.AssistantPage })));
 
 export function ThemeMenu() {
   const { choice, setChoice, resolved } = useTheme();
@@ -136,6 +137,7 @@ export function AppShell() {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [foldedGroups, toggleGroup] = useFoldedGroups();
@@ -145,11 +147,31 @@ export function AppShell() {
   const mobileMore = nav.filter((n) => !MOBILE_PRIMARY.includes(n.to));
   const searchRef = useRef<GlobalSearchHandle>(null);
 
-  // keyboard: Ctrl/Cmd+K jumps to search, +Shift opens quick actions, Ctrl/Cmd+B toggles the sidebar
+  // Ctrl/Cmd+K searches, Ctrl/Cmd+Shift+K opens actions, Ctrl/Cmd+Shift+A opens the assistant.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
+      if (k === "a" && e.shiftKey) {
+        e.preventDefault();
+        setAssistantOpen((o) => !o);
+        return;
+      }
+      if (k === "n" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        navigate("/transactions?new=1");
+        return;
+      }
+      if (k === "i" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        navigate("/import");
+        return;
+      }
+      if (k === "i" && e.altKey) {
+        e.preventDefault();
+        navigate("/scan");
+        return;
+      }
       if (k === "k") {
         e.preventDefault();
         if (e.shiftKey) setPaletteOpen((o) => !o);
@@ -161,7 +183,7 @@ export function AppShell() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [collapsed, setCollapsed]);
+  }, [collapsed, navigate, setCollapsed]);
 
   // After navigating, move focus to the page so keyboard and screen-reader users start at the top.
   // Not on the very first render: there the skip link must be the first Tab stop.
@@ -336,22 +358,16 @@ export function AppShell() {
             <GlobalSearch ref={searchRef} />
           </div>
           <div className="flex items-center gap-0.5">
-            <Tooltip content="Scan a document">
-              <Button asChild variant="ghost" size="icon" aria-label="Scan a document">
-                <Link to="/scan">
-                  <ScanLine />
-                </Link>
-              </Button>
-            </Tooltip>
-            <Tooltip content="Quick actions (Ctrl Shift K)">
+            <Tooltip content="Assistant (Ctrl Shift A)">
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Open quick actions"
-                className="hidden sm:inline-flex"
-                onClick={() => setPaletteOpen(true)}
+                aria-label={assistantOpen ? "Close assistant" : "Open assistant"}
+                aria-pressed={assistantOpen}
+                className="inline-flex"
+                onClick={() => setAssistantOpen((o) => !o)}
               >
-                <Command />
+                {assistantOpen ? <X /> : <Sparkles />}
               </Button>
             </Tooltip>
             <Notifications />
@@ -392,9 +408,20 @@ export function AppShell() {
             </main>
             <aside
               ref={setSlot}
-              aria-label="Side area"
-              className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[22rem] shrink-0 py-4 lg:flex lg:flex-col lg:gap-3 lg:empty:hidden xl:w-[26rem] print:hidden"
-            />
+              aria-label={assistantOpen ? "Assistant sidebar" : "Side area"}
+              className={cn(
+                "print:hidden",
+                assistantOpen
+                  ? "fixed inset-x-0 bottom-14 top-14 z-40 flex flex-col bg-background px-4 pb-4 sm:inset-x-auto sm:right-0 sm:w-[26rem] sm:border-l sm:border-border lg:sticky lg:inset-auto lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:w-[22rem] lg:shrink-0 lg:border-0 lg:px-0 lg:py-0 xl:w-[26rem]"
+                  : "sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[22rem] shrink-0 py-4 lg:flex lg:flex-col lg:gap-3 lg:empty:hidden xl:w-[26rem]",
+              )}
+            >
+              {assistantOpen ? (
+                <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Opening assistant…</p>}>
+                  <AssistantDock compact onClose={() => setAssistantOpen(false)} />
+                </Suspense>
+              ) : null}
+            </aside>
           </div>
         </SideSlotProvider>
       </div>

@@ -84,7 +84,7 @@ export function DashboardPage() {
     BigInt(d.spendingOtherMinor) > 0n
       ? [
           ...listedSlices,
-          { name: "Everything else", valueMinor: d.spendingOtherMinor, color: "var(--muted-foreground)" },
+          { name: "Everything else", valueMinor: d.spendingOtherMinor, color: "var(--chart-8)" },
         ]
       : listedSlices;
 

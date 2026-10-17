@@ -1,12 +1,11 @@
 import { DEFAULT_CURRENCY, formatLocale } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, History, Info, Loader2, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Check, Loader2, Plus, Send, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Badge, Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/card";
 import { ApiError, api } from "@/lib/api";
 import { errorMessage, invalidateMoney } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -90,7 +89,13 @@ function readable(input: Record<string, unknown>): { label: string; value: strin
     .filter((r) => !/Id$/i.test(r.label) || r.label === "Account");
 }
 
-export function AssistantPage() {
+export function AssistantPage({
+  compact = false,
+  onClose,
+}: {
+  compact?: boolean;
+  onClose?: () => void;
+} = {}) {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -220,34 +225,108 @@ export function AssistantPage() {
   const empty = turns.length === 0;
 
   return (
-    <>
-      <PageHeader
-        title="Assistant"
-        description="Ask about your money in plain words. It reads your records; anything that would change them waits for your yes."
-        actions={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setTurns([]);
-              setConversationId(undefined);
-            }}
-          >
-            <Plus aria-hidden="true" /> New chat
-          </Button>
-        }
-      />
+    <div
+      className={
+        compact ? "flex h-full min-h-0 flex-col" : "flex h-[calc(100dvh-8rem)] min-h-[32rem] flex-col"
+      }
+    >
+      {!compact ? (
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border pb-3">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">Assistant</h1>
+            <p className="text-sm text-muted-foreground">
+              Ask about your money. Changes always wait for your confirmation.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <details className="relative">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center rounded-md border border-border px-3 text-sm hover:bg-accent">
+                Notes
+              </summary>
+              <div className="absolute right-0 top-11 z-20 w-72 space-y-3 rounded-lg border border-border bg-card p-4 shadow-pop">
+                <p className="text-sm font-medium">Safe by design</p>
+                <p className="text-sm text-muted-foreground">
+                  The assistant can look things up. Anything that changes your records waits for your
+                  confirmation.
+                </p>
+                <p className="text-sm font-medium">Answering with</p>
+                <p className="text-sm text-muted-foreground">
+                  {status.data?.builtIn
+                    ? "Built-in answers run on this server; nothing is sent elsewhere."
+                    : `Language model: ${status.data?.model ?? "loading"}.`}
+                </p>
+                {status.data?.builtIn && status.data.configured ? (
+                  <Link className="text-sm text-primary-text underline" to="/settings#privacy">
+                    Privacy settings
+                  </Link>
+                ) : null}
+                {(recent.data?.conversations.length ?? 0) > 0 ? (
+                  <div className="border-t border-border pt-2">
+                    <p className="mb-1 text-sm font-medium">Earlier conversations</p>
+                    <ul className="space-y-1">
+                      {recent.data?.conversations.slice(0, 5).map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            onClick={() => void openConversation(c.id)}
+                            className="min-h-9 w-full truncate rounded px-2 text-left text-sm hover:bg-accent"
+                          >
+                            {c.title || "Conversation"}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </details>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setTurns([]);
+                setConversationId(undefined);
+              }}
+            >
+              <Plus aria-hidden="true" /> New chat
+            </Button>
+          </div>
+        </header>
+      ) : (
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Sparkles className="size-4 text-primary-text" aria-hidden="true" /> Assistant
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setTurns([]);
+                setConversationId(undefined);
+              }}
+            >
+              <Plus aria-hidden="true" /> New chat
+            </Button>
+            {onClose ? (
+              <Button size="icon" variant="ghost" aria-label="Close assistant" onClick={onClose}>
+                <X aria-hidden="true" />
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_16rem]">
-        <section aria-label="Conversation" className="flex min-h-[28rem] flex-col">
-          <Card className="flex flex-1 flex-col p-0">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <section aria-label="Conversation" className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col">
             <div
-              className="flex-1 space-y-4 overflow-y-auto p-4"
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
               role="log"
               aria-live="polite"
               aria-label="Messages"
             >
               {empty ? (
-                <div className="py-6">
+                <div className="mx-auto w-full max-w-3xl py-8">
                   <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-primary-soft text-primary-text">
                     <Sparkles className="size-5" aria-hidden="true" />
                   </div>
@@ -272,13 +351,20 @@ export function AssistantPage() {
 
               {turns.map((t, i) =>
                 t.role === "user" ? (
-                  <div key={`u-${i}-${t.text.slice(0, 8)}`} className="flex justify-end">
+                  <div
+                    key={`u-${i}-${t.text.slice(0, 8)}`}
+                    className="mx-auto flex w-full max-w-3xl justify-end"
+                  >
                     <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">
                       {t.text}
                     </p>
                   </div>
                 ) : (
-                  <div key={`a-${i}-${t.text.slice(0, 8)}`} className="flex gap-3" data-turn="assistant">
+                  <div
+                    key={`a-${i}-${t.text.slice(0, 8)}`}
+                    className="mx-auto flex w-full max-w-3xl gap-3"
+                    data-turn="assistant"
+                  >
                     <span className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-text">
                       <Sparkles className="size-3.5" aria-hidden="true" />
                     </span>
@@ -400,7 +486,7 @@ export function AssistantPage() {
             </div>
 
             <form
-              className="flex items-end gap-2 border-t border-border p-3"
+              className="mx-auto flex w-full max-w-3xl items-end gap-2 border-t border-border bg-background px-2 py-3 sm:rounded-2xl sm:border sm:px-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 ask(draft);
@@ -433,72 +519,9 @@ export function AssistantPage() {
                 <Send aria-hidden="true" /> <span className="hidden sm:inline">Ask</span>
               </Button>
             </form>
-          </Card>
+          </div>
         </section>
-
-        <aside aria-label="About the assistant" className="space-y-3">
-          <Card className="p-4">
-            <p className="flex items-center gap-2 text-sm font-medium">
-              <ShieldCheck className="size-4 text-success" aria-hidden="true" /> Safe by design
-            </p>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              It can look anything up. Anything that adds or changes data shows as a card and waits for you to
-              confirm. You never have to trust the wording.
-            </p>
-          </Card>
-          <Card className="p-4">
-            <p className="flex items-center gap-2 text-sm font-medium">
-              <Info className="size-4 text-muted-foreground" aria-hidden="true" /> Answering with
-            </p>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {status.data?.builtIn
-                ? "Built-in answers: common questions about your own records, answered on this server with nothing sent elsewhere."
-                : `The language model ${status.data?.model ?? ""}, running where you set it up.`}
-              {status.data?.builtIn && status.data.configured ? (
-                <>
-                  {" "}
-                  A language model is available for open-ended questions. You can allow it, and see exactly
-                  what it would receive, in{" "}
-                  <Link className="underline" to="/settings#privacy">
-                    Settings
-                  </Link>
-                  .
-                </>
-              ) : null}
-            </p>
-          </Card>
-          {(recent.data?.conversations.length ?? 0) > 0 ? (
-            <Card className="p-4">
-              <p className="flex items-center gap-2 text-sm font-medium">
-                <History className="size-4 text-muted-foreground" aria-hidden="true" /> Earlier
-              </p>
-              <ul className="mt-2 space-y-1">
-                {recent.data?.conversations.slice(0, 6).map((c) => (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      onClick={() => void openConversation(c.id)}
-                      className={cn(
-                        "min-h-9 w-full cursor-pointer truncate rounded-md px-2 text-left text-sm hover:bg-accent",
-                        c.id === conversationId && "bg-primary-soft",
-                      )}
-                    >
-                      {c.title || "Conversation"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
-          <p className="px-1 text-xs text-muted-foreground">
-            See what it noticed on its own in{" "}
-            <Link className="underline" to="/insights">
-              Insights
-            </Link>
-            .
-          </p>
-        </aside>
       </div>
-    </>
+    </div>
   );
 }

@@ -270,3 +270,21 @@ New guard: `apps/web/e2e/design.spec.ts` checks every screen, phone and desktop,
 
 Still open and measured: on a phone, segmented controls (7 / 30 / 60 days; 3M / 6M / 12M) are 32–40 px and list rows 36 px against the 44 px touch guidance (Phase 7); 2 px, 6 px and 10 px spacing is still used 2,700 times and moves onto the scale as components are rebuilt in Phases 2 to 5.
 
+## 7. Update after the design-copy review (2026-10-17)
+
+The owner approved merging the design copy and requested the following changes. They override the older colour preference in §2: income is green and ordinary expense amounts/bars are red, with signed values and their direction still explicit. The remaining roadmap is not implied to be complete by these screen-level changes.
+
+| Area | Status now | Still to implement / verify |
+|---|---|---|
+| Search and quick actions | Done: action launcher removed from the top bar; focusing the global search opens common actions and typing continues to show grouped live results. | Add saved/recent search history and result counts. |
+| Assistant entry and shortcut | Done: top-bar assistant button opens a right drawer; Ctrl+Shift+A toggles it. Ctrl+K focuses search; Ctrl+Shift+K opens the searchable action palette; Ctrl+N adds a transaction; Ctrl+I opens Import; Ctrl+Alt+I opens scan. | Document all shortcuts in an in-app help/shortcuts view; user-configurable bindings are not implemented. |
+| Assistant experience | Done: full-height, full-width ChatGPT-style conversation with centered messages, a fixed composer, notes at top-right, and earlier chats inside Notes; drawer version uses the available side height. | Voice, attachments, and formal screen-reader testing remain open. |
+| Settings navigation | Done: on-page settings sidebar and section anchors. | Notification preferences and audit-log screen remain open per §4.3. |
+| Money colours and chart palette | Done: positive values green, expenses red, sankey flow is coloured rather than grey, and long-tail chart category uses a chart token. | Complete chart system / ECharts replacement, keyboard point navigation, export, and table views remain in Phase 3. |
+| Background | Done: default light surface is a lighter warm paper; other selected themes retain their own palettes. | Contrast and theme screenshots should be checked after rollout. |
+| Import entry | Partial: Import now offers statement/data import, OCR scan/photo, and document storage as one starting point; Scan is removed from primary navigation. | A universal parser for arbitrary Word files is not implemented. Word/PDF/image files can be stored as documents; scan/OCR supports its existing image/PDF flow, not every file type as structured financial data. |
+| Properties | Done: cards size to their content; value history is labelled, dated, marked and softly filled instead of appearing as an unexplained line. | More independent design review with varied property counts and long names remains useful. |
+| Whole-product roadmap | Phase 0 complete; Phase 1 foundations largely complete; parts of Phases 2, 4, 5 and 6 updated by this request. | Phase 2 shared components/empty states; Phase 3 chart system; remaining Phase 4 navigation/dashboard research; Phase 5 full transaction-table controls; broad Phase 6 screen work; Phase 7 tablet/phone audit; and the separate installer Track B remain. See `DESIGN-DIRECTION-AND-PLAN.md` for acceptance criteria. |
+
+Verification for this update: TypeScript check and production web bundle pass. The project rendered-design audit captured all 144 screen/theme/viewport combinations on the synthetic demo household. It found Settings phone overflow, which was fixed by constraining the settings rail to the content width; its transaction form warning is the hidden native select mirror used by the accessible Radix control, and the rendered control has an explicit accessible name. A focused browser smoke passes against the rebuilt isolated 3300 copy. The repository-wide Playwright design suite could not complete against the older E2E API image, which lacks routes in the current source. No screen-reader or 200% zoom user test is claimed.
+

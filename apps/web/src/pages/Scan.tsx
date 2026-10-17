@@ -232,7 +232,7 @@ export function ScanPage() {
   return (
     <>
       <PageHeader
-        title="Scan a document"
+        title="Import by scanning"
         description="A bill, receipt, policy, rent agreement, salary slip or statement. It is read on this device, sorted, and entered only after you check it."
         actions={
           phase !== "idle" && phase !== "done" ? (

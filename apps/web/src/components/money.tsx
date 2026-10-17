@@ -19,9 +19,8 @@ export function MoneyText({
   minor: string | bigint;
   currency: string;
   /**
-   * "auto": money in is green, money out is ordinary ink. Spending is not bad news, and red on every expense teaches
-   * the eye to ignore red. "alert": money out in red, for the one amount that is actually wrong (overdrawn, over
-   * budget). "plain": no colour.
+   * "auto": money in is green and money out is red, as requested for clear transaction scanning. "alert":
+   * money out is red. "plain": no colour.
    */
   tone?: "auto" | "plain" | "alert";
   showIcon?: boolean;
@@ -35,8 +34,7 @@ export function MoneyText({
   const v = BigInt(minor);
   const neg = v < 0n;
   if (noSign) {
-    const colour =
-      tone === "plain" || v === 0n ? "" : neg ? (tone === "alert" ? "text-danger" : "") : "text-money-in";
+    const colour = tone === "plain" || v === 0n ? "" : neg ? "text-money-out" : "text-money-in";
     return (
       <span className={cn("tnum whitespace-nowrap font-semibold", colour, className)}>
         {v !== 0n ? <span className="sr-only">{neg ? "Money out: " : "Money in: "}</span> : null}
@@ -44,8 +42,7 @@ export function MoneyText({
       </span>
     );
   }
-  const colour =
-    tone === "plain" || v === 0n ? "" : neg ? (tone === "alert" ? "text-danger" : "") : "text-success";
+  const colour = tone === "plain" || v === 0n ? "" : neg ? "text-money-out" : "text-money-in";
   return (
     <span className={cn("tnum whitespace-nowrap font-medium", colour, className)}>
       {showIcon && v !== 0n ? (

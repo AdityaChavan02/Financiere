@@ -49,7 +49,7 @@ export async function statementRealityRoutes(app: FastifyInstance): Promise<void
          JOIN transactions f ON f.id = l.refund_tx_id
          JOIN transactions o ON o.id = l.original_tx_id
         WHERE l.household_id = $1 AND l.state IN ('suggested','confirmed')
-          AND acct_visible(f.account_id, $2) AND acct_visible(o.account_id, $2)
+          AND ($2::uuid IS NULL OR f.account_id IS NULL OR f.account_id IN (SELECT visible_accounts($2::uuid))) AND ($2::uuid IS NULL OR o.account_id IS NULL OR o.account_id IN (SELECT visible_accounts($2::uuid)))
         ORDER BY l.state = 'suggested' DESC, f.posted_on DESC LIMIT 200`,
       [a.householdId, a.userId],
     );
@@ -165,7 +165,7 @@ export async function statementRealityRoutes(app: FastifyInstance): Promise<void
          JOIN transactions e ON e.id = d.existing_tx_id
          LEFT JOIN import_batches b ON b.id = d.batch_id
         WHERE d.household_id = $1 AND d.state = 'open'
-          AND acct_visible(n.account_id, $2) AND acct_visible(e.account_id, $2)
+          AND ($2::uuid IS NULL OR n.account_id IS NULL OR n.account_id IN (SELECT visible_accounts($2::uuid))) AND ($2::uuid IS NULL OR e.account_id IS NULL OR e.account_id IN (SELECT visible_accounts($2::uuid)))
         ORDER BY b.created_at DESC NULLS LAST, n.posted_on DESC, d.id LIMIT 500`,
       [a.householdId, a.userId],
     );

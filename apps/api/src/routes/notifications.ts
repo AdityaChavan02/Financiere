@@ -116,7 +116,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
             AND s.kind <> 'income'
             AND o.due_on <= $3::date + s.notify_days AND o.due_on >= $3::date - 60
             AND (o.snoozed_until IS NULL OR o.snoozed_until <= $3::date)
-            AND acct_visible(s.account_id, $2)
+            AND ($2::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($2::uuid)))
           ORDER BY o.due_on LIMIT 40`,
           [householdId, userId, today],
         ),
@@ -125,7 +125,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
            FROM recurring_series s
           WHERE s.household_id = $1 AND s.status = 'active'
             AND s.trial_ends_on BETWEEN $3::date AND $3::date + ${aheadShort}
-            AND acct_visible(s.account_id, $2)`,
+            AND ($2::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($2::uuid)))`,
           [householdId, userId, today],
         ),
         (async () => {
@@ -134,7 +134,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
              FROM documents d
             WHERE d.household_id = $1 AND d.expiry_on IS NOT NULL
               AND d.expiry_on BETWEEN $3::date - ${back} AND $3::date + ${ahead}
-              AND acct_visible(d.account_id, $2)
+              AND ($2::uuid IS NULL OR d.account_id IS NULL OR d.account_id IN (SELECT visible_accounts($2::uuid)))
               AND ($4::uuid[] IS NULL OR d.person_id IS NULL OR d.person_id = ANY($4::uuid[]))
             ORDER BY d.expiry_on LIMIT 20`,
             [householdId, userId, today, visible === "all" ? null : visible],
@@ -158,7 +158,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
           WHERE g.household_id = $1 AND g.state = 'active' AND g.target_date IS NOT NULL
             AND g.target_date BETWEEN $3::date - ${back} AND $3::date + ${ahead}
             AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
-                             WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $2))`,
+                             WHERE ga.goal_id = g.id AND NOT ($2::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($2::uuid))))`,
           [householdId, userId, today],
         ),
         pool.query<{ n: string }>(
@@ -397,9 +397,9 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     // things the app matched or flagged that wait for a person's yes
     const reviews = await pool.query<{ refunds: string; dupes: string }>(
       `SELECT (SELECT count(*) FROM refund_links l JOIN transactions t ON t.id = l.refund_tx_id
-                WHERE l.household_id = $1 AND l.state = 'suggested' AND acct_visible(t.account_id, $2))::text AS refunds,
+                WHERE l.household_id = $1 AND l.state = 'suggested' AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))))::text AS refunds,
               (SELECT count(*) FROM import_duplicates d JOIN transactions t ON t.id = d.new_tx_id
-                WHERE d.household_id = $1 AND d.state = 'open' AND acct_visible(t.account_id, $2))::text AS dupes`,
+                WHERE d.household_id = $1 AND d.state = 'open' AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))))::text AS dupes`,
       [householdId, userId],
     );
     const nRefunds = Number(reviews.rows[0]?.refunds ?? 0);
@@ -642,21 +642,25 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         `SELECT t.id, t.payee, t.memo, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text,
                 trim(a.currency) AS currency, a.name AS account
            FROM transactions t JOIN accounts a ON a.id = t.account_id
-          WHERE t.household_id = $1 AND acct_visible(t.account_id, $2)
-            AND (t.payee ILIKE $3 OR t.memo ILIKE $3 OR t.notes ILIKE $3
-                 OR ($4::bigint IS NOT NULL AND abs(t.amount_minor) = $4::bigint))
+          WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))
+            -- one lookup per column, joined: Postgres prices an OR of text-index conditions as a full scan
+            AND t.id IN (SELECT id FROM transactions WHERE household_id = $1 AND payee ILIKE $3
+                         UNION SELECT id FROM transactions WHERE household_id = $1 AND memo ILIKE $3
+                         UNION SELECT id FROM transactions WHERE household_id = $1 AND notes ILIKE $3
+                         UNION SELECT id FROM transactions WHERE household_id = $1
+                                  AND (amount_minor = $4::bigint OR amount_minor = -$4::bigint))
           ORDER BY t.posted_on DESC, t.id DESC LIMIT 6`,
         [h, u, like, minor],
       ),
       pool.query<{ id: string; name: string; institution: string; kind: string }>(
         `SELECT id, name, institution, kind FROM accounts
-          WHERE household_id = $1 AND acct_visible(id, $2) AND (name ILIKE $3 OR institution ILIKE $3)
+          WHERE household_id = $1 AND ($2::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($2::uuid))) AND (name ILIKE $3 OR institution ILIKE $3)
           ORDER BY archived, name LIMIT 5`,
         [h, u, like],
       ),
       pool.query<{ id: string; name: string; kind: string; status: string }>(
         `SELECT id, name, kind, status FROM recurring_series
-          WHERE household_id = $1 AND status <> 'ended' AND acct_visible(account_id, $2)
+          WHERE household_id = $1 AND status <> 'ended' AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))
             AND (name ILIKE $3 OR payee ILIKE $3)
           ORDER BY name LIMIT 5`,
         [h, u, like],
@@ -665,7 +669,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         `SELECT g.id, g.name, g.state FROM goals g
           WHERE g.household_id = $1 AND g.name ILIKE $2
             AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
-                             WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
+                             WHERE ga.goal_id = g.id AND NOT ($3::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($3::uuid))))
           ORDER BY g.name LIMIT 5`,
         [h, like, u],
       ),
@@ -676,7 +680,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       ),
       pool.query<{ id: string; title: string; doc_type: string }>(
         `SELECT id, title, doc_type FROM documents
-          WHERE household_id = $1 AND title ILIKE $2 AND acct_visible(account_id, $3)
+          WHERE household_id = $1 AND title ILIKE $2 AND ($3::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($3::uuid)))
             AND ($4::uuid[] IS NULL OR person_id IS NULL OR person_id = ANY($4::uuid[]))
           ORDER BY created_at DESC LIMIT 5`,
         [h, like, u, people],
@@ -723,7 +727,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         `SELECT p.id, p.name, g.name AS goal FROM goal_pots p JOIN goals g ON g.id = p.goal_id
           WHERE p.household_id = $1 AND p.name ILIKE $2
             AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
-                             WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
+                             WHERE ga.goal_id = g.id AND NOT ($3::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($3::uuid))))
           ORDER BY p.name LIMIT 4`,
         [h, like, u],
       ),

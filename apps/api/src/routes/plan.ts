@@ -72,7 +72,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
                 COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
                    AND t.kind <> 'investment_contribution'), 0)::text AS expense
            FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
-          WHERE l.household_id = $1 AND acct_visible(l.account_id, $2)
+          WHERE l.household_id = $1 AND ($2::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($2::uuid)))
             AND l.posted_on >= date_trunc('month', $3::date) - make_interval(months => $4::int) AND l.posted_on <= $3::date
           GROUP BY 1 ORDER BY 1`,
         [h, u, today, a.settings.planBasisMonths],
@@ -88,12 +88,12 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
       ),
       pool.query<{ n: string }>(
         `SELECT count(*)::text AS n FROM documents
-          WHERE household_id = $1 AND title ILIKE '%will%' AND acct_visible(account_id, $2)`,
+          WHERE household_id = $1 AND title ILIKE '%will%' AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))`,
         [h, u],
       ),
       pool.query<SeriesRow>(
         `SELECT ${SERIES_COLUMNS} FROM recurring_series
-          WHERE household_id = $1 AND status = 'active' AND kind = 'installment' AND acct_visible(account_id, $2)`,
+          WHERE household_id = $1 AND status = 'active' AND kind = 'installment' AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))`,
         [h, u],
       ),
       pool.query<{
@@ -110,7 +110,7 @@ export async function planRoutes(app: FastifyInstance): Promise<void> {
                 to_char(p.target_date,'YYYY-MM-DD') AS target_date, trim(g.currency) AS currency
            FROM goal_pots p JOIN goals g ON g.id = p.goal_id
           WHERE p.household_id = $1
-            AND NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $2))`,
+            AND NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT ($2::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($2::uuid))))`,
         [h, u, today],
       ),
       pool.query<{ target: string; saved: string; target_on: string | null; currency: string }>(

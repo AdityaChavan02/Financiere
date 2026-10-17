@@ -35,7 +35,7 @@ export async function potRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
   /** A goal is visible when none of the accounts it draws on is hidden from this person. */
-  const GOAL_VISIBLE = `NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $2))`;
+  const GOAL_VISIBLE = `NOT EXISTS (SELECT 1 FROM goal_accounts ga WHERE ga.goal_id = g.id AND NOT ($2::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($2::uuid))))`;
 
   /** The pace window (days of recent saving) comes from the household's settings: a validated whole number. */
   const selectPots = (paceDays: number) => `

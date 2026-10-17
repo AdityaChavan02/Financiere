@@ -32,7 +32,8 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const h = a.householdId;
     const u = a.userId;
 
-    const [flow, bills, setup, pend, funds] = await Promise.all([
+    // every read starts now, together: the screen waits for the slowest one, not for the sum of them all
+    const [flow, bills, setup, pend, funds, budgetMonth, shared, oneTime] = await Promise.all([
       pool.query<{
         inc: string;
         exp: string;
@@ -59,7 +60,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
                    AND t.kind = 'loan_payment'), 0)::text AS loans
            FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id, m
           WHERE l.household_id = $1 AND l.posted_on >= m.start - interval '1 month' AND l.posted_on <= $2::date
-            AND acct_visible(l.account_id, $3)`,
+            AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))`,
         [h, today, u],
       ),
       pool.query<{
@@ -79,7 +80,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
             AND o.due_on <= $2::date + 60 AND o.due_on >= $2::date - 60
             AND (o.snoozed_until IS NULL OR o.snoozed_until <= $2::date OR o.due_on < $2::date)
             AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'confirmed')
-            AND acct_visible(s.account_id, $3)
+            AND ($3::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($3::uuid)))
           ORDER BY o.due_on, s.name`,
         [h, today, u],
       ),
@@ -91,8 +92,9 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         goals: string;
         members: string;
       }>(
-        `SELECT (SELECT count(*) FROM accounts WHERE household_id = $1 AND acct_visible(id, $2) AND NOT archived)::text AS accounts,
-                (SELECT count(*) FROM transactions WHERE household_id = $1 AND acct_visible(account_id, $2))::text AS transactions,
+        `SELECT (SELECT count(*) FROM accounts WHERE household_id = $1 AND ($2::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($2::uuid))) AND NOT archived)::text AS accounts,
+                (SELECT COALESCE(sum(tt.tx_count), 0) FROM account_totals tt JOIN accounts x ON x.id = tt.account_id
+                  WHERE x.household_id = $1 AND ($2::uuid IS NULL OR x.id IN (SELECT visible_accounts($2::uuid))))::text AS transactions,
                 (SELECT count(*) FROM budgets WHERE household_id = $1)::text AS budgets,
                 (SELECT count(*) FROM recurring_series WHERE household_id = $1 AND status = 'active')::text AS bills,
                 (SELECT count(*) FROM goals WHERE household_id = $1 AND state <> 'archived')::text AS goals,
@@ -120,6 +122,15 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
           WHERE f.household_id = $1 AND f.status = 'active' AND trim(f.currency) = $2
           ORDER BY f.target_on NULLS LAST, lower(f.name) LIMIT 4`,
         [h, a.currency],
+      ),
+      computeBudgetMonth(pool, a, month),
+      computeInsights(pool, a),
+      pool.query<{ n: string }>(
+        `SELECT COALESCE(-sum(t.amount_minor), 0)::text AS n FROM transactions t
+        WHERE t.household_id = $1 AND t.kind = 'one_time' AND NOT t.excluded AND NOT t.is_transfer
+          AND t.amount_minor < 0 AND t.posted_on >= date_trunc('month', $2::date) AND t.posted_on <= $2::date
+          AND ($3::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($3::uuid)))`,
+        [h, today, u],
       ),
     ]);
 
@@ -194,7 +205,6 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     // counting only spending in budgeted categories (what is spent outside them is reported beside it, not
     // taken off a budget it was never part of). Without budgets, it is what came in less what is spent
     // and what is still to pay.
-    const budgetMonth = await computeBudgetMonth(pool, a, month);
     const basis: "budget" | "income" = budgetMonth.lines.length > 0 ? "budget" : "income";
     const sum = (f: (l: (typeof budgetMonth.lines)[number]) => string) =>
       budgetMonth.lines.reduce((t, l) => t + BigInt(f(l)), 0n);
@@ -209,16 +219,8 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
       (basis === "budget" ? sum((l) => l.freeMinor) : received - spent - stillToPay) - holdBack;
 
     // purchases marked one-time stay out of every average and budget on purpose; say how much, so nothing hides
-    const oneTime = await pool.query<{ n: string }>(
-      `SELECT COALESCE(-sum(t.amount_minor), 0)::text AS n FROM transactions t
-        WHERE t.household_id = $1 AND t.kind = 'one_time' AND NOT t.excluded AND NOT t.is_transfer
-          AND t.amount_minor < 0 AND t.posted_on >= date_trunc('month', $2::date) AND t.posted_on <= $2::date
-          AND acct_visible(t.account_id, $3)`,
-      [h, today, u],
-    );
 
     // one set of rules for every place an insight is shown; the home screen shows the first few
-    const shared = await computeInsights(pool, a);
     const insights = shared.insights.map(({ ask: _ask, ...rest }) => rest);
 
     const s = setup.rows[0];

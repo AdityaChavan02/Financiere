@@ -54,7 +54,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
     if (new Set(ids).size !== ids.length) throw badRequest("An account can be linked once");
     const { rows } = await db.query<{ id: string; kind: string; currency: string }>(
       `SELECT id, kind, trim(currency) AS currency FROM accounts
-        WHERE household_id = $1 AND id = ANY($2::uuid[]) AND acct_visible(id, $3)`,
+        WHERE household_id = $1 AND id = ANY($2::uuid[]) AND ($3::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($3::uuid)))`,
       [householdId, ids, viewerId],
     );
     if (rows.length !== ids.length) throw badRequest("One of those accounts does not exist");
@@ -108,7 +108,7 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
       `SELECT id, kind, state, trim(currency) AS currency, target_minor::text, consumed_minor::text
          FROM goals g WHERE g.id = $1 AND g.household_id = $2
           AND NOT EXISTS (SELECT 1 FROM goal_accounts ga
-                           WHERE ga.goal_id = g.id AND NOT acct_visible(ga.account_id, $3))
+                           WHERE ga.goal_id = g.id AND NOT ($3::uuid IS NULL OR ga.account_id IS NULL OR ga.account_id IN (SELECT visible_accounts($3::uuid))))
         ${lock ? "FOR UPDATE OF g" : ""}`,
       [id, householdId, viewerId],
     );

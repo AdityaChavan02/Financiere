@@ -578,7 +578,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       `SELECT COALESCE(sum(t.amount_minor),0)::text AS n FROM transactions t
          JOIN accounts x ON x.id = t.account_id
         WHERE t.household_id = $1 AND t.activity_label IN ('Dividend','Interest') AND t.amount_minor > 0
-          AND t.posted_on >= $2 AND trim(x.currency) = $3 AND acct_visible(t.account_id, $4)`,
+          AND t.posted_on >= $2 AND trim(x.currency) = $3 AND ($4::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($4::uuid)))`,
       [a.householdId, fy, a.currency, a.userId],
     );
 
@@ -639,7 +639,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       loadSplits(pool, a.householdId),
       pool.query<{ id: string }>(
         `SELECT id FROM accounts WHERE household_id = $1 AND kind IN ('investment','crypto')
-            AND trim(currency) = $2 AND acct_visible(id, $3)`,
+            AND trim(currency) = $2 AND ($3::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($3::uuid)))`,
         [a.householdId, a.currency, a.userId],
       ),
       pool.query<{ security_id: string; d: string; price: string }>(

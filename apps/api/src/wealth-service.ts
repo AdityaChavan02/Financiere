@@ -111,7 +111,7 @@ export async function computeWealth(
     }>(
       `SELECT a.id, a.name, a.kind, a.subtype, trim(a.currency) AS currency, b.balance_minor::text AS balance
          FROM accounts a JOIN account_balances b ON b.account_id = a.id
-        WHERE a.household_id = $1 AND NOT a.archived AND NOT a.exclude_from_reports AND acct_visible(a.id, $2)`,
+        WHERE a.household_id = $1 AND NOT a.archived AND NOT a.exclude_from_reports AND ($2::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($2::uuid)))`,
       [h, u],
     ),
     pool.query<{ kind: string; qty: string; rate_key: string; unit_rate: string | null; currency: string }>(

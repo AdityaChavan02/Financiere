@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
+import { clearSavedCache } from "@/lib/persist";
 import { qk, useMe } from "@/lib/queries";
 import { SideSlotProvider } from "@/lib/side-slot";
 import { useSimpleMode } from "@/lib/simple-mode";
@@ -182,6 +183,7 @@ export function AppShell() {
       /* the cookie is gone either way on next load */
     }
     qc.clear();
+    void clearSavedCache();
     toast.success("Signed out");
     navigate("/login");
   }
@@ -240,7 +242,7 @@ export function AppShell() {
                     type="button"
                     aria-expanded={!folded}
                     onClick={() => toggleGroup(group)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded px-3 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    className="flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
                   >
                     {group}
                     <ChevronRight

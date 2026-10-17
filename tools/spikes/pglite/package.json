@@ -1,0 +1,10 @@
+{
+  "name": "financer-spike-pglite",
+  "private": true,
+  "type": "module",
+  "description": "Spike only: runs the real API on PGlite (Postgres in WebAssembly). Not part of the product build.",
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.10",
+    "@electric-sql/pglite-pgvector": "0.0.11"
+  }
+}

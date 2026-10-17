@@ -31,7 +31,7 @@ export async function sharingRoutes(app: FastifyInstance): Promise<void> {
     }>(
       `SELECT a.visibility, a.owner_user_id, u.name AS owner_name
          FROM accounts a LEFT JOIN users u ON u.id = a.owner_user_id
-        WHERE a.id = $1 AND a.household_id = $2 AND acct_visible(a.id, $3)`,
+        WHERE a.id = $1 AND a.household_id = $2 AND ($3::uuid IS NULL OR a.id IS NULL OR a.id IN (SELECT visible_accounts($3::uuid)))`,
       [id, householdId, viewerId],
     );
     const a = acct.rows[0];
@@ -62,7 +62,7 @@ export async function sharingRoutes(app: FastifyInstance): Promise<void> {
     const body = Sharing.parse(request.body);
 
     const { rows } = await pool.query<{ owner_user_id: string | null; visibility: string }>(
-      "SELECT owner_user_id, visibility FROM accounts WHERE id = $1 AND household_id = $2 AND acct_visible(id, $3)",
+      "SELECT owner_user_id, visibility FROM accounts WHERE id = $1 AND household_id = $2 AND ($3::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($3::uuid)))",
       [id, a.householdId, a.userId],
     );
     const cur = rows[0];

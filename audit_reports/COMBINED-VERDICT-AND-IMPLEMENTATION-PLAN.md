@@ -256,3 +256,20 @@ Done and tested (core, API and web suites green at the time of writing; see the 
 - Business invoices become a payment or a bill, not a business-books entry.
 - Hindi (Devanagari) documents need the Devanagari recognition model; not wired in.
 - Counsel's reading of SEBI classification of the Plan page, DPDP applicability and the trademark: still not obtained.
+
+### 2026-10-16 (night): speed audit, and the way to keeping data on the person's own devices
+
+Full record: `PERFORMANCE-AND-LOCAL-FIRST.md`. Core 258, API 324, web unit 38 and browser 42 tests pass; deployed (database backed up first to `financer-backups/financer-pre-speed-*.dump`).
+
+| Item | Result |
+|---|---|
+| **Whole-history screens** | On a 63,626-transaction household: home 1,579 → 45 ms, insights 1,455 → 31, categories 679 → 32, search 195 → 15. Causes: the privacy function called once per row (95 call sites, now one set lookup, migration 024), a date range hidden behind a shared query, unindexed search (migration 025). `scale.test.ts` guards it. |
+| **Opening the app** | Sign-in check, screen code and data now start together; last session's data is shown first and always refreshed; every other screen's code is fetched when idle (not on a metered link); 65 → 30 script files. Browser gain is only 1.0–1.6x: a warm start is about 560 ms of browser work. |
+| **Data only on the person's devices** | Tested: the existing API and all 25 migrations run unchanged on PGlite (Postgres in WebAssembly); a 63k-transaction household reopens in 0.6–0.9 s and home answers in 129 ms with no network. Designed, not built: encrypted change log through a relay that holds no readable data, per-account keys for private accounts, Tauri 2 desktop shell, engine inside the web view for phones. |
+
+**Not done, with reasons**
+- The 10x target is met on the screens that were slow, not on the browser's own start-up; only a resident app removes that.
+- Tauri 2 and its effect on the document reader's threads (cross-origin isolation in WebView2) is untested.
+- Sync, the relay, per-account keys and phone packaging are design only (build order in section 7.5 of the speed record).
+- Real phone and real network timings are not measured.
+

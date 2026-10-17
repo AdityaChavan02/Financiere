@@ -60,7 +60,7 @@ export function semanticRoutes(embedder: Embedder | null) {
            JOIN transactions t ON t.id = e.subject_id
            JOIN accounts ac ON ac.id = t.account_id
           WHERE e.household_id = $1 AND e.subject_type = 'transaction' AND e.model = $2
-            AND acct_visible(t.account_id, $3)
+            AND ($3::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($3::uuid)))
           ORDER BY e.embedding <=> $4::vector
           LIMIT 8`,
         [a.householdId, embedder.model, a.userId, toVector(vec)],

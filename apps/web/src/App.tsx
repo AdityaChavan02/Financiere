@@ -3,44 +3,38 @@ import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { AppShell } from "./components/AppShell";
 import { Skeleton } from "./components/ui/card";
-import { onUnauthorized } from "./lib/api";
+import { ApiError, onUnauthorized } from "./lib/api";
+import { clearSavedCache } from "./lib/persist";
 import { useMe } from "./lib/queries";
+import { load } from "./lib/route-chunks";
 import { JoinPage, LoginPage, ResetPage, SetupPage } from "./pages/Auth";
 
-// Pages load on demand so the first screen is small and fast.
-const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
-const TransactionsPage = lazy(() =>
-  import("./pages/Transactions").then((m) => ({ default: m.TransactionsPage })),
-);
-const AccountsPage = lazy(() => import("./pages/Accounts").then((m) => ({ default: m.AccountsPage })));
-const ScanPage = lazy(() => import("./pages/Scan").then((m) => ({ default: m.ScanPage })));
-const ImportPage = lazy(() => import("./pages/Import").then((m) => ({ default: m.ImportPage })));
-const CategoriesPage = lazy(() => import("./pages/Categories").then((m) => ({ default: m.CategoriesPage })));
-const ReportsPage = lazy(() => import("./pages/Reports").then((m) => ({ default: m.ReportsPage })));
-const PeoplePage = lazy(() => import("./pages/People").then((m) => ({ default: m.PeoplePage })));
-const PersonPage = lazy(() => import("./pages/Person").then((m) => ({ default: m.PersonPage })));
-const DocumentsPage = lazy(() => import("./pages/Documents").then((m) => ({ default: m.DocumentsPage })));
-const BusinessListPage = lazy(() =>
-  import("./pages/Business").then((m) => ({ default: m.BusinessListPage })),
-);
-const BusinessBooksPage = lazy(() =>
-  import("./pages/BusinessBooks").then((m) => ({ default: m.BusinessBooksPage })),
-);
-const OrganisePage = lazy(() => import("./pages/Organise").then((m) => ({ default: m.OrganisePage })));
-const PropertiesPage = lazy(() => import("./pages/Properties").then((m) => ({ default: m.PropertiesPage })));
-const HoldingsPage = lazy(() => import("./pages/Holdings").then((m) => ({ default: m.HoldingsPage })));
-const PoliciesPage = lazy(() => import("./pages/Policies").then((m) => ({ default: m.PoliciesPage })));
-const AssistantPage = lazy(() => import("./pages/Assistant").then((m) => ({ default: m.AssistantPage })));
-const InsightsPage = lazy(() => import("./pages/Insights").then((m) => ({ default: m.InsightsPage })));
-const AlertsPage = lazy(() => import("./pages/Alerts").then((m) => ({ default: m.AlertsPage })));
-const BoardPage = lazy(() => import("./pages/Board").then((m) => ({ default: m.BoardPage })));
-const PlanPage = lazy(() => import("./pages/Plan").then((m) => ({ default: m.PlanPage })));
-const BillsPage = lazy(() => import("./pages/Bills").then((m) => ({ default: m.BillsPage })));
-const RulesPage = lazy(() => import("./pages/Rules").then((m) => ({ default: m.RulesPage })));
-const InvestmentsPage = lazy(() =>
-  import("./pages/Investments").then((m) => ({ default: m.InvestmentsPage })),
-);
-const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
+// Pages load on demand so the first screen is small; the loaders live in lib/route-chunks so they can also run early.
+const DashboardPage = lazy(load.dashboard);
+const TransactionsPage = lazy(load.transactions);
+const AccountsPage = lazy(load.accounts);
+const ScanPage = lazy(load.scan);
+const ImportPage = lazy(load.import);
+const CategoriesPage = lazy(load.categories);
+const ReportsPage = lazy(load.reports);
+const PeoplePage = lazy(load.people);
+const PersonPage = lazy(load.person);
+const DocumentsPage = lazy(load.documents);
+const BusinessListPage = lazy(load.businessList);
+const BusinessBooksPage = lazy(load.businessBooks);
+const OrganisePage = lazy(load.organise);
+const PropertiesPage = lazy(load.properties);
+const HoldingsPage = lazy(load.holdings);
+const PoliciesPage = lazy(load.policies);
+const AssistantPage = lazy(load.assistant);
+const InsightsPage = lazy(load.insights);
+const AlertsPage = lazy(load.alerts);
+const BoardPage = lazy(load.board);
+const PlanPage = lazy(load.plan);
+const BillsPage = lazy(load.bills);
+const RulesPage = lazy(load.rules);
+const InvestmentsPage = lazy(load.investments);
+const SettingsPage = lazy(load.settings);
 
 function PageFallback() {
   return (
@@ -58,6 +52,12 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const qc = useQueryClient();
   useEffect(() => onUnauthorized(() => void qc.invalidateQueries({ queryKey: ["me"] })), [qc]);
+  const signedOut = me.error instanceof ApiError && me.error.status === 401;
+  useEffect(() => {
+    if (!signedOut) return;
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+    void clearSavedCache();
+  }, [signedOut, qc]);
 
   if (me.isPending) {
     return (
@@ -66,7 +66,9 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  if (me.isError || !me.data) {
+  // Saved data lets the app open at once, even with no connection. Only the server saying "not signed in" sends
+  // someone to the sign-in page, and when it does nothing of theirs may stay on this device.
+  if (!me.data || signedOut) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
   return <>{children}</>;

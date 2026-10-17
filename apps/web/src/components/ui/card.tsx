@@ -79,12 +79,16 @@ export function EmptyState({
   title,
   description,
   action,
+  level = 2,
 }: {
   icon: ReactNode;
   title: string;
   description: string;
   action?: ReactNode;
+  /** The heading level to use: 2 under a page title (the default), 3 inside a card that has its own heading. */
+  level?: 2 | 3;
 }) {
+  const Heading = level === 3 ? "h3" : "h2";
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
       <div
@@ -93,7 +97,7 @@ export function EmptyState({
       >
         {icon}
       </div>
-      <h3 className="text-base font-semibold">{title}</h3>
+      <Heading className="text-base font-semibold">{title}</Heading>
       <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
       {action}
     </div>

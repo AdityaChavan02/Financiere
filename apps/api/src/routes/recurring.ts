@@ -137,7 +137,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
   async function loadSeries(householdId: string, viewerId: string, id: string): Promise<SeriesRow> {
     const { rows } = await pool.query<SeriesRow>(
       `SELECT ${SERIES_COLUMNS} FROM recurring_series
-        WHERE id = $1 AND household_id = $2 AND acct_visible(account_id, $3)`,
+        WHERE id = $1 AND household_id = $2 AND ($3::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($3::uuid)))`,
       [id, householdId, viewerId],
     );
     const s = rows[0];
@@ -153,7 +153,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     const check = async (table: string, id: string | null | undefined, label: string) => {
       if (!id) return;
       const r = await pool.query(
-        `SELECT 1 FROM ${table} WHERE id = $1 AND household_id = $2${table === "accounts" ? " AND acct_visible(id, $3)" : ""}`,
+        `SELECT 1 FROM ${table} WHERE id = $1 AND household_id = $2${table === "accounts" ? " AND ($3::uuid IS NULL OR id IS NULL OR id IN (SELECT visible_accounts($3::uuid)))" : ""}`,
         table === "accounts" ? [id, householdId, viewerId] : [id, householdId],
       );
       if (!r.rowCount) throw badRequest(`That ${label} does not exist`);
@@ -197,7 +197,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
               (SELECT to_char(max(o.due_on),'YYYY-MM-DD') FROM recurring_occurrences o WHERE o.series_id = s.id AND o.status = 'paid') AS last_paid,
               s.occurrence_count AS occ_count
          FROM recurring_series s WHERE s.household_id = $1 ${q.status ? "AND s.status = $2" : ""}
-          AND acct_visible(s.account_id, $${q.status ? 3 : 2})
+          AND ($${q.status ? 3 : 2}::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($${q.status ? 3 : 2}::uuid)))
         ORDER BY CASE s.status WHEN 'suggested' THEN 0 WHEN 'active' THEN 1 WHEN 'paused' THEN 2 ELSE 3 END, lower(s.name)`,
       q.status ? [a.householdId, q.status, a.userId] : [a.householdId, a.userId],
     );
@@ -460,7 +460,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
               (SELECT x.transaction_id::text FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'suggested' LIMIT 1) AS suggested_tx
          FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
         WHERE o.household_id = $1 AND s.status IN ('active','paused','ended','cancelled') AND o.due_on BETWEEN $2 AND $3
-          AND acct_visible(s.account_id, $4)
+          AND ($4::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($4::uuid)))
         ORDER BY o.due_on, lower(s.name)`,
       [a.householdId, from, to, a.userId],
     );
@@ -503,7 +503,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
               s.grace_days, s.notify_days, s.kind, COALESCE(o.expected_minor, s.amount_minor)::text AS expected, trim(s.currency) AS currency
          FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
         WHERE o.household_id = $1 AND s.status = 'active' AND o.status = 'scheduled' AND o.due_on <= $2::date + 30
-          AND acct_visible(s.account_id, $3)`,
+          AND ($3::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($3::uuid)))`,
       [a.householdId, t, a.userId],
     );
     let overdue = 0;
@@ -524,7 +524,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     const active = await pool.query<SeriesRow>(
       `SELECT ${SERIES_COLUMNS} FROM recurring_series
         WHERE household_id = $1 AND status = 'active' AND kind IN ('bill','subscription','installment')
-          AND acct_visible(account_id, $2)`,
+          AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))`,
       [a.householdId, a.userId],
     );
     let monthly = 0n;
@@ -532,13 +532,13 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       monthly += monthlyEquivalentMinor(BigInt(s.amount_minor), scheduleOf(s));
     const sug = await pool.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM recurring_series
-        WHERE household_id = $1 AND status = 'suggested' AND acct_visible(account_id, $2)`,
+        WHERE household_id = $1 AND status = 'suggested' AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))`,
       [a.householdId, a.userId],
     );
     const sugAlloc = await pool.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM recurring_allocations x
          JOIN transactions t ON t.id = x.transaction_id
-        WHERE x.household_id = $1 AND x.state = 'suggested' AND acct_visible(t.account_id, $2)`,
+        WHERE x.household_id = $1 AND x.state = 'suggested' AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))`,
       [a.householdId, a.userId],
     );
     return {
@@ -596,7 +596,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
     }>(
       `SELECT o.id, o.series_id, o.status, to_char(o.due_on,'YYYY-MM-DD') AS due_on, o.expected_minor::text
          FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-        WHERE o.id = $1 AND o.household_id = $2 AND acct_visible(s.account_id, $3)`,
+        WHERE o.id = $1 AND o.household_id = $2 AND ($3::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($3::uuid)))`,
       [id, householdId, viewerId],
     );
     const o = rows[0];
@@ -629,7 +629,7 @@ export async function recurringRoutes(app: FastifyInstance): Promise<void> {
       if (body.transactionId) {
         const t = await db.query<{ amount_minor: string; posted_on: string }>(
           `SELECT amount_minor::text, to_char(posted_on,'YYYY-MM-DD') AS posted_on FROM transactions
-            WHERE id = $1 AND household_id = $2 AND acct_visible(account_id, $3)`,
+            WHERE id = $1 AND household_id = $2 AND ($3::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($3::uuid)))`,
           [body.transactionId, a.householdId, a.userId],
         );
         const tx = t.rows[0];

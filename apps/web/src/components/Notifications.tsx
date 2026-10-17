@@ -152,7 +152,7 @@ export function Notifications() {
             {unread > 0 ? (
               <span
                 aria-hidden="true"
-                className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-white dark:text-[#0b0d12]"
+                className="absolute right-1 top-1 flex min-w-5 items-center justify-center rounded-full bg-danger px-1 text-caption font-semibold leading-5 text-white dark:text-[#0b0d12]"
               >
                 {unread > 9 ? "9+" : unread}
               </span>

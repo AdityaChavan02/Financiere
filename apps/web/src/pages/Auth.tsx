@@ -107,7 +107,8 @@ export function LoginPage() {
     if (status.data?.needsSetup) navigate("/setup", { replace: true });
   }, [status.data, navigate]);
 
-  if (me.data) return <Navigate to={from} replace />;
+  // a sign-in remembered from last time only counts once the server has confirmed it this time
+  if (me.isSuccess && !me.isFetching && me.data) return <Navigate to={from} replace />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -457,7 +458,7 @@ export function SetupPage() {
   const [formError, setFormError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
-  if (me.data) return <Navigate to="/" replace />;
+  if (me.isSuccess && !me.isFetching && me.data) return <Navigate to="/" replace />;
   // a private install lets only the first person create a household; a hosted one lets anyone sign up
   if (status.data && !status.data.registrationOpen) return <Navigate to="/login" replace />;
 

@@ -252,26 +252,12 @@ export function AppShell() {
         )}
       >
         <div className={cn("flex h-14 items-center gap-2.5", collapsed ? "px-2" : "px-3")}>
-          <Tooltip content={`Collapse or expand sidebar (${getShortcutBindings().sidebar || "no shortcut"})`}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setCollapsed(!collapsed)}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              data-testid="sidebar-toggle"
-              className="sidebar-hover relative shrink-0 hover:bg-transparent"
-            >
-              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-            </Button>
-          </Tooltip>
           <Logo />
           {collapsed ? null : <span className="text-lg font-semibold tracking-tight">{product}</span>}
         </div>
         <nav
           aria-label="Main"
-          className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]"
+          className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]"
         >
           {[...NAV_GROUPS, "Account" as const].map((group) => {
             const items = nav.filter((n) => n.group === group);
@@ -286,7 +272,7 @@ export function AppShell() {
                     type="button"
                     aria-expanded={!folded}
                     onClick={() => toggleGroup(group)}
-                    className="sidebar-hover relative flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    className="relative flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
                   >
                     {group}
                     <ChevronRight
@@ -305,7 +291,7 @@ export function AppShell() {
                         aria-label={collapsed ? item.label : undefined}
                         className={({ isActive }) =>
                           cn(
-                            "sidebar-hover relative flex min-h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors",
+                            "sidebar-item flex min-h-9 w-full items-center gap-3 rounded-md text-sm font-medium transition-colors",
                             collapsed ? "justify-center" : "px-3",
                             isActive
                               ? "bg-primary-soft text-primary-text"
@@ -341,6 +327,20 @@ export function AppShell() {
       >
         {/* top bar: where you are, search, alerts, appearance, account */}
         <header className="sticky top-0 z-20 flex h-14 print:hidden items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-4 lg:px-5">
+          <Tooltip content={`Collapse or expand sidebar (${getShortcutBindings().sidebar || "no shortcut"})`}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setCollapsed(!collapsed)}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              data-testid="sidebar-toggle"
+              className="hidden shrink-0 hover:bg-transparent lg:inline-flex"
+            >
+              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            </Button>
+          </Tooltip>
           <div className="flex items-center gap-2 lg:hidden">
             <Logo className="size-7" />
           </div>
@@ -409,7 +409,7 @@ export function AppShell() {
               className={cn(
                 "print:hidden",
                 assistantOpen
-                  ? "fixed inset-x-0 bottom-14 top-14 z-40 flex flex-col bg-background px-4 pb-4 sm:inset-x-auto sm:right-0 sm:w-[26rem] sm:border-l sm:border-border lg:sticky lg:inset-auto lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:w-[22rem] lg:shrink-0 lg:border-0 lg:px-0 lg:py-0 xl:w-[26rem]"
+                  ? "fixed inset-x-0 bottom-14 top-14 z-40 flex flex-col border-l border-border bg-card px-4 pb-4 sm:inset-x-auto sm:right-0 sm:w-[26rem] lg:sticky lg:inset-auto lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:w-[22rem] lg:shrink-0 lg:px-0 lg:py-0 xl:w-[26rem]"
                   : "sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[22rem] shrink-0 py-4 lg:flex lg:flex-col lg:gap-3 lg:empty:hidden xl:w-[26rem]",
               )}
             >

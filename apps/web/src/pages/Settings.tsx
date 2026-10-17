@@ -313,7 +313,7 @@ function ShortcutsSettings() {
     <>
       <PageHeader title="Settings" />
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label="Settings sections" className="h-fit min-w-0 max-w-full lg:sticky lg:top-20 lg:min-h-[calc(100dvh-7rem)] lg:border-r-2 lg:border-[var(--settings-divider)] lg:pr-4">
+        <nav aria-label="Settings sections" className="h-fit min-w-0 max-w-full pb-2 lg:sticky lg:top-20 lg:min-h-[calc(100dvh-7rem)] lg:border-r lg:border-[var(--settings-divider)] lg:pr-3">
           <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             On this page
           </p>
@@ -328,7 +328,7 @@ function ShortcutsSettings() {
                     navigate(`/settings#${id}`);
                   }}
                   className={cn(
-                    "sidebar-hover relative flex min-h-10 w-full items-center rounded-md px-3 text-left text-sm",
+                    "sidebar-item flex h-11 w-full items-center rounded-md px-3 text-left text-sm lg:h-8",
                     selectedSection === id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >

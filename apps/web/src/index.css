@@ -321,33 +321,18 @@ input[type="password"]::-ms-clear {
   color: var(--danger-ink);
 }
 
-/* Sidebar items use a left-to-right underline reveal instead of a hover wash. */
-.sidebar-hover {
-  overflow: visible;
-}
-.sidebar-hover:hover,
-.sidebar-hover:focus-visible {
+/* Navigation item hover is carried by the label, never a fill or underline. */
+.sidebar-item:hover,
+.sidebar-item:focus-visible {
   background-color: transparent;
+  color: var(--brand);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--brand) 48%, transparent);
 }
-.sidebar-hover::after {
-  position: absolute;
-  inset-inline-start: 0.75rem;
-  inset-block-end: 0;
-  width: 0;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--brand);
-  box-shadow: 0 1px 8px color-mix(in srgb, var(--brand) 70%, transparent);
-  content: "";
-  transition: width var(--duration-base) var(--ease-out);
-  pointer-events: none;
+
+.sidebar-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
-.sidebar-hover:hover::after,
-.sidebar-hover:focus-visible::after,
-.sidebar-hover[aria-current="page"]::after {
-  width: calc(100% - 0.75rem);
-}
-.sidebar-hover[aria-current="page"] {
-  background: transparent;
-  color: var(--primary-text);
+.sidebar-scroll::-webkit-scrollbar {
+  display: none;
 }

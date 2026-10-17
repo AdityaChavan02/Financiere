@@ -498,10 +498,28 @@ export function AssistantPage({
                 type="file"
                 className="sr-only"
                 aria-label="Choose a file to attach"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.docx,.xlsx"
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
-                  if (file) toast.info(`${file.name} selected. Assistant file analysis is not enabled yet.`);
                   event.currentTarget.value = "";
+                  if (!file) return;
+                  const form = new FormData();
+                  form.append("title", file.name.replace(/\.[^.]+$/, ""));
+                  form.append("docType", "other");
+                  form.append("file", file);
+                  void fetch("/api/documents", {
+                    method: "POST",
+                    body: form,
+                    headers: { "X-Financer-CSRF": "1" },
+                    credentials: "same-origin",
+                  }).then(async (response) => {
+                    if (!response.ok) {
+                      const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+                      throw new ApiError(response.status, "upload_failed", body.error?.message ?? "Upload failed");
+                    }
+                    await qc.invalidateQueries({ queryKey: ["documents"] });
+                    toast.success(`${file.name} saved in Documents. The assistant cannot read attachments yet.`);
+                  }).catch((error: unknown) => toast.error(errorMessage(error)));
                 }}
               />
               <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label="Add a file" onClick={() => fileInputRef.current?.click()}>

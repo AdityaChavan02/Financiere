@@ -50,16 +50,19 @@ export function DashboardPage() {
   const me = useMe();
   const home = useHome();
   const location = useLocation();
-  const { layout, save, reset } = useDashboardLayout();
+  const { layout, isLoading: layoutLoading, save, reset } = useDashboardLayout();
   const [customising, setCustomising] = useState(false);
   useEffect(() => {
     const widgetId = location.hash.startsWith("#dashboard-") ? location.hash.slice(11) : "";
     if (!widgetId) return;
+    if (!layoutLoading && layout.hidden.includes(widgetId)) {
+      save({ ...layout, hidden: layout.hidden.filter((id) => id !== widgetId) });
+    }
     const timer = window.setTimeout(() => {
       document.querySelector(`[data-widget="${CSS.escape(widgetId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 80);
+    }, 160);
     return () => window.clearTimeout(timer);
-  }, [location.hash]);
+  }, [layout, layoutLoading, location.hash, save]);
 
   if (dash.isPending || cats.isPending || accounts.isPending) return <DashboardSkeleton />;
   if (dash.isError || !dash.data) {

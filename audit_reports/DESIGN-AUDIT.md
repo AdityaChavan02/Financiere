@@ -288,3 +288,17 @@ The owner approved merging the design copy and requested the following changes. 
 
 Verification for this update: TypeScript check and production web bundle pass. The project rendered-design audit captured all 144 screen/theme/viewport combinations on the synthetic demo household. It found Settings phone overflow, which was fixed by constraining the settings rail to the content width; its transaction form warning is the hidden native select mirror used by the accessible Radix control, and the rendered control has an explicit accessible name. A focused browser smoke passes against the rebuilt isolated 3300 copy. The repository-wide Playwright design suite could not complete against the older E2E API image, which lacks routes in the current source. No screen-reader or 200% zoom user test is claimed.
 
+## 8. Follow-up UI and navigation update (2026-10-17)
+
+| Area | Status now | Still to implement / verify |
+|---|---|---|
+| Settings sections | Done: only the selected section is rendered; the settings rail has a 2 px right divider; Appearance and Privacy & AI are direct destinations. | Verify on narrow screens and with browser back/forward after deployment. |
+| Shortcut management | Done: searchable shortcut list; record, clear, conflict prevention and reset; bindings are saved in local browser storage. Includes the sidebar toggle, page routes and the common actions. | Per-browser only by design; no sync across devices. |
+| Sidebar and collapse control | Done: nav hover uses a glowing bottom rule rather than a hover fill; collapse is icon-only at the upper-left and has an editable Ctrl+B default. | Keyboard and contrast review with assistive tech remains open. |
+| Global search | Done: adds deep links to settings sections and dashboard cards/numbers; existing transaction/account/amount search remains. Choosing a hidden dashboard card reveals it and scrolls it into view. | Verify that preference update and deep-link behavior remain correct after deployment. |
+| Sankey | Done: distinct category palette and value plus share of the monthly source for each flow. Account balances use the existing red/green signed-money treatment. | Review with high category counts and long category names after live render. |
+| Insights | Done: signal cards distinguish severity, explain the observation and show supporting evidence; dashboard insight rows no longer repeat “Based on”. | Validate copy quality against more varied real households. |
+| Assistant composer | Done: full-width pill composer; plus file picker, waveform control and solid arrow-only send. | Voice input is intentionally disabled pending configuration. File selection currently gives an honest notice; assistant-side file analysis/upload is not connected to its conversation API. |
+
+Verification for this follow-up: web TypeScript check, focused Biome lint and production Vite build pass on the source checkout. The design copy is updated separately and will be rebuilt on port 3300. No claim is made yet for browser-level interaction or screen-reader verification of this follow-up.
+

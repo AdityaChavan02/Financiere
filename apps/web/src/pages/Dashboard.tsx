@@ -9,8 +9,8 @@ import {
   RotateCcw,
   TriangleAlert,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { Link } from "react-router";
+import { type ReactNode, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { CashflowChart } from "@/components/charts";
 import { CashflowSankey, SpendingDonut } from "@/components/charts-flow";
 import { CustomiseDashboard } from "@/components/home/CustomiseDashboard";
@@ -49,8 +49,17 @@ export function DashboardPage() {
   const accounts = useAccounts();
   const me = useMe();
   const home = useHome();
+  const location = useLocation();
   const { layout, save, reset } = useDashboardLayout();
   const [customising, setCustomising] = useState(false);
+  useEffect(() => {
+    const widgetId = location.hash.startsWith("#dashboard-") ? location.hash.slice(11) : "";
+    if (!widgetId) return;
+    const timer = window.setTimeout(() => {
+      document.querySelector(`[data-widget="${CSS.escape(widgetId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [location.hash]);
 
   if (dash.isPending || cats.isPending || accounts.isPending) return <DashboardSkeleton />;
   if (dash.isError || !dash.data) {
@@ -375,7 +384,7 @@ export function DashboardPage() {
                     {a.kind.replace("_", " ")}
                   </span>
                 </span>
-                <MoneyText minor={a.balanceMinor} currency={a.currency} tone="plain" />
+                <MoneyText minor={a.balanceMinor} currency={a.currency} tone="auto" />
               </li>
             ))}
           </ul>
@@ -492,6 +501,7 @@ export function DashboardPage() {
               <section
                 key={w.id}
                 data-widget={w.id}
+                id={`dashboard-${w.id}`}
                 className={cn("min-w-0 empty:hidden [&>*]:h-full", SIZE_CLASS[widgetSize(layout, w.id)])}
               >
                 {w.node}

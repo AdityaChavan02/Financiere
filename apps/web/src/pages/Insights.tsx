@@ -86,25 +86,28 @@ export function InsightsPage() {
           />
         </Card>
       ) : (
-        <ul className="space-y-3" aria-label="Insights">
+        <ul className="grid gap-4 xl:grid-cols-2" aria-label="Insights">
           {items.map((i) => {
             const t = TONE[i.tone];
             return (
               <li key={i.id}>
                 <Card data-insight={i.id}>
-                  <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <CardBody className="flex h-full flex-col gap-4">
                     <span
-                      className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", t.box)}
+                      className={cn("inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold", t.box)}
                     >
                       <t.icon className="size-4" aria-hidden="true" />
-                      <span className="sr-only">{t.word}</span>
+                      <span>{t.word}</span>
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-sm font-semibold">{i.title}</h2>
-                      <p className="mt-0.5 text-sm text-muted-foreground">{i.detail}</p>
-                      <p className="mt-1.5 text-xs text-muted-foreground">Based on: {i.evidence}</p>
+                      <h2 className="text-lg font-semibold leading-snug">{i.title}</h2>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{i.detail}</p>
+                      <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">What we noticed</p>
+                        <p className="mt-1 text-sm leading-relaxed">{i.evidence}</p>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 flex-wrap gap-2">
+                    <div className="flex shrink-0 flex-wrap gap-2 border-t border-border pt-3">
                       <Button asChild variant="secondary" size="sm">
                         <Link to={`/assistant?ask=${encodeURIComponent(i.ask)}`}>
                           <MessageCircle aria-hidden="true" /> Ask about this

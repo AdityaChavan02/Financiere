@@ -11,6 +11,7 @@ import {
   Receipt,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Store,
   Tags,
@@ -21,6 +22,8 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } f
 import { useNavigate } from "react-router";
 import { api } from "@/lib/api";
 import { NAV } from "@/lib/nav";
+import { SETTINGS_SEARCH_TERMS, SETTINGS_SECTIONS } from "@/lib/settings-sections";
+import { WIDGETS } from "@/lib/dashboard-layout";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
@@ -54,6 +57,8 @@ const TYPE: Record<string, { label: string; icon: LucideIcon }> = {
   fund: { label: "Sinking funds", icon: PiggyBank },
   pending: { label: "Owed and due", icon: HandCoins },
   pot: { label: "Pots", icon: Target },
+  setting: { label: "Settings", icon: SlidersHorizontal },
+  metric: { label: "Dashboard numbers and cards", icon: Coins },
 };
 
 export interface GlobalSearchHandle {
@@ -110,6 +115,24 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
     .filter((n) => (lower ? n.label.toLowerCase().includes(lower) : false))
     .slice(0, 4)
     .map((n) => ({ type: "page", id: n.to, title: n.label, link: n.to }));
+  const settings: Hit[] = SETTINGS_SECTIONS.filter(([id, label]) =>
+    lower ? `${label} ${SETTINGS_SEARCH_TERMS[id]}`.toLowerCase().includes(lower) : false,
+  ).map(([id, label]) => ({
+    type: "setting",
+    id,
+    title: label,
+    subtitle: "Open this settings section",
+    link: `/settings#${id}`,
+  }));
+  const metrics: Hit[] = WIDGETS.filter((widget) =>
+    lower ? `${widget.title} ${widget.description} ${widget.id}`.toLowerCase().includes(lower) : false,
+  ).map((widget) => ({
+    type: "metric",
+    id: widget.id,
+    title: widget.title,
+    subtitle: widget.description,
+    link: `/#dashboard-${widget.id}`,
+  }));
   const shortcuts: Hit[] =
     term.length === 0
       ? [
@@ -149,7 +172,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
     term.length >= 3
       ? (similar.data?.results ?? []).filter((h) => !seen.has(h.id)).map((h) => ({ ...h, type: "similar" }))
       : [];
-  const rows = [...shortcuts, ...pages, ...data, ...meaning];
+  const rows = [...shortcuts, ...pages, ...settings, ...metrics, ...data, ...meaning];
 
   // keep the highlighted row valid as results change
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on each new result set on purpose

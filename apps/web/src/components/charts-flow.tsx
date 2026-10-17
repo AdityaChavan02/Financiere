@@ -109,7 +109,13 @@ interface SankeyNodeProps {
   width: number;
   height: number;
   index: number;
-  payload: { name: string; color?: string };
+  payload: { name: string; color?: string; valueMinor?: string; sharePct?: string };
+}
+
+function SankeyLink(props: Record<string, unknown>) {
+  const p = props as { sourceX: number; sourceY: number; targetX: number; targetY: number; sourceControlX: number; targetControlX: number; linkWidth: number; payload?: { color?: string } };
+  const d = `M${p.sourceX},${p.sourceY}C${p.sourceControlX},${p.sourceY} ${p.targetControlX},${p.targetY} ${p.targetX},${p.targetY}`;
+  return <path d={d} fill="none" stroke={p.payload?.color ?? "var(--chart-1)"} strokeOpacity={0.56} strokeWidth={Math.max(1, p.linkWidth)} />;
 }
 
 /** One month as a flow: what came in on the left, where it went on the right (and what was kept). */
@@ -130,13 +136,19 @@ export function CashflowSankey({
   const kept = received - spent;
   // a flow needs a source at least as big as what leaves it; when spending beats income the source is the spend
   const source = received > spent ? received : spent;
-  const targets = [...slices];
-  if (kept > 0n) targets.push({ name: "Kept", valueMinor: kept.toString(), color: "var(--success)" });
+  const palette = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)", "var(--chart-7)", "var(--chart-8)"];
+  const targets = slices.map((s, i) => ({
+    ...s,
+    color: palette[i % palette.length],
+    sharePct: (Number((BigInt(s.valueMinor) * 1000n) / source) / 10).toFixed(1),
+  }));
+  if (kept > 0n) targets.push({ name: "Kept", valueMinor: kept.toString(), color: "var(--success)", sharePct: (Number((kept * 1000n) / source) / 10).toFixed(1) });
   const nodes = [{ name: received >= spent ? "Received" : "Money out", color: "var(--chart-2)" }, ...targets];
   const links = targets.map((t, i) => ({
     source: 0,
     target: i + 1,
     value: Number(BigInt(t.valueMinor)) / 100,
+    color: t.color,
   }));
   const summary = `Cash flow this month: ${fmt(source, currency)} ${received >= spent ? "received" : "spent"}; ${slices
     .slice(0, 3)
@@ -182,8 +194,8 @@ export function CashflowSankey({
                 data={{ nodes, links }}
                 nodePadding={14}
                 nodeWidth={10}
-                margin={{ top: 16, right: 150, bottom: 8, left: 8 }}
-                link={{ stroke: "var(--chart-4)", strokeOpacity: 0.48 }}
+                margin={{ top: 16, right: 240, bottom: 8, left: 8 }}
+                link={SankeyLink}
                 node={(p: SankeyNodeProps) => (
                   <g>
                     <rect
@@ -203,6 +215,11 @@ export function CashflowSankey({
                     >
                       {p.payload.name}
                     </text>
+                    {p.index > 0 ? (
+                      <text x={p.x + p.width + 140} y={p.y + p.height / 2} dominantBaseline="middle" textAnchor="end" fontSize={11} fill="var(--muted-foreground)">
+                        {fmt(p.payload.valueMinor ?? "0", currency)} · {p.payload.sharePct ?? "0.0"}%
+                      </text>
+                    ) : null}
                   </g>
                 )}
                 iterations={32}

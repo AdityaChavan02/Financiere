@@ -21,6 +21,7 @@ import { useProductName } from "@/lib/brand";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { clearSavedCache } from "@/lib/persist";
 import { qk, useMe } from "@/lib/queries";
+import { getShortcutBindings, SHORTCUTS, shortcutForEvent } from "@/lib/shortcuts";
 import { SideSlotProvider } from "@/lib/side-slot";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
@@ -147,38 +148,45 @@ export function AppShell() {
   const mobileMore = nav.filter((n) => !MOBILE_PRIMARY.includes(n.to));
   const searchRef = useRef<GlobalSearchHandle>(null);
 
-  // Ctrl/Cmd+K searches, Ctrl/Cmd+Shift+K opens actions, Ctrl/Cmd+Shift+A opens the assistant.
+  // Global bindings are user-configurable in Settings → Shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const k = e.key.toLowerCase();
-      if (k === "a" && e.shiftKey) {
-        e.preventDefault();
-        setAssistantOpen((o) => !o);
-        return;
-      }
-      if (k === "n" && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        navigate("/transactions?new=1");
-        return;
-      }
-      if (k === "i" && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        navigate("/import");
-        return;
-      }
-      if (k === "i" && e.altKey) {
-        e.preventDefault();
-        navigate("/scan");
-        return;
-      }
-      if (k === "k") {
-        e.preventDefault();
-        if (e.shiftKey) setPaletteOpen((o) => !o);
-        else searchRef.current?.focus();
-      } else if (k === "b" && !e.shiftKey) {
-        e.preventDefault();
-        setCollapsed(!collapsed);
+      const combo = shortcutForEvent(e);
+      if (!combo) return;
+      const bindings = getShortcutBindings();
+      const match = SHORTCUTS.find((item) => bindings[item.id] === combo);
+      if (!match) return;
+      const target = e.target;
+      const editing =
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches("input, textarea, select"));
+      if (editing && match.command !== "assistant" && match.command !== "search") return;
+      e.preventDefault();
+      switch (match.command) {
+        case "search":
+          searchRef.current?.focus();
+          break;
+        case "palette":
+          setPaletteOpen((open) => !open);
+          break;
+        case "assistant":
+          setAssistantOpen((open) => !open);
+          break;
+        case "add-transaction":
+          navigate("/transactions?new=1");
+          break;
+        case "import":
+          navigate("/import");
+          break;
+        case "scan":
+          navigate("/scan");
+          break;
+        case "sidebar":
+          setCollapsed(!collapsed);
+          break;
+        case "navigate":
+          if (match.path) navigate(match.path);
+          break;
       }
     };
     window.addEventListener("keydown", onKey);
@@ -243,7 +251,21 @@ export function AppShell() {
           collapsed ? "w-16" : "w-60",
         )}
       >
-        <div className={cn("flex h-14 items-center gap-2.5", collapsed ? "justify-center" : "px-4")}>
+        <div className={cn("flex h-14 items-center gap-2.5", collapsed ? "px-2" : "px-3")}>
+          <Tooltip content={`Collapse or expand sidebar (${getShortcutBindings().sidebar || "no shortcut"})`}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setCollapsed(!collapsed)}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              data-testid="sidebar-toggle"
+              className="sidebar-hover relative shrink-0 hover:bg-transparent"
+            >
+              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            </Button>
+          </Tooltip>
           <Logo />
           {collapsed ? null : <span className="text-lg font-semibold tracking-tight">{product}</span>}
         </div>
@@ -264,7 +286,7 @@ export function AppShell() {
                     type="button"
                     aria-expanded={!folded}
                     onClick={() => toggleGroup(group)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    className="sidebar-hover relative flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
                   >
                     {group}
                     <ChevronRight
@@ -283,11 +305,11 @@ export function AppShell() {
                         aria-label={collapsed ? item.label : undefined}
                         className={({ isActive }) =>
                           cn(
-                            "flex min-h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors",
+                            "sidebar-hover relative flex min-h-9 items-center gap-3 rounded-md text-sm font-medium transition-colors",
                             collapsed ? "justify-center" : "px-3",
                             isActive
                               ? "bg-primary-soft text-primary-text"
-                              : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                              : "text-muted-foreground hover:text-foreground",
                           )
                         }
                       >
@@ -308,31 +330,6 @@ export function AppShell() {
             );
           })}
         </nav>
-        <div className="border-t border-border p-2">
-          <button
-            type="button"
-            onClick={() => setCollapsed(!collapsed)}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            data-testid="sidebar-toggle"
-            className={cn(
-              "flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-foreground",
-              collapsed ? "justify-center" : "px-3",
-            )}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="size-[18px]" aria-hidden="true" />
-            )}
-            {collapsed ? null : (
-              <>
-                Collapse
-                <kbd className="ml-auto rounded border border-border px-1.5 py-0.5 text-xs">Ctrl B</kbd>
-              </>
-            )}
-          </button>
-        </div>
       </aside>
 
       <div

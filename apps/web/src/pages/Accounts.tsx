@@ -269,7 +269,7 @@ function AccountCard({
         </div>
         <p className="mt-4 text-xs text-muted-foreground">{liability ? "Owed" : "Balance"}</p>
         <p className="tnum text-xl font-semibold tracking-tight">
-          <MoneyText minor={a.balanceMinor} currency={a.currency} tone="plain" className="font-semibold" />
+          <MoneyText minor={a.balanceMinor} currency={a.currency} tone="auto" className="font-semibold" />
         </p>
         {a.kind === "credit_card" && limit && limit > 0n ? (
           <p className="mt-1 text-xs text-muted-foreground">

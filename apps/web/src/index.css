@@ -62,6 +62,7 @@
   --chart-8: #4d7c0f;
   /* money out in a chart: ordinary ink, not an alarm (green is money in, red is only for something wrong) */
   --chart-spend: #d91f26;
+  --settings-divider: #171715;
   --shadow: 0 1px 2px rgb(23 23 21 / 0.04), 0 1px 3px rgb(23 23 21 / 0.05);
   --shadow-lg: 0 12px 32px rgb(23 23 21 / 0.12);
   --radius: 0.75rem;
@@ -103,6 +104,7 @@
   --chart-7: #fb923c;
   --chart-8: #a3e635;
   --chart-spend: #ff5a5f;
+  --settings-divider: #77786f;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.55);
 }
@@ -317,4 +319,35 @@ input[type="password"]::-ms-clear {
 .bg-danger-soft.text-danger,
 .bg-danger-soft .text-danger {
   color: var(--danger-ink);
+}
+
+/* Sidebar items use a left-to-right underline reveal instead of a hover wash. */
+.sidebar-hover {
+  overflow: visible;
+}
+.sidebar-hover:hover,
+.sidebar-hover:focus-visible {
+  background-color: transparent;
+}
+.sidebar-hover::after {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  inset-block-end: 0;
+  width: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--brand);
+  box-shadow: 0 1px 8px color-mix(in srgb, var(--brand) 70%, transparent);
+  content: "";
+  transition: width var(--duration-base) var(--ease-out);
+  pointer-events: none;
+}
+.sidebar-hover:hover::after,
+.sidebar-hover:focus-visible::after,
+.sidebar-hover[aria-current="page"]::after {
+  width: calc(100% - 0.75rem);
+}
+.sidebar-hover[aria-current="page"] {
+  background: transparent;
+  color: var(--primary-text);
 }

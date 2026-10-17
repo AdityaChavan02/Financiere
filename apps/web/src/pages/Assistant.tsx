@@ -1,6 +1,6 @@
 import { DEFAULT_CURRENCY, formatLocale } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Plus, Send, Sparkles, X } from "lucide-react";
+import { ArrowUp, AudioLines, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -101,6 +101,7 @@ export function AssistantPage({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [draft, setDraft] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const sentFromLink = useRef(false);
 
@@ -486,12 +487,26 @@ export function AssistantPage({
             </div>
 
             <form
-              className="mx-auto flex w-full max-w-3xl items-end gap-2 border-t border-border bg-background px-2 py-3 sm:rounded-2xl sm:border sm:px-4"
+              className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-full bg-muted/70 p-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 ask(draft);
               }}
             >
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="sr-only"
+                aria-label="Choose a file to attach"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  if (file) toast.info(`${file.name} selected. Assistant file analysis is not enabled yet.`);
+                  event.currentTarget.value = "";
+                }}
+              />
+              <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label="Add a file" onClick={() => fileInputRef.current?.click()}>
+                <Plus aria-hidden="true" />
+              </Button>
               <label className="sr-only" htmlFor="assistant-input">
                 Ask a question
               </label>
@@ -508,15 +523,20 @@ export function AssistantPage({
                     ask(draft);
                   }
                 }}
-                className="max-h-32 min-h-11 flex-1 resize-none rounded-md border border-input bg-card px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+                className="max-h-32 min-h-11 flex-1 resize-none rounded-full border-0 bg-transparent px-3 py-2.5 text-base outline-none ring-0 placeholder:text-muted-foreground focus-visible:ring-0 sm:text-sm"
               />
+              <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label="Voice input (not configured yet)" disabled>
+                <AudioLines aria-hidden="true" />
+              </Button>
               <Button
                 type="submit"
                 variant="primary"
+                size="icon"
                 disabled={!draft.trim() || send.isPending}
                 aria-label="Send"
+                className="rounded-full bg-primary text-primary-foreground"
               >
-                <Send aria-hidden="true" /> <span className="hidden sm:inline">Ask</span>
+                <ArrowUp aria-hidden="true" />
               </Button>
             </form>
           </div>

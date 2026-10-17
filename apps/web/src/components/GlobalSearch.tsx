@@ -37,6 +37,7 @@ interface Hit {
 }
 
 const TYPE: Record<string, { label: string; icon: LucideIcon }> = {
+  action: { label: "Quick actions", icon: Sparkles },
   page: { label: "Pages", icon: Search },
   transaction: { label: "Transactions", icon: Receipt },
   account: { label: "Accounts", icon: Landmark },
@@ -109,13 +110,46 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
     .filter((n) => (lower ? n.label.toLowerCase().includes(lower) : false))
     .slice(0, 4)
     .map((n) => ({ type: "page", id: n.to, title: n.label, link: n.to }));
+  const shortcuts: Hit[] =
+    term.length === 0
+      ? [
+          {
+            type: "action",
+            id: "add",
+            title: "Add a transaction",
+            subtitle: "Enter money in or money out · Ctrl N",
+            link: "/transactions?new=1",
+          },
+          {
+            type: "action",
+            id: "import",
+            title: "Import a file or statement",
+            subtitle: "Excel, CSV and supported finance formats · Ctrl I",
+            link: "/import",
+          },
+          {
+            type: "action",
+            id: "scan",
+            title: "Scan or photograph a document",
+            subtitle: "Use OCR to read a bill or receipt · Ctrl Alt I",
+            link: "/scan",
+          },
+          {
+            type: "action",
+            id: "assistant",
+            title: "Ask the assistant",
+            subtitle: "Ctrl Shift A",
+            link: "/assistant",
+          },
+        ]
+      : [];
   const data = term.length >= 2 ? (remote.data?.results ?? []) : [];
   const seen = new Set(data.map((d) => d.id));
   const meaning: Hit[] =
     term.length >= 3
       ? (similar.data?.results ?? []).filter((h) => !seen.has(h.id)).map((h) => ({ ...h, type: "similar" }))
       : [];
-  const rows = [...pages, ...data, ...meaning];
+  const rows = [...shortcuts, ...pages, ...data, ...meaning];
 
   // keep the highlighted row valid as results change
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on each new result set on purpose
@@ -154,7 +188,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
     }
   }
 
-  const showPanel = open && term.length >= 1;
+  const showPanel = open;
   let lastGroup = "";
 
   return (
@@ -243,7 +277,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
           {rows.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground" role="status">
               {term.length < 2
-                ? "Keep typing…"
+                ? "Type to search your records, or choose an action above."
                 : remote.isFetching
                   ? "Searching…"
                   : `Nothing matches "${term}". Try a payee, an account, or an amount like 4,500.`}

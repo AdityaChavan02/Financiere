@@ -1,6 +1,6 @@
 import { DEFAULT_CURRENCY } from "@financer/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Building2, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { Building2, FileText, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
@@ -183,11 +183,11 @@ export function PropertiesPage() {
           />
         </Card>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Properties">
+        <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" aria-label="Properties">
           {items.map((p) => (
             <li key={p.id} className="min-w-0">
-              <Card data-entity="property">
-                <CardBody>
+              <Card data-entity="property" className="h-fit overflow-hidden">
+                <CardBody className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="truncate text-base font-semibold">{p.name}</h2>
@@ -198,7 +198,7 @@ export function PropertiesPage() {
                     </div>
                     {p.valueMinor ? (
                       <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Worth</p>
+                        <p className="text-xs text-muted-foreground">Current value</p>
                         <MoneyText
                           minor={p.valueMinor}
                           currency={p.currency}
@@ -214,9 +214,22 @@ export function PropertiesPage() {
                   </div>
 
                   {p.history.length > 1 ? (
-                    <div className="mt-3">
-                      <ValueLine points={p.history} label={`${p.name} value over time`} />
-                      <p className="mt-1 text-xs text-muted-foreground">
+                    <section aria-label="Value history" className="rounded-lg bg-muted/60 px-3 py-2">
+                      <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1.5">
+                          <TrendingUp className="size-3.5" aria-hidden="true" /> Value history
+                        </span>
+                        <span>{p.history.length} recorded values</span>
+                      </div>
+                      <ValueLine
+                        points={p.history}
+                        label={`${p.name} value history; first and latest values shown below`}
+                      />
+                      <div className="flex justify-between gap-3 text-xs text-muted-foreground">
+                        <span>{dateLabel(p.history[0]?.on ?? "")}</span>
+                        <span>{dateLabel(p.history[p.history.length - 1]?.on ?? "")}</span>
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">
                         {p.growth.perYearPct !== null
                           ? `About ${p.growth.perYearPct}% a year since it was bought. `
                           : ""}
@@ -230,7 +243,7 @@ export function PropertiesPage() {
                           </button>
                         ) : null}
                       </p>
-                    </div>
+                    </section>
                   ) : canWrite && p.valueMinor ? (
                     <p className="mt-2 text-xs text-muted-foreground">
                       <button
@@ -443,22 +456,33 @@ function ValueLine({ points, label }: { points: { on: string; valueMinor: string
   const t1 = Date.parse(points[points.length - 1]?.on ?? "");
   const dt = t1 - t0 || 1;
   const xy = points.map((p, i) => {
-    const x = 4 + ((Date.parse(p.on) - t0) / dt) * 232;
-    const y = 36 - (((vals[i] ?? 0) - lo) / span) * 30;
+    const x = 8 + ((Date.parse(p.on) - t0) / dt) * 224;
+    const y = 48 - (((vals[i] ?? 0) - lo) / span) * 36;
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
+  const area = `8,52 ${xy.join(" ")} 232,52`;
   return (
-    <svg viewBox="0 0 240 44" role="img" aria-label={label} className="h-11 w-full text-success-ink">
+    <svg viewBox="0 0 240 58" role="img" aria-label={label} className="h-16 w-full text-chart-1">
+      <line x1="4" y1="52" x2="236" y2="52" stroke="var(--border)" strokeWidth="1" />
+      <polygon points={area} fill="currentColor" opacity="0.1" />
       <polyline
         points={xy.join(" ")}
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="2.5"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
       {xy.map((pt) => (
-        <circle key={pt} cx={pt.split(",")[0]} cy={pt.split(",")[1]} r="2.5" fill="currentColor" />
+        <circle
+          key={pt}
+          cx={pt.split(",")[0]}
+          cy={pt.split(",")[1]}
+          r="3"
+          fill="var(--card)"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
       ))}
     </svg>
   );

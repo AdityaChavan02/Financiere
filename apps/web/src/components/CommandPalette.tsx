@@ -1,6 +1,6 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
-import { Download, FileUp, LogOut, Moon, Plus, Search, Sun } from "lucide-react";
+import { Download, FileUp, LogOut, Moon, Plus, Search, Sparkles, Sun } from "lucide-react";
 import { useNavigate } from "react-router";
 import { download } from "@/lib/api";
 import { NAV } from "@/lib/nav";
@@ -8,7 +8,7 @@ import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 
 /**
- * The quick-action palette (Ctrl/Cmd+K): jump to any page, add things, switch theme, export.
+ * The searchable action palette (Ctrl/Cmd+Shift+K): jump to any page, add things, switch theme, export.
  * It is a real dialog (focus trap, Escape, labelled) and fully keyboard operable.
  */
 export function CommandPalette({
@@ -65,10 +65,22 @@ export function CommandPalette({
                 className="text-xs font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5"
               >
                 <Item onSelect={run(() => navigate("/transactions?new=1"))}>
-                  <Plus className="size-4" aria-hidden="true" /> Add a transaction
+                  <Plus className="size-4" aria-hidden="true" /> Add a transaction{" "}
+                  <kbd className="ml-auto rounded border border-border px-1.5 py-0.5 text-xs">Ctrl N</kbd>
                 </Item>
                 <Item onSelect={run(() => navigate("/import"))}>
-                  <FileUp className="size-4" aria-hidden="true" /> Import a statement
+                  <FileUp className="size-4" aria-hidden="true" /> Import a statement{" "}
+                  <kbd className="ml-auto rounded border border-border px-1.5 py-0.5 text-xs">Ctrl I</kbd>
+                </Item>
+                <Item onSelect={run(() => navigate("/scan"))}>
+                  <FileUp className="size-4" aria-hidden="true" /> Scan or photograph a document{" "}
+                  <kbd className="ml-auto rounded border border-border px-1.5 py-0.5 text-xs">Ctrl Alt I</kbd>
+                </Item>
+                <Item onSelect={run(() => navigate("/assistant"))}>
+                  <Sparkles className="size-4" aria-hidden="true" /> Open assistant{" "}
+                  <kbd className="ml-auto rounded border border-border px-1.5 py-0.5 text-xs">
+                    Ctrl Shift A
+                  </kbd>
                 </Item>
                 <Item
                   onSelect={run(

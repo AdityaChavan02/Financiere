@@ -19,6 +19,18 @@ import { POT_NAMES, useTerms } from "@/lib/terms";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
+const SETTINGS_SECTIONS = [
+  ["profile", "Profile"],
+  ["household", "Household"],
+  ["privacy", "Privacy and AI"],
+  ["appearance", "Appearance"],
+  ["words", "Your words"],
+  ["security", "Security"],
+  ["family", "People"],
+  ["backup", "Backup"],
+  ["export", "Export"],
+] as const;
+
 function BackupCard() {
   const [passphrase, setPassphrase] = useState("");
   const [files, setFiles] = useState(true);
@@ -167,114 +179,153 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Profile" />
-          <CardBody>
-            <dl className="space-y-3 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Name</dt>
-                <dd className="font-medium">{me.data?.user.name}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Email</dt>
-                <dd className="font-medium">{me.data?.user.email}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Role</dt>
-                <dd>
-                  <Badge tone="primary" className="capitalize">
-                    {me.data?.user.role}
-                  </Badge>
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Household currency</dt>
-                <dd className="font-medium">{me.data?.household.currency}</dd>
-              </div>
-            </dl>
-          </CardBody>
-        </Card>
-
-        <HouseholdRules />
-
-        <PrivacyCard />
-
-        <Card id="appearance" className="scroll-mt-20 lg:col-span-2">
-          <CardHeader
-            title="Appearance"
-            description="Light, dark or match your device, then pick a colour theme. Applies on this device."
-          />
-          <CardBody className="space-y-5">
-            <div role="radiogroup" aria-label="Light or dark" className="grid gap-2 sm:grid-cols-3">
-              {options.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={choice === o.value}
-                  onClick={() => setChoice(o.value)}
-                  className={cn(
-                    "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors",
-                    choice === o.value
-                      ? "border-primary bg-primary-soft text-primary-text"
-                      : "border-border hover:bg-accent",
-                  )}
+      <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+        <nav aria-label="Settings sections" className="h-fit min-w-0 max-w-full lg:sticky lg:top-20">
+          <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            On this page
+          </p>
+          <ul className="flex min-w-0 max-w-full gap-1 overflow-x-auto lg:flex-col">
+            {SETTINGS_SECTIONS.map(([id, label]) => (
+              <li key={id} className="shrink-0 lg:shrink">
+                <a
+                  href={`#${id}`}
+                  className="flex min-h-10 items-center rounded-md px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
-                  <o.icon className="size-5" aria-hidden="true" />
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            <ThemePicker />
-            <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
-              <div>
-                <p id="simple-mode-label" className="text-sm font-medium">
-                  Simple mode
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Hides investments, business books, rules and tags so the menu holds only the everyday
-                  screens. Nothing is deleted; turn it off any time.
-                </p>
-              </div>
-              <Switch aria-labelledby="simple-mode-label" checked={simple} onCheckedChange={setSimple} />
-            </div>
-          </CardBody>
-        </Card>
-
-        <WordsCard />
-        <SecurityCards />
-        <MembersCard />
-        {me.data?.user.role === "owner" ? <BackupCard /> : null}
-
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Export your data"
-            description="Everything is stored on your own server. Take any part of it, in formats other tools understand."
-          />
-          <CardBody className="flex flex-wrap gap-2">
-            {(
-              [
-                ["/api/export/transactions.xlsx", "financer-transactions.xlsx", "Transactions (Excel)"],
-                ["/api/export/transactions.csv", "financer-transactions.csv", "Transactions (CSV)"],
-                ["/api/export/transactions.qif", "financer-transactions.qif", "Transactions (QIF)"],
-                ["/api/export/accounts.csv", "financer-accounts.csv", "Accounts"],
-                ["/api/export/categories.csv", "financer-categories.csv", "Categories"],
-                ["/api/export/merchants.csv", "financer-merchants.csv", "Merchants"],
-                ["/api/export/rules.csv", "financer-rules.csv", "Rules"],
-                ["/api/export/trades.csv", "financer-trades.csv", "Trades"],
-              ] as const
-            ).map(([url, name, label]) => (
-              <Button
-                key={url}
-                variant="secondary"
-                onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}
-              >
-                <Download aria-hidden="true" /> {label}
-              </Button>
+                  {label}
+                </a>
+              </li>
             ))}
-          </CardBody>
-        </Card>
+          </ul>
+        </nav>
+        <div className="min-w-0 space-y-6">
+          <section id="profile" className="scroll-mt-20">
+            <Card>
+              <CardHeader title="Profile" />
+              <CardBody>
+                <dl className="space-y-3 text-sm">
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Name</dt>
+                    <dd className="font-medium">{me.data?.user.name}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Email</dt>
+                    <dd className="font-medium">{me.data?.user.email}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Role</dt>
+                    <dd>
+                      <Badge tone="primary" className="capitalize">
+                        {me.data?.user.role}
+                      </Badge>
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Household currency</dt>
+                    <dd className="font-medium">{me.data?.household.currency}</dd>
+                  </div>
+                </dl>
+              </CardBody>
+            </Card>
+          </section>
+
+          <section id="household" className="scroll-mt-20">
+            <HouseholdRules />
+          </section>
+
+          <section data-settings-section="privacy" className="scroll-mt-20">
+            <PrivacyCard />
+          </section>
+
+          <section id="appearance" className="scroll-mt-20">
+            <Card>
+              <CardHeader
+                title="Appearance"
+                description="Light, dark or match your device, then pick a colour theme. Applies on this device."
+              />
+              <CardBody className="space-y-5">
+                <div role="radiogroup" aria-label="Light or dark" className="grid gap-2 sm:grid-cols-3">
+                  {options.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={choice === o.value}
+                      onClick={() => setChoice(o.value)}
+                      className={cn(
+                        "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors",
+                        choice === o.value
+                          ? "border-primary bg-primary-soft text-primary-text"
+                          : "border-border hover:bg-accent",
+                      )}
+                    >
+                      <o.icon className="size-5" aria-hidden="true" />
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                <ThemePicker />
+                <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+                  <div>
+                    <p id="simple-mode-label" className="text-sm font-medium">
+                      Simple mode
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Hides investments, business books, rules and tags so the menu holds only the everyday
+                      screens. Nothing is deleted; turn it off any time.
+                    </p>
+                  </div>
+                  <Switch aria-labelledby="simple-mode-label" checked={simple} onCheckedChange={setSimple} />
+                </div>
+              </CardBody>
+            </Card>
+          </section>
+
+          <section id="words" className="scroll-mt-20">
+            <WordsCard />
+          </section>
+          <section id="security" className="scroll-mt-20">
+            <SecurityCards />
+          </section>
+          <section id="family" className="scroll-mt-20">
+            <MembersCard />
+          </section>
+          {me.data?.user.role === "owner" ? (
+            <section id="backup" className="scroll-mt-20">
+              <BackupCard />
+            </section>
+          ) : null}
+
+          <section id="export" className="scroll-mt-20">
+            <Card>
+              <CardHeader
+                title="Export your data"
+                description="Everything is stored on your own server. Take any part of it, in formats other tools understand."
+              />
+              <CardBody className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["/api/export/transactions.xlsx", "financer-transactions.xlsx", "Transactions (Excel)"],
+                    ["/api/export/transactions.csv", "financer-transactions.csv", "Transactions (CSV)"],
+                    ["/api/export/transactions.qif", "financer-transactions.qif", "Transactions (QIF)"],
+                    ["/api/export/accounts.csv", "financer-accounts.csv", "Accounts"],
+                    ["/api/export/categories.csv", "financer-categories.csv", "Categories"],
+                    ["/api/export/merchants.csv", "financer-merchants.csv", "Merchants"],
+                    ["/api/export/rules.csv", "financer-rules.csv", "Rules"],
+                    ["/api/export/trades.csv", "financer-trades.csv", "Trades"],
+                  ] as const
+                ).map(([url, name, label]) => (
+                  <Button
+                    key={url}
+                    variant="secondary"
+                    onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}
+                  >
+                    <Download aria-hidden="true" /> {label}
+                  </Button>
+                ))}
+              </CardBody>
+            </Card>
+          </section>
+        </div>
       </div>
     </>
   );

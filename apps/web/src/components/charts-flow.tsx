@@ -31,7 +31,7 @@ function toSlices(input: SpendSlice[], keep = 7): SpendSlice[] {
   const rest = sorted.slice(keep - 1).reduce((s, r) => s + BigInt(r.valueMinor), 0n);
   return mergeByName([
     ...head,
-    { name: "Everything else", valueMinor: rest.toString(), color: "var(--muted-foreground)" },
+    { name: "Everything else", valueMinor: rest.toString(), color: "var(--chart-8)" },
   ]).sort((a, b) => Number(BigInt(b.valueMinor) - BigInt(a.valueMinor)));
 }
 
@@ -183,7 +183,7 @@ export function CashflowSankey({
                 nodePadding={14}
                 nodeWidth={10}
                 margin={{ top: 16, right: 150, bottom: 8, left: 8 }}
-                link={{ stroke: "var(--muted-foreground)", strokeOpacity: 0.25 }}
+                link={{ stroke: "var(--chart-4)", strokeOpacity: 0.48 }}
                 node={(p: SankeyNodeProps) => (
                   <g>
                     <rect

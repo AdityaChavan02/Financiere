@@ -11,7 +11,7 @@ import {
   verifyRunningBalance,
 } from "@financer/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileSpreadsheet, TriangleAlert, Undo2, Upload } from "lucide-react";
+import { Camera, CheckCircle2, FileSpreadsheet, FileUp, TriangleAlert, Undo2, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -172,9 +172,36 @@ export function ImportPage() {
   return (
     <>
       <PageHeader
-        title="Import a statement"
-        description="CSV or Excel (.xlsx) from your bank. Nothing is saved until you confirm."
+        title="Import"
+        description="Bring in bank data, scan a paper document, or save a file for reference. Nothing is added until you review it."
       />
+
+      <section aria-label="Choose how to import" className="mb-6 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border border-primary bg-primary-soft p-4" aria-current="step">
+          <FileSpreadsheet className="size-5 text-primary-text" aria-hidden="true" />
+          <h2 className="mt-2 text-sm font-semibold">Import financial data</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Bank statements, spreadsheets and supported finance exports.
+          </p>
+        </div>
+        <Link to="/scan" className="rounded-lg border border-border p-4 transition-colors hover:bg-accent">
+          <Camera className="size-5 text-primary-text" aria-hidden="true" />
+          <h2 className="mt-2 text-sm font-semibold">Scan or take a photo</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Use OCR for receipts, bills, policies and statements.
+          </p>
+        </Link>
+        <Link
+          to="/documents"
+          className="rounded-lg border border-border p-4 transition-colors hover:bg-accent"
+        >
+          <FileUp className="size-5 text-primary-text" aria-hidden="true" />
+          <h2 className="mt-2 text-sm font-semibold">Save a document</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Keep PDFs, office files and images with your records.
+          </p>
+        </Link>
+      </section>
 
       <DuplicateReview canWrite />
 

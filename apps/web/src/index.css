@@ -26,7 +26,7 @@
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
 
   /* Warm paper, ink, one emerald accent. Overridden live by lib/themes.ts when another theme is chosen. */
-  --background: #f7f7f4;
+  --background: #fafaf8;
   --foreground: #171715;
   --card: #ffffff;
   --card-foreground: #171715;
@@ -61,7 +61,7 @@
   --chart-7: #c2410c;
   --chart-8: #4d7c0f;
   /* money out in a chart: ordinary ink, not an alarm (green is money in, red is only for something wrong) */
-  --chart-spend: #6b7068;
+  --chart-spend: #d91f26;
   --shadow: 0 1px 2px rgb(23 23 21 / 0.04), 0 1px 3px rgb(23 23 21 / 0.05);
   --shadow-lg: 0 12px 32px rgb(23 23 21 / 0.12);
   --radius: 0.75rem;
@@ -102,7 +102,7 @@
   --chart-6: #4cc9e0;
   --chart-7: #fb923c;
   --chart-8: #a3e635;
-  --chart-spend: #9ea39a;
+  --chart-spend: #ff5a5f;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 14px 40px rgb(0 0 0 / 0.55);
 }
@@ -135,6 +135,14 @@
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   /*

@@ -51,7 +51,7 @@ const FINANCER: AppTheme = {
   blurb: "Warm paper, ink and one emerald accent. The default.",
   builtInDefault: true,
   light: {
-    background: "#f7f7f4",
+    background: "#fafaf8",
     foreground: "#171715",
     card: "#ffffff",
     cardForeground: "#171715",

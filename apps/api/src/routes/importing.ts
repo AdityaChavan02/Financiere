@@ -39,7 +39,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     } catch (err) {
       if (err instanceof HttpError) throw err;
       request.log.warn({ err }, "import parse failed");
-      throw badRequest("That file could not be read. Is it a bank statement in CSV or XLSX format?");
+      throw badRequest("That file could not be read. Is it a bank statement in CSV or Excel format?");
     }
   });
 

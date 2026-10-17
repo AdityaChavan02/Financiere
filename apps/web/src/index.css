@@ -324,9 +324,9 @@ input[type="password"]::-ms-clear {
 /* Navigation item hover is carried by the label, never a fill or underline. */
 .sidebar-item:hover,
 .sidebar-item:focus-visible {
-  background-color: transparent;
-  color: var(--brand);
-  text-shadow: 0 0 8px color-mix(in srgb, var(--brand) 48%, transparent);
+  background-color: transparent !important;
+  color: inherit;
+  text-shadow: none;
 }
 
 .sidebar-scroll {

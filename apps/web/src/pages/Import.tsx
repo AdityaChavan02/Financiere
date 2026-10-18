@@ -288,11 +288,13 @@ export function ImportPage() {
             >
               <Upload className="size-8 text-muted-foreground" aria-hidden="true" />
               <p className="font-medium">Drop your statement here</p>
-              <p className="text-sm text-muted-foreground">or choose a file. CSV and .xlsx, up to 25 MB.</p>
+              <p className="text-sm text-muted-foreground">
+                or choose a file. CSV and Excel (.xls/.xlsx), up to 25 MB.
+              </p>
               <input
                 ref={fileInput}
                 type="file"
-                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
                 id="statement-file"
                 aria-label="Statement file"
@@ -306,10 +308,6 @@ export function ImportPage() {
                 <FileSpreadsheet aria-hidden="true" /> Choose file
               </Button>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Have an old <code>.xls</code> file? Open it in Excel and choose Save As, then <em>.xlsx</em> or{" "}
-              <em>.csv</em>.
-            </p>
           </CardBody>
         </Card>
       ) : null}

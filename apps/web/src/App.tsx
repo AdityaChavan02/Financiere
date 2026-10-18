@@ -8,6 +8,7 @@ import { clearSavedCache } from "./lib/persist";
 import { useMe } from "./lib/queries";
 import { load } from "./lib/route-chunks";
 import { JoinPage, LoginPage, ResetPage, SetupPage } from "./pages/Auth";
+import { OnboardingPage } from "./pages/Onboarding";
 
 // Pages load on demand so the first screen is small; the loaders live in lib/route-chunks so they can also run early.
 const DashboardPage = lazy(load.dashboard);
@@ -74,6 +75,20 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** New registrations complete setup first; accounts created before the wizard are left undisturbed. */
+function RequireOnboarding({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  let needsOnboarding = false;
+  try {
+    needsOnboarding = localStorage.getItem("financiere.onboarding.pending") === "1";
+  } catch {
+    /* storage may be blocked; new registrations still navigate directly to /welcome */
+  }
+  if (needsOnboarding)
+    return <Navigate to="/welcome" replace state={{ from: location.pathname + location.search }} />;
+  return <>{children}</>;
+}
+
 export function App() {
   return (
     <Routes>
@@ -82,9 +97,21 @@ export function App() {
       <Route path="/join" element={<JoinPage />} />
       <Route path="/reset" element={<ResetPage />} />
       <Route
+        path="/welcome"
         element={
           <RequireAuth>
-            <AppShell />
+            <Lazy>
+              <OnboardingPage />
+            </Lazy>
+          </RequireAuth>
+        }
+      />
+      <Route
+        element={
+          <RequireAuth>
+            <RequireOnboarding>
+              <AppShell />
+            </RequireOnboarding>
           </RequireAuth>
         }
       >

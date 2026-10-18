@@ -4,62 +4,17 @@
  *                 (header detection, column mapping, normalisation, balance check) and shows a preview.
  *   POST /commit  normalised rows -> stored, de-duplicated, auto-categorised, recorded as a batch.
  */
+
 import { ImportCommit, type ImportRow, rowKeys, todayIn } from "@financer/core";
-import ExcelJS from "exceljs";
 import type { FastifyInstance } from "fastify";
-import Papa from "papaparse";
 import { requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, HttpError, notFound } from "../errors.js";
 import { refreshHoldings } from "../investments-service.js";
 import { loadRules, pickCategory, runRules } from "../rules-service.js";
+import { isSpreadsheetFile, MAX_ROWS, readCsv, readXlsx } from "../spreadsheet.js";
 import { flagImportDuplicates, promotePending, suggestRefunds } from "../statement-reality-service.js";
-
-const MAX_ROWS = 20_000;
-const MAX_COLUMNS = 60;
-
-type Cell = string | number | null;
-
-function cellToJson(v: ExcelJS.CellValue): Cell {
-  if (v === null || v === undefined) return null;
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
-  if (typeof v === "object") {
-    if ("result" in v && v.result !== undefined) return cellToJson(v.result as ExcelJS.CellValue);
-    if ("richText" in v) return v.richText.map((t) => t.text).join("");
-    if ("text" in v) return String(v.text);
-    return String(v);
-  }
-  return v as string | number;
-}
-
-export async function readXlsx(buffer: Buffer): Promise<{ sheetNames: string[]; table: Cell[][] }> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buffer as unknown as ArrayBuffer);
-  const sheets = wb.worksheets;
-  const first = sheets[0];
-  if (!first) throw badRequest("The spreadsheet has no sheets");
-  const table: Cell[][] = [];
-  first.eachRow({ includeEmpty: true }, (row, rowNumber) => {
-    if (rowNumber > MAX_ROWS) return;
-    const out: Cell[] = [];
-    for (let c = 1; c <= Math.min(first.columnCount, MAX_COLUMNS); c++)
-      out.push(cellToJson(row.getCell(c).value));
-    table.push(out);
-  });
-  return { sheetNames: sheets.map((s) => s.name), table };
-}
-
-export function readCsv(buffer: Buffer): { sheetNames: string[]; table: Cell[][] } {
-  let text = buffer.toString("utf8");
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-  const parsed = Papa.parse<string[]>(text, {
-    skipEmptyLines: false,
-    delimitersToGuess: [",", ";", "\t", "|"],
-  });
-  const table: Cell[][] = parsed.data.slice(0, MAX_ROWS).map((r) => r.slice(0, MAX_COLUMNS));
-  return { sheetNames: ["CSV"], table };
-}
 
 export async function importRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
@@ -73,14 +28,8 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       throw new HttpError(413, "too_large", `File is larger than ${app.config.MAX_UPLOAD_MB} MB`);
     if (buffer.length === 0) throw badRequest("The file is empty");
 
-    const head = buffer.subarray(0, 4);
-    const isZip = head[0] === 0x50 && head[1] === 0x4b; // "PK" = xlsx
-    const isOle = head[0] === 0xd0 && head[1] === 0xcf; // legacy .xls
-    if (isOle) {
-      throw badRequest("This is an old .xls file. Open it and Save As .xlsx or .csv, then upload again.");
-    }
     try {
-      const out = isZip ? await readXlsx(buffer) : readCsv(buffer);
+      const out = isSpreadsheetFile(buffer) ? readXlsx(buffer) : readCsv(buffer);
       return {
         filename: file.filename,
         sheetNames: out.sheetNames,
@@ -90,7 +39,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     } catch (err) {
       if (err instanceof HttpError) throw err;
       request.log.warn({ err }, "import parse failed");
-      throw badRequest("That file could not be read. Is it a bank statement in CSV or XLSX format?");
+      throw badRequest("That file could not be read. Is it a bank statement in CSV or Excel format?");
     }
   });
 

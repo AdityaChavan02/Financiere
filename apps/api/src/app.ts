@@ -88,7 +88,8 @@ declare module "fastify" {
   }
 }
 
-export const SESSION_COOKIE = "fl_session";
+/** Name of the sign-in cookie. Browsers share cookies across ports, so a second copy of the app on the same host sets its own. */
+export const SESSION_COOKIE = process.env.SESSION_COOKIE_NAME || "fl_session";
 
 /** The signed-in user, or a 401. */
 export function requireAuth(request: FastifyRequest): AuthContext {

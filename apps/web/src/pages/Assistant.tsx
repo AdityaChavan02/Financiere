@@ -1,8 +1,18 @@
 import { DEFAULT_CURRENCY, formatLocale } from "@financer/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, AudioLines, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
+import {
+  ArrowUp,
+  AudioLines,
+  Check,
+  Loader2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
@@ -101,16 +111,11 @@ export function AssistantPage({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [draft, setDraft] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const sentFromLink = useRef(false);
 
-  const status = useQuery({
-    queryKey: ["agent-status"],
-    queryFn: () =>
-      api<{ configured: boolean; enabled?: boolean; builtIn: boolean; model: string }>("/api/agent/status"),
-    staleTime: 5 * 60_000,
-  });
   const recent = useQuery({
     queryKey: ["agent-conversations"],
     queryFn: () =>
@@ -231,316 +236,356 @@ export function AssistantPage({
         compact ? "flex h-full min-h-0 flex-col" : "flex h-[calc(100dvh-8rem)] min-h-[32rem] flex-col"
       }
     >
-      {!compact ? (
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border pb-3">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">Assistant</h1>
-            <p className="text-sm text-muted-foreground">
-              Ask about your money. Changes always wait for your confirmation.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <details className="relative">
-              <summary className="flex min-h-10 cursor-pointer list-none items-center rounded-md border border-border px-3 text-sm hover:bg-accent">
-                Notes
-              </summary>
-              <div className="absolute right-0 top-11 z-20 w-72 space-y-3 rounded-lg border border-border bg-card p-4 shadow-pop">
-                <p className="text-sm font-medium">Safe by design</p>
-                <p className="text-sm text-muted-foreground">
-                  The assistant can look things up. Anything that changes your records waits for your
-                  confirmation.
-                </p>
-                <p className="text-sm font-medium">Answering with</p>
-                <p className="text-sm text-muted-foreground">
-                  {status.data?.builtIn
-                    ? "Built-in answers run on this server; nothing is sent elsewhere."
-                    : `Language model: ${status.data?.model ?? "loading"}.`}
-                </p>
-                {status.data?.builtIn && status.data.configured ? (
-                  <Link className="text-sm text-primary-text underline" to="/settings#privacy">
-                    Privacy settings
-                  </Link>
-                ) : null}
-                {(recent.data?.conversations.length ?? 0) > 0 ? (
-                  <div className="border-t border-border pt-2">
-                    <p className="mb-1 text-sm font-medium">Earlier conversations</p>
-                    <ul className="space-y-1">
-                      {recent.data?.conversations.slice(0, 5).map((c) => (
-                        <li key={c.id}>
-                          <button
-                            type="button"
-                            onClick={() => void openConversation(c.id)}
-                            className="min-h-9 w-full truncate rounded px-2 text-left text-sm hover:bg-accent"
-                          >
-                            {c.title || "Conversation"}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-            </details>
+      <h1 className="sr-only">Assistant</h1>
+      {compact ? (
+        <div className="flex h-11 shrink-0 items-center justify-between px-2">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="!size-11 !min-h-11 hover:bg-transparent sm:!size-8 sm:!min-h-8"
+            aria-label="New chat"
+            onClick={() => {
+              setTurns([]);
+              setConversationId(undefined);
+            }}
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+          <span className="text-sm font-semibold">Assistant</span>
+          {onClose ? (
             <Button
-              variant="secondary"
-              onClick={() => {
-                setTurns([]);
-                setConversationId(undefined);
-              }}
-            >
-              <Plus aria-hidden="true" /> New chat
-            </Button>
-          </div>
-        </header>
-      ) : (
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Sparkles className="size-4 text-primary-text" aria-hidden="true" /> Assistant
-          </div>
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
+              size="icon"
               variant="ghost"
-              onClick={() => {
-                setTurns([]);
-                setConversationId(undefined);
-              }}
+              className="!size-11 !min-h-11 hover:bg-transparent sm:!size-8 sm:!min-h-8"
+              aria-label="Close assistant"
+              onClick={onClose}
             >
-              <Plus aria-hidden="true" /> New chat
+              <X aria-hidden="true" />
             </Button>
-            {onClose ? (
-              <Button size="icon" variant="ghost" aria-label="Close assistant" onClick={onClose}>
-                <X aria-hidden="true" />
-              </Button>
-            ) : null}
-          </div>
+          ) : (
+            <span className="size-8" />
+          )}
+        </div>
+      ) : (
+        <div className="flex h-11 shrink-0 items-center justify-between">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="!size-11 !min-h-11 hover:bg-transparent sm:!size-8 sm:!min-h-8"
+            aria-label={historyOpen ? "Hide previous chats" : "Show previous chats"}
+            aria-expanded={historyOpen}
+            onClick={() => setHistoryOpen((open) => !open)}
+          >
+            {historyOpen ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
+          </Button>
+          <Button
+            variant="ghost"
+            className="min-h-11 border-0 bg-transparent px-2 hover:bg-transparent sm:min-h-8"
+            onClick={() => {
+              setTurns([]);
+              setConversationId(undefined);
+            }}
+          >
+            <Plus aria-hidden="true" /> New chat
+          </Button>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <section aria-label="Conversation" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div
-              className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
-              role="log"
-              aria-live="polite"
-              aria-label="Messages"
-            >
-              {empty ? (
-                <div className="mx-auto w-full max-w-3xl py-8">
-                  <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-primary-soft text-primary-text">
-                    <Sparkles className="size-5" aria-hidden="true" />
-                  </div>
-                  <h2 className="mt-3 text-center text-lg font-semibold">What would you like to know?</h2>
-                  <p className="mx-auto mt-1 max-w-md text-center text-sm text-muted-foreground">
-                    Try one of these, or type your own.
-                  </p>
-                  <div className="mx-auto mt-4 grid max-w-xl gap-2 sm:grid-cols-2">
-                    {STARTERS.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => ask(s)}
-                        className="min-h-12 cursor-pointer rounded-lg border border-border px-3 py-2 text-left text-sm hover:bg-accent"
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {turns.map((t, i) =>
-                t.role === "user" ? (
-                  <div
-                    key={`u-${i}-${t.text.slice(0, 8)}`}
-                    className="mx-auto flex w-full max-w-3xl justify-end"
-                  >
-                    <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">
-                      {t.text}
+      <div className="flex min-h-0 flex-1">
+        {!compact && historyOpen ? (
+          <aside
+            aria-label="Previous chats"
+            className="w-64 shrink-0 overflow-y-auto border-r border-border bg-transparent pr-3"
+          >
+            <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Previous chats
+            </h2>
+            {(recent.data?.conversations.length ?? 0) > 0 ? (
+              <ul className="space-y-1">
+                {recent.data?.conversations.map((conversation) => (
+                  <li key={conversation.id}>
+                    <button
+                      type="button"
+                      onClick={() => void openConversation(conversation.id)}
+                      className="min-h-9 w-full truncate rounded px-2 text-left text-sm text-muted-foreground hover:bg-transparent hover:text-foreground"
+                    >
+                      {conversation.title || "Conversation"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-2 text-sm text-muted-foreground">No previous chats yet.</p>
+            )}
+          </aside>
+        ) : null}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <section aria-label="Conversation" className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div
+                className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
+                role="log"
+                aria-live="polite"
+                aria-label="Messages"
+              >
+                {empty ? (
+                  <div className="mx-auto w-full max-w-3xl py-8">
+                    <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-primary-soft text-primary-text">
+                      <Sparkles className="size-5" aria-hidden="true" />
+                    </div>
+                    <h2 className="mt-3 text-center text-lg font-semibold">What would you like to know?</h2>
+                    <p className="mx-auto mt-1 max-w-md text-center text-sm text-muted-foreground">
+                      Try one of these, or type your own.
                     </p>
-                  </div>
-                ) : (
-                  <div
-                    key={`a-${i}-${t.text.slice(0, 8)}`}
-                    className="mx-auto flex w-full max-w-3xl gap-3"
-                    data-turn="assistant"
-                  >
-                    <span className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-text">
-                      <Sparkles className="size-3.5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 max-w-[90%] space-y-2">
-                      <p
-                        className={cn(
-                          "whitespace-pre-line text-sm leading-relaxed",
-                          t.failed && "text-danger",
-                        )}
-                      >
-                        {t.text}
-                      </p>
-
-                      {t.proposals?.map((p) => {
-                        const state = t.resolved?.[p.runId];
-                        return (
-                          <div
-                            key={p.runId}
-                            data-proposal={p.action}
-                            className="rounded-lg border border-border bg-card p-3"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-medium">{p.description || p.action}</p>
-                              <Badge tone={p.riskClass === "high" ? "danger" : "warning"}>
-                                Needs your yes
-                              </Badge>
-                            </div>
-                            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                              {readable(p.input).map((r) => (
-                                <div key={r.label} className="contents">
-                                  <dt className="capitalize text-muted-foreground">{r.label}</dt>
-                                  <dd className="break-words">{r.value}</dd>
-                                </div>
-                              ))}
-                            </dl>
-                            {state ? (
-                              <p
-                                className={cn(
-                                  "mt-3 flex items-center gap-1.5 text-sm font-medium",
-                                  state === "confirmed"
-                                    ? "text-success"
-                                    : state === "failed"
-                                      ? "text-danger"
-                                      : "text-muted-foreground",
-                                )}
-                              >
-                                {state === "confirmed" ? (
-                                  <>
-                                    <Check className="size-4" aria-hidden="true" /> Done
-                                  </>
-                                ) : state === "rejected" ? (
-                                  <>
-                                    <X className="size-4" aria-hidden="true" /> Not done
-                                  </>
-                                ) : (
-                                  "That did not go through. It may have expired; ask again."
-                                )}
-                              </p>
-                            ) : (
-                              <div className="mt-3 flex gap-2">
-                                <Button
-                                  size="sm"
-                                  variant="primary"
-                                  loading={decide.isPending && decide.variables?.runId === p.runId}
-                                  onClick={() => decide.mutate({ runId: p.runId, verb: "confirm" })}
-                                >
-                                  <Check aria-hidden="true" /> Confirm
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  onClick={() => decide.mutate({ runId: p.runId, verb: "reject" })}
-                                >
-                                  Not now
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-
-                      {t.looked && t.looked.length > 0 ? (
-                        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                          <span>Looked at:</span>
-                          {[...new Set(t.looked.map((l) => LOOKED[l] ?? l))].map((l) => (
-                            <span key={l} className="rounded-full border border-border px-2 py-0.5">
-                              {l}
-                            </span>
-                          ))}
-                        </p>
-                      ) : null}
-
-                      {i === turns.length - 1 && !t.failed && !send.isPending ? (
-                        <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Ask next">
-                          {followUps(t.looked ?? [], t.proposals?.length ?? 0).map((f) => (
-                            <button
-                              key={f}
-                              type="button"
-                              onClick={() => ask(f)}
-                              className="min-h-8 cursor-pointer rounded-full border border-border px-3 text-xs hover:bg-accent"
-                            >
-                              {f}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
+                    <div className="mx-auto mt-4 grid max-w-xl gap-2 sm:grid-cols-2">
+                      {STARTERS.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => ask(s)}
+                          className="min-h-12 cursor-pointer rounded-lg border border-border px-3 py-2 text-left text-sm hover:bg-accent"
+                        >
+                          {s}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                ),
-              )}
+                ) : null}
 
-              {send.isPending ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-                  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  Looking through your records
-                </div>
-              ) : null}
-              <div ref={endRef} />
-            </div>
+                {turns.map((t, i) =>
+                  t.role === "user" ? (
+                    <div
+                      key={`u-${i}-${t.text.slice(0, 8)}`}
+                      className="mx-auto flex w-full max-w-3xl justify-end"
+                    >
+                      <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">
+                        {t.text}
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      key={`a-${i}-${t.text.slice(0, 8)}`}
+                      className="mx-auto flex w-full max-w-3xl gap-3"
+                      data-turn="assistant"
+                    >
+                      <span className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-text">
+                        <Sparkles className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 max-w-[90%] space-y-2">
+                        <p
+                          className={cn(
+                            "whitespace-pre-line text-sm leading-relaxed",
+                            t.failed && "text-danger",
+                          )}
+                        >
+                          {t.text}
+                        </p>
 
-            <form
-              className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-full bg-muted/70 p-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                ask(draft);
-              }}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="sr-only"
-                aria-label="Choose a file to attach"
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  if (file) toast.info(`${file.name} selected. Assistant file analysis is not enabled yet.`);
-                  event.currentTarget.value = "";
+                        {t.proposals?.map((p) => {
+                          const state = t.resolved?.[p.runId];
+                          return (
+                            <div
+                              key={p.runId}
+                              data-proposal={p.action}
+                              className="rounded-lg border border-border bg-card p-3"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-sm font-medium">{p.description || p.action}</p>
+                                <Badge tone={p.riskClass === "high" ? "danger" : "warning"}>
+                                  Needs your yes
+                                </Badge>
+                              </div>
+                              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                                {readable(p.input).map((r) => (
+                                  <div key={r.label} className="contents">
+                                    <dt className="capitalize text-muted-foreground">{r.label}</dt>
+                                    <dd className="break-words">{r.value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                              {state ? (
+                                <p
+                                  className={cn(
+                                    "mt-3 flex items-center gap-1.5 text-sm font-medium",
+                                    state === "confirmed"
+                                      ? "text-success"
+                                      : state === "failed"
+                                        ? "text-danger"
+                                        : "text-muted-foreground",
+                                  )}
+                                >
+                                  {state === "confirmed" ? (
+                                    <>
+                                      <Check className="size-4" aria-hidden="true" /> Done
+                                    </>
+                                  ) : state === "rejected" ? (
+                                    <>
+                                      <X className="size-4" aria-hidden="true" /> Not done
+                                    </>
+                                  ) : (
+                                    "That did not go through. It may have expired; ask again."
+                                  )}
+                                </p>
+                              ) : (
+                                <div className="mt-3 flex gap-2">
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    loading={decide.isPending && decide.variables?.runId === p.runId}
+                                    onClick={() => decide.mutate({ runId: p.runId, verb: "confirm" })}
+                                  >
+                                    <Check aria-hidden="true" /> Confirm
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => decide.mutate({ runId: p.runId, verb: "reject" })}
+                                  >
+                                    Not now
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {t.looked && t.looked.length > 0 ? (
+                          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <span>Looked at:</span>
+                            {[...new Set(t.looked.map((l) => LOOKED[l] ?? l))].map((l) => (
+                              <span key={l} className="rounded-full border border-border px-2 py-0.5">
+                                {l}
+                              </span>
+                            ))}
+                          </p>
+                        ) : null}
+
+                        {i === turns.length - 1 && !t.failed && !send.isPending ? (
+                          <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Ask next">
+                            {followUps(t.looked ?? [], t.proposals?.length ?? 0).map((f) => (
+                              <button
+                                key={f}
+                                type="button"
+                                onClick={() => ask(f)}
+                                className="min-h-8 cursor-pointer rounded-full border border-border px-3 text-xs hover:bg-accent"
+                              >
+                                {f}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ),
+                )}
+
+                {send.isPending ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                    <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    Looking through your records
+                  </div>
+                ) : null}
+                <div ref={endRef} />
+              </div>
+
+              <form
+                className="mx-auto flex w-full max-w-3xl items-center gap-1.5 rounded-full bg-muted/70 p-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  ask(draft);
                 }}
-              />
-              <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label="Add a file" onClick={() => fileInputRef.current?.click()}>
-                <Plus aria-hidden="true" />
-              </Button>
-              <label className="sr-only" htmlFor="assistant-input">
-                Ask a question
-              </label>
-              <textarea
-                id="assistant-input"
-                value={draft}
-                rows={1}
-                maxLength={2000}
-                placeholder="Ask about your money, or say what to add"
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    ask(draft);
-                  }
-                }}
-                className="max-h-32 min-h-11 flex-1 resize-none rounded-full border-0 bg-transparent px-3 py-2.5 text-base outline-none ring-0 placeholder:text-muted-foreground focus-visible:ring-0 sm:text-sm"
-              />
-              <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label="Voice input (not configured yet)" disabled>
-                <AudioLines aria-hidden="true" />
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="icon"
-                disabled={!draft.trim() || send.isPending}
-                aria-label="Send"
-                className="rounded-full bg-primary text-primary-foreground"
               >
-                <ArrowUp aria-hidden="true" />
-              </Button>
-            </form>
-          </div>
-        </section>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="sr-only"
+                  aria-label="Choose a file to attach"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.docx,.xlsx"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (!file) return;
+                    const form = new FormData();
+                    form.append("title", file.name.replace(/\.[^.]+$/, ""));
+                    form.append("docType", "other");
+                    form.append("file", file);
+                    void fetch("/api/documents", {
+                      method: "POST",
+                      body: form,
+                      headers: { "X-Financer-CSRF": "1" },
+                      credentials: "same-origin",
+                    })
+                      .then(async (response) => {
+                        if (!response.ok) {
+                          const body = (await response.json().catch(() => ({}))) as {
+                            error?: { message?: string };
+                          };
+                          throw new ApiError(
+                            response.status,
+                            "upload_failed",
+                            body.error?.message ?? "Upload failed",
+                          );
+                        }
+                        await qc.invalidateQueries({ queryKey: ["documents"] });
+                        toast.success(
+                          `${file.name} saved in Documents. The assistant cannot read attachments yet.`,
+                        );
+                      })
+                      .catch((error: unknown) => toast.error(errorMessage(error)));
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="!size-11 !min-h-11 rounded-full sm:!size-9 sm:!min-h-9"
+                  aria-label="Add a file"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Plus aria-hidden="true" />
+                </Button>
+                <label className="sr-only" htmlFor="assistant-input">
+                  Ask a question
+                </label>
+                <textarea
+                  id="assistant-input"
+                  value={draft}
+                  rows={1}
+                  maxLength={2000}
+                  placeholder="Ask about your money, or say what to add"
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      ask(draft);
+                    }
+                  }}
+                  className="max-h-32 min-h-11 flex-1 resize-none rounded-full border-0 bg-transparent px-2.5 py-2 text-base leading-5 outline-none ring-0 placeholder:text-muted-foreground focus-visible:ring-0 sm:min-h-8 sm:py-1.5 sm:text-sm"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="!size-11 !min-h-11 rounded-full sm:!size-9 sm:!min-h-9"
+                  aria-label="Voice input (not configured yet)"
+                  disabled
+                >
+                  <AudioLines aria-hidden="true" />
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="icon"
+                  disabled={!draft.trim() || send.isPending}
+                  aria-label="Send"
+                  className="!size-11 !min-h-11 rounded-full bg-primary text-primary-foreground sm:!size-9 sm:!min-h-9"
+                >
+                  <ArrowUp aria-hidden="true" />
+                </Button>
+              </form>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

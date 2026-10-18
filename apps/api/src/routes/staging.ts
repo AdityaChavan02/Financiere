@@ -26,9 +26,9 @@ import {
   summarise,
 } from "../import-service.js";
 import { runRules } from "../rules-service.js";
+import { isSpreadsheetFile, readCsv, readXlsx } from "../spreadsheet.js";
 import { flagImportDuplicates, suggestRefunds } from "../statement-reality-service.js";
 import { autoMatchTransfers } from "../transfers-service.js";
-import { readCsv, readXlsx } from "./importing.js";
 
 const TEMPLATES: Record<string, { header: string[]; example: string[][] }> = {
   accounts: {
@@ -80,8 +80,7 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
   const { pool, config } = app;
 
   async function readTable(buf: Buffer): Promise<(string | number | null)[][]> {
-    const isZip = buf[0] === 0x50 && buf[1] === 0x4b;
-    if (isZip) return (await readXlsx(buf)).table;
+    if (isSpreadsheetFile(buf)) return readXlsx(buf).table;
     return readCsv(buf).table;
   }
 
@@ -124,9 +123,7 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
         throw badRequest("That PDF could not be read. Is it a bank statement with selectable text?");
       }
       staged = parsePdfStatementText(text, { currency, dateOrder: opts.dateOrder ?? "dmy" });
-    } else if (file[0] === 0xd0 && file[1] === 0xcf) {
-      throw badRequest("This is an old .xls file. Open it and Save As .xlsx or .csv, then upload again.");
-    } else if (file[0] === 0x50 && file[1] === 0x4b) {
+    } else if (isSpreadsheetFile(file)) {
       const table = await readTable(file);
       const f = opts.format ?? detectTableFormat(headersOf(table));
       if (!f) throw badRequest("This spreadsheet is a plain statement: use Import statement for it.");

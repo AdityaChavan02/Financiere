@@ -50,16 +50,21 @@ export function DashboardPage() {
   const me = useMe();
   const home = useHome();
   const location = useLocation();
-  const { layout, save, reset } = useDashboardLayout();
+  const { layout, isLoading: layoutLoading, save, reset } = useDashboardLayout();
   const [customising, setCustomising] = useState(false);
   useEffect(() => {
     const widgetId = location.hash.startsWith("#dashboard-") ? location.hash.slice(11) : "";
     if (!widgetId) return;
+    if (!layoutLoading && layout.hidden.includes(widgetId)) {
+      save({ ...layout, hidden: layout.hidden.filter((id) => id !== widgetId) });
+    }
     const timer = window.setTimeout(() => {
-      document.querySelector(`[data-widget="${CSS.escape(widgetId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 80);
+      document
+        .querySelector(`[data-widget="${CSS.escape(widgetId)}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 160);
     return () => window.clearTimeout(timer);
-  }, [location.hash]);
+  }, [layout, layoutLoading, location.hash, save]);
 
   if (dash.isPending || cats.isPending || accounts.isPending) return <DashboardSkeleton />;
   if (dash.isError || !dash.data) {
@@ -438,15 +443,10 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title="Dashboard"
+        title={`Welcome back, ${me.data?.user.name.trim().split(/\s+/)[0] || "there"}`}
         description={`As of ${dateLabel(d.asOf)}`}
         actions={
           <>
-            <Button asChild variant="secondary">
-              <Link to="/import">
-                <FileUp aria-hidden="true" /> Import statement
-              </Link>
-            </Button>
             <Button asChild variant="primary">
               <Link to="/transactions?new=1">
                 <Plus aria-hidden="true" /> Add transaction
@@ -473,6 +473,11 @@ export function DashboardPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button asChild variant="secondary">
+              <Link to="/import">
+                <FileUp aria-hidden="true" /> Import statement
+              </Link>
+            </Button>
           </>
         }
       />

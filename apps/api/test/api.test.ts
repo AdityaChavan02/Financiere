@@ -288,7 +288,7 @@ describe("import", () => {
     expect(zomato.transactions.every((t) => t.categoryId === foodId)).toBe(true);
   });
 
-  it("rejects legacy .xls with a helpful message", async () => {
+  it("rejects an unreadable .xls with a helpful message", async () => {
     const m = multipart(
       "old.xls",
       Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
@@ -301,7 +301,7 @@ describe("import", () => {
       payload: m.body,
     });
     expect(res.statusCode).toBe(400);
-    expect(res.body).toContain("Save As");
+    expect(res.body).toContain("Excel format");
   });
 });
 

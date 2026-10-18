@@ -2,6 +2,53 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
+.onboarding-glow {
+  position: relative;
+  isolation: isolate;
+}
+.onboarding-glow::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background:
+    radial-gradient(ellipse at 4% 3%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 34%),
+    radial-gradient(ellipse at 96% 96%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 38%);
+}
+.onboarding-enter {
+  animation: onboarding-enter 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.onboarding-check {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: onboarding-check 520ms cubic-bezier(0.2, 0, 0, 1) 120ms forwards;
+}
+@keyframes onboarding-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes onboarding-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-enter,
+  .onboarding-check {
+    animation: none;
+  }
+  .onboarding-check {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Dark mode is driven by a class on <html> (set before first paint by index.html). */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -321,33 +368,18 @@ input[type="password"]::-ms-clear {
   color: var(--danger-ink);
 }
 
-/* Sidebar items use a left-to-right underline reveal instead of a hover wash. */
-.sidebar-hover {
-  overflow: visible;
-}
-.sidebar-hover:hover,
-.sidebar-hover:focus-visible {
-  background-color: transparent;
-}
-.sidebar-hover::after {
-  position: absolute;
-  inset-inline-start: 0.75rem;
-  inset-block-end: 0;
-  width: 0;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--brand);
-  box-shadow: 0 1px 8px color-mix(in srgb, var(--brand) 70%, transparent);
-  content: "";
-  transition: width var(--duration-base) var(--ease-out);
-  pointer-events: none;
-}
-.sidebar-hover:hover::after,
-.sidebar-hover:focus-visible::after,
-.sidebar-hover[aria-current="page"]::after {
-  width: calc(100% - 0.75rem);
-}
-.sidebar-hover[aria-current="page"] {
-  background: transparent;
+/* Navigation item hover is carried by the label, never a fill or underline. */
+.sidebar-item:hover,
+.sidebar-item:focus-visible {
+  background-color: transparent !important;
   color: var(--primary-text);
+  text-shadow: none;
+}
+
+.sidebar-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  display: none;
 }

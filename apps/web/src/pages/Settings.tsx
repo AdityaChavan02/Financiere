@@ -18,9 +18,9 @@ import { SETTINGS_SECTIONS } from "@/lib/settings-sections";
 import {
   getShortcutBindings,
   resetShortcutBindings,
+  SHORTCUTS,
   saveShortcutBinding,
   shortcutForEvent,
-  SHORTCUTS,
 } from "@/lib/shortcuts";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { POT_NAMES, useTerms } from "@/lib/terms";
@@ -179,299 +179,337 @@ export function SettingsPage() {
     { value: "system", label: "Match my device", icon: Monitor },
   ];
 
-function ShortcutsSettings() {
-  const [query, setQuery] = useState("");
-  const [bindings, setBindings] = useState(getShortcutBindings);
-  const [recording, setRecording] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  function ShortcutsSettings() {
+    const [query, setQuery] = useState("");
+    const [bindings, setBindings] = useState(getShortcutBindings);
+    const [recording, setRecording] = useState<string | null>(null);
+    const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    const refresh = () => setBindings(getShortcutBindings());
-    window.addEventListener("financer:shortcuts-changed", refresh);
-    return () => window.removeEventListener("financer:shortcuts-changed", refresh);
-  }, []);
+    useEffect(() => {
+      const refresh = () => setBindings(getShortcutBindings());
+      window.addEventListener("financer:shortcuts-changed", refresh);
+      return () => window.removeEventListener("financer:shortcuts-changed", refresh);
+    }, []);
 
-  useEffect(() => {
-    if (!recording) return;
-    const capture = (event: KeyboardEvent) => {
-      event.stopPropagation();
-      if (event.key === "Escape") {
+    useEffect(() => {
+      if (!recording) return;
+      const capture = (event: KeyboardEvent) => {
+        event.stopPropagation();
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          setRecording(null);
+          setMessage("Shortcut recording cancelled.");
+          return;
+        }
+        const keys = shortcutForEvent(event);
+        if (!keys) {
+          setMessage("Use Ctrl, Command or Alt with another key.");
+          return;
+        }
         event.preventDefault();
         event.stopImmediatePropagation();
-        setRecording(null);
-        setMessage("Shortcut recording cancelled.");
-        return;
-      }
-      const keys = shortcutForEvent(event);
-      if (!keys) {
-        setMessage("Use Ctrl, Command or Alt with another key.");
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const conflict = SHORTCUTS.find((item) => item.id !== recording && bindings[item.id] === keys);
-      if (conflict) {
-        setMessage(`${keys} is already assigned to ${conflict.label}. Choose another combination.`);
-        return;
-      }
-      saveShortcutBinding(recording, keys);
-      setBindings(getShortcutBindings());
-      setRecording(null);
-      setMessage(`Shortcut saved: ${keys}`);
-    };
-    window.addEventListener("keydown", capture, true);
-    return () => window.removeEventListener("keydown", capture, true);
-  }, [recording, bindings]);
-
-  const lower = query.trim().toLowerCase();
-  const filtered = SHORTCUTS.filter((item) =>
-    `${item.label} ${item.detail} ${item.keywords} ${bindings[item.id]}`.toLowerCase().includes(lower),
-  );
-
-  return (
-    <Card>
-      <CardHeader
-        title="Keyboard shortcuts"
-        description="Search, record a new key combination, or clear one. Changes stay on this device."
-        action={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              resetShortcutBindings();
-              setBindings(getShortcutBindings());
-              setRecording(null);
-              setMessage("Default shortcuts restored.");
-            }}
-          >
-            <RotateCcw aria-hidden="true" /> Reset
-          </Button>
+        const conflict = SHORTCUTS.find((item) => item.id !== recording && bindings[item.id] === keys);
+        if (conflict) {
+          setMessage(`${keys} is already assigned to ${conflict.label}. Choose another combination.`);
+          return;
         }
-      />
-      <CardBody className="space-y-4">
-        <div className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            aria-label="Search shortcuts"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search shortcuts or pages"
-            className="pl-9"
-          />
-        </div>
-        {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
-        <ul className="divide-y divide-border" aria-label="Available shortcuts">
-          {filtered.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">{item.label}</span>
-                <span className="block text-sm text-muted-foreground">{item.detail}</span>
-              </span>
-              <span className="flex items-center gap-2">
-                <kbd className="min-w-20 rounded-md border border-border bg-muted px-2.5 py-1.5 text-center text-sm">
-                  {recording === item.id ? "Press keys…" : bindings[item.id] || "Not set"}
-                </kbd>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  aria-pressed={recording === item.id}
-                  onClick={() => {
-                    setMessage("");
-                    setRecording(recording === item.id ? null : item.id);
-                  }}
-                >
-                  {recording === item.id ? "Cancel" : "Record"}
-                </Button>
-                {bindings[item.id] ? (
+        saveShortcutBinding(recording, keys);
+        setBindings(getShortcutBindings());
+        setRecording(null);
+        setMessage(`Shortcut saved: ${keys}`);
+      };
+      window.addEventListener("keydown", capture, true);
+      return () => window.removeEventListener("keydown", capture, true);
+    }, [recording, bindings]);
+
+    const lower = query.trim().toLowerCase();
+    const filtered = SHORTCUTS.filter((item) =>
+      `${item.label} ${item.detail} ${item.keywords} ${bindings[item.id]}`.toLowerCase().includes(lower),
+    );
+
+    return (
+      <Card>
+        <CardHeader
+          title="Keyboard shortcuts"
+          description="Search, record a new key combination, or clear one. Changes stay on this device."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                resetShortcutBindings();
+                setBindings(getShortcutBindings());
+                setRecording(null);
+                setMessage("Default shortcuts restored.");
+              }}
+            >
+              <RotateCcw aria-hidden="true" /> Reset
+            </Button>
+          }
+        />
+        <CardBody className="space-y-4">
+          <div className="relative block">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              aria-label="Search shortcuts"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search shortcuts or pages"
+              className="pl-9"
+            />
+          </div>
+          {message ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {message}
+            </p>
+          ) : null}
+          <ul className="divide-y divide-border" aria-label="Available shortcuts">
+            {filtered.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{item.label}</span>
+                  <span className="block text-sm text-muted-foreground">{item.detail}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <kbd className="min-w-20 rounded-md border border-border bg-muted px-2.5 py-1.5 text-center text-sm">
+                    {recording === item.id ? "Press keys…" : bindings[item.id] || "Not set"}
+                  </kbd>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
-                    aria-label={`Clear shortcut for ${item.label}`}
+                    aria-pressed={recording === item.id}
                     onClick={() => {
-                      saveShortcutBinding(item.id, "");
-                      setBindings(getShortcutBindings());
-                      setMessage(`Shortcut cleared: ${item.label}`);
+                      setMessage("");
+                      setRecording(recording === item.id ? null : item.id);
                     }}
                   >
-                    Clear
+                    {recording === item.id ? "Cancel" : "Record"}
                   </Button>
-                ) : null}
-              </span>
-            </li>
-          ))}
-          {filtered.length === 0 ? (
-            <li className="py-8 text-center text-sm text-muted-foreground">No shortcuts match “{query}”.</li>
-          ) : null}
-        </ul>
-      </CardBody>
-    </Card>
-  );
-}
+                  {bindings[item.id] ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Clear shortcut for ${item.label}`}
+                      onClick={() => {
+                        saveShortcutBinding(item.id, "");
+                        setBindings(getShortcutBindings());
+                        setMessage(`Shortcut cleared: ${item.label}`);
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+            {filtered.length === 0 ? (
+              <li className="py-8 text-center text-sm text-muted-foreground">
+                No shortcuts match “{query}”.
+              </li>
+            ) : null}
+          </ul>
+        </CardBody>
+      </Card>
+    );
+  }
   return (
     <>
       <PageHeader title="Settings" />
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label="Settings sections" className="h-fit min-w-0 max-w-full lg:sticky lg:top-20 lg:min-h-[calc(100dvh-7rem)] lg:border-r-2 lg:border-[var(--settings-divider)] lg:pr-4">
+        <nav
+          aria-label="Settings sections"
+          className="h-fit min-w-0 max-w-full pb-2 lg:sticky lg:top-20 lg:min-h-[calc(100dvh-7rem)] lg:border-r lg:border-[var(--settings-divider)] lg:pr-3"
+        >
           <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             On this page
           </p>
           <ul className="flex min-w-0 max-w-full gap-1 overflow-x-auto lg:flex-col">
-            {SETTINGS_SECTIONS.filter(([id]) => id !== "backup" || me.data?.user.role === "owner").map(([id, label]) => (
-              <li key={id} className="shrink-0 lg:shrink">
-                <button
-                  type="button"
-                  aria-current={selectedSection === id ? "page" : undefined}
-                  onClick={() => {
-                    setSelectedSection(id);
-                    navigate(`/settings#${id}`);
-                  }}
-                  className={cn(
-                    "sidebar-hover relative flex min-h-10 w-full items-center rounded-md px-3 text-left text-sm",
-                    selectedSection === id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              </li>
-            ))}
+            {SETTINGS_SECTIONS.filter(([id]) => id !== "backup" || me.data?.user.role === "owner").map(
+              ([id, label]) => (
+                <li key={id} className="shrink-0 lg:shrink">
+                  <button
+                    type="button"
+                    aria-current={selectedSection === id ? "page" : undefined}
+                    onClick={() => {
+                      setSelectedSection(id);
+                      navigate(`/settings#${id}`);
+                    }}
+                    className={cn(
+                      "sidebar-item flex h-11 w-full items-center rounded-md px-3 text-left text-sm lg:h-8",
+                      selectedSection === id
+                        ? "font-medium text-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                </li>
+              ),
+            )}
           </ul>
         </nav>
         <div className="min-w-0">
           <h2 className="mb-4 text-xl font-semibold" id="settings-section-title">
             {SETTINGS_SECTIONS.find(([id]) => id === selectedSection)?.[1] ?? "Settings"}
           </h2>
-          {selectedSection === "profile" ? <section id="profile" aria-labelledby="settings-section-title">
-            <Card>
-              <CardHeader title="Profile" />
-              <CardBody>
-                <dl className="space-y-3 text-sm">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Name</dt>
-                    <dd className="font-medium">{me.data?.user.name}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Email</dt>
-                    <dd className="font-medium">{me.data?.user.email}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Role</dt>
-                    <dd>
-                      <Badge tone="primary" className="capitalize">
-                        {me.data?.user.role}
-                      </Badge>
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Household currency</dt>
-                    <dd className="font-medium">{me.data?.household.currency}</dd>
-                  </div>
-                </dl>
-              </CardBody>
-            </Card>
-          </section> : null}
+          {selectedSection === "profile" ? (
+            <section id="profile" aria-labelledby="settings-section-title">
+              <Card>
+                <CardHeader title="Profile" />
+                <CardBody>
+                  <dl className="space-y-3 text-sm">
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">Name</dt>
+                      <dd className="font-medium">{me.data?.user.name}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">Email</dt>
+                      <dd className="font-medium">{me.data?.user.email}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">Role</dt>
+                      <dd>
+                        <Badge tone="primary" className="capitalize">
+                          {me.data?.user.role}
+                        </Badge>
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">Household currency</dt>
+                      <dd className="font-medium">{me.data?.household.currency}</dd>
+                    </div>
+                  </dl>
+                </CardBody>
+              </Card>
+            </section>
+          ) : null}
 
-          {selectedSection === "household" ? <section id="household" aria-labelledby="settings-section-title">
-            <HouseholdRules />
-          </section> : null}
+          {selectedSection === "household" ? (
+            <section id="household" aria-labelledby="settings-section-title">
+              <HouseholdRules />
+            </section>
+          ) : null}
 
-          {selectedSection === "privacy" ? <section id="privacy" aria-labelledby="settings-section-title">
-            <PrivacyCard />
-          </section> : null}
+          {selectedSection === "privacy" ? (
+            <section id="privacy" aria-labelledby="settings-section-title">
+              <PrivacyCard />
+            </section>
+          ) : null}
 
-          {selectedSection === "appearance" ? <section id="appearance" aria-labelledby="settings-section-title">
-            <Card>
-              <CardHeader
-                title="Appearance"
-                description="Light, dark or match your device, then pick a colour theme. Applies on this device."
-              />
-              <CardBody className="space-y-5">
-                <div role="radiogroup" aria-label="Light or dark" className="grid gap-2 sm:grid-cols-3">
-                  {options.map((o) => (
-                    <button
-                      key={o.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={choice === o.value}
-                      onClick={() => setChoice(o.value)}
-                      className={cn(
-                        "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors",
-                        choice === o.value
-                          ? "border-primary bg-primary-soft text-primary-text"
-                          : "border-border hover:bg-accent",
-                      )}
-                    >
-                      <o.icon className="size-5" aria-hidden="true" />
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-                <ThemePicker />
-                <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
-                  <div>
-                    <p id="simple-mode-label" className="text-sm font-medium">
-                      Simple mode
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      Hides investments, business books, rules and tags so the menu holds only the everyday
-                      screens. Nothing is deleted; turn it off any time.
-                    </p>
+          {selectedSection === "appearance" ? (
+            <section id="appearance" aria-labelledby="settings-section-title">
+              <Card>
+                <CardHeader
+                  title="Appearance"
+                  description="Light, dark or match your device, then pick a colour theme. Applies on this device."
+                />
+                <CardBody className="space-y-5">
+                  <div role="radiogroup" aria-label="Light or dark" className="grid gap-2 sm:grid-cols-3">
+                    {options.map((o) => (
+                      <button
+                        key={o.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={choice === o.value}
+                        onClick={() => setChoice(o.value)}
+                        className={cn(
+                          "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors",
+                          choice === o.value
+                            ? "border-primary bg-primary-soft text-primary-text"
+                            : "border-border hover:bg-accent",
+                        )}
+                      >
+                        <o.icon className="size-5" aria-hidden="true" />
+                        {o.label}
+                      </button>
+                    ))}
                   </div>
-                  <Switch aria-labelledby="simple-mode-label" checked={simple} onCheckedChange={setSimple} />
-                </div>
-              </CardBody>
-            </Card>
-          </section> : null}
+                  <ThemePicker />
+                  <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+                    <div>
+                      <p id="simple-mode-label" className="text-sm font-medium">
+                        Simple mode
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Hides investments, business books, rules and tags so the menu holds only the everyday
+                        screens. Nothing is deleted; turn it off any time.
+                      </p>
+                    </div>
+                    <Switch
+                      aria-labelledby="simple-mode-label"
+                      checked={simple}
+                      onCheckedChange={setSimple}
+                    />
+                  </div>
+                </CardBody>
+              </Card>
+            </section>
+          ) : null}
 
-          {selectedSection === "words" ? <section id="words" aria-labelledby="settings-section-title">
-            <WordsCard />
-          </section> : null}
-          {selectedSection === "security" ? <section id="security" aria-labelledby="settings-section-title">
-            <SecurityCards />
-          </section> : null}
-          {selectedSection === "family" ? <section id="family" aria-labelledby="settings-section-title">
-            <MembersCard />
-          </section> : null}
-          {selectedSection === "shortcuts" ? <section id="shortcuts" aria-labelledby="settings-section-title">
-            <ShortcutsSettings />
-          </section> : null}
+          {selectedSection === "words" ? (
+            <section id="words" aria-labelledby="settings-section-title">
+              <WordsCard />
+            </section>
+          ) : null}
+          {selectedSection === "security" ? (
+            <section id="security" aria-labelledby="settings-section-title">
+              <SecurityCards />
+            </section>
+          ) : null}
+          {selectedSection === "family" ? (
+            <section id="family" aria-labelledby="settings-section-title">
+              <MembersCard />
+            </section>
+          ) : null}
+          {selectedSection === "shortcuts" ? (
+            <section id="shortcuts" aria-labelledby="settings-section-title">
+              <ShortcutsSettings />
+            </section>
+          ) : null}
           {selectedSection === "backup" && me.data?.user.role === "owner" ? (
             <section id="backup" aria-labelledby="settings-section-title">
               <BackupCard />
             </section>
           ) : null}
 
-          {selectedSection === "export" ? <section id="export" aria-labelledby="settings-section-title">
-            <Card>
-              <CardHeader
-                title="Export your data"
-                description="Everything is stored on your own server. Take any part of it, in formats other tools understand."
-              />
-              <CardBody className="flex flex-wrap gap-2">
-                {(
-                  [
-                    ["/api/export/transactions.xlsx", "financer-transactions.xlsx", "Transactions (Excel)"],
-                    ["/api/export/transactions.csv", "financer-transactions.csv", "Transactions (CSV)"],
-                    ["/api/export/transactions.qif", "financer-transactions.qif", "Transactions (QIF)"],
-                    ["/api/export/accounts.csv", "financer-accounts.csv", "Accounts"],
-                    ["/api/export/categories.csv", "financer-categories.csv", "Categories"],
-                    ["/api/export/merchants.csv", "financer-merchants.csv", "Merchants"],
-                    ["/api/export/rules.csv", "financer-rules.csv", "Rules"],
-                    ["/api/export/trades.csv", "financer-trades.csv", "Trades"],
-                  ] as const
-                ).map(([url, name, label]) => (
-                  <Button
-                    key={url}
-                    variant="secondary"
-                    onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}
-                  >
-                    <Download aria-hidden="true" /> {label}
-                  </Button>
-                ))}
-              </CardBody>
-            </Card>
-          </section> : null}
+          {selectedSection === "export" ? (
+            <section id="export" aria-labelledby="settings-section-title">
+              <Card>
+                <CardHeader
+                  title="Export your data"
+                  description="Everything is stored on your own server. Take any part of it, in formats other tools understand."
+                />
+                <CardBody className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["/api/export/transactions.xlsx", "financer-transactions.xlsx", "Transactions (Excel)"],
+                      ["/api/export/transactions.csv", "financer-transactions.csv", "Transactions (CSV)"],
+                      ["/api/export/transactions.qif", "financer-transactions.qif", "Transactions (QIF)"],
+                      ["/api/export/accounts.csv", "financer-accounts.csv", "Accounts"],
+                      ["/api/export/categories.csv", "financer-categories.csv", "Categories"],
+                      ["/api/export/merchants.csv", "financer-merchants.csv", "Merchants"],
+                      ["/api/export/rules.csv", "financer-rules.csv", "Rules"],
+                      ["/api/export/trades.csv", "financer-trades.csv", "Trades"],
+                    ] as const
+                  ).map(([url, name, label]) => (
+                    <Button
+                      key={url}
+                      variant="secondary"
+                      onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}
+                    >
+                      <Download aria-hidden="true" /> {label}
+                    </Button>
+                  ))}
+                </CardBody>
+              </Card>
+            </section>
+          ) : null}
         </div>
       </div>
     </>

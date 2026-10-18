@@ -387,7 +387,17 @@ export function TransactionsPage() {
                             ) : null}
                           </span>
                         ) : (
-                          <Badge tone="warning">Needs a category</Badge>
+                          <CategorySelect
+                            aria-label={`Assign category for ${t.payeeClean || t.payee || "transaction"}`}
+                            value=""
+                            onValueChange={(categoryId) =>
+                              recategorize.mutate({ ids: [t.id], categoryId: categoryId || null })
+                            }
+                            kinds={[BigInt(t.amountMinor) > 0n ? "income" : "expense"]}
+                            placeholder="Needs a category"
+                            disabled={recategorize.isPending}
+                            className="!min-h-8 !w-auto !gap-1 !rounded-full !border-0 !bg-warning-soft !px-2.5 !text-xs !text-warning hover:!border-0"
+                          />
                         )}
                       </td>
                       <td className="py-2 pr-4 text-right">
@@ -413,20 +423,36 @@ export function TransactionsPage() {
                     aria-label={`Select ${t.payeeClean || t.payee || "transaction"} on ${dateLabel(t.postedOn)}`}
                     disabled={t.isTransfer}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setEditing(t)}
-                    className="min-w-0 flex-1 cursor-pointer text-left"
-                  >
-                    <span className="block truncate text-sm font-medium">
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(t)}
+                      className="block w-full cursor-pointer truncate text-left text-sm font-medium"
+                    >
                       {t.payeeClean || t.payee || "(no description)"}
-                    </span>
+                    </button>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {dateLabel(t.postedOn)} ·{" "}
-                      {t.isTransfer ? "Transfer" : (cat?.name ?? "Needs a category")}
+                      {dateLabel(t.postedOn)}
                     </span>
+                    {t.isTransfer ? (
+                      <span className="block truncate text-xs text-muted-foreground">Transfer</span>
+                    ) : cat ? (
+                      <span className="block truncate text-xs text-muted-foreground">{cat.name}</span>
+                    ) : (
+                      <CategorySelect
+                        aria-label={`Assign category for ${t.payeeClean || t.payee || "transaction"}`}
+                        value=""
+                        onValueChange={(categoryId) =>
+                          recategorize.mutate({ ids: [t.id], categoryId: categoryId || null })
+                        }
+                        kinds={[BigInt(t.amountMinor) > 0n ? "income" : "expense"]}
+                        placeholder="Needs a category · choose"
+                        disabled={recategorize.isPending}
+                        className="!min-h-8 !w-auto !justify-start !border-0 !bg-transparent !p-0 !text-xs !text-warning hover:!border-0"
+                      />
+                    )}
                     <TxFlags t={t} currency={currencyOf(t)} />
-                  </button>
+                  </div>
                   <MoneyText minor={t.amountMinor} currency={currencyOf(t)} noSign />
                 </li>
               );

@@ -1,6 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,
+  LockKeyhole,
   LogOut,
   Menu,
   Monitor,
@@ -20,7 +21,7 @@ import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { clearSavedCache } from "@/lib/persist";
-import { qk, useMe } from "@/lib/queries";
+import { fetchTransactions, qk, useAccounts, useMe } from "@/lib/queries";
 import { getShortcutBindings, SHORTCUTS, shortcutForEvent } from "@/lib/shortcuts";
 import { SideSlotProvider } from "@/lib/side-slot";
 import { useSimpleMode } from "@/lib/simple-mode";
@@ -132,6 +133,12 @@ function useSidebarCollapsed(): [boolean, (v: boolean) => void] {
 
 export function AppShell() {
   const me = useMe();
+  const accounts = useAccounts();
+  const firstTransaction = useQuery({
+    queryKey: qk.transactions({ setupReadiness: true }),
+    queryFn: () => fetchTransactions({}, undefined, 1),
+    staleTime: 30_000,
+  });
   const product = useProductName();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -226,6 +233,17 @@ export function AppShell() {
   const isHere = (to: string) => (to === "/" ? location.pathname === "/" : location.pathname.startsWith(to));
 
   const name = me.data?.user.name ?? "";
+  const onboardingKey = `financiere.onboarding.${me.data?.user.id ?? "unknown"}`;
+  const onboardingState = (() => {
+    try {
+      return localStorage.getItem(onboardingKey) ?? "incomplete";
+    } catch {
+      return "incomplete";
+    }
+  })();
+  const hasStartingData = Boolean(accounts.data?.length && firstTransaction.data?.transactions.length);
+  const needsStartingData = ["/", "/insights", "/reports"].includes(location.pathname);
+  const dataLocked = needsStartingData && !hasStartingData;
   const initials = name
     .split(/\s+/)
     .map((p) => p[0])
@@ -260,7 +278,12 @@ export function AppShell() {
           className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]"
         >
           {[...NAV_GROUPS, "Account" as const].map((group) => {
-            const items = nav.filter((n) => n.group === group);
+            const items = [
+              ...(group === "Overview" && (onboardingState !== "complete" || !hasStartingData)
+                ? [{ to: "/welcome", label: "Setup", icon: Sparkles, group: "Overview" as const }]
+                : []),
+              ...nav.filter((n) => n.group === group),
+            ];
             if (items.length === 0) return null;
             const folded = !collapsed && foldedGroups.has(group) && !items.some((n) => isHere(n.to));
             return (
@@ -283,19 +306,29 @@ export function AppShell() {
                 )}
                 <div className={cn("space-y-0.5", folded && "hidden")}>
                   {items.map((item) => {
+                    const locked = ["/", "/insights", "/reports"].includes(item.to) && !hasStartingData;
                     const link = (
                       <NavLink
                         key={item.to}
                         to={item.to}
                         end={item.end ?? false}
                         aria-label={collapsed ? item.label : undefined}
+                        aria-disabled={locked || undefined}
+                        title={
+                          locked ? "Add an account and review a statement to unlock this view" : undefined
+                        }
+                        onClick={(event) => {
+                          if (locked) event.preventDefault();
+                        }}
                         className={({ isActive }) =>
                           cn(
                             "sidebar-item flex min-h-9 w-full items-center gap-3 rounded-md text-sm font-medium transition-colors",
                             collapsed ? "justify-center" : "px-3",
-                            isActive
-                              ? "bg-primary-soft text-primary-text"
-                              : "text-muted-foreground hover:text-foreground",
+                            locked
+                              ? "cursor-not-allowed text-muted-foreground/50"
+                              : isActive
+                                ? "bg-primary-soft text-primary-text"
+                                : "text-muted-foreground hover:text-foreground",
                           )
                         }
                       >
@@ -401,7 +434,33 @@ export function AppShell() {
               tabIndex={-1}
               className="min-w-0 flex-1 pb-28 pt-4 outline-none lg:pb-8 print:p-0"
             >
-              <Outlet />
+              {dataLocked ? (
+                <section
+                  className="mx-auto mt-12 max-w-xl rounded-2xl border border-border bg-card p-7 text-center shadow-sm"
+                  aria-labelledby="data-needed-title"
+                >
+                  <span className="mx-auto grid size-12 place-items-center rounded-full bg-primary-soft text-primary-text">
+                    <LockKeyhole aria-hidden="true" />
+                  </span>
+                  <h1 id="data-needed-title" className="mt-5 text-2xl font-semibold">
+                    Let’s add a little context first.
+                  </h1>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                    This view becomes useful after you add an account and review at least one statement. That
+                    way, we don’t show you misleading empty totals.
+                  </p>
+                  <div className="mt-6 flex flex-wrap justify-center gap-3">
+                    <Button variant="primary" onClick={() => navigate("/accounts?new=1")}>
+                      Add an account
+                    </Button>
+                    <Button variant="secondary" onClick={() => navigate("/import")}>
+                      Import a statement
+                    </Button>
+                  </div>
+                </section>
+              ) : (
+                <Outlet />
+              )}
             </main>
             <aside
               ref={setSlot}

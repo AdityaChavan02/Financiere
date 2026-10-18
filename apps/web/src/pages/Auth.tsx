@@ -481,8 +481,13 @@ export function SetupPage() {
     setBusy(true);
     try {
       await api("/api/auth/register", { method: "POST", body: parsed.data });
+      try {
+        localStorage.setItem("financiere.onboarding.pending", "1");
+      } catch {
+        /* signup still continues to the guided setup if browser storage is unavailable */
+      }
       await qc.invalidateQueries({ queryKey: qk.me });
-      navigate("/", { replace: true });
+      navigate("/welcome", { replace: true });
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Could not create your household. Try again.");
     } finally {

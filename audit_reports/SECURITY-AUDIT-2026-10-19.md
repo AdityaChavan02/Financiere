@@ -37,6 +37,10 @@ folder either gets the four missing files plus 027/028 or its uncommitted edits 
 
 ## 2. Findings, most serious first
 
+**Status 2026-10-19:** F1 and F2 are fixed in the design copy (commits 8255bc0, 1397639; tests in
+`apps/api/test/security-fixes.test.ts`; deployed on port 3300, the forged-address test now stops at 10). The live app on port
+3200 still has both until the fix is carried over. F3 to F8 are open.
+
 ### F1 High: anyone can write into other households through backup restore
 `POST /api/restore` (`routes/backup.ts:55`) needs **no sign-in** when `REGISTRATION=open`, **which is what the live
 `deploy/.env` sets**. The attacker chooses the passphrase, so they can build any backup. `restoreBackup`

@@ -401,11 +401,14 @@ input[type="password"]::-ms-clear {
   color: var(--danger-ink);
 }
 
-/* Navigation item hover is carried by the label, never a fill or underline. */
+/* Navigation item hover only darkens the label: no fill, no glow, no underline. The current page keeps its own
+   highlight while hovered, so it does not flicker. */
+.sidebar-item:not([aria-current="page"]):hover,
+.sidebar-item:not([aria-current="page"]):focus-visible {
+  background-color: transparent;
+}
 .sidebar-item:hover,
 .sidebar-item:focus-visible {
-  background-color: transparent !important;
-  color: var(--primary-text);
   text-shadow: none;
 }
 

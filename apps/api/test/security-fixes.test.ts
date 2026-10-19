@@ -1,3 +1,4 @@
+import type { FastifyInstance } from "fastify";
 import { afterAll, describe, expect, it } from "vitest";
 import { openBackup, sealBackup } from "../src/backup-service.js";
 import { Client, freshApp } from "./helpers.js";
@@ -52,7 +53,7 @@ describe("restore into an open install", () => {
   it("refuses a backup that links to another household, and still takes a clean one", async () => {
     const passphrase = "a long passphrase 123";
     // the attacker's own, genuine backup
-    let app;
+    let app: FastifyInstance;
     ({ app, close } = await freshApp({ REGISTRATION: "open" }));
     const bob = new Client(app);
     await household(bob, "Bob", "bob@example.com");
@@ -100,7 +101,7 @@ describe("restore into an open install", () => {
 
 describe("sign-in limit per account", () => {
   it("stops guessing after the limit even when every attempt claims a different address", async () => {
-    let app;
+    let app: FastifyInstance;
     // the per-client limit is lifted so only the per-account one is under test
     ({ app, close } = await freshApp({
       LOGIN_RATE_LIMIT_PER_MINUTE: "1000",

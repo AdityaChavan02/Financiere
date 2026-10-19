@@ -33,6 +33,12 @@ const Env = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(1_000_000).default(600),
   /** Sign-in attempts per client per minute (password, second step, passkey). */
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(3).max(100_000).default(10),
+  /**
+   * Wrong passwords allowed for one email within LOGIN_FAILURE_WINDOW_MINUTES, from anywhere. Unlike the per-client
+   * limit above, changing address does not reset it.
+   */
+  LOGIN_FAILURES_PER_ACCOUNT: z.coerce.number().int().min(3).max(100_000).default(10),
+  LOGIN_FAILURE_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
   /** Max request body in MB (uploads). */
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(25),
   /** OpenAI-compatible chat endpoint for the assistant (Ollama: http://host.docker.internal:11434/v1). Empty = assistant off. */

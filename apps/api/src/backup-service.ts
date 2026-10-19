@@ -298,6 +298,47 @@ async function restoreOrder(db: Pick<pg.Pool, "query">): Promise<string[]> {
   return out;
 }
 
+/**
+ * Every link in a backup must stay inside the backup. Each foreign key of a restored row has to name a row of the
+ * same backup (or be empty), and there is exactly one household. Without this, a crafted backup restored into an
+ * install that already has people could point at someone else's account, user or sign-in, because restore keeps ids.
+ */
+async function assertSelfContained(
+  db: Pick<pg.Pool, "query">,
+  tables: Record<string, Record<string, unknown>[]>,
+): Promise<void> {
+  if ((tables.households ?? []).length !== 1) throw badRequest("A backup must hold exactly one household");
+  const { rows: fks } = await db.query<{ child: string; parent: string; cols: string[]; refs: string[] }>(
+    `SELECT c.conrelid::regclass::text AS child, c.confrelid::regclass::text AS parent,
+            ARRAY(SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY k(n, i)
+                    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.n ORDER BY k.i) AS cols,
+            ARRAY(SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY k(n, i)
+                    JOIN pg_attribute a ON a.attrelid = c.confrelid AND a.attnum = k.n ORDER BY k.i) AS refs
+       FROM pg_constraint c WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace`,
+  );
+  const key = (row: Record<string, unknown>, cols: string[]) =>
+    cols.map((c) => String(row[c])).join("\u0000");
+  const present = new Map<string, Set<string>>();
+  for (const fk of fks) {
+    const rows = tables[fk.child] ?? [];
+    if (rows.length === 0) continue;
+    const id = `${fk.parent}(${fk.refs.join(",")})`;
+    let have = present.get(id);
+    if (!have) {
+      have = new Set((tables[fk.parent] ?? []).map((r) => key(r, fk.refs)));
+      present.set(id, have);
+    }
+    for (const row of rows) {
+      // as in SQL (MATCH SIMPLE): a link with any empty part is no link
+      if (fk.cols.some((c) => row[c] === null || row[c] === undefined)) continue;
+      if (!have.has(key(row, fk.cols)))
+        throw badRequest(
+          `The backup links ${fk.child}.${fk.cols.join(",")} to a record that is not in the backup, so it cannot be restored`,
+        );
+    }
+  }
+}
+
 export interface RestoreResult {
   tables: Record<string, number>;
   files: number;
@@ -317,6 +358,7 @@ export async function restoreBackup(
   }
   const hh = payload.tables.households?.[0];
   if (!hh) throw badRequest("The backup has no household in it");
+  await assertSelfContained(client, payload.tables);
 
   const exists = await client.query("SELECT 1 FROM users LIMIT 1");
   if (exists.rowCount) {

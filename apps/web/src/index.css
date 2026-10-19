@@ -2,6 +2,86 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
+.onboarding-glow {
+  position: relative;
+  isolation: isolate;
+}
+@media (min-width: 1024px) {
+  .onboarding-layout {
+    width: min(100%, 80rem);
+  }
+  .onboarding-panels > section,
+  .onboarding-panels > aside {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+@media (min-width: 768px) and (max-height: 850px) {
+  .onboarding-glow > .onboarding-layout {
+    height: 100dvh;
+    min-height: 0;
+    padding: 0.5rem 1rem;
+  }
+  .onboarding-layout > header,
+  .onboarding-layout > [role="group"] {
+    margin-bottom: 0.5rem;
+    flex-shrink: 0;
+  }
+  .onboarding-panels {
+    min-height: 0;
+    align-items: stretch;
+  }
+  .onboarding-panels > section,
+  .onboarding-panels > aside {
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 1rem;
+  }
+}
+.onboarding-glow::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background:
+    radial-gradient(ellipse at 4% 3%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 34%),
+    radial-gradient(ellipse at 96% 96%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 38%);
+}
+.onboarding-enter {
+  animation: onboarding-enter 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.onboarding-check {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: onboarding-check 520ms cubic-bezier(0.2, 0, 0, 1) 120ms forwards;
+}
+@keyframes onboarding-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes onboarding-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-enter,
+  .onboarding-check {
+    animation: none;
+  }
+  .onboarding-check {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Dark mode is driven by a class on <html> (set before first paint by index.html). */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -325,7 +405,7 @@ input[type="password"]::-ms-clear {
 .sidebar-item:hover,
 .sidebar-item:focus-visible {
   background-color: transparent !important;
-  color: inherit;
+  color: var(--primary-text);
   text-shadow: none;
 }
 
@@ -335,4 +415,13 @@ input[type="password"]::-ms-clear {
 }
 .sidebar-scroll::-webkit-scrollbar {
   display: none;
+}
+
+@keyframes help-demo-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.help-demo-enter { animation: help-demo-enter 240ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .help-demo-enter { animation: none; }
 }

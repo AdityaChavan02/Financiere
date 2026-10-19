@@ -10,6 +10,7 @@ import { confirmRun, rejectRun, runAction } from "../actions/executor.js";
 import type { ActionRegistry } from "../actions/registry.js";
 import { runAgentTurn } from "../agent/agent.js";
 import type { LlmClient } from "../agent/llm.js";
+import type { Embedder } from "../embeddings.js";
 import { LocalIntentClient } from "../agent/local-intent.js";
 import { requireAuth } from "../app.js";
 import { notFound } from "../errors.js";
@@ -23,7 +24,7 @@ const ChatBody = z.object({
   conversationId: z.string().uuid().optional(),
 });
 
-export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null) {
+export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null, embedder: Embedder | null = null) {
   return async function routes(app: FastifyInstance): Promise<void> {
     const { pool } = app;
     // built-in answers serve the common questions through the same pipeline; a language model is used only
@@ -111,7 +112,7 @@ export function actionRoutes(registry: ActionRegistry, llm: LlmClient | null) {
         const a = requireAuth(request);
         const body = ChatBody.parse(request.body);
         const answerer = llm !== null && a.settings.assistantUsesModel ? llm : builtIn;
-        return runAgentTurn(app, request, registry, answerer, body);
+        return runAgentTurn(app, request, registry, answerer, body, embedder);
       },
     );
 

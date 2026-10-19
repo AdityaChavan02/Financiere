@@ -1,8 +1,9 @@
-# Financiere DESIGN COPY (project financer-design, port 3300): same app, separate containers, images, database and cookie.
+# Financiere DESIGN COPY (project financer-design, port 3300): separate containers, images, database and cookie.
+# Financiere: database + API + web. Everything stays on this machine.
 # Financiere: database + API + web. Everything stays on this machine.
 #   python deploy/make_env.py        # once: creates deploy/.env with random secrets
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-# The web UI is on http://localhost:3300 (bound to this machine only).
+# The web UI is on http://127.0.0.1:3300 (bound to this machine only).
 name: financer-design
 
 services:
@@ -79,6 +80,7 @@ services:
     networks: [internal]
 
 volumes:
+  financer-db:        # old PostgreSQL 16 data, kept as a backup until you delete it
   financer-db18:
   financer-files:
 

@@ -50,6 +50,8 @@ import { scanRoutes } from "./routes/scan.js";
 import { securityRoutes } from "./routes/security.js";
 import { semanticRoutes } from "./routes/semantic.js";
 import { settingsRoutes } from "./routes/settings.js";
+import { userPreferenceRoutes } from "./routes/userPreferences.js";
+import { assistantMemoryRoutes } from "./routes/assistantMemories.js";
 import { sharingRoutes } from "./routes/sharing.js";
 import { ssoRoutes } from "./routes/sso.js";
 import { stagingRoutes } from "./routes/staging.js";
@@ -255,6 +257,8 @@ export async function buildApp(deps: {
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(settingsRoutes, { prefix: "/api/settings" });
+  await app.register(userPreferenceRoutes, { prefix: "/api/user-preferences" });
+  await app.register(assistantMemoryRoutes(embedder), { prefix: "/api/assistant/memories" });
   await app.register(privacyRoutes, { prefix: "/api/privacy" });
   await app.register(securityRoutes, { prefix: "/api/security" });
   await app.register(memberRoutes, { prefix: "/api/members" });
@@ -295,7 +299,7 @@ export async function buildApp(deps: {
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });
-  await app.register(actionRoutes(registry, llm), { prefix: "/api" });
+  await app.register(actionRoutes(registry, llm, embedder), { prefix: "/api" });
 
   return app;
 }

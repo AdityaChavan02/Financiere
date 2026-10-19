@@ -59,7 +59,9 @@ export function DashboardPage() {
       save({ ...layout, hidden: layout.hidden.filter((id) => id !== widgetId) });
     }
     const timer = window.setTimeout(() => {
-      document.querySelector(`[data-widget="${CSS.escape(widgetId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      document
+        .querySelector(`[data-widget="${CSS.escape(widgetId)}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 160);
     return () => window.clearTimeout(timer);
   }, [layout, layoutLoading, location.hash, save]);

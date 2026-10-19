@@ -1,0 +1,2 @@
+FROM financer-design-web:local
+COPY dist /usr/share/nginx/html

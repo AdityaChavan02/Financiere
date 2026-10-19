@@ -64,6 +64,8 @@ export function ImportPage() {
   } | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [dragOver, setDragOver] = useState(false);
+  const [fileQueue, setFileQueue] = useState<File[]>([]);
+  const [queueIndex, setQueueIndex] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const account = (accounts.data ?? []).find((a) => a.id === accountId);
@@ -103,6 +105,29 @@ export function ImportPage() {
     } finally {
       setParsing(false);
     }
+  }
+
+  function selectFiles(files: File[]) {
+    if (files.length > 10) {
+      setError("Choose up to 10 statement files per batch. Add more in another batch.");
+      return;
+    }
+    if (!files.length) return;
+    setFileQueue(files);
+    setQueueIndex(0);
+    void handleFile(files[0]!);
+  }
+
+  function continueBatch() {
+    const nextIndex = queueIndex + 1;
+    const nextFile = fileQueue[nextIndex];
+    if (!nextFile) return reset();
+    setQueueIndex(nextIndex);
+    setParsed(null);
+    setResult(null);
+    setMapping({});
+    setStep("upload");
+    void handleFile(nextFile);
   }
 
   const setCol = (key: keyof ColumnMapping) => (v: string) =>
@@ -164,6 +189,8 @@ export function ImportPage() {
     setResult(null);
     setMapping({});
     setError(undefined);
+    setFileQueue([]);
+    setQueueIndex(0);
   }
 
   const stepIndex = STEPS.findIndex((s) => s.id === step);
@@ -278,8 +305,7 @@ export function ImportPage() {
               onDrop={(e) => {
                 e.preventDefault();
                 setDragOver(false);
-                const f = e.dataTransfer.files[0];
-                if (f) void handleFile(f);
+                selectFiles(Array.from(e.dataTransfer.files));
               }}
               className={cn(
                 "flex flex-col items-center gap-3 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors",
@@ -289,23 +315,25 @@ export function ImportPage() {
               <Upload className="size-8 text-muted-foreground" aria-hidden="true" />
               <p className="font-medium">Drop your statement here</p>
               <p className="text-sm text-muted-foreground">
-                or choose a file. CSV and Excel (.xls/.xlsx), up to 25 MB.
+                or choose up to 10 files. CSV and Excel (.xls/.xlsx), 25 MB per file.
               </p>
               <input
                 ref={fileInput}
                 type="file"
+                multiple
                 accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
                 id="statement-file"
                 aria-label="Statement file"
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void handleFile(f);
+                  const selected = Array.from(e.target.files ?? []);
+                  if (selected.length) selectFiles(selected);
                   e.target.value = "";
                 }}
               />
+              {fileQueue.length > 1 ? <p className="text-xs text-muted-foreground">Batch: {queueIndex + 1} of {fileQueue.length} files · reviewed and imported one at a time</p> : null}
               <Button variant="primary" loading={parsing} onClick={() => fileInput.current?.click()}>
-                <FileSpreadsheet aria-hidden="true" /> Choose file
+                <FileSpreadsheet aria-hidden="true" /> Choose files
               </Button>
             </div>
           </CardBody>
@@ -594,8 +622,9 @@ export function ImportPage() {
                 <Link to={`/transactions?account=${accountId}`}>See transactions</Link>
               </Button>
               <Button variant="secondary" onClick={reset}>
-                Import another
+                Import another batch
               </Button>
+              {queueIndex < fileQueue.length - 1 ? <Button variant="primary" onClick={continueBatch}>Review next file</Button> : null}
               <Button variant="ghost" onClick={() => void undo(result.batchId).then(reset)}>
                 <Undo2 aria-hidden="true" /> Undo this import
               </Button>

@@ -112,6 +112,20 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     { config: { rateLimit: { max: config.LOGIN_RATE_LIMIT_PER_MINUTE, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const input = LoginInput.parse(request.body);
+      // per account, whatever address the attempts come from (the per-client limit alone can be dodged)
+      const recent = await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM audit_events
+          WHERE action = 'auth.login_failed' AND lower(detail->>'email') = $1
+            AND at > now() - make_interval(mins => $2)`,
+        [input.email, config.LOGIN_FAILURE_WINDOW_MINUTES],
+      );
+      if ((recent.rows[0]?.n ?? 0) >= config.LOGIN_FAILURES_PER_ACCOUNT) {
+        throw new HttpError(
+          429,
+          "too_many_attempts",
+          `Too many wrong passwords for this email. Wait ${config.LOGIN_FAILURE_WINDOW_MINUTES} minutes and try again.`,
+        );
+      }
       const { rows } = await pool.query<{
         id: string;
         password_hash: string | null;

@@ -18,6 +18,7 @@ import { type Embedder, HttpEmbedder } from "./embeddings.js";
 import { errorHandler, forbidden, unauthorized } from "./errors.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { actionRoutes } from "./routes/actions.js";
+import { assistantMemoryRoutes } from "./routes/assistantMemories.js";
 import { authRoutes } from "./routes/auth.js";
 import { backupRoutes } from "./routes/backup.js";
 import { boardRoutes } from "./routes/boards.js";
@@ -57,6 +58,7 @@ import { statementRealityRoutes } from "./routes/statementRealities.js";
 import { suggestRoutes } from "./routes/suggest.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { transferRoutes } from "./routes/transfers.js";
+import { userPreferenceRoutes } from "./routes/userPreferences.js";
 import { valuationRoutes } from "./routes/valuations.js";
 import { FieldCipher, hashToken } from "./security.js";
 import { type BlobStore, LocalBlobStore } from "./storage.js";
@@ -150,7 +152,8 @@ export async function buildApp(deps: {
             // never write credentials or session cookies to logs
             redact: ["req.headers.cookie", "req.headers.authorization", "res.headers['set-cookie']"],
           },
-    trustProxy: true, // we sit behind nginx; client IPs come from X-Forwarded-For
+    // we sit behind exactly one proxy (nginx), which sets X-Forwarded-For to the client address; trust only that hop
+    trustProxy: (_address: string, hop: number) => hop === 0,
     bodyLimit: 2 * 1024 * 1024,
     genReqId: (req) =>
       createHash("sha1").update(`${Date.now()}${Math.random()}${req.url}`).digest("hex").slice(0, 12),

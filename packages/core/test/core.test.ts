@@ -309,6 +309,14 @@ describe("reports", () => {
       ]),
     ).toEqual({ assetsMinor: 100000n, liabilitiesMinor: 41000n, netMinor: 59000n });
   });
+  it("counts a credit card in credit as money owed to you, not as debt", () => {
+    expect(
+      netWorth([
+        { balanceMinor: 100000n, isLiability: false },
+        { balanceMinor: 4500n, isLiability: true },
+      ]),
+    ).toEqual({ assetsMinor: 104500n, liabilitiesMinor: 0n, netMinor: 104500n });
+  });
 });
 
 import { computeInvoice, GST_RATES_BP, parseQuantityMilli } from "../src/index.js";

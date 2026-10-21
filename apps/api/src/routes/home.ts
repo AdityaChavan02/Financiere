@@ -215,8 +215,12 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const countedSpent = basis === "budget" ? sum((l) => l.spentMinor) : spent;
     const countedBills = basis === "budget" ? sum((l) => l.billsReservedMinor) : stillToPay;
     const outsideBudgets = basis === "budget" ? BigInt(budgetMonth.summary.unbudgetedSpentMinor) : 0n;
+    // spending with no category is real money gone: with budgets it comes off what they leave (it belongs to no
+    // budget yet, so it cannot sit inside one); without budgets it is already in "spent"
+    const uncategorisedSpent = BigInt(budgetMonth.summary.uncategorisedSpentMinor);
     const leftToSpend =
-      (basis === "budget" ? sum((l) => l.freeMinor) : received - spent - stillToPay) - holdBack;
+      (basis === "budget" ? sum((l) => l.freeMinor) - uncategorisedSpent : received - spent - stillToPay) -
+      holdBack;
 
     // purchases marked one-time stay out of every average and budget on purpose; say how much, so nothing hides
 
@@ -244,6 +248,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         // ... and everything spent this month, with what fell outside the budgets
         totalSpentMinor: spent.toString(),
         outsideBudgetsMinor: outsideBudgets.toString(),
+        uncategorisedSpentMinor: uncategorisedSpent.toString(),
         savedMinor: keptMinor.toString(),
         investedMinor: invested.toString(),
         loanPaymentsMinor: loanPayments.toString(),

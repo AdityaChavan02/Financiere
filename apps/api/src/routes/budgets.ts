@@ -175,7 +175,8 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
     const perCat = new Map<string, bigint[]>();
     for (const m of spend.values()) {
       for (const [cat, v] of m) {
-        if (!cat || have.has(cat)) continue;
+        // a month of more refunds than purchases is not a typical cost
+        if (!cat || have.has(cat) || v <= 0n) continue;
         const list = perCat.get(cat) ?? [];
         list.push(v);
         perCat.set(cat, list);

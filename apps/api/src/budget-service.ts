@@ -41,7 +41,15 @@ async function categoryTree(db: Db, householdId: string) {
   return new Map(rows.map((r) => [r.id, r.parent_id]));
 }
 
-/** Net spend per (month, category) over a month range; refunds reduce it, income categories read as zero. */
+/**
+ * Net spend per (month, category) over a month range.
+ *  - In a spending category, refunds reduce it and may take it below zero for the month (a refund of an earlier
+ *    purchase); the budget it belongs to is clamped at zero only after the whole tree is added up, so a refund in
+ *    one sub-category still reduces what its parent's budget shows as spent.
+ *  - Income categories are not spending at all.
+ *  - With no category, only money going out is spending: money coming in without a category is income (it is
+ *    counted as received), so it must not cancel uncategorised spending.
+ */
 export async function spendByMonth(
   db: Db,
   householdId: string,
@@ -50,23 +58,33 @@ export async function spendByMonth(
   toMonth: string,
 ) {
   const { rows } = await db.query<{ month: string; category_id: string | null; net: string }>(
-    `SELECT to_char(posted_on, 'YYYY-MM') AS month, category_id, (-sum(amount_minor))::text AS net
-       FROM analytics_lines
-      WHERE household_id = $1 AND posted_on >= ($2 || '-01')::date
-        AND posted_on < (($3 || '-01')::date + interval '1 month')
-        AND ($4::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($4::uuid)))
+    `SELECT to_char(l.posted_on, 'YYYY-MM') AS month, l.category_id,
+            (-sum(l.amount_minor) FILTER (WHERE l.category_id IS NOT NULL OR l.amount_minor < 0))::text AS net
+       FROM analytics_lines l LEFT JOIN categories c ON c.id = l.category_id
+      WHERE l.household_id = $1 AND l.posted_on >= ($2 || '-01')::date
+        AND l.posted_on < (($3 || '-01')::date + interval '1 month')
+        AND (c.id IS NULL OR c.kind <> 'income')
+        AND ($4::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($4::uuid)))
       GROUP BY 1, 2`,
     [householdId, fromMonth, toMonth, viewerId],
   );
   const byMonth = new Map<string, Map<string | null, bigint>>();
   for (const r of rows) {
+    if (r.net === null) continue;
     const net = BigInt(r.net);
-    if (net <= 0n) continue;
+    if (net === 0n) continue;
     const m = byMonth.get(r.month) ?? new Map<string | null, bigint>();
     m.set(r.category_id, net);
     byMonth.set(r.month, m);
   }
   return byMonth;
+}
+
+/** Attributed spend never shows below zero: a month with more refunds than purchases spent nothing. */
+function clampAttribution(x: ReturnType<typeof attributeSpend>): ReturnType<typeof attributeSpend> {
+  for (const [k, v] of x.byBudgetedCategory) if (v < 0n) x.byBudgetedCategory.set(k, 0n);
+  for (const [k, v] of x.unbudgeted) if (v <= 0n) x.unbudgeted.delete(k);
+  return x;
 }
 
 /** Everything the budgets screen shows for one month. */
@@ -121,7 +139,9 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
   }
 
   const attributedFor = (m: string) =>
-    attributeSpend(spend.get(m) ?? new Map(), parentOf, new Set((budgetsBy.get(m) ?? new Map()).keys()));
+    clampAttribution(
+      attributeSpend(spend.get(m) ?? new Map(), parentOf, new Set((budgetsBy.get(m) ?? new Map()).keys())),
+    );
 
   const thisBudget = budgetsBy.get(month) ?? new Map<string, bigint>();
   const thisSpend = attributedFor(month);
@@ -205,6 +225,8 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
       budgetedMinor: budgeted.toString(),
       spentOnBudgetedMinor: spentBudgeted.toString(),
       unbudgetedSpentMinor: unbudgeted.reduce((s, u) => s + BigInt(u.spentMinor), 0n).toString(),
+      // the part of it with no category at all: it is real money gone, so "left to spend" takes it off too
+      uncategorisedSpentMinor: (thisSpend.unbudgeted.get(null) ?? 0n).toString(),
       expectedIncomeMinor: expected === null ? null : expected.toString(),
       actualIncomeMinor: income.rows[0]?.n ?? "0",
       unallocatedMinor: expected === null ? null : (expected - budgeted).toString(),

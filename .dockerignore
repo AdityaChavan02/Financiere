@@ -6,3 +6,6 @@
 deploy/.env
 *.log
 storage
+
+# the Windows app is built separately (apps/desktop); the server images do not need it
+apps/desktop

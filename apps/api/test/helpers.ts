@@ -36,8 +36,15 @@ async function freshPgliteApp(
   config: ReturnType<typeof loadConfig>,
   extra: { llm?: LlmClient | null },
 ): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
-  const { memoryDatabase } = await import("../../desktop/engine/memory-db.js");
-  const { pglitePool, requestScope } = await import("../../desktop/engine/pglite-pool.js");
+  // loaded by path at run time, so the server build never needs the desktop app's packages
+  const desktop = (file: string) => new URL(`../../desktop/engine/${file}`, import.meta.url).href;
+  const { memoryDatabase } = (await import(desktop("memory-db.ts"))) as {
+    memoryDatabase: (dir: string) => Promise<{ close: () => Promise<void> }>;
+  };
+  const { pglitePool, requestScope } = (await import(desktop("pglite-pool.ts"))) as {
+    pglitePool: (db: unknown) => unknown;
+    requestScope: { run: <T>(store: { id: number }, fn: () => T) => T };
+  };
   const db = await memoryDatabase(fileURLToPath(new URL("../migrations", import.meta.url)));
   const pool = pglitePool(db);
   let id = 1;

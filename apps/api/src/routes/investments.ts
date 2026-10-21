@@ -6,8 +6,9 @@ import {
   CurrencyCode,
   firstNegativePosition,
   formatDecimal,
+  gainByTerm,
   IsoDateString,
-  longTermDays,
+  isLongTerm,
   parseDecimal,
   todayIn,
   Uuid,
@@ -566,12 +567,10 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
     let shortTerm = 0n;
     let longTerm = 0n;
     for (const r of thisFy) {
-      for (const part of r.parts) {
-        // each consumed lot's share of the sale's gain, by its share of the units
-        const share = r.qty === 0n ? 0n : (r.gainFifoMinor * part.qty) / r.qty;
-        if (part.heldDays > longTermDays(r.subClass)) longTerm += share;
-        else shortTerm += share;
-      }
+      // each lot the sale used has its own cost and its own holding period
+      const g = gainByTerm(r, r.subClass);
+      shortTerm += g.shortMinor;
+      longTerm += g.longMinor;
     }
 
     const income = await pool.query<{ n: string }>(
@@ -589,7 +588,9 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       const flows = await pool.query<{ d: string; amt: string }>(
         `SELECT to_char(posted_on,'YYYY-MM-DD') AS d, amount_minor::text AS amt FROM transactions
           WHERE household_id = $1 AND account_id = ANY($2::uuid[]) AND NOT excluded
-            AND (activity_label NOT IN ('Dividend','Interest','Fee') OR amount_minor < 0)
+            -- only money the investor put in or took out; dividends, interest and fees stay inside the
+            -- account and show in its final value, so counting a fee as money taken out would inflate the return
+            AND activity_label NOT IN ('Dividend','Interest','Fee')
           ORDER BY posted_on`,
         [a.householdId, accountIds],
       );
@@ -688,8 +689,8 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       p.realized
         .filter((r) => r.date >= from && r.date <= to)
         .map((r) => {
-          const long = r.parts.length > 0 && r.parts.every((x) => x.heldDays > longTermDays(r.subClass));
-          const mixed = r.parts.some((x) => x.heldDays > longTermDays(r.subClass)) && !long;
+          const long = r.parts.length > 0 && r.parts.every((x) => isLongTerm(x.acquired, r.date, r.subClass));
+          const mixed = r.parts.some((x) => isLongTerm(x.acquired, r.date, r.subClass)) && !long;
           return {
             tradeId: r.tradeId,
             date: r.date,

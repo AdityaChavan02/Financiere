@@ -384,3 +384,50 @@ describe("invoice maths", () => {
     expect(parseQuantityMilli("-1")).toBeNull();
   });
 });
+
+import { gainByTerm, isLongTerm, Ledger } from "../src/index.js";
+
+describe("capital gains, as an accountant would split them", () => {
+  it("is long-term only after more than 12 calendar months, whatever the leap years", () => {
+    expect(isLongTerm("2024-03-15", "2025-03-15", "stock")).toBe(false);
+    expect(isLongTerm("2024-03-15", "2025-03-16", "stock")).toBe(true);
+    // 2023-03-01 to 2024-02-29 is 365 days but not more than 12 months
+    expect(isLongTerm("2023-03-01", "2024-02-29", "stock")).toBe(false);
+    expect(isLongTerm("2024-01-31", "2025-02-01", "stock")).toBe(true);
+    expect(isLongTerm("2023-01-10", "2024-06-01", "bond")).toBe(false);
+    expect(isLongTerm("2023-01-10", "2025-01-11", "bond")).toBe(true);
+  });
+
+  it("gives each lot its own cost: 1 unit at 100 (long), 1 at 200 (short), both sold at 250 -> 150 long, 50 short", () => {
+    const S = 10n ** 8n;
+    const l = new Ledger("INR");
+    l.applyTrade({
+      id: "b1",
+      securityId: "x",
+      date: "2024-01-01",
+      qty: 1n * S,
+      price: 100n * S,
+      feeMinor: 0n,
+    });
+    l.applyTrade({
+      id: "b2",
+      securityId: "x",
+      date: "2025-06-01",
+      qty: 1n * S,
+      price: 200n * S,
+      feeMinor: 0n,
+    });
+    l.applyTrade({
+      id: "s",
+      securityId: "x",
+      date: "2025-09-01",
+      qty: -2n * S,
+      price: 250n * S,
+      feeMinor: 0n,
+    });
+    const sale = l.realized[0];
+    expect(sale?.gainFifoMinor).toBe(20000n);
+    const g = gainByTerm(sale as NonNullable<typeof sale>, "stock");
+    expect(g).toEqual({ longMinor: 15000n, shortMinor: 5000n });
+  });
+});

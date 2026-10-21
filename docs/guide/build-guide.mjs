@@ -1089,7 +1089,7 @@ const html = `<!doctype html>
   .note h4 { color: var(--amber-ink); }
   .flow { margin: 0; }
   .chart { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-  .chart .flow svg { max-width: 860px; display: block; margin: 0 auto; }
+  .chart .flow svg { max-width: 760px; display: block; margin: 0 auto; }
   .flow figcaption { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; }
   .overview .flow { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
   .key { display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--muted); margin: 0 0 20px; }
@@ -1118,7 +1118,7 @@ const html = `<!doctype html>
       <p class="eyebrow">User guide</p>
       <h1>How your money is counted</h1>
       <p class="sub">Where every figure comes from, how it is worked out, and why. One page per part of the app.</p>
-      <div class="legend">${badge("complete")} built and checked&nbsp;&nbsp;&nbsp;${badge("beta")} works, still being finished</div>
+      <div class="legend">${badge("complete")} built and in use&nbsp;&nbsp;&nbsp;${badge("beta")} works, still being finished</div>
     </div>
     <div class="cover-foot"><span>Version ${esc(VERSION)}</span><span>${esc(DATE)}</span></div>
   </section>
@@ -1142,7 +1142,7 @@ const html = `<!doctype html>
 
   <section class="status" id="status">
     <h2>What is complete and what is in beta</h2>
-    <p class="intro">Complete parts are built and their figures were checked line by line against a hand-worked example and against real data. Beta parts work, but are still being finished; check their results.</p>
+    <p class="intro">Complete parts are built and in everyday use. The money figures (balances, the month on the home screen, budgets, left to spend, reports, net worth and investment gains) were checked against a hand-worked example and against real data, figure by figure. Beta parts work, but are still being finished; check their results.</p>
     <table><tbody>${statusRows}</tbody></table>
   </section>
 

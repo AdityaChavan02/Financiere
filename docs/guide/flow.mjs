@@ -48,7 +48,7 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
  *           edges: [string, string, string?][], width?: number, bands?: { row: number, label: string }[] }} spec
  */
 export function flow(spec) {
-  const width = spec.width ?? 960;
+  const width = spec.width ?? 760;
   const gapX = 18;
   const gapY = 40;
   const bandW = spec.bands ? 118 : 0;

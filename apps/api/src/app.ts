@@ -128,6 +128,11 @@ export async function buildApp(deps: {
   registry?: ActionRegistry;
   /** Called once for every route as it is registered; lets tests enumerate the API without parsing a printout. */
   onRoute?: (route: { method: string | string[]; url: string }) => void;
+  /**
+   * Runs the rest of each request inside a scope of the caller's (the desktop engine uses it so its one-session
+   * database knows which request holds a transaction). Called first, before any other hook.
+   */
+  requestScope?: (run: () => void) => void;
 }): Promise<FastifyInstance> {
   const { config, pool } = deps;
   const registry = deps.registry ?? buildRegistry();
@@ -159,6 +164,10 @@ export async function buildApp(deps: {
       createHash("sha1").update(`${Date.now()}${Math.random()}${req.url}`).digest("hex").slice(0, 12),
   });
 
+  if (deps.requestScope) {
+    const scope = deps.requestScope;
+    app.addHook("onRequest", (_request, _reply, done) => scope(() => done()));
+  }
   app.decorate("pool", pool);
   app.decorate("config", config);
   // production requires a real key (config.ts); development/test fall back to a fixed, clearly non-secret key

@@ -1,0 +1,29 @@
+{
+  "name": "@financer/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Financiere for Windows: a Tauri 2 window around the same API and screens, with the database (PGlite) inside the app and the data in %APPDATA%.",
+  "scripts": {
+    "engine:dev": "tsx engine/main.ts",
+    "engine:build": "node scripts/build-engine.mjs",
+    "tauri": "tauri",
+    "build": "node scripts/build-engine.mjs && tauri build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.10",
+    "@electric-sql/pglite-pgvector": "0.0.11",
+    "@financer/api": "workspace:*",
+    "@financer/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.2",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}

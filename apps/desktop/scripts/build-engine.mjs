@@ -1,0 +1,101 @@
+/**
+ * Puts together everything the Windows app carries in src-tauri/resources/engine:
+ *   engine.mjs      the engine and the whole API in one file (esbuild)
+ *   node_modules/   the few packages that cannot be inlined: PGlite (WebAssembly + data files) and argon2 (a
+ *                   compiled Windows module)
+ *   node.exe        the Node runtime it runs on (this machine's, the version the tests ran with)
+ *   migrations/     the database schema, applied on first start and after updates
+ *   web/            the screens (apps/web/dist without source maps)
+ * Run after `pnpm --filter @financer/web build`.
+ */
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const desktop = join(here, "..");
+const repo = join(desktop, "..", "..");
+const out = join(desktop, "src-tauri", "resources", "engine");
+const web = join(repo, "apps", "web", "dist");
+if (!existsSync(join(web, "index.html")))
+  throw new Error("Build the screens first: pnpm --filter @financer/web build");
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+// 1. the engine and the API in one file
+const external = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2"];
+await build({
+  entryPoints: [join(desktop, "engine", "main.ts")],
+  outfile: join(out, "engine.mjs"),
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node22",
+  external: external.flatMap((p) => [p, `${p}/*`]),
+  // some bundled packages are CommonJS and call require(); give the ES module one
+  banner: {
+    js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
+  },
+  legalComments: "none",
+  logLevel: "warning",
+});
+
+// 2. the packages kept outside the bundle, copied whole (with their own dependencies) from where pnpm put them
+const copied = new Set();
+function copyPackage(name, fromDir) {
+  if (copied.has(name)) return;
+  const req = createRequire(join(fromDir, "noop.js"));
+  // the package folder: from its package.json if exported, else walk up from its entry point
+  let pkgJson = null;
+  try {
+    pkgJson = req.resolve(`${name}/package.json`);
+  } catch {
+    try {
+      let dir = dirname(req.resolve(name));
+      while (dir !== dirname(dir) && !existsSync(join(dir, "package.json"))) dir = dirname(dir);
+      pkgJson = join(dir, "package.json");
+    } catch {
+      return; // an optional platform package for another system
+    }
+  }
+  const src = dirname(pkgJson);
+  copied.add(name);
+  cpSync(src, join(out, "node_modules", name), { recursive: true, dereference: true });
+  const meta = JSON.parse(readFileSync(pkgJson, "utf8"));
+  for (const dep of [
+    ...Object.keys(meta.dependencies ?? {}),
+    ...Object.keys(meta.optionalDependencies ?? {}),
+  ])
+    copyPackage(dep, src);
+}
+copyPackage("@electric-sql/pglite", desktop);
+copyPackage("@electric-sql/pglite-pgvector", desktop);
+copyPackage("@node-rs/argon2", join(repo, "apps", "api"));
+for (const must of ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2"])
+  if (!copied.has(must)) throw new Error(`Could not find ${must} to copy`);
+
+// 3. the runtime, 4. the schema, 5. the screens
+cpSync(process.execPath, join(out, "node.exe"));
+cpSync(join(repo, "apps", "api", "migrations"), join(out, "migrations"), { recursive: true });
+cpSync(web, join(out, "web"), { recursive: true, filter: (src) => !src.endsWith(".map") });
+writeFileSync(join(out, "package.json"), JSON.stringify({ type: "module", private: true }, null, 2));
+
+const size = (p) =>
+  statSync(p).isDirectory() ? readdirSync(p).reduce((s, f) => s + size(join(p, f)), 0) : statSync(p).size;
+for (const part of readdirSync(out))
+  console.log(
+    `${relative(desktop, join(out, part)).padEnd(48)} ${(size(join(out, part)) / 1e6).toFixed(1)} MB`,
+  );
+console.log(`copied packages: ${[...copied].join(", ")}`);

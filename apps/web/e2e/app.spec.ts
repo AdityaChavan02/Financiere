@@ -66,6 +66,17 @@ test("first run: setup page is accessible and creates the household", async ({ p
   await page.getByLabel(/^Email/).fill("asha@example.com");
   await page.getByLabel(/^Password/).fill("a-very-long-passphrase");
   await page.getByRole("button", { name: "Create household" }).click();
+  // a new household starts with the guided setup; every step can be skipped
+  await expect(
+    page.getByRole("heading", { name: /make your money easier to understand, Asha/ }),
+  ).toBeVisible();
+  const done = page.getByRole("button", { name: /Open my dashboard/ });
+  for (let i = 0; i < 10 && !(await done.isVisible()); i++) {
+    await page.getByRole("button", { name: "Skip this step" }).click();
+    await page.waitForTimeout(150);
+  }
+  await done.click();
+  await expect(page).not.toHaveURL(/\/welcome/);
   await expect(page.getByRole("heading", { name: /Welcome, Asha/ })).toBeVisible();
 });
 

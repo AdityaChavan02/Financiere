@@ -24,6 +24,16 @@ fn log_line(path: &std::path::Path, line: &str) {
     }
 }
 
+/// Paths from Tauri on Windows can come in the long form `\\?\C:\...`, which Node cannot start a script from;
+/// return the plain form. Network paths (`\\?\UNC\...`) are left as they are.
+fn plain_path(p: std::path::PathBuf) -> std::path::PathBuf {
+    let s = p.to_string_lossy().to_string();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if !rest.starts_with(r"UNC\") => std::path::PathBuf::from(rest),
+        _ => p,
+    }
+}
+
 fn show_failure(app: &tauri::AppHandle, message: &str) {
     if let Some(w) = app.get_webview_window("main") {
         let text = message.replace('\\', "\\\\").replace('\'', "\\'");
@@ -59,8 +69,8 @@ fn main() {
         }))
         .manage(Engine(Mutex::new(None)))
         .setup(|app| {
-            let resources = app.path().resource_dir()?.join("engine");
-            let data = app.path().data_dir()?.join("Financiere");
+            let resources = plain_path(app.path().resource_dir()?.join("engine"));
+            let data = plain_path(app.path().data_dir()?.join("Financiere"));
             std::fs::create_dir_all(&data)?;
             let log = data.join("engine.log");
             log_line(&log, "---- starting");

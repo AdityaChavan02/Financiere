@@ -57,6 +57,22 @@ describe("one database session shared by many requests", () => {
     expect(await count()).toBe(2);
   });
 
+  it("reports rowCount the way node-postgres does", async () => {
+    expect((await pool.query("SELECT 1 FROM t LIMIT 1")).rowCount).toBe(1);
+    expect((await pool.query("SELECT 1 FROM t WHERE v = 'nothing'")).rowCount).toBe(0);
+    expect((await pool.query("UPDATE t SET v = v WHERE v IN ('b', 'c')")).rowCount).toBe(2);
+    expect((await pool.query("INSERT INTO t VALUES ('r') RETURNING v")).rowCount).toBe(1);
+    expect((await pool.query("DELETE FROM t WHERE v = 'r'")).rowCount).toBe(1);
+  });
+
+  it("runs a script of several statements sent without parameters, as node-postgres does", async () => {
+    const r = await pool.query(
+      "CREATE TABLE s (n int); INSERT INTO s VALUES (1), (2); SELECT count(*)::int AS n FROM s",
+    );
+    expect(r.rows[0]?.n).toBe(2);
+    await pool.query("DROP TABLE s");
+  });
+
   it("many requests at once run one after another and all land", async () => {
     await Promise.all(
       Array.from({ length: 25 }, (_, i) =>

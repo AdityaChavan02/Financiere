@@ -9,8 +9,8 @@
  * First start: creates the folder, a random encryption key (secrets.json, readable by this user only), the
  * database and its schema. Later starts: applies any new migrations, nothing else.
  */
-import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
@@ -21,6 +21,7 @@ import { loadConfig } from "../../api/src/config.js";
 import { fxRefreshHandler } from "../../api/src/fx-service.js";
 import { enqueue, startWorker } from "../../api/src/jobs.js";
 import { recurringMaintainHandler } from "../../api/src/recurring-service.js";
+import { migratePglite, PG_PARSERS } from "./migrate.js";
 import { pglitePool, requestScope } from "./pglite-pool.js";
 
 const DATA = resolve(process.env.FINANCIERE_DATA ?? join(process.env.APPDATA ?? ".", "Financiere"));
@@ -41,37 +42,10 @@ if (!existsSync(secretsFile)) {
 const secrets = JSON.parse(readFileSync(secretsFile, "utf8")) as { fieldKey: string };
 
 // ------------------------------------------------------------------ the database
-const STR = (v: string) => v; // int8 and numeric come back as strings, exactly as with node-postgres
-const db = new PGlite(join(DATA, "db"), {
-  extensions: { vector, pg_trgm },
-  parsers: { 20: STR, 1700: STR },
-});
+const db = new PGlite(join(DATA, "db"), { extensions: { vector, pg_trgm }, parsers: PG_PARSERS });
 await db.waitReady;
 
-// the same bookkeeping as apps/api/src/db.ts (same table, same checksums), so a database moves between the two
-await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-  name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
-const done = new Map(
-  (
-    await db.query<{ name: string; checksum: string }>("SELECT name, checksum FROM schema_migrations")
-  ).rows.map((r) => [r.name, r.checksum]),
-);
-for (const file of readdirSync(MIGRATIONS)
-  .filter((f) => /^\d{3}_.+\.sql$/.test(f))
-  .sort()) {
-  const sql = readFileSync(join(MIGRATIONS, file), "utf8");
-  const checksum = createHash("sha256").update(sql).digest("hex");
-  const previous = done.get(file);
-  if (previous !== undefined) {
-    if (previous !== checksum) throw new Error(`Migration ${file} was modified after it was applied`);
-    continue;
-  }
-  await db.transaction(async (tx) => {
-    await tx.exec(sql);
-    await tx.query("INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)", [file, checksum]);
-  });
-}
-await db.exec("SET search_path TO public");
+await migratePglite(db, MIGRATIONS);
 
 const pool = pglitePool(db);
 const config = loadConfig({

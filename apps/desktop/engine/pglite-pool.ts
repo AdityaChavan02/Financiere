@@ -57,10 +57,21 @@ export function pglitePool(db: PGlite): PglitePool {
   const exec = async (text: QueryArg, params?: unknown[]): Promise<QueryResult> => {
     const sql = typeof text === "string" ? text : text.text;
     const values = typeof text === "string" ? params : (text.values ?? params);
-    const r = await db.query<Record<string, unknown>>(sql, values as unknown[]);
+    // node-postgres sends a query without parameters as plain text, which may hold several statements (a setup
+    // script); a prepared statement cannot, so such a query goes through exec and returns its last result
+    const r =
+      values === undefined || values.length === 0
+        ? await db.query<Record<string, unknown>>(sql).catch(async (err: Error) => {
+            if (!/multiple commands into a prepared statement/.test(err.message)) throw err;
+            const all = await db.exec(sql);
+            return all[all.length - 1] as Awaited<ReturnType<typeof db.query<Record<string, unknown>>>>;
+          })
+        : await db.query<Record<string, unknown>>(sql, values as unknown[]);
     return {
       rows: r.rows,
-      rowCount: r.affectedRows ?? r.rows.length,
+      // as node-postgres: rows returned for a query that returns rows, rows changed for one that does not
+      // (PGlite reports affectedRows 0 for a SELECT, which would make every "does it exist?" check fail)
+      rowCount: r.rows.length > 0 ? r.rows.length : (r.affectedRows ?? 0),
       fields: r.fields.map((f) => ({ name: f.name, dataTypeID: f.dataTypeID })),
     };
   };

@@ -427,7 +427,7 @@ export function TransactionsPage() {
                     <button
                       type="button"
                       onClick={() => setEditing(t)}
-                      className="block w-full cursor-pointer truncate text-left text-sm font-medium"
+                      className="-my-0.5 block w-full cursor-pointer truncate py-0.5 text-left text-sm font-medium"
                     >
                       {t.payeeClean || t.payee || "(no description)"}
                     </button>

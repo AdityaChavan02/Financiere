@@ -216,7 +216,7 @@ export function CashflowSankey({
                       {p.payload.name}
                     </text>
                     {p.index > 0 ? (
-                      <text x={p.x + p.width + 140} y={p.y + p.height / 2} dominantBaseline="middle" textAnchor="end" fontSize={11} fill="var(--muted-foreground)">
+                      <text x={p.x + p.width + 140} y={p.y + p.height / 2} dominantBaseline="middle" textAnchor="end" fontSize={12} fill="var(--muted-foreground)">
                         {fmt(p.payload.valueMinor ?? "0", currency)} · {p.payload.sharePct ?? "0.0"}%
                       </text>
                     ) : null}

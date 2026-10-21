@@ -103,7 +103,7 @@ export function InsightsPage() {
                       <h2 className="text-lg font-semibold leading-snug">{i.title}</h2>
                       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{i.detail}</p>
                       <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">What we noticed</p>
+                        <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">What we noticed</p>
                         <p className="mt-1 text-sm leading-relaxed">{i.evidence}</p>
                       </div>
                     </div>

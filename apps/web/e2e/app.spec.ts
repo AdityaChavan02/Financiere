@@ -202,7 +202,7 @@ test("family: add a person with private details, reveal them, store a document",
   await page.getByRole("button", { name: "Add document" }).click();
   await page.locator('input[type="file"]').setInputFiles(pdf);
   await page.getByRole("button", { name: "Upload" }).click();
-  await expect(page.getByText("Document added")).toBeVisible();
+  await expect(page.getByText("Upload batch processed")).toBeVisible();
   await expect(page.getByText("financer-e2e-doc")).toBeVisible();
   const [dl] = await Promise.all([
     page.waitForEvent("download"),

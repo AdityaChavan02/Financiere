@@ -166,32 +166,33 @@ function UploadForm({
   onDone: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [title, setTitle] = useState("");
   const [docType, setDocType] = useState<string>(defaultType ?? (personId ? "identity" : "other"));
   const [expiryOn, setExpiryOn] = useState("");
   const [error, setError] = useState<string | undefined>();
   const save = useFamilyMutation(async () => {
-    if (!file) throw new Error("Choose a file");
-    const form = new FormData();
-    form.append("title", title.trim() || file.name.replace(/\.[^.]+$/, ""));
-    form.append("docType", docType);
-    if (personId) form.append("personId", personId);
-    if (propertyId) form.append("propertyId", propertyId);
-    if (accountId) form.append("accountId", accountId);
-    if (expiryOn) form.append("expiryOn", expiryOn);
-    form.append("file", file);
-    const res = await fetch("/api/documents", {
-      method: "POST",
-      body: form,
-      headers: { "X-Financer-CSRF": "1" },
-      credentials: "same-origin",
-    });
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      throw new ApiError(res.status, "upload_failed", body.error?.message ?? "Upload failed");
+    if (!files.length) throw new Error("Choose at least one file");
+    const failed: File[] = [];
+    for (const file of files) {
+      const form = new FormData();
+      form.append("title", files.length === 1 && title.trim() ? title.trim() : file.name.replace(/\.[^.]+$/, ""));
+      form.append("docType", docType);
+      if (personId) form.append("personId", personId);
+      if (propertyId) form.append("propertyId", propertyId);
+      if (accountId) form.append("accountId", accountId);
+      if (expiryOn) form.append("expiryOn", expiryOn);
+      form.append("file", file);
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        body: form,
+        headers: { "X-Financer-CSRF": "1" },
+        credentials: "same-origin",
+      });
+      if (!res.ok) failed.push(file);
     }
-  }, "Document added");
+    return { failed };
+  }, "Upload batch processed");
 
   return (
     <form
@@ -199,9 +200,17 @@ function UploadForm({
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!file) return setError("Choose a file to upload");
+        if (!files.length) return setError("Choose at least one file to upload");
         setError(undefined);
-        save.mutate(undefined, { onSuccess: onDone, onError: (err) => setError(errorMessage(err)) });
+        save.mutate(undefined, {
+          onSuccess: ({ failed }) => {
+            if (failed.length) {
+              setFiles(failed);
+              setError(`${failed.length} file${failed.length === 1 ? "" : "s"} failed. The successful files were saved; retry only the remaining files.`);
+            } else onDone();
+          },
+          onError: (err) => setError(errorMessage(err)),
+        });
       }}
     >
       <Field label="File" required error={error}>
@@ -211,14 +220,23 @@ function UploadForm({
               {...p}
               ref={input}
               type="file"
+              multiple
               accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.docx,.xlsx"
               className="block w-full text-sm file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-card file:px-3 file:text-sm file:font-medium"
               onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
-                setFile(f);
-                if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, ""));
+                const selected = Array.from(e.target.files ?? []);
+                if (selected.length > 10) {
+                  setError("Choose up to 10 files per batch. Add more in another batch.");
+                  setFiles([]);
+                  return;
+                }
+                setFiles(selected);
+                if (selected.length === 1 && !title) setTitle(selected[0]?.name.replace(/\.[^.]+$/, "") ?? "");
+                e.target.value = "";
               }}
             />
+            <p className="mt-2 text-xs text-muted-foreground">Select up to 10 supported documents per batch. Files are uploaded one at a time; current server limit is 25 MB per file.</p>
+            {files.length ? <ul className="mt-2 list-inside list-disc text-xs text-muted-foreground">{files.map((f) => <li key={`${f.name}-${f.lastModified}`}>{f.name} · {(f.size / (1024 * 1024)).toFixed(1)} MB</li>)}</ul> : null}
           </div>
         )}
       </Field>

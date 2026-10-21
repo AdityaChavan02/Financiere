@@ -1,5 +1,6 @@
-import { Download, Monitor, Moon, RotateCcw, Search, ShieldCheck, Sun } from "lucide-react";
+import { Download, Monitor, Moon, Pencil, RotateCcw, Search, ShieldCheck, Sun, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
@@ -10,10 +11,10 @@ import { PrivacyCard } from "@/components/settings/PrivacyCard";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { Switch } from "@/components/ui/menu";
-import { download, downloadPost } from "@/lib/api";
-import { errorMessage, useMe } from "@/lib/queries";
+import { api, download, downloadPost } from "@/lib/api";
+import { errorMessage, useMe, useUserPreferences } from "@/lib/queries";
 import { SETTINGS_SECTIONS } from "@/lib/settings-sections";
 import {
   getShortcutBindings,
@@ -156,6 +157,120 @@ function WordsCard() {
       </CardBody>
     </Card>
   );
+}
+
+function AssistantPreferencesCard() {
+  const preferences = useUserPreferences();
+  const qc = useQueryClient();
+  const [name, setName] = useState("Warren");
+  const [personality, setPersonality] = useState("");
+  const [tone, setTone] = useState<"gentle" | "balanced" | "direct">("balanced");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!preferences.data) return;
+    setName(preferences.data.assistantName);
+    setPersonality(preferences.data.assistantPersonality);
+    setTone(preferences.data.assistantTone);
+  }, [preferences.data]);
+
+  return (
+    <Card>
+      <CardHeader title="Meet your assistant" description="Warren is the default name. Tune how your assistant communicates; these preferences are stored in your private user profile." />
+      <CardBody>
+        <form className="space-y-5" onSubmit={async (event) => {
+          event.preventDefault();
+          setSaving(true);
+          setError("");
+          try {
+            await api("/api/user-preferences", { method: "PATCH", body: { assistantName: name, assistantPersonality: personality, assistantTone: tone } });
+            await qc.invalidateQueries({ queryKey: ["user-preferences"] });
+            toast.success("Assistant preferences saved");
+          } catch (err) {
+            setError(errorMessage(err));
+          } finally {
+            setSaving(false);
+          }
+        }}>
+          <Field label="Assistant name" required help="This changes how the assistant is named in the chat and its replies.">
+            {(p) => <Input {...p} maxLength={40} value={name} onChange={(event) => setName(event.target.value)} />}
+          </Field>
+          <Field label="Communication style">
+            {(p) => <select {...p} className="min-h-11 w-full rounded-md border border-input bg-card px-3 text-sm" value={tone} onChange={(event) => setTone(event.target.value as typeof tone)}><option value="gentle">Gentle and encouraging</option><option value="balanced">Balanced and clear</option><option value="direct">Direct and numbers-first</option></select>}
+          </Field>
+          <Field label="Personality and what to consider" help="For example: explain assumptions, be concise, and keep my emergency-fund goal in view. Up to 500 characters.">
+            {(p) => <Textarea {...p} maxLength={500} value={personality} onChange={(event) => setPersonality(event.target.value)} placeholder="How should Warren work with you?" />}
+          </Field>
+          <p className="text-xs leading-relaxed text-muted-foreground">These settings guide tone and presentation only. They cannot override account permissions, privacy boundaries, or confirmation requirements. The assistant does not retrain its model on your financial records.</p>
+          {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+          <Button type="submit" variant="primary" disabled={saving || preferences.isPending}>{saving ? "Saving…" : "Save preferences"}</Button>
+        </form>
+      </CardBody>
+    </Card>
+  );
+}
+
+type AssistantMemory = { id: string; kind: "preference" | "goal" | "correction" | "context"; content: string; createdAt: string; updatedAt: string };
+
+function AssistantMemoryCard() {
+  const qc = useQueryClient();
+  const memories = useQuery({ queryKey: ["assistant-memories"], queryFn: () => api<{ memories: AssistantMemory[] }>("/api/assistant/memories") });
+  const [kind, setKind] = useState<AssistantMemory["kind"]>("preference");
+  const [content, setContent] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function add(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await api("/api/assistant/memories", { method: "POST", body: { kind, content } });
+      setContent("");
+      await qc.invalidateQueries({ queryKey: ["assistant-memories"] });
+    } catch (err) { setError(errorMessage(err)); }
+    finally { setSaving(false); }
+  }
+
+  async function remove(id: string) {
+    try {
+      await api(`/api/assistant/memories/${id}`, { method: "DELETE" });
+      await qc.invalidateQueries({ queryKey: ["assistant-memories"] });
+    } catch (err) { setError(errorMessage(err)); }
+  }
+
+  async function saveEdit(memory: AssistantMemory) {
+    setSaving(true);
+    try {
+      await api(`/api/assistant/memories/${memory.id}`, { method: "PATCH", body: { content } });
+      setEditing(null);
+      setContent("");
+      await qc.invalidateQueries({ queryKey: ["assistant-memories"] });
+    } catch (err) { setError(errorMessage(err)); }
+    finally { setSaving(false); }
+  }
+
+  return <Card>
+    <CardHeader title="Warren’s memories" description="Save a small number of things you want Warren to remember. Memories are encrypted at rest, scoped to your user, and editable or deletable here. They guide responses; they do not retrain the model." />
+    <CardBody className="space-y-5">
+      <form onSubmit={(event) => { if (editing) { event.preventDefault(); const memory = memories.data?.memories.find((item) => item.id === editing); if (memory) void saveEdit(memory); } else void add(event); }} className="space-y-3">
+        <Field label={editing ? "Edit memory" : "Add a memory"}>
+          {(p) => <select {...p} disabled={!!editing} className="min-h-11 w-full rounded-md border border-input bg-card px-3 text-sm" value={kind} onChange={(event) => setKind(event.target.value as AssistantMemory["kind"])}><option value="preference">How I prefer help</option><option value="goal">A goal I’m working toward</option><option value="correction">A correction or categorisation preference</option><option value="context">Other useful context</option></select>}
+        </Field>
+        <Textarea maxLength={1000} minLength={3} required value={content} onChange={(event) => setContent(event.target.value)} placeholder="Example: When comparing a purchase, remind me to protect my emergency fund first." />
+        <div className="flex items-center gap-2">
+          <Button type="submit" variant="primary" disabled={saving}>{saving ? "Saving…" : editing ? "Save change" : "Save memory"}</Button>
+          {editing ? <Button type="button" variant="ghost" onClick={() => { setEditing(null); setContent(""); }}>Cancel</Button> : null}
+          <span className="ml-auto text-xs text-muted-foreground">{memories.data?.memories.length ?? 0} / 50</span>
+        </div>
+      </form>
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {memories.isPending ? <p className="text-sm text-muted-foreground">Loading memories…</p> : memories.data?.memories.length ? <ul className="space-y-2">{memories.data.memories.map((memory) => <li key={memory.id} className="flex items-start gap-3 rounded-lg border border-border p-3"><div className="min-w-0 flex-1"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{memory.kind}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{memory.content}</p></div><Button type="button" variant="ghost" size="icon" aria-label="Edit memory" onClick={() => { setEditing(memory.id); setKind(memory.kind); setContent(memory.content); }}><Pencil aria-hidden="true" /></Button><Button type="button" variant="ghost" size="icon" aria-label="Delete memory" onClick={() => void remove(memory.id)}><Trash2 aria-hidden="true" /></Button></li>)}</ul> : <p className="text-sm text-muted-foreground">No saved memories yet. Warren won’t invent memories from conversations.</p>}
+      <p className="text-xs leading-relaxed text-muted-foreground">When you allow model use and a local embedding model is configured, matching memories can be retrieved for a chat. Revoking model consent deletes their derived vectors. Otherwise, private keyword matching is used locally.</p>
+    </CardBody>
+  </Card>;
 }
 
 export function SettingsPage() {
@@ -399,6 +514,13 @@ export function SettingsPage() {
           {selectedSection === "privacy" ? (
             <section id="privacy" aria-labelledby="settings-section-title">
               <PrivacyCard />
+            </section>
+          ) : null}
+
+          {selectedSection === "assistant" ? (
+            <section id="assistant" aria-labelledby="settings-section-title">
+              <AssistantPreferencesCard />
+              <div className="mt-5"><AssistantMemoryCard /></div>
             </section>
           ) : null}
 

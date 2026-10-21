@@ -318,14 +318,57 @@ export function valueHoldings(
 
 /** Holding-period threshold (days) after which a gain is long-term, by kind of asset (India, indicative). */
 export function longTermDays(subClass: string): number {
+  return longTermMonths(subClass) === 12 ? 365 : 730;
+}
+
+/** Months an asset must be held for its gain to be long-term (India, indicative: listed equity 12, else 24). */
+export function longTermMonths(subClass: string): number {
   switch (subClass) {
     case "stock":
     case "etf":
     case "mutual_fund":
-      return 365;
+      return 12;
     default:
-      return 730;
+      return 24;
   }
+}
+
+/**
+ * Long-term when held for more than the period in calendar months ("more than 12 months"), so a leap year
+ * or a 31-day month never moves a sale across the line: bought 2024-03-15, sold 2025-03-15 is short-term,
+ * sold 2025-03-16 is long-term.
+ */
+export function isLongTerm(acquired: string, sold: string, subClass: string): boolean {
+  const [y, m, d] = acquired.split("-").map(Number) as [number, number, number];
+  const total = y * 12 + (m - 1) + longTermMonths(subClass);
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  const anniversary = `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+  return sold > anniversary;
+}
+
+/**
+ * A sale's gain split by holding period. Each lot it used has its own cost, so each part's gain is its share of
+ * the proceeds less its own cost (not the total gain shared by units). The parts add up to the sale's gain exactly.
+ */
+export function gainByTerm(sale: RealizedSale, subClass: string): { shortMinor: bigint; longMinor: bigint } {
+  let shortMinor = 0n;
+  let longMinor = 0n;
+  let proceedsLeft = sale.proceedsMinor;
+  sale.parts.forEach((part, i) => {
+    const last = i === sale.parts.length - 1;
+    const proceeds = last
+      ? proceedsLeft
+      : sale.qty === 0n
+        ? 0n
+        : divRound(sale.proceedsMinor * part.qty, sale.qty);
+    proceedsLeft -= proceeds;
+    const gain = proceeds - part.costMinor;
+    if (isLongTerm(part.acquired, sale.date, subClass)) longMinor += gain;
+    else shortMinor += gain;
+  });
+  return { shortMinor, longMinor };
 }
 
 export interface CashFlow {

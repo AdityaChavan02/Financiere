@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Financiere</title>
+<style>
+  :root { --bg: #fafaf8; --ink: #171715; --muted: #5a5a54; --brand: #0b7a57; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #10110f; --ink: #ecece7; --muted: #a5a59c; --brand: #3ecb97; } }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { height: 100%; display: grid; place-content: center; gap: 16px; text-align: center; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0; }
+  p { margin: 0; color: var(--muted); font-size: 14px; }
+  .bar { width: 160px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: color-mix(in srgb, var(--brand) 18%, transparent); overflow: hidden; }
+  .bar::after { content: ""; display: block; width: 40%; height: 100%; background: var(--brand); border-radius: 4px;
+    animation: slide 1.2s cubic-bezier(0.2, 0, 0, 1) infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { .bar::after { animation: none; width: 100%; opacity: .5; } }
+  #error { display: none; max-width: 420px; color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Financiere</h1>
+  <p id="status">Opening your books on this computer…</p>
+  <div class="bar" aria-hidden="true"></div>
+  <p id="error" role="alert"></p>
+</main>
+</body>
+</html>

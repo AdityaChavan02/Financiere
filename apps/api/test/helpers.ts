@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import type { LlmClient } from "../src/agent/llm.js";
 import { buildApp } from "../src/app.js";
@@ -14,6 +15,8 @@ export async function freshApp(
     LOG_LEVEL: "silent",
     ...overrides,
   } as NodeJS.ProcessEnv);
+  // TEST_DB=pglite runs the same tests on the desktop app's database (PGlite, through its one-session pool)
+  if (process.env.TEST_DB === "pglite") return freshPgliteApp(config, extra);
   const pool = createPool(config.DATABASE_URL);
   // every test file starts from an empty database with the real migrations applied
   await pool.query("DROP SCHEMA public CASCADE");
@@ -25,6 +28,30 @@ export async function freshApp(
     close: async () => {
       await app.close();
       await pool.end();
+    },
+  };
+}
+
+async function freshPgliteApp(
+  config: ReturnType<typeof loadConfig>,
+  extra: { llm?: LlmClient | null },
+): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
+  const { memoryDatabase } = await import("../../desktop/engine/memory-db.js");
+  const { pglitePool, requestScope } = await import("../../desktop/engine/pglite-pool.js");
+  const db = await memoryDatabase(fileURLToPath(new URL("../migrations", import.meta.url)));
+  const pool = pglitePool(db);
+  let id = 1;
+  const app = await buildApp({
+    config,
+    pool: pool as never,
+    llm: extra.llm,
+    requestScope: (run) => requestScope.run({ id: id++ }, run),
+  });
+  return {
+    app,
+    close: async () => {
+      await app.close();
+      await db.close();
     },
   };
 }

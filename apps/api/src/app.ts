@@ -18,6 +18,7 @@ import { type Embedder, HttpEmbedder } from "./embeddings.js";
 import { errorHandler, forbidden, unauthorized } from "./errors.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { actionRoutes } from "./routes/actions.js";
+import { assistantMemoryRoutes } from "./routes/assistantMemories.js";
 import { authRoutes } from "./routes/auth.js";
 import { backupRoutes } from "./routes/backup.js";
 import { boardRoutes } from "./routes/boards.js";
@@ -57,6 +58,7 @@ import { statementRealityRoutes } from "./routes/statementRealities.js";
 import { suggestRoutes } from "./routes/suggest.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { transferRoutes } from "./routes/transfers.js";
+import { userPreferenceRoutes } from "./routes/userPreferences.js";
 import { valuationRoutes } from "./routes/valuations.js";
 import { FieldCipher, hashToken } from "./security.js";
 import { type BlobStore, LocalBlobStore } from "./storage.js";
@@ -126,6 +128,11 @@ export async function buildApp(deps: {
   registry?: ActionRegistry;
   /** Called once for every route as it is registered; lets tests enumerate the API without parsing a printout. */
   onRoute?: (route: { method: string | string[]; url: string }) => void;
+  /**
+   * Runs the rest of each request inside a scope of the caller's (the desktop engine uses it so its one-session
+   * database knows which request holds a transaction). Called first, before any other hook.
+   */
+  requestScope?: (run: () => void) => void;
 }): Promise<FastifyInstance> {
   const { config, pool } = deps;
   const registry = deps.registry ?? buildRegistry();
@@ -157,6 +164,10 @@ export async function buildApp(deps: {
       createHash("sha1").update(`${Date.now()}${Math.random()}${req.url}`).digest("hex").slice(0, 12),
   });
 
+  if (deps.requestScope) {
+    const scope = deps.requestScope;
+    app.addHook("onRequest", (_request, _reply, done) => scope(() => done()));
+  }
   app.decorate("pool", pool);
   app.decorate("config", config);
   // production requires a real key (config.ts); development/test fall back to a fixed, clearly non-secret key
@@ -256,6 +267,8 @@ export async function buildApp(deps: {
   await app.register(healthRoutes, { prefix: "/api" });
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(settingsRoutes, { prefix: "/api/settings" });
+  await app.register(userPreferenceRoutes, { prefix: "/api/user-preferences" });
+  await app.register(assistantMemoryRoutes(embedder), { prefix: "/api/assistant/memories" });
   await app.register(privacyRoutes, { prefix: "/api/privacy" });
   await app.register(securityRoutes, { prefix: "/api/security" });
   await app.register(memberRoutes, { prefix: "/api/members" });
@@ -296,7 +309,7 @@ export async function buildApp(deps: {
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });
-  await app.register(actionRoutes(registry, llm), { prefix: "/api" });
+  await app.register(actionRoutes(registry, llm, embedder), { prefix: "/api" });
 
   return app;
 }

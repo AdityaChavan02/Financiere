@@ -151,6 +151,14 @@ export function ScanPage() {
 
   async function start(chosen: File[]) {
     if (chosen.length === 0) return;
+    if (chosen.length > 10) {
+      setError("Choose up to 10 files per batch. Start another batch for the rest.");
+      return;
+    }
+    if (chosen.some((file) => file.size > 25 * 1024 * 1024)) {
+      setError("Each file must be 25 MB or smaller for now. Large-file resumable uploads are not yet available.");
+      return;
+    }
     setError(undefined);
     setFiles(chosen);
     setPhase("reading");

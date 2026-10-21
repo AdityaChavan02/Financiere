@@ -77,5 +77,8 @@ export function parseQuantityMilli(text: string): bigint | null {
   return v > 0n ? v : null;
 }
 
-/** Standard Indian GST slabs offered in the UI. */
-export const GST_RATES_BP = [0, 500, 1200, 1800, 2800] as const;
+/**
+ * Indian GST rates offered in the UI. Since 22 September 2025 (GST 2.0) the main slabs are 5%, 18% and 40%; 12%
+ * and 28% stay for invoices dated before then, and 0.25% (rough diamonds) and 3% (gold, silver) are special rates.
+ */
+export const GST_RATES_BP = [0, 25, 300, 500, 1200, 1800, 2800, 4000] as const;

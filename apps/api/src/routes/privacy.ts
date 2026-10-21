@@ -9,6 +9,7 @@ import { audit } from "../audit.js";
 import { eraseHousehold } from "../erasure-service.js";
 import { badRequest, forbidden, HttpError } from "../errors.js";
 import { verifyPassword } from "../security.js";
+import { clearAssistantMemoryVectors } from "../assistant-memory.js";
 
 const ConsentBody = z.object({
   kind: z.enum(["terms", "privacy", "assistant_model"]),
@@ -48,6 +49,7 @@ export async function privacyRoutes(app: FastifyInstance): Promise<void> {
         /** exactly what leaves the app when the language model is used, so the choice is an informed one */
         sends: [
           "your question and the last few messages of the conversation",
+          "the relevant saved assistant memories you have chosen to keep",
           "the records the assistant looks up to answer: transactions, balances, bills, goals and plan figures you can see",
           "payee names, notes and categories, when search by meaning is on",
         ],
@@ -77,6 +79,7 @@ export async function privacyRoutes(app: FastifyInstance): Promise<void> {
                updated_at = now(), updated_by = $3`,
         [a.householdId, body.granted, a.userId],
       );
+      if (!body.granted) await clearAssistantMemoryVectors(app, a.householdId);
     }
     await audit(pool, request, "privacy.consent", "user", a.userId, {
       kind: body.kind,

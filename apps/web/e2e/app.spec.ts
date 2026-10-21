@@ -66,6 +66,17 @@ test("first run: setup page is accessible and creates the household", async ({ p
   await page.getByLabel(/^Email/).fill("asha@example.com");
   await page.getByLabel(/^Password/).fill("a-very-long-passphrase");
   await page.getByRole("button", { name: "Create household" }).click();
+  // a new household starts with the guided setup; every step can be skipped
+  await expect(
+    page.getByRole("heading", { name: /make your money easier to understand, Asha/ }),
+  ).toBeVisible();
+  const done = page.getByRole("button", { name: /Open my dashboard/ });
+  for (let i = 0; i < 10 && !(await done.isVisible()); i++) {
+    await page.getByRole("button", { name: "Skip this step" }).click();
+    await page.waitForTimeout(150);
+  }
+  await done.click();
+  await expect(page).not.toHaveURL(/\/welcome/);
   await expect(page.getByRole("heading", { name: /Welcome, Asha/ })).toBeVisible();
 });
 
@@ -191,7 +202,7 @@ test("family: add a person with private details, reveal them, store a document",
   await page.getByRole("button", { name: "Add document" }).click();
   await page.locator('input[type="file"]').setInputFiles(pdf);
   await page.getByRole("button", { name: "Upload" }).click();
-  await expect(page.getByText("Document added")).toBeVisible();
+  await expect(page.getByText("Upload batch processed")).toBeVisible();
   await expect(page.getByText("financer-e2e-doc")).toBeVisible();
   const [dl] = await Promise.all([
     page.waitForEvent("download"),
@@ -231,7 +242,7 @@ test("every main page passes the accessibility scan in light and dark", async ({
 
 test("dashboard shows figures; export works; theme persists across reload", async ({ page, request }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
   await expect(page.getByText("Net worth")).toBeVisible();
 
   const csv = await page.evaluate(async () => (await fetch("/api/export/transactions.csv")).text());
@@ -250,7 +261,7 @@ test("keyboard: skip link, command palette, and focus returns to the page on nav
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible(); // shell is mounted
+  await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible(); // shell is mounted
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
   await page.keyboard.press("Control+Shift+K");
@@ -269,7 +280,7 @@ test("mobile layout: bottom navigation, no horizontal scrolling", async ({ brows
   await page.getByLabel("Email").fill("asha@example.com");
   await page.locator('input[type="password"]').fill("a-very-long-passphrase");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).last()).toBeVisible();
   for (const path of [
     "/",
@@ -540,7 +551,7 @@ test("other formats: a QIF file is recognised, reviewed and imported; a sealed b
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByText("Imported", { exact: true })).toBeVisible();
 
-  await page.goto("/settings");
+  await page.goto("/settings#backup");
   await page.getByLabel("Passphrase").fill("a long passphrase 123");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -577,7 +588,7 @@ function totpCode(secret: string, stepOffset = 0): string {
 }
 
 test("access: two-step sign-in is set up in settings and asked for at sign-in", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings#security");
   await expect(page.getByRole("heading", { name: "Sign-in" })).toBeVisible();
   await expectNoA11yViolations(page, "settings with security");
 
@@ -603,10 +614,10 @@ test("access: two-step sign-in is set up in settings and asked for at sign-in", 
   await expectNoA11yViolations(page, "second step");
   await page.getByLabel(/^Code/).fill(totpCode(secret, 1));
   await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
 
   // turn it off again with the password and a recovery code, so later runs start clean
-  await page.goto("/settings");
+  await page.goto("/settings#security");
   await page.getByRole("button", { name: "Turn off" }).click();
   await page.getByLabel(/^Password/).fill("a-very-long-passphrase");
   await page.getByLabel(/Code from your app/).fill(codes[0] as string);
@@ -618,7 +629,7 @@ test("access: invite someone, share an account privately, they sign in and see o
   page,
   browser,
 }) => {
-  await page.goto("/settings");
+  await page.goto("/settings#family");
   await page.getByRole("button", { name: "Invite" }).click();
   await page.getByLabel(/Email address/).fill("kiran@example.com");
   await page.getByRole("dialog").getByRole("button", { name: "Create invitation" }).click();
@@ -635,7 +646,7 @@ test("access: invite someone, share an account privately, they sign in and see o
   await other.getByLabel(/Your name/).fill("Kiran");
   await other.getByLabel(/Choose a password/).fill("another-long-passphrase");
   await other.getByRole("button", { name: "Join" }).click();
-  await expect(other.getByRole("heading", { name: /Welcome, Kiran|Dashboard/ })).toBeVisible();
+  await expect(other.getByRole("heading", { name: /^Welcome( back)?, Kiran/ })).toBeVisible();
 
   // the owner makes an account private, so the new person no longer sees it
   await page.goto("/accounts");
@@ -739,7 +750,7 @@ test("themes: every colour theme passes the accessibility scan in light and dark
 test("home: left to spend, coming up, insights; plan tabs; simple mode; print", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Welcome/ })).toBeVisible();
 
   // the question the home screen answers, before anything else
   const left = page.locator('[data-section="left-to-spend"]');
@@ -1031,7 +1042,8 @@ test("assistant and insights: ask, see what it looked at, confirm a proposal; in
 }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/assistant");
-  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+  // the page is named after the assistant (Warren unless the person renamed it)
+  await expect(page.getByRole("heading", { level: 1, name: "Warren" })).toBeAttached();
   await expect(page.getByText(/Built-in answers/)).toBeVisible();
   await expectNoA11yViolations(page, "assistant empty");
 

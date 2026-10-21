@@ -80,6 +80,7 @@ export function ImportOther() {
   const [session, setSession] = useState<{ id: string; filename: string; summary: Summary } | null>(null);
   const [choices, setChoices] = useState<Record<string, string>>({}); // name -> accountId | "__create__"
   const [done, setDone] = useState<Result | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
 
   async function pick(file: File) {
     setError(undefined);
@@ -98,6 +99,20 @@ export function ImportOther() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function pickBatch(files: File[]) {
+    if (files.length > 10) {
+      setError("Choose up to 10 files per batch. Start another batch for the rest.");
+      return;
+    }
+    if (files.some((file) => file.size > 25 * 1024 * 1024)) {
+      setError("Each file must be 25 MB or smaller for now. Resumable large-file uploads are not yet available.");
+      return;
+    }
+    setDone(null);
+    setPendingFiles(files.slice(1));
+    if (files[0]) void pick(files[0]);
   }
 
   async function commit() {
@@ -123,6 +138,9 @@ export function ImportOther() {
       await qc.invalidateQueries({ queryKey: ["import-batches"] });
       setDone(r);
       setSession(null);
+      const [next, ...remaining] = pendingFiles;
+      setPendingFiles(remaining);
+      if (next) void pick(next);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -140,12 +158,12 @@ export function ImportOther() {
       <Card className="mt-6">
         <CardHeader
           title="Other kinds of file"
-          description="QIF, OFX, exports from Mint, YNAB or Actual, PDF statements, and lists of trades, accounts, categories, merchants or rules. The type is recognised for you."
+            description="Choose up to 10 QIF, OFX, Mint, YNAB, Actual, PDF or supported list files per batch. Each file is reviewed before it is imported."
         />
         <CardBody className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" loading={busy} onClick={() => input.current?.click()}>
-              <FileInput aria-hidden="true" /> Choose a file
+              <FileInput aria-hidden="true" /> Choose up to 10 files
             </Button>
             <input
               ref={input}
@@ -153,9 +171,10 @@ export function ImportOther() {
               className="sr-only"
               aria-label="Choose a file to import"
               accept=".qif,.ofx,.qfx,.csv,.xlsx,.pdf"
+              multiple
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void pick(f);
+                const files = Array.from(e.target.files ?? []);
+                if (files.length) pickBatch(files);
                 e.target.value = "";
               }}
             />
@@ -217,10 +236,11 @@ export function ImportOther() {
               </p>
             </div>
           ) : null}
+          {pendingFiles.length > 0 ? <p className="text-xs text-muted-foreground">{pendingFiles.length} file{pendingFiles.length === 1 ? "" : "s"} queued; each is reviewed before it is imported.</p> : null}
         </CardBody>
       </Card>
 
-      <Dialog open={!!session} onOpenChange={(o) => !o && setSession(null)}>
+      <Dialog open={!!session} onOpenChange={(o) => { if (!o) { setSession(null); setPendingFiles([]); } }}>
         <DialogContent
           title="Review before importing"
           description={session ? `${session.filename} · ${FORMAT_LABEL[s?.format ?? ""] ?? s?.format}` : ""}

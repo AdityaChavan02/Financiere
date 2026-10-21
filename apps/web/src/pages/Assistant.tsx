@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { ApiError, api } from "@/lib/api";
-import { errorMessage, invalidateMoney } from "@/lib/queries";
+import { errorMessage, invalidateMoney, useUserPreferences } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 interface Proposal {
@@ -107,6 +107,7 @@ export function AssistantPage({
   onClose?: () => void;
 } = {}) {
   const qc = useQueryClient();
+  const preferences = useUserPreferences();
   const [params, setParams] = useSearchParams();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
@@ -116,6 +117,12 @@ export function AssistantPage({
   const endRef = useRef<HTMLDivElement>(null);
   const sentFromLink = useRef(false);
 
+  // where answers come from, said plainly: built-in answers stay in the app, a model is named
+  const status = useQuery({
+    queryKey: ["agent-status"],
+    queryFn: () => api<{ builtIn: boolean; model: string }>("/api/agent/status"),
+    staleTime: 60_000,
+  });
   const recent = useQuery({
     queryKey: ["agent-conversations"],
     queryFn: () =>
@@ -236,7 +243,7 @@ export function AssistantPage({
         compact ? "flex h-full min-h-0 flex-col" : "flex h-[calc(100dvh-8rem)] min-h-[32rem] flex-col"
       }
     >
-      <h1 className="sr-only">Assistant</h1>
+      <h1 className="sr-only">{preferences.data?.assistantName || "Warren"}</h1>
       {compact ? (
         <div className="flex h-11 shrink-0 items-center justify-between px-2">
           <Button
@@ -251,7 +258,7 @@ export function AssistantPage({
           >
             <Plus aria-hidden="true" />
           </Button>
-          <span className="text-sm font-semibold">Assistant</span>
+          <span className="text-sm font-semibold">{preferences.data?.assistantName || "Warren"}</span>
           {onClose ? (
             <Button
               size="icon"
@@ -498,40 +505,55 @@ export function AssistantPage({
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   className="sr-only"
                   aria-label="Choose a file to attach"
                   accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.docx,.xlsx"
                   onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
+                    const files = Array.from(event.currentTarget.files ?? []);
                     event.currentTarget.value = "";
-                    if (!file) return;
-                    const form = new FormData();
-                    form.append("title", file.name.replace(/\.[^.]+$/, ""));
-                    form.append("docType", "other");
-                    form.append("file", file);
-                    void fetch("/api/documents", {
-                      method: "POST",
-                      body: form,
-                      headers: { "X-Financer-CSRF": "1" },
-                      credentials: "same-origin",
-                    })
-                      .then(async (response) => {
-                        if (!response.ok) {
-                          const body = (await response.json().catch(() => ({}))) as {
-                            error?: { message?: string };
-                          };
-                          throw new ApiError(
-                            response.status,
-                            "upload_failed",
-                            body.error?.message ?? "Upload failed",
-                          );
+                    if (!files.length) return;
+                    if (files.length > 10) {
+                      toast.error("Choose up to 10 files at a time. Upload more in another batch.");
+                      return;
+                    }
+                    void (async () => {
+                      const failed: string[] = [];
+                      let saved = 0;
+                      for (const file of files) {
+                        const form = new FormData();
+                        form.append("title", file.name.replace(/\.[^.]+$/, ""));
+                        form.append("docType", "other");
+                        form.append("file", file);
+                        try {
+                          const response = await fetch("/api/documents", {
+                            method: "POST",
+                            body: form,
+                            headers: { "X-Financer-CSRF": "1" },
+                            credentials: "same-origin",
+                          });
+                          if (!response.ok) {
+                            const body = (await response.json().catch(() => ({}))) as {
+                              error?: { message?: string };
+                            };
+                            throw new ApiError(
+                              response.status,
+                              "upload_failed",
+                              body.error?.message ?? "Upload failed",
+                            );
+                          }
+                          saved++;
+                        } catch {
+                          failed.push(file.name);
                         }
-                        await qc.invalidateQueries({ queryKey: ["documents"] });
+                      }
+                      await qc.invalidateQueries({ queryKey: ["documents"] });
+                      if (failed.length) toast.error(`${saved} saved; failed: ${failed.join(", ")}`);
+                      else
                         toast.success(
-                          `${file.name} saved in Documents. The assistant cannot read attachments yet.`,
+                          `${saved} file${saved === 1 ? "" : "s"} saved in Documents. Attachments are not yet read by the assistant.`,
                         );
-                      })
-                      .catch((error: unknown) => toast.error(errorMessage(error)));
+                    })();
                   }}
                 />
                 <Button
@@ -583,6 +605,13 @@ export function AssistantPage({
                   <ArrowUp aria-hidden="true" />
                 </Button>
               </form>
+              {status.data ? (
+                <p className="mt-2 text-center text-caption text-muted-foreground">
+                  {status.data.builtIn
+                    ? "Built-in answers run in this app; nothing is sent elsewhere."
+                    : `Language model: ${status.data.model}.`}
+                </p>
+              ) : null}
             </div>
           </section>
         </div>

@@ -289,6 +289,7 @@ export function Insights({ home }: { home: Home }) {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{i.title}</p>
                   <p className="text-sm text-muted-foreground">{i.detail}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Based on: {i.evidence}</p>
                 </div>
                 <Button asChild variant="ghost" size="sm" className="shrink-0 self-center">
                   <Link to={i.link} aria-label={`Open: ${i.title}`}>

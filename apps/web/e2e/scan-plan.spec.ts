@@ -181,8 +181,8 @@ test("scan: paste a receipt, check it, confirm; the payment lands in the right a
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/scan");
-  await expect(page.getByRole("heading", { name: "Scan a document" })).toBeVisible();
-  await expect(page.getByText("The photo is read on this device")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import by scanning" })).toBeVisible();
+  await expect(page.getByText(/It is read on this device/)).toBeVisible();
   await expectNoA11yViolations(page, "scan (idle)");
 
   await page.getByText("Paste the text instead").click();
@@ -379,7 +379,7 @@ test("properties: loan, what you own after it, and the value over time", async (
   const card = page.locator('[data-entity="property"]', { hasText: "Loan-backed flat" });
   await expect(card.getByText("You own")).toBeVisible();
   await expect(card.getByText(/Owed on Home loan/)).toBeVisible();
-  await expect(card.getByRole("img", { name: /value over time/ })).toBeVisible();
+  await expect(card.getByRole("img", { name: /value history/ })).toBeVisible();
   await card.getByRole("button", { name: "Record a new value" }).click();
   await page.getByLabel("Worth").fill("7300000");
   await page.getByRole("button", { name: "Save" }).click();

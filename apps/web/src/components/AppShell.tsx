@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,
+  CircleHelp,
   LockKeyhole,
   LogOut,
   Menu,
@@ -21,7 +22,7 @@ import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { clearSavedCache } from "@/lib/persist";
-import { fetchTransactions, qk, useAccounts, useMe } from "@/lib/queries";
+import { fetchTransactions, qk, useAccounts, useMe, useUserPreferences } from "@/lib/queries";
 import { getShortcutBindings, SHORTCUTS, shortcutForEvent } from "@/lib/shortcuts";
 import { SideSlotProvider } from "@/lib/side-slot";
 import { useSimpleMode } from "@/lib/simple-mode";
@@ -44,6 +45,7 @@ import {
 // phones: four primary destinations + a "More" menu with the rest (a bottom bar holds at most five items)
 const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/plan"];
 const AssistantDock = lazy(() => import("@/pages/Assistant").then((m) => ({ default: m.AssistantPage })));
+const HelpCenter = lazy(() => import("./HelpCenter").then((m) => ({ default: m.HelpCenter })));
 
 export function ThemeMenu() {
   const { choice, setChoice, resolved } = useTheme();
@@ -133,6 +135,7 @@ function useSidebarCollapsed(): [boolean, (v: boolean) => void] {
 
 export function AppShell() {
   const me = useMe();
+  const userPreferences = useUserPreferences();
   const accounts = useAccounts();
   const firstTransaction = useQuery({
     queryKey: qk.transactions({ setupReadiness: true }),
@@ -146,11 +149,15 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [foldedGroups, toggleGroup] = useFoldedGroups();
   const { simple } = useSimpleMode();
-  const nav = NAV.filter((n) => !(simple && n.advanced));
+  const assistantName = userPreferences.data?.assistantName || "Warren";
+  const nav = NAV.filter((n) => !(simple && n.advanced)).map((n) =>
+    n.to === "/assistant" ? { ...n, label: assistantName } : n,
+  );
   const mobileNav = nav.filter((n) => MOBILE_PRIMARY.includes(n.to));
   const mobileMore = nav.filter((n) => !MOBILE_PRIMARY.includes(n.to));
   const searchRef = useRef<GlobalSearchHandle>(null);
@@ -242,7 +249,7 @@ export function AppShell() {
     }
   })();
   const hasStartingData = Boolean(accounts.data?.length && firstTransaction.data?.transactions.length);
-  const needsStartingData = ["/", "/insights", "/reports"].includes(location.pathname);
+  const needsStartingData = ["/insights", "/reports"].includes(location.pathname);
   const dataLocked = needsStartingData && !hasStartingData;
   const initials = name
     .split(/\s+/)
@@ -349,6 +356,14 @@ export function AppShell() {
             );
           })}
         </nav>
+        <div className={cn("border-t border-border p-2", collapsed && "px-1")}>
+          <Tooltip content={collapsed ? "Help" : "Help and guided tour"}>
+            <Button type="button" variant="ghost" className={cn("w-full justify-start", collapsed && "justify-center px-0")} aria-label="Help and guided tour" onClick={() => setHelpOpen(true)}>
+              <CircleHelp aria-hidden="true" />
+              {collapsed ? null : "Help"}
+            </Button>
+          </Tooltip>
+        </div>
       </aside>
 
       <div
@@ -434,6 +449,18 @@ export function AppShell() {
               tabIndex={-1}
               className="min-w-0 flex-1 pb-28 pt-4 outline-none lg:pb-8 print:p-0"
             >
+              {location.pathname === "/" && !hasStartingData ? (
+                <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-soft/40 p-4" aria-label="Next step">
+                  <div className="min-w-0">
+                    <p className="font-medium">Your first money view is ready to take shape.</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Add an account and import a statement when you’re ready. We’ll show only what your verified data supports.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="primary" onClick={() => navigate("/import")}>Import a statement</Button>
+                    <Button variant="secondary" onClick={() => setHelpOpen(true)}>Take the tour</Button>
+                  </div>
+                </section>
+              ) : null}
               {dataLocked ? (
                 <section
                   className="mx-auto mt-12 max-w-xl rounded-2xl border border-border bg-card p-7 text-center shadow-sm"
@@ -525,6 +552,9 @@ export function AppShell() {
       </nav>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onLogout={logout} />
+      <Suspense fallback={null}>
+        <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} />
+      </Suspense>
     </div>
   );
 }

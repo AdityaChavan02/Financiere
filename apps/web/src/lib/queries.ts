@@ -35,7 +35,31 @@ export const qk = {
   people: ["people"] as const,
   person: (id: string) => ["person", id] as const,
   documents: (personId?: string) => ["documents", personId ?? "all"] as const,
+  userPreferences: ["user-preferences"] as const,
 };
+
+export interface UserPreferences {
+  assistantName: string;
+  assistantPersonality: string;
+  assistantTone: "gentle" | "balanced" | "direct";
+  setup: {
+    banks: string[];
+    bankAccounts: Record<string, string[]>;
+    trackedAreas: string[];
+    goal: string;
+    tone: "gentle" | "balanced" | "direct";
+    frequentCategories: string[];
+    categoryExamples: { merchant: string; category: string }[];
+  } | null;
+}
+
+export function useUserPreferences() {
+  return useQuery({
+    queryKey: qk.userPreferences,
+    queryFn: () => api<{ preferences: UserPreferences }>("/api/user-preferences").then((r) => r.preferences),
+    staleTime: 60_000,
+  });
+}
 
 /** After any change to money data, everything derived from it must refetch. */
 export function invalidateMoney(qc: QueryClient): Promise<void> {

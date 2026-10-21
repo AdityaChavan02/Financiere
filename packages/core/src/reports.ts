@@ -98,16 +98,19 @@ export interface NetWorthPoint {
   netMinor: bigint;
 }
 
-/** Combine per-account balances (liabilities are accounts of kind loan/credit card, balance negative). */
+/**
+ * Combine per-account balances. The sign decides, not the kind of account: money owed is stored negative
+ * (a loan, a card's outstanding, an overdraft) and is a liability; a positive balance is an asset, including a
+ * credit card paid more than was spent (the bank owes that money back). `isLiability` is kept for callers.
+ */
 export function netWorth(
   balances: readonly { balanceMinor: bigint; isLiability: boolean }[],
 ): Omit<NetWorthPoint, "date"> {
   let assets = 0n;
   let liabilities = 0n;
   for (const b of balances) {
-    if (b.isLiability) liabilities += b.balanceMinor < 0n ? -b.balanceMinor : b.balanceMinor;
-    else if (b.balanceMinor >= 0n) assets += b.balanceMinor;
-    else liabilities += -b.balanceMinor; // an overdrawn asset account is a liability
+    if (b.balanceMinor >= 0n) assets += b.balanceMinor;
+    else liabilities += -b.balanceMinor;
   }
   return { assetsMinor: assets, liabilitiesMinor: liabilities, netMinor: assets - liabilities };
 }

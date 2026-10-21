@@ -12,6 +12,7 @@ import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, HttpError, notFound } from "../errors.js";
 import { refreshHoldings } from "../investments-service.js";
+import { merchantFingerprint } from "../merchant-hints.js";
 import { loadRules, pickCategory, runRules } from "../rules-service.js";
 import { isSpreadsheetFile, MAX_ROWS, readCsv, readXlsx } from "../spreadsheet.js";
 import { flagImportDuplicates, promotePending, suggestRefunds } from "../statement-reality-service.js";
@@ -65,6 +66,11 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       }));
       const keys = rowKeys(rowsForKeys);
       const rules = await loadRules(pool, a.householdId);
+      const savedHints = await pool.query<{ descriptor_hash: string; category_id: string }>(
+        "SELECT descriptor_hash, category_id FROM user_category_hints WHERE user_id = $1 AND household_id = $2",
+        [a.userId, a.householdId],
+      );
+      const hintMap = new Map(savedHints.rows.map((row) => [row.descriptor_hash, row.category_id]));
 
       const result = await withTransaction(pool, async (client) => {
         const batch = await client.query<{ id: string }>(
@@ -96,7 +102,9 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         );
         input.rows.forEach((r, i) => {
           if (absorbed.has(keys[i] as string)) return;
-          const cat = pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor), {
+          const fingerprint = merchantFingerprint(r.description, app.config.FIELD_ENCRYPTION_KEY ?? "");
+          const hintedCategory = fingerprint ? hintMap.get(fingerprint) : undefined;
+          const cat = hintedCategory ?? pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor), {
             postedOn: r.date,
             accountId: input.accountId,
           });
@@ -105,7 +113,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           payees.push(r.description);
           memos.push(r.reference);
           cats.push(cat);
-          by.push(cat ? "rule" : "");
+          by.push(hintedCategory ? "user" : cat ? "rule" : "");
           extKeys.push(keys[i] as string);
         });
         const ins = await client.query(

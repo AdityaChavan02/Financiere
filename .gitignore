@@ -30,3 +30,6 @@ audit_reports/design-audit/screens/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/resources/
 apps/desktop/src-tauri/gen/
+
+# packaged releases (installer, guide, audits) for sending
+release-*/

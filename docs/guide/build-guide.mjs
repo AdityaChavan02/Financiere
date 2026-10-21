@@ -63,6 +63,7 @@ section({
   },
   limits: [
     "Preview build: Windows may warn that the publisher is unknown until the installer is code-signed. Choose “More info”, then “Run anyway”.",
+    "Uninstalling keeps your data folder; installing again (or a newer version) opens the same books.",
     "Keep a backup (Settings, Backup). With no copy on a server, a lost computer without a backup means lost data.",
   ],
 });

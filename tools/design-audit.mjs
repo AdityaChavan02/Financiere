@@ -15,7 +15,7 @@ const require = createRequire(new URL("../apps/web/package.json", import.meta.ur
 const { chromium } = require("@playwright/test");
 
 const base = process.argv[2] ?? "http://127.0.0.1:3200";
-const out = process.argv[3] ?? "audit_reports/design-audit";
+const out = process.argv[3] ?? "tools/out/design-audit";
 mkdirSync(`${out}/screens`, { recursive: true });
 
 const seed = readFileSync(new URL("../apps/api/src/demo/demo-seed.ts", import.meta.url), "utf8");

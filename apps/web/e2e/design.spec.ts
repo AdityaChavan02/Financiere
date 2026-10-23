@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /**
- * Design rules that are measured, not argued (see audit_reports/DESIGN-AUDIT.md and CLAUDE.md):
+ * Design rules that are measured, not argued (see docs/design/DESIGN-SYSTEM.md and CLAUDE.md):
  *  - nothing scrolls sideways at phone width
  *  - no visible text under 12 px
  *  - headings never skip a level

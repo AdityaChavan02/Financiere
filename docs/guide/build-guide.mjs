@@ -4,7 +4,7 @@
  *
  * Written from the person's side: what each screen shows, where every figure comes from, how it is worked out
  * and why. The rules quoted here are the ones in the code (packages/core, apps/api); see
- * audit_reports/CALCULATION-AUDIT-2026-10-21.md for how they were checked.
+ * docs/audits/CALCULATION-AUDIT-2026-10-21.md for how they were checked.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";

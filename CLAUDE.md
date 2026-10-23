@@ -6,8 +6,7 @@ Before planning, building or reviewing any screen, component, chart or flow, rea
 
 1. `docs/design/CLAUDE-UX.md`: the 30 laws, state coverage, accessibility baseline, ethics, audit procedure.
 2. `docs/design/claude-uiux-guide.md`: the working sequence (build / audit / critique) and the 129 bundled checklists. Select the smallest matching set; mark the rest not applicable.
-3. `audit_reports/DESIGN-DIRECTION-AND-PLAN.md`: this product's decisions (purpose, colour meaning, type, spacing, radius, motion, charts, phases). It wins over generic taste where they differ.
-4. `audit_reports/DESIGN-AUDIT.md`: the current item-by-item status. Update it when an item changes.
+3. `docs/design/DESIGN-SYSTEM.md`: this product's decisions (purpose, colour meaning, type, spacing, radius, motion, cards, navigation, charts). The design is final; extend it, do not replace it. It wins over generic taste where they differ.
 
 Rules that follow from them:
 - No raw colours, font sizes, spacing or radii in components: use the tokens in `apps/web/src/index.css`.

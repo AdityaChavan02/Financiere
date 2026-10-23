@@ -181,4 +181,4 @@ node tools/bench-web.mjs   http://127.0.0.1:3200         # screen loads (LATENCY
 node tools/bench-nav.mjs   http://127.0.0.1:3200         # click-to-content inside the open app
 ```
 
-The scale household and the PGlite runs are in `tools/spikes/pglite/` (README there).
+The PGlite experiment became the desktop app's engine, `apps/desktop/engine`. Its first form, the spike scripts, is in git history (commit dc3faf2, `tools/spikes/pglite`).

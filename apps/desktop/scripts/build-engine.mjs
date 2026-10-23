@@ -50,6 +50,9 @@ await build({
   },
   legalComments: "none",
   logLevel: "warning",
+  // ships inside the installer, so it has to be readable by the engine, not by a person: minified, names
+  // shortened, no comments, no source map (sourcemap is left unset, which defaults to off)
+  minify: true,
 });
 
 // 2. the packages kept outside the bundle, copied whole (with their own dependencies) from where pnpm put them

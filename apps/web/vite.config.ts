@@ -19,7 +19,9 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    sourcemap: true,
+    // off in the shipped build: a source map would let anyone reconstruct the original TypeScript from the
+    // browser's devtools. Nothing here is harder to debug without one; use `vite dev` for that.
+    sourcemap: false,
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {

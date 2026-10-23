@@ -2,8 +2,9 @@
  * Draws the README banner (docs/assets/banner.png) from the product's own colours and typeface and two of the
  * pictures from tools/readme-shots.mjs.   node tools/readme-banner.mjs
  */
-import { createRequire } from "node:module";
+
 import { mkdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 

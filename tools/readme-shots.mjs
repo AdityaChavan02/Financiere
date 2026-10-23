@@ -4,9 +4,8 @@
  *   node tools/readme-shots.mjs [baseUrl] [outDir]
  * Needs Playwright (apps/web) and Microsoft Edge.
  */
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { mkdirSync } from "node:fs";
 
 const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
 const { chromium } = require("@playwright/test");

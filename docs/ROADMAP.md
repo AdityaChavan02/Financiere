@@ -43,4 +43,4 @@ Personalised investment advice (it needs a regulated adviser in India). The plan
 
 ## Flags that stay
 
-"Financiere" may collide with an existing trademark, and the clean-room status against the Sure project still needs a lawyer's confirmation before any public release. The repository is under AGPL-3.0, which requires publishing the source of any modified version offered to users over a network; confirm that is what is wanted before selling.
+"Financiere" may collide with an existing trademark; have a lawyer check before any public release. The product is closed source and proprietary, released under its own licence (see [LICENSE](../LICENSE)): people download and run the app, not the code.

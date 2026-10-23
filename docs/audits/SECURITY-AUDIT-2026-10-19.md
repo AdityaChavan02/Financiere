@@ -98,7 +98,6 @@ breaks the header and the download fails. Fix: clean it as `documents.ts:263` do
 ### F9 Info
 - `pnpm audit --prod`: 1 moderate (`uuid` < 11.1.1 via `exceljs`); not reachable (only random UUIDs are made).
 - The new migrations 027/028 skip 026; the runner sorts by name, so this is harmless.
-- Outside this app: the separate Sure app listens on `0.0.0.0:3100`, i.e. it is reachable from the local network.
 
 ## 3. What is already done well
 Parameterised SQL everywhere (the few built strings use fixed column lists); argon2id passwords with equal cost for unknown
@@ -111,4 +110,4 @@ checksum-verified migrations; audit log on sensitive actions.
 ## 4. Not covered
 Not every one of the ~21,700 API lines was read; the audit combined pattern sweeps (SQL building, id-only lookups, XSS sinks,
 storage, headers) with full reads of authentication, restore, uploads, the assistant, the new ChatGPT-era code and the dashboard
-maths. No penetration test of the running live app, no review of the Sure app.
+maths. No penetration test of the running live app.

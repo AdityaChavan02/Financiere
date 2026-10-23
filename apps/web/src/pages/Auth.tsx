@@ -506,7 +506,7 @@ export function SetupPage() {
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field
           label="Household name"
-          help="For example: Chavan family, or your business name."
+          help="For example: your family's name, or your business name."
           error={errors.householdName}
           required
         >

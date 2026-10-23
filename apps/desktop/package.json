@@ -1,6 +1,7 @@
 {
   "name": "@financer/desktop",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.1.0",
   "type": "module",
   "description": "Financiere for Windows: a Tauri 2 window around the same API and screens, with the database (PGlite) inside the app and the data in %APPDATA%.",

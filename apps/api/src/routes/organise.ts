@@ -1,7 +1,7 @@
 /**
  * Organising transactions: tags, merchants, splits and receipts.
  *
- * Mirrors what Sure does (see docs/sure-audit/001-organise.md) with these deliberate differences:
+ * Deliberate choices:
  *  - names are unique per household case-insensitively, enforced by an index, not by a lookup;
  *  - a split is a category breakdown of ONE payment, so account balances never double count it;
  *  - attachments are encrypted at rest and typed by their bytes, like family documents.
@@ -73,7 +73,7 @@ export async function tagRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
-  /** Delete a tag; with `moveTo`, its transactions get the replacement tag first (Sure's replace_and_destroy). */
+  /** Delete a tag; with `moveTo`, its transactions get the replacement tag first, so nothing is left untagged. */
   app.delete<{ Params: { id: string }; Querystring: { moveTo?: string } }>("/:id", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);

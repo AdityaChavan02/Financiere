@@ -2,6 +2,7 @@
   "name": "@financer/core",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Pure domain logic shared by API, web and (later) desktop/mobile: money, dates, rules, import mapping, reports. No I/O, no framework.",
   "exports": {

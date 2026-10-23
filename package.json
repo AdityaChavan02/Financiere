@@ -1,8 +1,9 @@
 {
-  "name": "financer",
+  "name": "financiere",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.1.0",
-  "description": "Financer - personal, family and business finance. One TypeScript codebase: core domain, API, web (and desktop/mobile shells later).",
+  "description": "Financiere - personal, family and business finance. One TypeScript codebase: core domain, API, web and a Windows desktop app.",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=22"

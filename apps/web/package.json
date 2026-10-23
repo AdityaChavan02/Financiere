@@ -2,6 +2,7 @@
   "name": "@financer/web",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Financer web app: React + TypeScript + Tailwind + Radix. Also the UI shipped inside the desktop (Tauri) and mobile (Capacitor) shells.",
   "scripts": {

@@ -2,6 +2,7 @@
   "name": "@financer/api",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Financer API: Fastify + PostgreSQL. All business rules that matter live in @financer/core; this package is transport, storage, auth and security.",
   "scripts": {

@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <em>Accounts, budgets, bills, goals and investments in one calm place.<br>
-  Every figure explained, and every byte kept on your own computer.</em>
+  Accounts, budgets, bills, goals and investments in one calm place.<br>
+  Every figure explained, and every byte kept on your own computer.
 </p>
 
 <p align="center">
@@ -15,14 +15,14 @@
   <img src="https://img.shields.io/badge/version-0.1.0_preview-171715" alt="Version 0.1.0 preview">
   <img src="https://img.shields.io/badge/platform-Windows_10_and_11-171715" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/data-stays_on_your_computer-0b7a57" alt="Data stays on your computer">
-  <img src="https://img.shields.io/badge/licence-AGPL_3.0-171715" alt="AGPL 3.0">
+  <img src="https://img.shields.io/badge/licence-proprietary-171715" alt="Proprietary licence">
 </p>
 
 ---
 
 ## What it is
 
-Financiere is a personal and family finance app. It keeps your accounts, spending, bills, goals, investments, property and important documents together, and shows you three things without effort: *what is left to spend this month*, *what needs your attention*, and *whether your money is heading where you want it to*.
+Financiere is a personal and family finance app. It keeps your accounts, spending, bills, goals, investments, property and important documents together, and shows you three things without effort: what is left to spend this month, what needs your attention, and whether your money is heading where you want it to.
 
 It is built for Indian households: rupees with lakh and crore grouping, the April to March financial year, GST for small businesses, and the everyday ways Indian banks write their statements.
 
@@ -44,7 +44,7 @@ Two ideas shaped it.
 2. Run it. There is nothing to configure, no database to install and no account to make.
 3. Open Financiere from the Start menu and create your household.
 
-*That is all.* The installer carries everything the app needs, including the models that read photos of receipts, so nothing is downloaded later.
+That is all. The installer carries everything the app needs, including the models that read photos of receipts, so nothing is downloaded later.
 
 | | |
 |---|---|
@@ -53,7 +53,7 @@ Two ideas shaped it.
 | **Uninstalling** | Removes the app and keeps your data folder, so installing again opens the same books |
 | **Backup** | Settings, then Backup makes one sealed file with a passphrase you choose |
 
-> **A preview release.** Until the installer is code signed, Windows may say "unknown publisher". Choose *More info*, then *Run anyway*. Because no server holds a copy of your books, keep a backup somewhere safe.
+> **A preview release.** Until the installer is code signed, Windows may say "unknown publisher". Choose `More info`, then `Run anyway`. Because no server holds a copy of your books, keep a backup somewhere safe.
 
 New to the app? Start with the **[user guide](docs/guide/Financiere-User-Guide.pdf)**. It shows, with a flow chart for every part, where each number comes from.
 
@@ -90,8 +90,8 @@ Each part is marked **Available** (built, in everyday use, and its figures check
 | **Accounts** | Bank accounts, cards, cash, loans, investment accounts, property and vehicles, each with its balance. Money you owe is kept as a negative balance. |
 | **Transactions** | Add, search, filter and edit. Split one payment across categories. Transfers between your own accounts are matched and left out of spending. A refund is linked to the purchase it undoes. |
 | **Bringing data in** | Bank statements as CSV, Excel (new and old), PDF with text, OFX and QIF, plus exports from Mint, YNAB and Actual. You review everything before it is saved. Importing the same file twice adds nothing, and an import can be undone. |
-| **Categories and rules** | A tree of about 280 categories with icons. Rules that name payees and amounts. The app remembers your own choices. A transaction with no category shows a *Needs a category* label that opens a searchable list. |
-| **This month** | Received, spent, kept and *left to spend*, compared with the same days last month. A *coming up* view of the next 7, 30 and 60 days. |
+| **Categories and rules** | A tree of about 280 categories with icons. Rules that name payees and amounts. The app remembers your own choices. A transaction with no category shows a `Needs a category` label that opens a searchable list. |
+| **This month** | Received, spent, kept and left to spend, compared with the same days last month. A coming up view of the next 7, 30 and 60 days. |
 | **Budgets** | A budget per category, with unused money rolling into next month, a daily amount you can spend, and a clear status. Bills still to pay are held against their budget. |
 | **Bills and recurring payments** | Rent, utilities, subscriptions, EMIs and expected income. Overdue items are flagged, and price rises on subscriptions are noticed. |
 | **Goals** | Targets with dates, backed by one or more of your accounts, divided into pots. Sinking funds for known future costs. Money owed to you and by you. |
@@ -132,7 +132,7 @@ What is planned, and what each item is meant to achieve. The full list is in [do
 | **Email and push alerts** | Tell you when a bill is due or a figure needs attention, even when the app is closed. |
 | **Scheduled reports** | A monthly summary that arrives on its own. |
 | **Speech** | Ask a question out loud and hear the answer. |
-| **Smarter categories** | Fewer *Needs a category* labels, as the app learns your payees. |
+| **Smarter categories** | Fewer `Needs a category` labels, as the app learns your payees. |
 | **Tax guidance** | Show how much of each limit (80C, 80D, NPS) is used, without giving advice. |
 | **Per person budgets** | Private budgets for each person, beside the shared one. |
 
@@ -143,7 +143,7 @@ One rule set feeds every screen, so the dashboard, the budgets and the reports c
 - Money is stored as whole units of the smallest coin (paise, cents). There is no floating point in any amount.
 - A transfer between your own accounts is not spending. A refund reduces the purchase it belongs to, in the same month and category.
 - Foreign amounts use the rate on the day, or the latest earlier rate you set. With no rate, an amount is left out and said so, never guessed.
-- *Left to spend* is what your budgets still have free, after bills still to pay and after anything spent without a category.
+- Left to spend is what your budgets still have free, after bills still to pay and after anything spent without a category.
 - A hand worked household, with every figure computed on paper first, runs as a test on every change (`apps/api/test/ca-worked-example.test.ts`). The audit that found and fixed nine errors is in [docs/audits](docs/audits/CALCULATION-AUDIT-2026-10-21.md).
 
 ## Privacy and security
@@ -253,7 +253,7 @@ Years of history open as fast as a month. On a household with 63,000 transaction
 
 ## Licence and notices
 
-Financiere is released under the **GNU Affero General Public License v3.0**. See [LICENSE](LICENSE). The licence asks that anyone who offers a modified version to users over a network also shares its source.
+Financiere is proprietary software. See [LICENSE](LICENSE). The installer carries only compiled code, never the source; downloading and running the app does not grant any right to its source, and the source is not published.
 
 The plan strategies are general education, not investment advice. The capital gains figures are indicative and should be reviewed by an accountant before a tax return is filed. "Financiere" is a working name and has not been cleared as a trademark. See [docs/PROVENANCE.md](docs/PROVENANCE.md).
 

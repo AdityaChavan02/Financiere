@@ -84,7 +84,11 @@ export const HouseholdSettingsSchema = z.object({
   variableBillToleranceBp: int(0, 10000, 3000),
   /** Tax rates offered on invoices, in basis points (1800 = 18%). Tax rates change by law, so they are yours to set. */
   // GST 2.0 (from 22 September 2025): 5%, 18% and 40%, with 12% and 28% kept for older invoices and 0.25%/3% special rates
-  taxRatesBp: z.array(z.number().int().min(0).max(10000)).min(1).max(12).default([0, 25, 300, 500, 1200, 1800, 2800, 4000]),
+  taxRatesBp: z
+    .array(z.number().int().min(0).max(10000))
+    .min(1)
+    .max(12)
+    .default([0, 25, 300, 500, 1200, 1800, 2800, 4000]),
   /** The rate a new invoice line starts with, in basis points. */
   defaultTaxRateBp: z.number().int().min(0).max(10000).default(1800),
   /** Days after the issue date an invoice falls due, unless changed on the invoice. */

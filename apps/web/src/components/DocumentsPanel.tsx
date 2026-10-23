@@ -6,7 +6,7 @@ import { Badge, EmptyState, Skeleton } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
-import { ApiError, api, download } from "@/lib/api";
+import { api, download } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useDocuments, useFamilyMutation } from "@/lib/queries";
 import type { DocumentItem } from "@/lib/types";
@@ -176,7 +176,10 @@ function UploadForm({
     const failed: File[] = [];
     for (const file of files) {
       const form = new FormData();
-      form.append("title", files.length === 1 && title.trim() ? title.trim() : file.name.replace(/\.[^.]+$/, ""));
+      form.append(
+        "title",
+        files.length === 1 && title.trim() ? title.trim() : file.name.replace(/\.[^.]+$/, ""),
+      );
       form.append("docType", docType);
       if (personId) form.append("personId", personId);
       if (propertyId) form.append("propertyId", propertyId);
@@ -206,7 +209,9 @@ function UploadForm({
           onSuccess: ({ failed }) => {
             if (failed.length) {
               setFiles(failed);
-              setError(`${failed.length} file${failed.length === 1 ? "" : "s"} failed. The successful files were saved; retry only the remaining files.`);
+              setError(
+                `${failed.length} file${failed.length === 1 ? "" : "s"} failed. The successful files were saved; retry only the remaining files.`,
+              );
             } else onDone();
           },
           onError: (err) => setError(errorMessage(err)),
@@ -231,12 +236,24 @@ function UploadForm({
                   return;
                 }
                 setFiles(selected);
-                if (selected.length === 1 && !title) setTitle(selected[0]?.name.replace(/\.[^.]+$/, "") ?? "");
+                if (selected.length === 1 && !title)
+                  setTitle(selected[0]?.name.replace(/\.[^.]+$/, "") ?? "");
                 e.target.value = "";
               }}
             />
-            <p className="mt-2 text-xs text-muted-foreground">Select up to 10 supported documents per batch. Files are uploaded one at a time; current server limit is 25 MB per file.</p>
-            {files.length ? <ul className="mt-2 list-inside list-disc text-xs text-muted-foreground">{files.map((f) => <li key={`${f.name}-${f.lastModified}`}>{f.name} · {(f.size / (1024 * 1024)).toFixed(1)} MB</li>)}</ul> : null}
+            <p className="mt-2 text-xs text-muted-foreground">
+              Select up to 10 supported documents per batch. Files are uploaded one at a time; current server
+              limit is 25 MB per file.
+            </p>
+            {files.length ? (
+              <ul className="mt-2 list-inside list-disc text-xs text-muted-foreground">
+                {files.map((f) => (
+                  <li key={`${f.name}-${f.lastModified}`}>
+                    {f.name} · {(f.size / (1024 * 1024)).toFixed(1)} MB
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         )}
       </Field>

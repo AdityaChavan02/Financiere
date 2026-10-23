@@ -617,7 +617,7 @@ function ActionValue({
   onChange: (a: Act) => void;
   index: number;
 }) {
-  const cats = useCategories();
+  const _cats = useCategories();
   const merchants = useMerchants();
   const tags = useTags();
   const label = `Action ${index + 1} value`;

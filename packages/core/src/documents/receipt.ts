@@ -56,7 +56,7 @@ function findMerchant(lines: OcrLine[]): Field<string> | null {
       /\b(?:paid to|payment to|sent to|to|received from|from)\s*[:-]?\s+([A-Za-z][A-Za-z0-9&.' ]{2,40})$/i.exec(
         t.trim(),
       );
-    if (m && /\b(paid|payment|sent|received)\b/i.test(t + " " + (lines[i - 1]?.text ?? ""))) {
+    if (m && /\b(paid|payment|sent|received)\b/i.test(`${t} ${lines[i - 1]?.text ?? ""}`)) {
       return field(clean(m[1] ?? ""), 0.85, i);
     }
     if (/^(paid to|payment to|sent to)$/i.test(t.trim()) && lines[i + 1])

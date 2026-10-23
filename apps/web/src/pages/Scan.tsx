@@ -156,7 +156,9 @@ export function ScanPage() {
       return;
     }
     if (chosen.some((file) => file.size > 25 * 1024 * 1024)) {
-      setError("Each file must be 25 MB or smaller for now. Large-file resumable uploads are not yet available.");
+      setError(
+        "Each file must be 25 MB or smaller for now. Large-file resumable uploads are not yet available.",
+      );
       return;
     }
     setError(undefined);
@@ -232,7 +234,7 @@ export function ScanPage() {
   }
 
   const tally =
-    understood && understood.extracted.data && "tally" in understood.extracted.data
+    understood?.extracted.data && "tally" in understood.extracted.data
       ? understood.extracted.data.tally
       : null;
   const kind = understood?.extracted.kind ?? "other";

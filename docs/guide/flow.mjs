@@ -157,11 +157,10 @@ export function flow(spec) {
       `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.kind === "rule" ? 4 : 8}" fill="${k.fill}" stroke="${k.stroke}" stroke-width="${b.kind === "step" || !b.kind ? 1.4 : 1.2}"/>`,
     );
     const top = b.y + (b.h - b.lines.length * LINE) / 2 + FONT;
-    b.lines.forEach((l, i) =>
+    for (const [i, l] of b.lines.entries())
       parts.push(
         `<text x="${b.x + b.w / 2}" y="${top + i * LINE - 2}" text-anchor="middle" font-size="${FONT}" fill="${k.text}">${esc(l)}</text>`,
-      ),
-    );
+      );
   }
   return `<figure class="flow"><svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(spec.title)}" font-family="'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif">
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${C.line}"/></marker><marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${C.ink}"/></marker></defs>

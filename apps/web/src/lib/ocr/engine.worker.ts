@@ -16,7 +16,7 @@ async function init(tier: TierId, base: string): Promise<void> {
   const dir = `${base}/${tier}`;
   // a missing file is the common failure (the install has not fetched the models): say so plainly
   const probe = await fetch(`${dir}/det.ort`, { method: "HEAD" }).catch(() => null);
-  if (!probe || !probe.ok) {
+  if (!probe?.ok) {
     post({
       type: "error",
       code: "models-missing",

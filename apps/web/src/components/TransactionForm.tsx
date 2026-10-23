@@ -36,7 +36,7 @@ export function TransactionForm({
   onDone: () => void;
 }) {
   const accounts = useAccounts();
-  const categories = useCategories();
+  const _categories = useCategories();
   const activeAccounts = (accounts.data ?? []).filter((a) => !a.archived || a.id === initial?.accountId);
   // the user's choice, if any; otherwise the account in context, otherwise the first one once the list has loaded
   const [chosenAccountId, setAccountId] = useState(initial?.accountId ?? "");

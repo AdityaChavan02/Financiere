@@ -653,7 +653,7 @@ export const TemplateAnswersSchema = z.object({
 });
 export type TemplateAnswers = z.infer<typeof TemplateAnswersSchema>;
 
-const round5 = (n: number) => Math.round(n / 5) * 5;
+const _round5 = (n: number) => Math.round(n / 5) * 5;
 
 /** Turn the answers into a mix. Deterministic: the same answers always give the same template. */
 export function designAllocation(a: TemplateAnswers): Record<AssetClass, number> {

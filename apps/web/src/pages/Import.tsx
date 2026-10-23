@@ -331,7 +331,11 @@ export function ImportPage() {
                   e.target.value = "";
                 }}
               />
-              {fileQueue.length > 1 ? <p className="text-xs text-muted-foreground">Batch: {queueIndex + 1} of {fileQueue.length} files · reviewed and imported one at a time</p> : null}
+              {fileQueue.length > 1 ? (
+                <p className="text-xs text-muted-foreground">
+                  Batch: {queueIndex + 1} of {fileQueue.length} files · reviewed and imported one at a time
+                </p>
+              ) : null}
               <Button variant="primary" loading={parsing} onClick={() => fileInput.current?.click()}>
                 <FileSpreadsheet aria-hidden="true" /> Choose files
               </Button>
@@ -624,7 +628,11 @@ export function ImportPage() {
               <Button variant="secondary" onClick={reset}>
                 Import another batch
               </Button>
-              {queueIndex < fileQueue.length - 1 ? <Button variant="primary" onClick={continueBatch}>Review next file</Button> : null}
+              {queueIndex < fileQueue.length - 1 ? (
+                <Button variant="primary" onClick={continueBatch}>
+                  Review next file
+                </Button>
+              ) : null}
               <Button variant="ghost" onClick={() => void undo(result.batchId).then(reset)}>
                 <Undo2 aria-hidden="true" /> Undo this import
               </Button>

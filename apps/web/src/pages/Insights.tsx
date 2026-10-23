@@ -94,7 +94,10 @@ export function InsightsPage() {
                 <Card data-insight={i.id}>
                   <CardBody className="flex h-full flex-col gap-4">
                     <span
-                      className={cn("inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold", t.box)}
+                      className={cn(
+                        "inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold",
+                        t.box,
+                      )}
                     >
                       <t.icon className="size-4" aria-hidden="true" />
                       <span>{t.word}</span>
@@ -103,7 +106,9 @@ export function InsightsPage() {
                       <h2 className="text-lg font-semibold leading-snug">{i.title}</h2>
                       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{i.detail}</p>
                       <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
-                        <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">What we noticed</p>
+                        <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                          What we noticed
+                        </p>
                         <p className="mt-1 text-sm leading-relaxed">{i.evidence}</p>
                       </div>
                     </div>

@@ -9,11 +9,37 @@ import { merchantFingerprint } from "../merchant-hints.js";
 const Setup = z.object({
   banks: z.array(z.string().trim().min(1).max(80)).max(25).default([]),
   bankAccounts: z.record(z.string().max(80), z.array(z.string().max(40)).max(10)).default({}),
-  trackedAreas: z.array(z.enum(["spending", "goals", "holdings", "property", "loans", "policies"])).max(6).default([]),
+  trackedAreas: z
+    .array(z.enum(["spending", "goals", "holdings", "property", "loans", "policies"]))
+    .max(6)
+    .default([]),
   goal: z.string().max(100).default(""),
   tone: z.enum(["gentle", "balanced", "direct"]).default("balanced"),
-  frequentCategories: z.array(z.string().trim().min(1).max(60).refine((name) => /[\p{L}\p{N}]/u.test(name), "Choose a named category")).max(30).default([]),
-  categoryExamples: z.array(z.object({ merchant: z.string().trim().min(3).max(200), category: z.string().trim().min(2).max(60).refine((name) => /[\p{L}\p{N}]/u.test(name), "Choose a named category") })).max(10).default([]),
+  frequentCategories: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(60)
+        .refine((name) => /[\p{L}\p{N}]/u.test(name), "Choose a named category"),
+    )
+    .max(30)
+    .default([]),
+  categoryExamples: z
+    .array(
+      z.object({
+        merchant: z.string().trim().min(3).max(200),
+        category: z
+          .string()
+          .trim()
+          .min(2)
+          .max(60)
+          .refine((name) => /[\p{L}\p{N}]/u.test(name), "Choose a named category"),
+      }),
+    )
+    .max(10)
+    .default([]),
 });
 
 const Patch = z.object({
@@ -45,9 +71,7 @@ export async function userPreferenceRoutes(app: FastifyInstance): Promise<void> 
     const a = requireAuth(request);
     const patch = Patch.parse(request.body);
     const saved = await withTransaction(app.pool, async (client) => {
-      const safePatch = patch.setup
-        ? { ...patch, setup: { ...patch.setup, categoryExamples: [] } }
-        : patch;
+      const safePatch = patch.setup ? { ...patch, setup: { ...patch.setup, categoryExamples: [] } } : patch;
       const { rows } = await client.query<{ preferences: Record<string, unknown> }>(
         `INSERT INTO user_preferences (user_id, key, value) VALUES ($1, 'assistant_and_onboarding', $2::jsonb)
          ON CONFLICT (user_id, key) DO UPDATE
@@ -61,7 +85,8 @@ export async function userPreferenceRoutes(app: FastifyInstance): Promise<void> 
             "SELECT id FROM categories WHERE household_id = $1 AND lower(name) = lower($2) LIMIT 1",
             [a.householdId, example.category],
           );
-          if (!category.rows[0]) throw badRequest(`The category “${example.category}” is not available in this household`);
+          if (!category.rows[0])
+            throw badRequest(`The category “${example.category}” is not available in this household`);
           const fingerprint = merchantFingerprint(example.merchant, app.config.FIELD_ENCRYPTION_KEY ?? "");
           if (fingerprint) {
             await client.query(

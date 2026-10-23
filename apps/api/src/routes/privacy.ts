@@ -5,11 +5,11 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireInteractive, SESSION_COOKIE } from "../app.js";
+import { clearAssistantMemoryVectors } from "../assistant-memory.js";
 import { audit } from "../audit.js";
 import { eraseHousehold } from "../erasure-service.js";
 import { badRequest, forbidden, HttpError } from "../errors.js";
 import { verifyPassword } from "../security.js";
-import { clearAssistantMemoryVectors } from "../assistant-memory.js";
 
 const ConsentBody = z.object({
   kind: z.enum(["terms", "privacy", "assistant_model"]),

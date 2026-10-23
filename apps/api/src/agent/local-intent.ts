@@ -302,7 +302,7 @@ function compose(intent: Intent, seen: Json[], fallbackCurrency: string): string
       | undefined;
     const g = find("goals") as { goals: { name: string; percent: number; status: string }[] } | undefined;
     const out: string[] = [];
-    if (g && g.goals.length)
+    if (g?.goals.length)
       out.push(
         ...g.goals.slice(0, 5).map((x) => `• ${x.name}: ${x.percent}% (${x.status.replace("_", " ")})`),
       );
@@ -362,7 +362,7 @@ function compose(intent: Intent, seen: Json[], fallbackCurrency: string): string
       return `This month you spent ${money(total.toString(), fallbackCurrency)} across ${out.length} transaction${out.length === 1 ? "" : "s"} matching "${intent.term}".`;
     }
   }
-  return "I could not find that in your records. Try one of these:\n" + HELP.split("\n").slice(1).join("\n");
+  return `I could not find that in your records. Try one of these:\n${HELP.split("\n").slice(1).join("\n")}`;
 }
 
 export { HELP as LOCAL_HELP };

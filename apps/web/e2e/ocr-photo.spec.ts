@@ -44,7 +44,9 @@ async function drawReceipt(
       g.fillRect(0, 0, w, h);
       g.fillStyle = "#222";
       g.font = "30px 'Courier New', monospace";
-      lines.forEach((t, i) => g.fillText(t, 40, 70 + i * 52));
+      lines.forEach((t, i) => {
+        g.fillText(t, 40, 70 + i * 52);
+      });
       let out = c;
       if (o.blur) {
         const b = document.createElement("canvas");

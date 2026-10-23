@@ -16,5 +16,7 @@ export function normalizeMerchant(value: string): string {
 export function merchantFingerprint(value: string, secret: string): string | null {
   const normalized = normalizeMerchant(value);
   if (normalized.length < 3) return null;
-  return createHmac("sha256", secret || "local-financiere-category-hints").update(normalized).digest("hex");
+  return createHmac("sha256", secret || "local-financiere-category-hints")
+    .update(normalized)
+    .digest("hex");
 }

@@ -135,7 +135,7 @@ describe("payee names and suggestions", () => {
 
   it("suggests from the words, then from what the household did before, with the reason", async () => {
     const first = owner.json<{ categories: { name: string; path: string; reason: string }[] }>(
-      await owner.req("GET", "/api/suggest?payee=" + encodeURIComponent("UPI-SWIGGY-ORDER-77")),
+      await owner.req("GET", `/api/suggest?payee=${encodeURIComponent("UPI-SWIGGY-ORDER-77")}`),
     );
     expect(first.categories[0]?.name).toBe("Food delivery");
     expect(first.categories[0]?.path).toBe("Food & dining > Food delivery");
@@ -151,7 +151,7 @@ describe("payee names and suggestions", () => {
       categoryId: groceries.id,
     });
     const second = owner.json<{ categories: { name: string; reason: string }[] }>(
-      await owner.req("GET", "/api/suggest?payee=" + encodeURIComponent("UPI-SWIGGY-ORDER-79")),
+      await owner.req("GET", `/api/suggest?payee=${encodeURIComponent("UPI-SWIGGY-ORDER-79")}`),
     );
     expect(second.categories[0]?.name).toBe("Groceries");
     expect(second.categories[0]?.reason).toMatch(/before/);

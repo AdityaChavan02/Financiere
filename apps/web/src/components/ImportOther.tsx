@@ -107,7 +107,9 @@ export function ImportOther() {
       return;
     }
     if (files.some((file) => file.size > 25 * 1024 * 1024)) {
-      setError("Each file must be 25 MB or smaller for now. Resumable large-file uploads are not yet available.");
+      setError(
+        "Each file must be 25 MB or smaller for now. Resumable large-file uploads are not yet available.",
+      );
       return;
     }
     setDone(null);
@@ -158,7 +160,7 @@ export function ImportOther() {
       <Card className="mt-6">
         <CardHeader
           title="Other kinds of file"
-            description="Choose up to 10 QIF, OFX, Mint, YNAB, Actual, PDF or supported list files per batch. Each file is reviewed before it is imported."
+          description="Choose up to 10 QIF, OFX, Mint, YNAB, Actual, PDF or supported list files per batch. Each file is reviewed before it is imported."
         />
         <CardBody className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -236,11 +238,24 @@ export function ImportOther() {
               </p>
             </div>
           ) : null}
-          {pendingFiles.length > 0 ? <p className="text-xs text-muted-foreground">{pendingFiles.length} file{pendingFiles.length === 1 ? "" : "s"} queued; each is reviewed before it is imported.</p> : null}
+          {pendingFiles.length > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {pendingFiles.length} file{pendingFiles.length === 1 ? "" : "s"} queued; each is reviewed before
+              it is imported.
+            </p>
+          ) : null}
         </CardBody>
       </Card>
 
-      <Dialog open={!!session} onOpenChange={(o) => { if (!o) { setSession(null); setPendingFiles([]); } }}>
+      <Dialog
+        open={!!session}
+        onOpenChange={(o) => {
+          if (!o) {
+            setSession(null);
+            setPendingFiles([]);
+          }
+        }}
+      >
         <DialogContent
           title="Review before importing"
           description={session ? `${session.filename} · ${FORMAT_LABEL[s?.format ?? ""] ?? s?.format}` : ""}

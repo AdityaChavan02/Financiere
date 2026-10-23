@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { CategorySelect } from "@/components/CategorySelect";
 import { MoneyInput } from "@/components/money";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
 import { api, download, upload } from "@/lib/api";
 import { fmt } from "@/lib/money";
 import { errorMessage, invalidateMoney, useCategories } from "@/lib/queries";

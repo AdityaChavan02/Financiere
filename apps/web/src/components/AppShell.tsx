@@ -358,7 +358,13 @@ export function AppShell() {
         </nav>
         <div className={cn("border-t border-border p-2", collapsed && "px-1")}>
           <Tooltip content={collapsed ? "Help" : "Help and guided tour"}>
-            <Button type="button" variant="ghost" className={cn("w-full justify-start", collapsed && "justify-center px-0")} aria-label="Help and guided tour" onClick={() => setHelpOpen(true)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className={cn("w-full justify-start", collapsed && "justify-center px-0")}
+              aria-label="Help and guided tour"
+              onClick={() => setHelpOpen(true)}
+            >
               <CircleHelp aria-hidden="true" />
               {collapsed ? null : "Help"}
             </Button>
@@ -450,14 +456,24 @@ export function AppShell() {
               className="min-w-0 flex-1 pb-28 pt-4 outline-none lg:pb-8 print:p-0"
             >
               {location.pathname === "/" && !hasStartingData ? (
-                <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-soft/40 p-4" aria-label="Next step">
+                <section
+                  className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-soft/40 p-4"
+                  aria-label="Next step"
+                >
                   <div className="min-w-0">
                     <p className="font-medium">Your first money view is ready to take shape.</p>
-                    <p className="mt-1 text-sm text-muted-foreground">Add an account and import a statement when you’re ready. We’ll show only what your verified data supports.</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Add an account and import a statement when you’re ready. We’ll show only what your
+                      verified data supports.
+                    </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="primary" onClick={() => navigate("/import")}>Import a statement</Button>
-                    <Button variant="secondary" onClick={() => setHelpOpen(true)}>Take the tour</Button>
+                    <Button variant="primary" onClick={() => navigate("/import")}>
+                      Import a statement
+                    </Button>
+                    <Button variant="secondary" onClick={() => setHelpOpen(true)}>
+                      Take the tour
+                    </Button>
                   </div>
                 </section>
               ) : null}

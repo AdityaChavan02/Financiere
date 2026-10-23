@@ -21,9 +21,9 @@ import {
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "@/lib/api";
+import { WIDGETS } from "@/lib/dashboard-layout";
 import { NAV } from "@/lib/nav";
 import { SETTINGS_SEARCH_TERMS, SETTINGS_SECTIONS } from "@/lib/settings-sections";
-import { WIDGETS } from "@/lib/dashboard-layout";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";

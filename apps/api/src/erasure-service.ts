@@ -97,9 +97,11 @@ export async function eraseHousehold(
      RETURNING id, erased_at`,
     [fingerprint, JSON.stringify(rowsRemoved), filesRemoved],
   );
+  const receipt = r.rows[0];
+  if (!receipt) throw new Error("The erasure receipt was not recorded");
   return {
-    id: r.rows[0]?.id as string,
-    erasedAt: (r.rows[0]?.erased_at as Date).toISOString(),
+    id: receipt.id as string,
+    erasedAt: (receipt.erased_at as Date).toISOString(),
     fingerprint,
     rowsRemoved,
     filesRemoved,

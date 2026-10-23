@@ -104,10 +104,12 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           if (absorbed.has(keys[i] as string)) return;
           const fingerprint = merchantFingerprint(r.description, app.config.FIELD_ENCRYPTION_KEY ?? "");
           const hintedCategory = fingerprint ? hintMap.get(fingerprint) : undefined;
-          const cat = hintedCategory ?? pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor), {
-            postedOn: r.date,
-            accountId: input.accountId,
-          });
+          const cat =
+            hintedCategory ??
+            pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor), {
+              postedOn: r.date,
+              accountId: input.accountId,
+            });
           dates.push(r.date);
           amounts.push(r.amountMinor);
           payees.push(r.description);

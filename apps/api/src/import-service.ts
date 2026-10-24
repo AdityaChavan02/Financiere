@@ -109,7 +109,13 @@ export interface StagedSummary {
   tags: string[];
   transferLikeCount: number;
   warnings: string[];
+  /** Every row the file would add, for the person to look at before anything is written (capped, see rowsTruncated). */
+  rows: { date: string; payee: string; amountMinor: string; account: string }[];
+  rowsTruncated: boolean;
 }
+
+/** The most rows the review screen receives; a larger file is said to be truncated, never silently cut. */
+export const REVIEW_ROW_LIMIT = 5000;
 
 export async function summarise(
   db: Db,
@@ -163,6 +169,13 @@ export async function summarise(
       merchants: s.merchants.length,
       rules: s.rules.length,
     },
+    rows: s.transactions.slice(0, REVIEW_ROW_LIMIT).map((t) => ({
+      date: t.date,
+      payee: t.payee,
+      amountMinor: t.amountMinor.toString(),
+      account: t.account,
+    })),
+    rowsTruncated: s.transactions.length > REVIEW_ROW_LIMIT,
     dateFrom: dates[0] ?? null,
     dateTo: dates[dates.length - 1] ?? null,
     inMinor: inMinor.toString(),
@@ -371,10 +384,14 @@ export async function commitStaged(
 
   // ---- batch
   const firstAccount = [...resolved.values()][0]?.id ?? null;
+  // a staged file carries no running balance per row, so it is never "verified"; it still records the period it covers
+  // (the earliest and latest date in the file), which the continuity check uses
+  const days = [...s.transactions.map((t) => t.date), ...s.trades.map((t) => t.date)].sort();
   const batch = await db.query<{ id: string }>(
-    `INSERT INTO import_batches (household_id, account_id, filename, row_count, imported_count, skipped_count, created_by, format)
-     VALUES ($1,$2,$3,$4,0,0,$5,$6) RETURNING id`,
-    [householdId, firstAccount, o.filename, s.transactions.length + s.trades.length, o.userId, s.format],
+    `INSERT INTO import_batches (household_id, account_id, filename, row_count, imported_count, skipped_count, created_by, format,
+                                verification, period_from, period_to)
+     VALUES ($1,$2,$3,$4,0,0,$5,$6,'unverified',$7,$8) RETURNING id`,
+    [householdId, firstAccount, o.filename, s.transactions.length + s.trades.length, o.userId, s.format, days[0] ?? null, days[days.length - 1] ?? null],
   );
   result.batchId = batch.rows[0]?.id as string;
 

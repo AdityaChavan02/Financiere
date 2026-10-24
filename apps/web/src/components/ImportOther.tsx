@@ -31,6 +31,8 @@ interface Summary {
   tags: string[];
   transferLikeCount: number;
   warnings: string[];
+  rows: { date: string; payee: string; amountMinor: string; account: string }[];
+  rowsTruncated: boolean;
 }
 interface Result {
   batchId: string;
@@ -305,6 +307,42 @@ export function ImportOther() {
                 ) : null}
               </dl>
 
+              {s.rows.length > 0 ? (
+                <details className="rounded-md border border-border p-3 text-sm" open>
+                  <summary className="cursor-pointer font-medium">
+                    Every row this file adds ({s.counts.transactions})
+                  </summary>
+                  <div className="mt-2 max-h-80 overflow-auto rounded-md border border-border">
+                    <table className="w-full min-w-[480px] text-sm">
+                      <caption className="sr-only">Rows to be imported</caption>
+                      <thead className="sticky top-0 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                          <th scope="col" className="px-3 py-2 font-medium">Date</th>
+                          <th scope="col" className="px-3 py-2 font-medium">Payee or description</th>
+                          <th scope="col" className="px-3 py-2 font-medium">Account</th>
+                          <th scope="col" className="px-3 py-2 text-right font-medium">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {s.rows.map((r, i) => (
+                          <tr key={i} className="border-t border-border/60">
+                            <td className="tnum whitespace-nowrap px-3 py-2 text-muted-foreground">{dateLabel(r.date)}</td>
+                            <td className="max-w-[18rem] truncate px-3 py-2">{r.payee}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{r.account || "This file"}</td>
+                            <td className="tnum px-3 py-2 text-right">{fmt(r.amountMinor, s.currency)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {s.rowsTruncated ? (
+                    <p className="mt-2 text-warning" role="status">
+                      This file has more rows than the review shows. Nothing past the first {s.rows.length} is shown, so split the file and review each part before importing.
+                    </p>
+                  ) : null}
+                </details>
+              ) : null}
+
               {s.accountNames.some((a) => a.transactions + a.trades > 0) ? (
                 <fieldset className="space-y-3">
                   <legend className="mb-1 text-sm font-medium">Which account is each one?</legend>
@@ -372,7 +410,12 @@ export function ImportOther() {
                 <DialogClose asChild>
                   <Button variant="secondary">Cancel</Button>
                 </DialogClose>
-                <Button variant="primary" loading={busy} onClick={() => void commit()}>
+                <Button
+                  variant="primary"
+                  loading={busy}
+                  disabled={s.rowsTruncated}
+                  onClick={() => void commit()}
+                >
                   Import
                 </Button>
               </div>

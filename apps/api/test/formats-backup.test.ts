@@ -467,3 +467,57 @@ describe("backup and restore", () => {
     expect(again.statusCode).toBe(409);
   });
 });
+
+describe("staged batches: every row is reviewed, and the period is recorded", () => {
+  let fresh: FastifyInstance;
+  let freshClose: () => Promise<void>;
+  let own: Client;
+  beforeAll(async () => {
+    ({ app: fresh, close: freshClose } = await freshApp());
+    app = fresh; // the helpers below send through the module app; this block runs last in the file
+    own = new Client(fresh);
+    await own.req("POST", "/api/auth/register", {
+      householdName: "Period Home",
+      name: "Asha",
+      email: "asha.period@example.com",
+      password: "correct-horse-battery",
+      currency: "INR",
+    });
+  });
+  afterAll(async () => freshClose());
+
+  const rows = [
+    "!Account",
+    "NPeriod Checking",
+    "TBank",
+    "^",
+    "!Type:Bank",
+    "D1/2/2026",
+    "T-450.00",
+    "PSwiggy",
+    "^",
+    "D1/5/2026",
+    "T-250.00",
+    "PCafe",
+    "^",
+  ].join("\n");
+
+  it("shows each row before anything is written, and the batch records its period as unverified", async () => {
+    const s = await stage(own, "period.qif", rows, { dateOrder: "mdy" });
+    expect(s.res.statusCode).toBe(200);
+    const sum = s.json().summary;
+    expect(sum.rows).toHaveLength(2);
+    expect(sum.rows[0]).toMatchObject({ date: "2026-01-02", payee: "Swiggy" });
+    expect(sum.rowsTruncated).toBe(false);
+
+    const ok = await commit(own, s.json().sessionId, { accountMap: { "Period Checking": { create: true } } });
+    expect(ok.statusCode).toBe(201);
+
+    const batch = own
+      .json<{ batches: { filename: string; verification: string; periodFrom: string; periodTo: string }[] }>(
+        await own.req("GET", "/api/import/batches"),
+      )
+      .batches.find((b) => b.filename === "period.qif");
+    expect(batch).toMatchObject({ verification: "unverified", periodFrom: "2026-01-02", periodTo: "2026-01-05" });
+  });
+});

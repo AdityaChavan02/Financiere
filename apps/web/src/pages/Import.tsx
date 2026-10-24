@@ -2,7 +2,10 @@ import {
   type ColumnMapping,
   DEFAULT_CURRENCY,
   dateOrderWarning,
+  applyRepair,
+  findRepair,
   gateStatement,
+  type Repair,
   detectHeaderRow,
   formatLocale,
   type ImportRow,
@@ -66,6 +69,7 @@ export function ImportPage() {
   } | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [dragOver, setDragOver] = useState(false);
+  const [repairs, setRepairs] = useState<Repair[]>([]);
   const [fileQueue, setFileQueue] = useState<File[]>([]);
   const [queueIndex, setQueueIndex] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -82,8 +86,16 @@ export function ImportPage() {
   const normalized = useMemo(() => {
     if (!parsed || !isCompleteMapping(mapping)) return null;
     const res = normalizeRows(parsed.rows, headerRow, mapping, currency);
-    return { ...res, proof: gateStatement(res.rows, {}, currency) };
-  }, [parsed, mapping, headerRow, currency]);
+    // the repairs the person chose, applied in the order they were chosen; the file itself is never changed
+    const rows = repairs.reduce((current, repair) => applyRepair(current, repair.op), res.rows);
+    return { ...res, rows, proof: gateStatement(rows, {}, currency) };
+  }, [parsed, mapping, headerRow, currency, repairs]);
+
+  // when the statement does not add up, every explanation the balances allow, most likely first
+  const repairSearch = useMemo(
+    () => (normalized && normalized.proof.status === "broken" ? findRepair(normalized.rows, currency) : null),
+    [normalized, currency],
+  );
 
   const dateWarning = useMemo(
     () => (parsed ? dateOrderWarning(parsed.rows, headerRow, mapping) : null),
@@ -105,6 +117,7 @@ export function ImportPage() {
       const h = detectHeaderRow(res.rows);
       setParsed({ filename: res.filename || file.name, rows: res.rows, truncated: res.truncated });
       setHeaderRow(h);
+      setRepairs([]);
       setMapping(suggestMapping(res.rows[h] ?? []));
       setStep("map");
     } catch (err) {
@@ -132,12 +145,14 @@ export function ImportPage() {
     setQueueIndex(nextIndex);
     setParsed(null);
     setResult(null);
+    setRepairs([]);
     setMapping({});
     setStep("upload");
     void handleFile(nextFile);
   }
 
-  const setCol = (key: keyof ColumnMapping) => (v: string) =>
+  const setCol = (key: keyof ColumnMapping) => (v: string) => {
+    setRepairs([]);
     setMapping((m) => {
       const next = { ...m };
       if (v === "") delete next[key];
@@ -150,6 +165,7 @@ export function ImportPage() {
       if ((key === "debit" || key === "credit") && v !== "") delete next.amount;
       return next;
     });
+  };
 
   async function commit() {
     if (!normalized || !account || !parsed) return;
@@ -159,6 +175,7 @@ export function ImportPage() {
       const body = {
         accountId: account.id,
         filename: parsed.filename,
+        repairsApplied: repairs.length,
         rows: normalized.rows.map((r: ImportRow) => ({
           line: r.line,
           date: r.date,
@@ -196,6 +213,7 @@ export function ImportPage() {
     setStep("upload");
     setParsed(null);
     setResult(null);
+    setRepairs([]);
     setMapping({});
     setError(undefined);
     setFileQueue([]);
@@ -372,6 +390,7 @@ export function ImportPage() {
                     onValueChange={(v) => {
                       const h = Number(v);
                       setHeaderRow(h);
+                      setRepairs([]);
                       setMapping(suggestMapping(parsed.rows[h] ?? []));
                     }}
                     options={parsed.rows.slice(0, 30).map((r, i) => ({
@@ -571,10 +590,46 @@ export function ImportPage() {
               </p>
             ) : null}
             {normalized.proof.status === "broken" ? (
-              <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
-                {normalized.proof.message} Nothing is imported until the statement adds up. Go back to the column
-                match, correct it, and review again.
-              </p>
+              <div className="space-y-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+                <p>
+                  {normalized.proof.message} Nothing is imported until the statement adds up.
+                </p>
+                {repairSearch?.status === "options" ? (
+                  <div className="space-y-2 text-foreground">
+                    <p className="font-medium">Ways to make it add up. Choose one, or go back to the column match:</p>
+                    <ul className="space-y-2">
+                      {repairSearch.options.map((option, i) => (
+                        <li key={`${option.op.kind}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
+                          <span className="min-w-0 text-muted-foreground">{option.message}</span>
+                          <Button size="sm" variant="secondary" onClick={() => setRepairs((r) => [...r, option])}>
+                            Use this
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-muted-foreground">
+                      The file itself is not changed. Each choice is shown below and kept on the import record.
+                    </p>
+                  </div>
+                ) : (
+                  <p>Go back to the column match, correct it, and review again.</p>
+                )}
+              </div>
+            ) : null}
+            {repairs.length > 0 ? (
+              <div className="space-y-2 rounded-md border border-border p-3 text-sm">
+                <p className="font-medium">Repairs you chose ({repairs.length}), applied to the rows below:</p>
+                <ul className="space-y-1">
+                  {repairs.map((repair, i) => (
+                    <li key={`${repair.op.kind}-${i}`} className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                      <span>{repair.message}</span>
+                      <Button size="sm" variant="ghost" onClick={() => setRepairs((r) => r.filter((_, j) => j !== i))}>
+                        Undo
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
             {normalized.errors.length > 0 ? (
               <details className="rounded-md border border-border p-3 text-sm">

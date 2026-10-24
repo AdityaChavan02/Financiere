@@ -198,6 +198,8 @@ export const ImportCommit = z.object({
     )
     .min(1)
     .max(20000),
+  /** How many repairs the person applied to make the rows add up before importing (kept on the batch). */
+  repairsApplied: z.number().int().min(0).max(100).default(0),
   /** Opening and closing balances the file states in words, when it does. The server checks them against the rows. */
   statement: z
     .object({

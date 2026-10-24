@@ -49,6 +49,8 @@ interface StageJson {
   summary: {
     format: string;
     counts: Record<string, number>;
+    rows: { date: string; payee: string; amountMinor: string; account: string }[];
+    rowsTruncated: boolean;
     warnings: string[];
     accountNames: { name: string }[];
     newCategories: string[];

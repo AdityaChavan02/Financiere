@@ -109,8 +109,8 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       const result = await withTransaction(pool, async (client) => {
         const batch = await client.query<{ id: string }>(
           `INSERT INTO import_batches (household_id, account_id, filename, row_count, imported_count, skipped_count, created_by,
-                                      verification, period_from, period_to, opening_minor, closing_minor)
-         VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,$10) RETURNING id`,
+                                      verification, period_from, period_to, opening_minor, closing_minor, repairs_applied)
+         VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
           [
             a.householdId,
             input.accountId,
@@ -122,6 +122,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
             proof.status === "unverified" ? null : proof.periodTo,
             verified ? proof.openingMinor.toString() : null,
             verified ? proof.closingMinor.toString() : null,
+            input.repairsApplied,
           ],
         );
         const batchId = batch.rows[0]?.id as string;
@@ -223,9 +224,10 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       verification: string;
       period_from: string | null;
       period_to: string | null;
+      repairs_applied: number;
     }>(
       `SELECT b.id, b.account_id, b.filename, b.row_count, b.imported_count, b.skipped_count, b.created_at::text,
-              b.verification, b.period_from::text, b.period_to::text
+              b.verification, b.period_from::text, b.period_to::text, b.repairs_applied
          FROM import_batches b WHERE b.household_id = $1
           AND NOT EXISTS (SELECT 1 FROM transactions t
                            WHERE t.import_batch_id = b.id AND NOT ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))))
@@ -246,6 +248,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         verification: r.verification,
         periodFrom: r.period_from,
         periodTo: r.period_to,
+        repairsApplied: r.repairs_applied,
       })),
     };
   });

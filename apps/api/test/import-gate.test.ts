@@ -141,3 +141,31 @@ describe("continuity across imports", () => {
     expect(c.unverifiedCount).toBe(0);
   });
 });
+
+describe("repairs are kept on the record", () => {
+  it("a statement imported after two repairs records the two repairs on its batch", async () => {
+    const acct = owner.json<{ account: { id: string } }>(
+      await owner.req("POST", "/api/accounts", {
+        name: "Repaired",
+        kind: "bank",
+        currency: "INR",
+        openingBalanceMinor: "0",
+        openingDate: "2026-03-31",
+      }),
+    );
+    const res = await owner.req("POST", "/api/import/commit", {
+      accountId: acct.account.id,
+      filename: "repaired.csv",
+      repairsApplied: 2,
+      rows: [
+        { line: 2, date: "2026-04-01", description: "A", reference: "", amountMinor: "-10000", balanceMinor: "990000" },
+        { line: 3, date: "2026-04-02", description: "B", reference: "", amountMinor: "-10000", balanceMinor: "980000" },
+      ],
+    });
+    expect(res.statusCode).toBe(201);
+    const batch = owner
+      .json<{ batches: { filename: string; repairsApplied: number }[] }>(await owner.req("GET", "/api/import/batches"))
+      .batches.find((b) => b.filename === "repaired.csv");
+    expect(batch?.repairsApplied).toBe(2);
+  });
+});

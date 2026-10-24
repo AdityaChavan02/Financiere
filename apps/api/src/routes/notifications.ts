@@ -6,10 +6,22 @@
  * stored (`notification_state`). Everything is filtered with `acct_visible`, so a private account never leaks
  * into someone else's bell or search box.
  */
-import { cleanPayee, formatMoney, IsoDateString, money, potStatus, todayIn, Uuid } from "@financer/core";
+import {
+  cleanPayee,
+  formatMoney,
+  type IsoDate,
+  IsoDateString,
+  money,
+  nextRepeatDate,
+  potStatus,
+  statutoryReminders,
+  todayIn,
+  Uuid,
+} from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { type AuthContext, requireAuth, requireWriter } from "../app.js";
+import { dueItems } from "../due-service.js";
 import { badRequest, notFound } from "../errors.js";
 import { visiblePersonIds } from "../people-access.js";
 
@@ -96,30 +108,8 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const severityFor = (days: number): Severity => (days < 0 ? "urgent" : days <= soon ? "soon" : "info");
     const [bills, trials, docs, people, goals, proposals, reminders, policies, pending, holdings] =
       await Promise.all([
-        pool.query<{
-          id: string;
-          name: string;
-          due_on: string;
-          amount_minor: string;
-          currency: string;
-          notify_days: number;
-          looks_paid: string | null;
-        }>(
-          `SELECT o.id, s.name, to_char(o.due_on,'YYYY-MM-DD') AS due_on, s.amount_minor::text,
-                trim(s.currency) AS currency, s.notify_days,
-                -- a payment that looks like this bill was found, but nobody has confirmed it yet
-                (SELECT x.allocated_minor::text FROM recurring_allocations x
-                  WHERE x.occurrence_id = o.id AND x.state = 'suggested' LIMIT 1) AS looks_paid
-           FROM recurring_occurrences o
-           JOIN recurring_series s ON s.id = o.series_id
-          WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
-            AND s.kind <> 'income'
-            AND o.due_on <= $3::date + s.notify_days AND o.due_on >= $3::date - 60
-            AND (o.snoozed_until IS NULL OR o.snoozed_until <= $3::date)
-            AND ($2::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($2::uuid)))
-          ORDER BY o.due_on LIMIT 40`,
-          [householdId, userId, today],
-        ),
+        // the one definition of due, overdue and looks-paid, shared with the home screen and the insights
+        dueItems(pool, { householdId, userId }, today, 90),
         pool.query<{ id: string; name: string; day: string }>(
           `SELECT s.id, s.name, to_char(s.trial_ends_on,'YYYY-MM-DD') AS day
            FROM recurring_series s
@@ -213,10 +203,11 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       ]);
 
     const items: FeedItem[] = [];
-    for (const r of bills.rows) {
-      const d = diff(r.due_on);
+    const billRows = bills.filter((r) => r.kind !== "income" && diff(r.dueOn) <= r.notifyDays).slice(0, 40);
+    for (const r of billRows) {
+      const d = diff(r.dueOn);
       // a likely payment was found: say so, instead of calling the bill overdue
-      const found = r.looks_paid !== null;
+      const found = r.looksPaidMinor !== null;
       items.push({
         key: `bill:${r.id}:${found ? "confirm" : d < 0 ? "overdue" : "due"}`,
         kind: "bill",
@@ -224,8 +215,8 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         title: found ? `${r.name}: confirm payment` : r.name,
         body: found ? "A payment that looks like this was found. Confirm it to close the bill." : when(d),
         link: "/bills",
-        dueOn: r.due_on,
-        amountMinor: found ? (r.looks_paid as string) : r.amount_minor,
+        dueOn: r.dueOn,
+        amountMinor: found ? (r.looksPaidMinor as string) : r.amountMinor,
         currency: r.currency,
       });
     }
@@ -457,6 +448,29 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         currency: null,
       });
     }
+    // general Indian tax and GST dates; a rules table awaiting a CA's review (statutoryCalendar.ts), never advice
+    if (a.settings.statutoryReminders) {
+      const audiences = new Set(a.settings.statutoryAudiences);
+      const hasBooks = await pool.query("SELECT 1 FROM businesses WHERE household_id = $1 LIMIT 1", [
+        householdId,
+      ]);
+      if (hasBooks.rowCount) audiences.add("business");
+      for (const r of statutoryReminders(today as IsoDate, [...audiences], ahead, Math.min(back, 7))) {
+        const d = diff(r.dueOn);
+        items.push({
+          key: `statutory:${r.key}`,
+          kind: "review",
+          // a date that has just passed is information, not an alarm
+          severity: d < 0 ? "info" : severityFor(d),
+          title: r.title,
+          body: `${when(d, "Was due", "Due today", "Due in")}. ${r.wording} A general reminder: confirm the date for you with your accountant.`,
+          link: "/settings",
+          dueOn: r.dueOn,
+          amountMinor: null,
+          currency: null,
+        });
+      }
+    }
     return items.sort(
       (a, b) => RANK[a.severity] - RANK[b.severity] || (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"),
     );
@@ -565,8 +579,8 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const b = ReminderInput.parse(request.body);
     const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO reminders (household_id, created_by, user_id, title, note, due_on, repeat)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO reminders (household_id, created_by, user_id, title, note, due_on, repeat, anchor_day)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, extract(day FROM $6::date)::int) RETURNING id`,
       [a.householdId, a.userId, b.shared ? null : a.userId, b.title, b.note, b.dueOn, b.repeat],
     );
     return reply.code(201).send({ id: rows[0]?.id });
@@ -579,7 +593,8 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const { rowCount } = await pool.query(
       `UPDATE reminders SET
           title = COALESCE($4, title), note = COALESCE($5, note),
-          due_on = COALESCE($6::date, due_on), repeat = COALESCE($7, repeat)
+          due_on = COALESCE($6::date, due_on), repeat = COALESCE($7, repeat),
+          anchor_day = CASE WHEN $6::date IS NULL THEN anchor_day ELSE extract(day FROM $6::date)::int END
         WHERE id = $1 AND household_id = $2 AND (created_by = $3 OR user_id = $3)`,
       [id, a.householdId, a.userId, b.title ?? null, b.note ?? null, b.dueOn ?? null, b.repeat ?? null],
     );
@@ -591,17 +606,31 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string } }>("/api/reminders/:id/done", async (request) => {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
-    const { rowCount } = await pool.query(
-      `UPDATE reminders SET
-          due_on  = CASE repeat WHEN 'weekly'  THEN due_on + 7
-                                WHEN 'monthly' THEN (due_on + interval '1 month')::date
-                                WHEN 'yearly'  THEN (due_on + interval '1 year')::date
-                                ELSE due_on END,
-          done_at = CASE WHEN repeat = 'none' THEN now() ELSE NULL END
+    const cur = await pool.query<{ due_on: string; repeat: string; anchor_day: number | null }>(
+      `SELECT to_char(due_on,'YYYY-MM-DD') AS due_on, repeat, anchor_day FROM reminders
         WHERE id = $1 AND household_id = $2 AND done_at IS NULL
           AND (user_id IS NULL OR user_id = $3 OR created_by = $3)`,
       [id, a.householdId, a.userId],
     );
+    const r = cur.rows[0];
+    const rowCount = r ? 1 : 0;
+    if (r) {
+      // a repeating reminder moves to its next real date (kept to the day it was set for), never just one step on
+      const next =
+        r.repeat === "none"
+          ? null
+          : nextRepeatDate(
+              r.due_on,
+              r.repeat as "weekly" | "monthly" | "yearly",
+              r.anchor_day ?? Number(r.due_on.slice(8, 10)),
+              todayIn(a.settings.timezone),
+            );
+      await pool.query(
+        `UPDATE reminders SET due_on = COALESCE($2::date, due_on), done_at = CASE WHEN $2::date IS NULL THEN now() ELSE NULL END
+          WHERE id = $1`,
+        [id, next],
+      );
+    }
     if (!rowCount) throw notFound("Reminder");
     return { ok: true };
   });

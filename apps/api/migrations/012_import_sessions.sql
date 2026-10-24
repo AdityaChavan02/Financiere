@@ -1,5 +1,5 @@
 -- 012_import_sessions: a file is read and kept as a reviewable "staged" import before anything is written,
--- and an import may cover several accounts and trades. See docs/sure-audit/009-import-export.md.
+-- and an import may cover several accounts and trades.
 
 CREATE TABLE import_sessions (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),

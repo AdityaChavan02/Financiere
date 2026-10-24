@@ -194,7 +194,11 @@ export function DashboardPage() {
         label="Savings rate"
         text={savingsPct === null ? "No income yet" : `${savingsPct.toFixed(0)}%`}
         hint="Share of this month's income you kept"
-        tone={savingsPct !== null && savingsPct >= 20 ? "positive" : undefined}
+        tone={
+          savingsPct !== null && savingsPct >= (home.data?.overview.goodSavingRatePct ?? 20)
+            ? "positive"
+            : undefined
+        }
       />
     ),
     "kpi-due-week": () =>
@@ -227,12 +231,19 @@ export function DashboardPage() {
     pending: () => (h ? <PendingBlock home={h} /> : null),
     "sinking-funds": () => (h ? <SinkingBlock home={h} /> : null),
     "cashflow-chart": () => {
-      // how the months in view went: encouraging when most were kept in, plain when spending ran ahead
-      const rows = d.cashflow.filter((r) => BigInt(r.incomeMinor) > 0n || BigInt(r.expenseMinor) > 0n);
-      const over = rows.filter((r) => BigInt(r.expenseMinor) > BigInt(r.incomeMinor)).length;
+      // how the months in view went: encouraging when most were kept in, plain when spending ran ahead. Only
+      // completed months: the last row is this month so far, and a salary due on the 25th is not a shortfall on the 10th
+      const rows = d.cashflow
+        .slice(0, -1)
+        .filter((r) => BigInt(r.incomeMinor) > 0n || BigInt(r.expenseMinor) > 0n);
+      // the same "kept" as the Saved figure above (money put into investments counts as kept), month by month
+      const keptOf = (r: (typeof rows)[number]) =>
+        BigInt(r.keptMinor ?? (BigInt(r.incomeMinor) - BigInt(r.expenseMinor)).toString());
+      const over = rows.filter((r) => keptOf(r) < 0n).length;
       const inTotal = rows.reduce((t, r) => t + BigInt(r.incomeMinor), 0n);
-      const outTotal = rows.reduce((t, r) => t + BigInt(r.expenseMinor), 0n);
-      const keptPct = inTotal > 0n ? Number(((inTotal - outTotal) * 1000n) / inTotal) / 10 : null;
+      const keptTotal = rows.reduce((t, r) => t + keptOf(r), 0n);
+      const keptPct = inTotal > 0n ? Number((keptTotal * 1000n) / inTotal) / 10 : null;
+      const goodPct = home.data?.overview.goodSavingRatePct ?? 20;
       return (
         <Card>
           <CardHeader
@@ -266,7 +277,7 @@ export function DashboardPage() {
               <p
                 className={cn(
                   "mt-3 flex items-start gap-1.5 text-sm",
-                  keptPct >= 10 && over === 0
+                  keptPct >= goodPct / 2 && over === 0
                     ? "text-success-ink"
                     : over > 0
                       ? "text-warning"

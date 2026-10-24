@@ -60,7 +60,10 @@ export function parseDate(text: string, options: DateParseOptions = {}): IsoDate
   const order = options.order ?? "dmy";
   const s = text
     .trim()
-    .replace(/\s+\d{1,2}:\d{2}(:\d{2})?(\s*[ap]m)?$/i, "")
+    .replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*[,.]?\s+/i, "") // a leading weekday
+    .replace(/\b(\d{1,2})(st|nd|rd|th)\b/gi, "$1") // 3rd Apr
+    .replace(/[T\s]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*([ap]m)?(\s*(z|[+-]\d{2}:?\d{2}|ist|utc))?$/i, "") // a time of day
+    .replace(/([A-Za-z])\./g, "$1") // Apr. 3
     .replace(/,/g, " ")
     .replace(/\s+/g, " ");
   if (s === "") return null;
@@ -71,17 +74,21 @@ export function parseDate(text: string, options: DateParseOptions = {}): IsoDate
   m = /^(\d{4})(\d{2})(\d{2})$/.exec(s);
   if (m) return toIso(Number(m[1]), Number(m[2]), Number(m[3]));
 
-  m = /^(\d{1,2})[-/. ]([A-Za-z]{3,9})[-/. ](\d{2}|\d{4})$/.exec(s);
+  m = /^(\d{1,2})[-/. ]?([A-Za-z]{3,9})[-/. ]?(\d{2}|\d{4})$/.exec(s);
   if (m) {
-    const mon =
-      MONTHS[(m[2] ?? "").slice(0, 4).toLowerCase()] ?? MONTHS[(m[2] ?? "").slice(0, 3).toLowerCase()];
+    const mon = monthNumber(m[2] ?? "");
     return mon ? toIso(fullYear(m[3] ?? ""), mon, Number(m[1])) : null;
+  }
+
+  m = /^(\d{4})[-/. ]([A-Za-z]{3,9})[-/. ](\d{1,2})$/.exec(s);
+  if (m) {
+    const mon = monthNumber(m[2] ?? "");
+    return mon ? toIso(Number(m[1]), mon, Number(m[3])) : null;
   }
 
   m = /^([A-Za-z]{3,9}) (\d{1,2}) (\d{2}|\d{4})$/.exec(s);
   if (m) {
-    const mon =
-      MONTHS[(m[1] ?? "").slice(0, 4).toLowerCase()] ?? MONTHS[(m[1] ?? "").slice(0, 3).toLowerCase()];
+    const mon = monthNumber(m[1] ?? "");
     return mon ? toIso(fullYear(m[3] ?? ""), mon, Number(m[2])) : null;
   }
 
@@ -94,6 +101,32 @@ export function parseDate(text: string, options: DateParseOptions = {}): IsoDate
     return toIso(year, month, day);
   }
   return null;
+}
+
+function monthNumber(name: string): number | undefined {
+  const k = name.toLowerCase();
+  return MONTHS[k.slice(0, 4)] ?? MONTHS[k.slice(0, 3)];
+}
+
+/**
+ * An Excel day number (1900 date system) as a calendar day, ignoring the time of day. Null for numbers that cannot
+ * be a statement date, so an amount is never mistaken for one.
+ */
+export function excelSerialToIso(serial: number): IsoDate | null {
+  if (!Number.isFinite(serial) || serial < 25569 || serial > 73050) return null;
+  const t = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86_400_000);
+  return toIso(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+}
+
+/** The Indian way to write a date: DD/MM/YYYY. Anything that is not an ISO date is returned as it was. */
+export function formatDateIndia(date: IsoDate): string {
+  const m = ISO_RE.exec(date);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : date;
+}
+
+/** Read a date the way a person in India writes it: numeric dates are day first. */
+export function parseDateIndia(text: string): IsoDate | null {
+  return parseDate(text, { order: "dmy" });
 }
 
 /** Two-digit years map to 2000-2099 (statements are recent); four-digit years pass through. */

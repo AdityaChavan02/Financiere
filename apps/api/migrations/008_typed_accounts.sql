@@ -1,5 +1,5 @@
 -- 008_typed_accounts: more kinds of account, valuations for things without a register, exchange rates.
--- Derived from the Sure audit in docs/sure-audit/002-accounts-valuations-fx.md.
+-- Accounts, valuations and foreign exchange.
 
 -- ------------------------------------------------------------------ account kinds and kind-specific facts
 DO $$

@@ -28,7 +28,7 @@ It is built for Indian households: rupees with lakh and crore grouping, the Apri
 
 Two ideas shaped it.
 
-- **Your data stays with you.** Nothing is sent to a server. The database lives in a folder on your computer, and the app works without an internet connection.
+- **Your data stays with you.** Your books are never sent to a server. The database lives in a folder on your computer, and the app works without an internet connection. The one thing it contacts is GitHub, to check whether a newer version exists; that check carries no personal data.
 - **The numbers have to be right.** Every figure is worked out by one set of rules, shared by every screen, and checked against a hand worked example. The user guide shows where each figure comes from and why.
 
 <p align="center">
@@ -110,7 +110,8 @@ These parts work but are still being finished.
 
 | Part | What it does | What is left |
 |---|---|---|
-| **Windows installer** | One file that installs everything and sets up the data folder on first start. | Code signing, automatic updates, Windows notifications, start with Windows |
+| **Windows installer** | One file that installs everything and sets up the data folder on first start. | Code signing, Windows notifications, start with Windows |
+| **Automatic updates** | Checks for a signed update a few seconds after opening, shows what changed, and asks before installing; makes a safety copy of your database first. | Not yet carried through a real version-to-version update |
 | **Scan a document** | Photograph or upload a receipt, bill, payslip or statement. It is read on your computer and entered only after you check it. | Always check the amount. Reading quality depends on the photo. |
 | **Assistant (Warren)** | Ask about your money in plain words. Built in answers need no internet. A language model can be added, with a clear list of what it would be sent. Changes are only proposals until you confirm. | Streaming replies, a cost meter, voice |
 | **Business books** | Invoices with GST, payments, a ledger, profit and loss, a balance sheet and a GST summary. | Review by an accountant before you file. Tax reports and reminders. |
@@ -123,7 +124,6 @@ What is planned, and what each item is meant to achieve. The full list is in [do
 
 | Planned | What it is meant to accomplish |
 |---|---|
-| **Automatic updates** | Every installed copy checks for a signed update, shows what changed, and installs it, with a safety copy of your database first. |
 | **Code signing** | Remove the "unknown publisher" warning when installing. |
 | **Sync between devices** | Desktop, tablet and phone share one set of books over the internet, while the data stays on your own devices. |
 | **Phone and tablet apps** | The same screens in a native app, reading the synced data. |

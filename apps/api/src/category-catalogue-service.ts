@@ -3,7 +3,7 @@
  * stable key, or by name under the same parent) is adopted, never duplicated, and nothing the person chose
  * (colour, icon, name) is overwritten.
  */
-import { CATEGORY_CATALOGUE, iconFor } from "@financer/core";
+import { CATEGORY_CATALOGUE, catalogueKeyAliases, iconFor } from "@financer/core";
 import type { Queryable } from "./db.js";
 
 interface Existing {
@@ -28,6 +28,12 @@ export async function applyCatalogue(
     if (r.system_key) byKey.set(r.system_key, r.id);
     bySibling.set(`${r.parent_id ?? "root"}|${r.name.toLowerCase()}`, r);
   }
+  // a category the person merged away keeps pointing at the one it became, so it is not added back
+  const merged = await db.query<{ system_key: string; category_id: string }>(
+    "SELECT system_key, category_id FROM category_key_aliases WHERE household_id = $1",
+    [householdId],
+  );
+  for (const m of merged.rows) if (!byKey.has(m.system_key)) byKey.set(m.system_key, m.category_id);
 
   let added = 0;
   let adopted = 0;
@@ -47,7 +53,11 @@ export async function applyCatalogue(
     for (const n of CATALOGUE_AT(depth)) {
       const parentId = n.parentKey ? (idByKey.get(n.parentKey) ?? null) : null;
       if (n.parentKey && !parentId) continue; // parent could not be placed; skip rather than orphan
-      const known = byKey.get(n.key);
+      const known =
+        byKey.get(n.key) ??
+        catalogueKeyAliases(n.key)
+          .map((old) => byKey.get(old))
+          .find(Boolean);
       if (known) {
         idByKey.set(n.key, known);
         continue;

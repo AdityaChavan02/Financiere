@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { applyCatalogue } from "../category-catalogue-service.js";
+import { mergeCategories, mergeCounts, mergeProblem } from "../category-merge-service.js";
 import { badRequest, notFound } from "../errors.js";
 
 const CategoryPatch = CategoryInput.partial();
@@ -124,6 +125,35 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
+  /** What merging this category into another would move, for the person to read before they agree. */
+  app.get<{ Params: { id: string }; Querystring: { into?: string } }>(
+    "/:id/merge-preview",
+    async (request) => {
+      const a = requireAuth(request);
+      const id = Uuid.parse(request.params.id);
+      const into = Uuid.parse(request.query.into);
+      const check = await mergeProblem(pool, a.householdId, id, into);
+      if (check.problem) throw badRequest(MERGE_WORDS[check.problem] as string);
+      return {
+        from: { id, name: check.from?.name },
+        into: { id: into, name: check.into?.name },
+        counts: await mergeCounts(pool, a.householdId, id),
+      };
+    },
+  );
+
+  /** Everything that used this category now uses another; this one is removed. One step, nothing left dangling. */
+  app.post<{ Params: { id: string } }>("/:id/merge", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const { into } = z.object({ into: Uuid }).parse(request.body);
+    const check = await mergeProblem(pool, a.householdId, id, into);
+    if (check.problem) throw badRequest(MERGE_WORDS[check.problem] as string);
+    const counts = await mergeCategories(pool, a.householdId, id, into);
+    await audit(pool, request, "category.merge", "category", id, { into, ...counts });
+    return { ok: true, counts };
+  });
+
   /**
    * Delete a category. `moveTo` (optional) re-points its transactions, rules and budgets first;
    * without it, transactions become uncategorised and dependent rules/budgets are removed.
@@ -147,6 +177,31 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
           id,
           a.householdId,
         ]);
+        // full-form rules carry the category inside their JSON body, which no foreign key follows; ids are
+        // unique strings, so a text replace re-points every action and condition that used it
+        await client.query(
+          `UPDATE rules SET conditions = replace(conditions::text, $2, $1)::jsonb,
+                            actions = replace(actions::text, $2, $1)::jsonb
+            WHERE household_id = $3 AND (conditions::text LIKE '%' || $2 || '%' OR actions::text LIKE '%' || $2 || '%')`,
+          [moveTo, id, a.householdId],
+        );
+        await client.query(
+          `UPDATE transaction_splits SET category_id = $1
+            WHERE category_id = $2 AND transaction_id IN (SELECT id FROM transactions WHERE household_id = $3)`,
+          [moveTo, id, a.householdId],
+        );
+        await client.query(
+          "UPDATE user_category_hints SET category_id = $1 WHERE category_id = $2 AND household_id = $3",
+          [moveTo, id, a.householdId],
+        );
+      } else {
+        // simple rules go with their category (ON DELETE CASCADE); full-form rules that mention it would be left
+        // pointing at nothing, so they go too, and a rule can never reference a deleted category
+        await client.query(
+          `DELETE FROM rules WHERE household_id = $2
+             AND (conditions::text LIKE '%' || $1 || '%' OR actions::text LIKE '%' || $1 || '%')`,
+          [id, a.householdId],
+        );
       }
       const res = await client.query("DELETE FROM categories WHERE id = $1 AND household_id = $2", [
         id,
@@ -167,6 +222,14 @@ export async function categoryRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 }
+
+/** Plain words for why two categories cannot be merged. */
+const MERGE_WORDS: Record<string, string> = {
+  missing: "One of those categories does not exist",
+  same: "Choose a different category to merge into",
+  kind: "Merge income into income and spending into spending: these two are different kinds",
+  inside: "A category cannot be merged into one of its own sub-categories. Merge the sub-category up instead",
+};
 
 export async function assertOwnCategory(
   app: FastifyInstance,

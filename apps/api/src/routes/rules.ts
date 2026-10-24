@@ -5,36 +5,26 @@
  * clients keep working; it is stored as a one-condition, one-action rule. The full form carries a
  * condition tree and a list of actions. Both run through the same engine.
  */
-import {
-  type Action,
-  type ConditionGroup,
-  compileSafeRegex,
-  RuleInput,
-  Uuid,
-  validateRuleShape,
-} from "@financer/core";
+import { type Action, type ConditionGroup, RuleInput, Uuid, validateRuleShape } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, conflict, notFound } from "../errors.js";
-import { runRules } from "../rules-service.js";
+import { loadEngineRules, previewDraftRule, runRules, shadowWarnings } from "../rules-service.js";
 import { assertOwnCategory } from "./categories.js";
 
 interface RuleRow {
   id: string;
   name: string;
-  field: string | null;
-  op: string | null;
-  value: string | null;
-  category_id: string | null;
   priority: number;
   active: boolean;
   conditions: ConditionGroup;
   actions: Action[];
   stop_processing: boolean;
   effective_date: string | null;
+  review_note: string;
 }
 
 const FullInput = z.object({
@@ -58,9 +48,7 @@ function validateSimple(input: ReturnType<typeof RuleInput.parse>): void {
       throw badRequest("Amount rules use greater-than, less-than or equals");
   } else {
     if (["gt", "lt"].includes(input.op))
-      throw badRequest("Text rules use contains, equals, starts-with or regex");
-    if (input.op === "regex" && !compileSafeRegex(input.value))
-      throw badRequest("That pattern is not allowed or not valid");
+      throw badRequest("Text rules use has-the-word, contains, equals or starts-with");
   }
 }
 
@@ -77,7 +65,7 @@ function fromSimple(input: ReturnType<typeof RuleInput.parse>): {
           op: input.op === "gt" ? ("gt" as const) : input.op === "lt" ? ("lt" as const) : ("equals" as const),
           value: input.value,
         }
-      : { field, op: input.op as "contains" | "equals" | "starts_with" | "regex", value: input.value };
+      : { field, op: input.op as "has_word" | "contains" | "equals" | "starts_with", value: input.value };
   return {
     conditions: { match: "all", items: [cond] },
     actions: [{ type: "set_category", categoryId: input.categoryId }],
@@ -87,17 +75,23 @@ function fromSimple(input: ReturnType<typeof RuleInput.parse>): {
 export async function ruleRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
+  /** The one-line reading of a rule that is only one condition and one category, for clients that expect it. */
+  function oneLine(r: RuleRow) {
+    const only = r.conditions.items.length === 1 ? r.conditions.items[0] : undefined;
+    if (!only || "items" in only || !["payee", "memo", "amount"].includes(only.field)) return null;
+    return { field: only.field, op: only.op, value: "value" in only ? (only.value ?? null) : null };
+  }
+
   const present = (r: RuleRow) => ({
     id: r.id,
     name: r.name,
-    // the simple fields are kept so older clients still read something sensible
-    field: r.field,
-    op: r.op,
-    value: r.value,
+    field: oneLine(r)?.field ?? null,
+    op: oneLine(r)?.op ?? null,
+    value: oneLine(r)?.value ?? null,
     categoryId:
-      r.category_id ??
       (r.actions.find((a) => a.type === "set_category") as { categoryId?: string } | undefined)?.categoryId ??
       null,
+    reviewNote: r.review_note,
     priority: r.priority,
     active: r.active,
     conditions: r.conditions,
@@ -106,8 +100,8 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
     effectiveDate: r.effective_date,
   });
 
-  const COLS = `id, name, field, op, value, category_id, priority, active, conditions, actions, stop_processing,
-                to_char(effective_date,'YYYY-MM-DD') AS effective_date`;
+  const COLS = `id, name, priority, active, conditions, actions, stop_processing,
+                to_char(effective_date,'YYYY-MM-DD') AS effective_date, review_note`;
 
   /** Every reference in a full rule must belong to this household. */
   async function assertRefs(householdId: string, conditions: ConditionGroup, actions: Action[]) {
@@ -147,6 +141,14 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
     await check("accounts", ids.account, "account");
   }
 
+  /** Plain sentences about rules hidden behind earlier ones: all of them, or just one rule's. */
+  async function warningsFor(householdId: string, ruleId?: string): Promise<string[]> {
+    const rules = await loadEngineRules(pool, householdId);
+    return shadowWarnings(rules)
+      .filter((w) => !ruleId || w.ruleId === ruleId)
+      .map((w) => w.message);
+  }
+
   app.get("/", async (request) => {
     const a = requireAuth(request);
     const { rows } = await pool.query<RuleRow>(
@@ -168,7 +170,6 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
     let active = true;
     let stop = false;
     let effective: string | null = null;
-    let simple: ReturnType<typeof RuleInput.parse> | null = null;
 
     if (isFull) {
       const input = FullInput.parse(body);
@@ -179,7 +180,7 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
       stop = input.stopProcessing;
       effective = input.effectiveDate;
     } else {
-      simple = RuleInput.parse(body);
+      const simple = RuleInput.parse(body);
       validateSimple(simple);
       await assertOwnCategory(app, a.householdId, simple.categoryId);
       ({ conditions, actions } = fromSimple(simple));
@@ -188,16 +189,11 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO rules (household_id, name, field, op, value, category_id, priority, active, conditions, actions,
-                          stop_processing, effective_date)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+      `INSERT INTO rules (household_id, name, priority, active, conditions, actions, stop_processing, effective_date)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
       [
         a.householdId,
         name,
-        simple?.field ?? null,
-        simple?.op ?? null,
-        simple?.value ?? null,
-        simple?.categoryId ?? null,
         priority,
         active,
         JSON.stringify(conditions),
@@ -208,7 +204,7 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
     );
     const id = rows[0]?.id as string;
     await audit(pool, request, "rule.create", "rule", id);
-    return reply.status(201).send({ id });
+    return reply.status(201).send({ id, warnings: await warningsFor(a.householdId, id) });
   });
 
   app.put<{ Params: { id: string } }>("/:id", async (request) => {
@@ -223,8 +219,8 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
       if (problem) throw badRequest(problem);
       await assertRefs(a.householdId, input.conditions, input.actions);
       res = await pool.query(
-        `UPDATE rules SET name=$1, field=NULL, op=NULL, value=NULL, category_id=NULL, priority=$2, active=$3,
-                conditions=$4, actions=$5, stop_processing=$6, effective_date=$7
+        `UPDATE rules SET name=$1, priority=$2, active=$3, conditions=$4, actions=$5, stop_processing=$6,
+                effective_date=$7, review_note=''
           WHERE id=$8 AND household_id=$9`,
         [
           input.name,
@@ -244,13 +240,9 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
       await assertOwnCategory(app, a.householdId, input.categoryId);
       const { conditions, actions } = fromSimple(input);
       res = await pool.query(
-        `UPDATE rules SET field=$1, op=$2, value=$3, category_id=$4, priority=$5, active=$6, conditions=$7, actions=$8
-          WHERE id=$9 AND household_id=$10`,
+        `UPDATE rules SET priority=$1, active=$2, conditions=$3, actions=$4, review_note=''
+          WHERE id=$5 AND household_id=$6`,
         [
-          input.field,
-          input.op,
-          input.value,
-          input.categoryId,
           input.priority,
           input.active,
           JSON.stringify(conditions),
@@ -262,7 +254,7 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
     }
     if (res.rowCount === 0) throw notFound("Rule not found");
     await audit(pool, request, "rule.update", "rule", id);
-    return { ok: true };
+    return { ok: true, warnings: await warningsFor(a.householdId, id) };
   });
 
   app.delete<{ Params: { id: string } }>("/:id", async (request) => {
@@ -296,7 +288,24 @@ export async function ruleRoutes(app: FastifyInstance): Promise<void> {
       );
     });
     await audit(pool, request, "rule.reorder", "rule", "");
-    return { ok: true };
+    return { ok: true, warnings: await warningsFor(a.householdId) };
+  });
+
+  /**
+   * What a rule being written would match among the transactions already there, before it is saved: how many, how
+   * many it would change, and which OTHER payees it would also catch (so "amazon" is seen to catch "amazon prime" too).
+   */
+  app.post("/preview-draft", async (request) => {
+    const a = requireAuth(request);
+    const input = z
+      .object({
+        conditions: z.custom<ConditionGroup>((v) => typeof v === "object" && v !== null),
+        actions: z.array(z.custom<Action>((v) => typeof v === "object" && v !== null)),
+      })
+      .parse(request.body);
+    const problem = validateRuleShape(input.conditions, input.actions);
+    if (problem) throw badRequest(problem);
+    return previewDraftRule(pool, a.householdId, input.conditions, input.actions);
   });
 
   /** What a rule would change right now, without changing anything. */

@@ -10,7 +10,8 @@ Household and people with roles and private accounts; accounts, balances and loa
 
 | Item | What is left |
 |---|---|
-| Windows installer and app | Code signing, automatic updates, Windows notifications, start with Windows |
+| Windows installer and app | Code signing, Windows notifications, start with Windows |
+| Automatic updates | Not yet carried through a real version-to-version update |
 | Scan a document | Always check the amount; reading quality depends on the photo |
 | Assistant (Warren) and its memories | Streaming replies, a cost meter, voice |
 | Business books and GST | Review by an accountant before filing; tax reports and reminders |
@@ -21,7 +22,6 @@ Household and people with roles and private accounts; accounts, balances and loa
 
 | Item | What it is meant to accomplish |
 |---|---|
-| Automatic updates | Every installed copy checks for a signed update, shows what changed, and installs it, with a safety copy of the database first |
 | Code signing | Remove the "unknown publisher" warning on install |
 | Sync between devices | Desktop, tablet and phone share one set of books over the internet while the data stays on the person's own devices |
 | Mobile and tablet apps | The same screens in a native shell, reading from the synced data |

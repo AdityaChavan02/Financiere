@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
 import { PageHeader } from "@/components/PageHeader";
+import { RememberThisComputer } from "@/components/RememberThisComputer";
 import { SecurityCards } from "@/components/SecuritySettings";
 import { HouseholdRules } from "@/components/settings/HouseholdRules";
 import { PrivacyCard } from "@/components/settings/PrivacyCard";
@@ -50,12 +51,16 @@ function BackupCard() {
             setError(undefined);
             setBusy(true);
             try {
-              await downloadPost(
+              const { skipped } = await downloadPost(
                 "/api/export/backup",
                 { passphrase, includeFiles: files },
                 "financer-backup.fncrbak",
               );
-              toast.success("Backup downloaded. Keep it and the passphrase somewhere safe.");
+              if (skipped.length)
+                toast.error(
+                  `Backup downloaded, but ${skipped.length} file${skipped.length === 1 ? " was" : "s were"} left out because ${skipped.length === 1 ? "it" : "they"} could not be read: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ", and more" : ""}. Add ${skipped.length === 1 ? "it" : "them"} again, then back up once more.`,
+                );
+              else toast.success("Backup downloaded. Keep it and the passphrase somewhere safe.");
               setPassphrase("");
             } catch (err) {
               setError(errorMessage(err));
@@ -746,6 +751,7 @@ export function SettingsPage() {
           {selectedSection === "security" ? (
             <section id="security" aria-labelledby="settings-section-title">
               <SecurityCards />
+              <RememberThisComputer />
             </section>
           ) : null}
           {selectedSection === "family" ? (

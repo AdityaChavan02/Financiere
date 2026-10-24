@@ -188,12 +188,13 @@ describe("the month on the home screen", () => {
     expect(line("Utilities & bills")?.freeMinor).toBe(rupees(billLater ? 500 : 2_000));
   });
 
-  it("left to spend: what the budgets leave (-1,000 + 1,500 + 500 = 1,000) less uncategorised spending 3,000 = -2,000", async () => {
+  it("left to spend: what the budgets leave (-1,000 + 1,500 + 500 = 1,000) less everything spent outside them, 23,650 - 10,500 = 13,150 (of which 3,000 has no category) = -12,150", async () => {
     const h = c.json<{ overview: Overview }>(await c.req("GET", "/api/home")).overview;
     expect(h.basis).toBe("budget");
     expect(h.spentMinor).toBe(rupees(10_500));
     expect(h.uncategorisedSpentMinor).toBe(rupees(3_000));
-    expect(h.leftToSpendMinor).toBe(rupees(billLater ? -2_000 : -500));
+    expect(h.outsideBudgetsMinor).toBe(rupees(13_150));
+    expect(h.leftToSpendMinor).toBe(rupees(billLater ? -12_150 : -10_650));
   });
 });
 

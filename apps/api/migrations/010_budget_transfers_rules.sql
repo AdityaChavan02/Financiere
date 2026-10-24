@@ -1,5 +1,5 @@
 -- 010_budget_transfers_rules: budget rollover and income, first-class transfers with auto-match,
--- and a richer rules engine with run history. See docs/sure-audit/005-budgets.md, 006-transfers.md, 007-rules.md.
+-- and a richer rules engine with run history.
 
 -- ------------------------------------------------------------------ budgets
 -- Carry-over is switched on per category from a month onward; the carried amount is always derived.
@@ -54,7 +54,7 @@ HAVING count(*) = 2
    AND count(*) FILTER (WHERE amount_minor > 0) = 1
    AND count(*) FILTER (WHERE amount_minor <= 0) = 1;
 
--- Paying a loan or moving money into investments leaves everyday spending: Sure counts the outgoing leg
+-- Paying a loan or moving money into investments leaves everyday spending: budgets count the outgoing leg
 -- of those as spending in budgets, so a home-loan EMI shows up in the month it is paid. Plain transfers
 -- between own accounts and card payments (the card's own purchases already count) stay out.
 DROP VIEW analytics_lines;

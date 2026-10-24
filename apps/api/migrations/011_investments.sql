@@ -1,5 +1,5 @@
 -- 011_investments: securities, prices, splits, trades and the current holdings of each account.
--- See docs/sure-audit/008-investments.md.
+-- Positions are derived from the trades.
 
 CREATE TABLE securities (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),

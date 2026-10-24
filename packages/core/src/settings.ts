@@ -48,6 +48,8 @@ export const HouseholdSettingsSchema = z.object({
   transferFxToleranceBp: int(0, 5000, 1000),
   /** The same payee, amount and account within this many days looks like a duplicate charge. */
   duplicateChargeDays: int(1, 30, 3),
+  /** ...but only for payments of at least this many whole currency units, so two chai payments are never "charged twice". */
+  duplicateChargeMinAmount: int(0, 1_000_000, 500),
   /** A category is "running above usual" once it is this percentage of its usual (150 = one and a half times). */
   insightRisePct: int(110, 1000, 150),
   /** ...and the extra must be at least this percentage of the month's spending so small changes stay quiet. */
@@ -62,6 +64,8 @@ export const HouseholdSettingsSchema = z.object({
   insightSavingRateDeltaPts: int(1, 100, 8),
   /** Insights that compare "so far this month" stay quiet until this day of the month, when there is enough to compare. */
   insightMinDayOfMonth: int(1, 28, 7),
+  /** "Compared with income" claims wait until this percentage of a usual month's income has arrived (a late salary is not a shortfall). */
+  insightMinIncomeSharePct: int(1, 100, 50),
   /** Days of recent saving a goal or pot's pace is read from. */
   goalPaceDays: int(14, 365, 90),
   /** Months of earlier spending a budget's "typical month" and suggestions look back over. */
@@ -69,7 +73,22 @@ export const HouseholdSettingsSchema = z.object({
   /** Cash above this many months of spending is "idle". */
   insightIdleCashMonths: int(1, 120, 12),
   /** Months of earlier history the insights compare this month against. */
-  insightHistoryMonths: int(1, 24, 3),
+  insightHistoryMonths: int(1, 24, 6),
+  /** Fewest completed months of history before any "usual" is claimed (a half month never counts). */
+  insightMinHistoryMonths: int(1, 12, 3),
+  /** Show general Indian tax and GST dates as reminders (they need your accountant's confirmation; see statutoryCalendar.ts). */
+  statutoryReminders: z.boolean().default(true),
+  /** Which statutory dates apply to the household: advance tax and 80C (taxpayer), Form 16 (salaried), GST and audit returns (business). */
+  statutoryAudiences: z
+    .array(z.enum(["taxpayer", "salaried", "business"]))
+    .max(3)
+    .default(["taxpayer", "salaried"]),
+  /** One payment this many times the usual size of this month's payments is pointed out, so it can be marked one-time if it is. */
+  insightOutlierMultiple: int(2, 1000, 10),
+  /** A saving rate at or above this share of income is shown as good (green). */
+  goodSavingRatePct: int(0, 100, 20),
+  /** A budget shows a warning once this share of what is available is spent. */
+  budgetWarnPct: int(1, 100, 85),
   /** How many days ahead alerts look for documents, goals, policies, holdings and family dates. */
   alertLookaheadDays: int(1, 365, 30),
   /** How many days ahead alerts look for free trials ending and money owed falling due. */

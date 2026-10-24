@@ -146,10 +146,10 @@ describe("what the demo household sees is what its records add up to", () => {
     expect(last.keptMinor).toBe(home.savedMinor);
 
     const budgets = await get(`/api/budgets?month=${month}`);
-    // left to spend is what is free in every budget line (the figure the budgets screen adds up) less what was
-    // spent with no category at all, which is real money gone that no budget holds
+    // left to spend is what is free in every budget line (the figure the budgets screen adds up) less everything
+    // spent outside the budgets, categorised or not: real money gone that no budget holds
     const free = (budgets.lines as { freeMinor: string }[]).reduce((s, l) => s + BigInt(l.freeMinor), 0n);
-    expect(home.leftToSpendMinor).toBe((free - BigInt(budgets.summary.uncategorisedSpentMinor)).toString());
+    expect(home.leftToSpendMinor).toBe((free - BigInt(budgets.summary.unbudgetedSpentMinor)).toString());
     expect(BigInt(home.outsideBudgetsMinor) + BigInt(budgets.summary.spentOnBudgetedMinor)).toBe(
       BigInt(home.totalSpentMinor),
     );

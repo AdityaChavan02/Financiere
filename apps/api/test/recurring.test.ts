@@ -213,6 +213,44 @@ describe("spotting patterns", () => {
     expect(fut.every((i) => i.dueOn > iso(-5))).toBe(true);
   });
 
+  it("calls a detected monthly payment a subscription only when its category says so; rent and EMIs are bills", async () => {
+    const acc = c.json<{ account: { id: string } }>(
+      await c.req("POST", "/api/accounts", {
+        name: "Kinds",
+        kind: "bank",
+        currency: "INR",
+        openingBalanceMinor: "0",
+        openingDate: "2025-01-01",
+      }),
+    ).account.id;
+    const cat = async (name: string, parentId: string | null = null) =>
+      c.json<{ id: string }>(await c.req("POST", "/api/categories", { name, kind: "expense", parentId })).id;
+    const subs = await cat("Subscriptions");
+    const streaming = await cat("Video streaming", subs);
+    const rent = await cat("Rent");
+    for (const [payee, amount, categoryId] of [
+      ["NETFLIX INDIA", "-64900", streaming],
+      ["LANDLORD S SHARMA", "-2500000", rent],
+      ["UNCATEGORISED GYM", "-120000", null],
+    ] as const)
+      for (const off of [-95, -65, -35, -5])
+        await c.req("POST", "/api/transactions", {
+          accountId: acc,
+          postedOn: iso(off),
+          amountMinor: amount,
+          payee,
+          ...(categoryId ? { categoryId } : {}),
+        });
+    await c.req("POST", "/api/recurring/detect", {});
+    const found = c.json<{ series: { name: string; kind: string }[] }>(
+      await c.req("GET", "/api/recurring?status=suggested"),
+    ).series;
+    const kindOf = (needle: string) => found.find((x) => x.name.toUpperCase().includes(needle))?.kind;
+    expect(kindOf("NETFLIX")).toBe("subscription");
+    expect(kindOf("LANDLORD")).toBe("bill");
+    expect(kindOf("GYM")).toBe("bill");
+  });
+
   it("summarises what is due and what subscriptions cost per month", async () => {
     const s = c.json<{ monthlyCommitmentMinor: string; dueSoonCount: number; overdueCount: number }>(
       await c.req("GET", "/api/recurring/summary"),

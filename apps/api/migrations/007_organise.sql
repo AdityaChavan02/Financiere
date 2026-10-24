@@ -1,5 +1,5 @@
 -- 007_organise: tags, merchants, notes, "leave out of reports", one-time flag, splits and attachments.
--- Derived from the Sure audit in docs/sure-audit/001-organise.md. Everything is household-scoped.
+-- Everything is household-scoped.
 
 -- ------------------------------------------------------------------ tags (many per transaction)
 CREATE TABLE tags (

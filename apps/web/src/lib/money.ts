@@ -2,7 +2,14 @@
  * UI-side money helpers. All arithmetic stays in `@financer/core` (bigint minor units);
  * this file only adapts API strings and form text to and from it.
  */
-import { DEFAULT_CURRENCY, formatLocale, formatMoney, money, parseMinor } from "@financer/core";
+import {
+  DEFAULT_CURRENCY,
+  formatDateIndia,
+  formatLocale,
+  formatMoney,
+  money,
+  parseMinor,
+} from "@financer/core";
 
 export function fmt(
   minor: string | bigint,
@@ -71,12 +78,7 @@ export function monthLabel(month: string, style: "short" | "long" = "short"): st
   });
 }
 
+/** Every date a person sees: DD/MM/YYYY, the Indian way, whatever the browser language is. */
 export function dateLabel(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(formatLocale(DEFAULT_CURRENCY), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDateIndia(iso);
 }

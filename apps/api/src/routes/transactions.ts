@@ -16,9 +16,18 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
+import { categoryIdForCatalogueName } from "../categorise-service.js";
+import {
+  applyToSimilar,
+  learnFromCorrections,
+  needsCategoryGroups,
+  similarTransactions,
+  snoozeGroup,
+  undoBatch,
+} from "../category-loop-service.js";
 import { withTransaction } from "../db.js";
 import { badRequest, conflict, notFound } from "../errors.js";
-import { applyRulesToUncategorized, runRules } from "../rules-service.js";
+import { applyRulesToUncategorized, kindFitsSign, runRules } from "../rules-service.js";
 import { suggestRefunds } from "../statement-reality-service.js";
 
 interface TxRow {
@@ -44,6 +53,11 @@ interface TxRow {
   updated_at: string;
   tag_ids: string[];
 }
+
+const wrongDirection = () =>
+  badRequest(
+    "That category is for the other direction: use an income category for money in and an expense category for money out",
+  );
 
 function present(r: TxRow) {
   return {
@@ -183,11 +197,12 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     const categoryId = input.categoryId;
     const by = categoryId ? "user" : "";
     if (categoryId) {
-      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
-        categoryId,
-        a.householdId,
-      ]);
+      const c = await pool.query<{ kind: string }>(
+        "SELECT kind FROM categories WHERE id = $1 AND household_id = $2",
+        [categoryId, a.householdId],
+      );
       if (!c.rowCount) throw badRequest("That category does not exist");
+      if (!kindFitsSign(c.rows[0]?.kind as string, input.amountMinor)) throw wrongDirection();
     }
     // attributes the person chose themselves are theirs: rules will not override them
     const locked: string[] = [];
@@ -239,41 +254,90 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     const a = requireWriter(request);
     const id = Uuid.parse(request.params.id);
     const patch = TransactionPatch.parse(request.body);
+
+    // what is stored now: only what really changes is written, and only that is locked against rules
+    const found = await pool.query<{
+      posted_on: string;
+      amount_minor: string;
+      payee: string;
+      memo: string;
+      notes: string;
+      category_id: string | null;
+      merchant_id: string | null;
+      excluded: boolean;
+      kind: string;
+      state: string;
+      tag_ids: string[];
+    }>(
+      `SELECT to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.amount_minor::text, t.payee, t.memo, t.notes,
+              t.category_id, t.merchant_id, t.excluded, t.kind, t.state,
+              COALESCE((SELECT array_agg(tt.tag_id::text) FROM transaction_tags tt WHERE tt.transaction_id = t.id), '{}') AS tag_ids
+         FROM transactions t WHERE t.id = $1 AND t.household_id = $2 AND acct_editable(t.account_id, $3)`,
+      [id, a.householdId, a.userId],
+    );
+    const cur = found.rows[0];
+    if (!cur) throw notFound("Transaction not found");
+
+    const sameTags = (x: string[], y: string[]) =>
+      x.length === y.length && [...x].sort().join() === [...y].sort().join();
+    const changed = {
+      postedOn: patch.postedOn !== undefined && patch.postedOn !== cur.posted_on,
+      amount: patch.amountMinor !== undefined && patch.amountMinor !== cur.amount_minor,
+      payee: patch.payee !== undefined && patch.payee !== cur.payee,
+      memo: patch.memo !== undefined && patch.memo !== cur.memo,
+      notes: patch.notes !== undefined && patch.notes !== cur.notes,
+      category: patch.categoryId !== undefined && patch.categoryId !== cur.category_id,
+      merchant: patch.merchantId !== undefined && patch.merchantId !== cur.merchant_id,
+      excluded: patch.excluded !== undefined && patch.excluded !== cur.excluded,
+      kind: patch.kind !== undefined && patch.kind !== cur.kind,
+      state: patch.state !== undefined && patch.state !== cur.state,
+      tags: patch.tagIds !== undefined && !sameTags(patch.tagIds, cur.tag_ids),
+    };
+    if (!Object.values(changed).some(Boolean)) return { ok: true, categoryChanged: false };
+
+    const finalCategory = patch.categoryId !== undefined ? patch.categoryId : cur.category_id;
+    if (finalCategory && (changed.category || changed.amount)) {
+      const c = await pool.query<{ kind: string }>(
+        "SELECT kind FROM categories WHERE id = $1 AND household_id = $2",
+        [finalCategory, a.householdId],
+      );
+      if (!c.rowCount) throw badRequest("That category does not exist");
+      if (!kindFitsSign(c.rows[0]?.kind as string, patch.amountMinor ?? cur.amount_minor))
+        throw wrongDirection();
+    }
+
     const sets: string[] = [];
     const params: unknown[] = [];
     const push = (col: string, v: unknown) => {
       params.push(v);
       sets.push(`${col} = $${params.length}`);
     };
-    if (patch.postedOn !== undefined) push("posted_on", patch.postedOn);
-    if (patch.amountMinor !== undefined) push("amount_minor", patch.amountMinor);
-    if (patch.payee !== undefined) push("payee", patch.payee);
-    if (patch.memo !== undefined) push("memo", patch.memo);
-    if (patch.categoryId !== undefined) {
-      if (patch.categoryId) {
-        const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
-          patch.categoryId,
-          a.householdId,
-        ]);
-        if (!c.rowCount) throw badRequest("That category does not exist");
-      }
+    if (changed.postedOn) push("posted_on", patch.postedOn);
+    if (changed.amount) push("amount_minor", patch.amountMinor);
+    if (changed.payee) push("payee", patch.payee);
+    if (changed.memo) push("memo", patch.memo);
+    if (changed.category) {
       push("category_id", patch.categoryId);
       sets.push(`categorized_by = '${patch.categoryId ? "user" : ""}'`);
     }
-    if (patch.merchantId !== undefined) push("merchant_id", patch.merchantId);
-    if (patch.notes !== undefined) push("notes", patch.notes);
-    if (patch.excluded !== undefined) push("excluded", patch.excluded);
-    if (patch.kind !== undefined) push("kind", patch.kind);
-    if (patch.state !== undefined) push("state", patch.state);
-    if (sets.length === 0 && patch.tagIds === undefined) return { ok: true };
-    await assertOwned(pool, a.householdId, patch.tagIds, patch.merchantId);
+    if (changed.merchant) push("merchant_id", patch.merchantId);
+    if (changed.notes) push("notes", patch.notes);
+    if (changed.excluded) push("excluded", patch.excluded);
+    if (changed.kind) push("kind", patch.kind);
+    if (changed.state) push("state", patch.state);
+    await assertOwned(
+      pool,
+      a.householdId,
+      changed.tags ? patch.tagIds : undefined,
+      changed.merchant ? patch.merchantId : undefined,
+    );
     const lockNow: string[] = [];
-    if (patch.categoryId !== undefined) lockNow.push("'category'");
-    if (patch.merchantId !== undefined) lockNow.push("'merchant'");
-    if (patch.tagIds !== undefined) lockNow.push("'tags'");
-    if (patch.payee !== undefined) lockNow.push("'payee'");
-    if (patch.excluded !== undefined) lockNow.push("'excluded'");
-    if (patch.kind !== undefined) lockNow.push("'kind'");
+    if (changed.category) lockNow.push("'category'");
+    if (changed.merchant) lockNow.push("'merchant'");
+    if (changed.tags) lockNow.push("'tags'");
+    if (changed.payee) lockNow.push("'payee'");
+    if (changed.excluded) lockNow.push("'excluded'");
+    if (changed.kind) lockNow.push("'kind'");
     if (lockNow.length > 0) {
       sets.push(
         `locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY[${lockNow.join(",")}]::text[]) x)`,
@@ -290,7 +354,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       params.push(patch.expectedUpdatedAt);
       expectedClause = ` AND to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $${params.length}`;
     }
-    const found = await withTransaction(pool, async (db) => {
+    const done = await withTransaction(pool, async (db) => {
       const res = await db.query(
         `UPDATE transactions SET ${sets.join(", ")}
           WHERE id = $${idAt} AND household_id = $${householdAt}
@@ -311,7 +375,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
         }
         return false;
       }
-      if (patch.tagIds !== undefined) {
+      if (changed.tags && patch.tagIds !== undefined) {
         await db.query("DELETE FROM transaction_tags WHERE transaction_id = $1", [id]);
         if (patch.tagIds.length > 0) {
           await db.query(
@@ -322,9 +386,106 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       }
       return true;
     });
-    if (!found) throw notFound("Transaction not found");
+    if (!done) throw notFound("Transaction not found");
+    // a correction teaches the app this payee, for every bank's way of writing it
+    if (changed.category && patch.categoryId) {
+      await learnFromCorrections(pool, {
+        userId: a.userId,
+        householdId: a.householdId,
+        ids: [id],
+        categoryId: patch.categoryId,
+        secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
+      });
+    }
     await audit(pool, request, "transaction.update", "transaction", id, { fields: Object.keys(patch) });
+    return { ok: true, categoryChanged: changed.category };
+  });
+
+  /** "Yes, that suggestion is right": it becomes the person's own choice, locked against rules, and is learned. */
+  app.post<{ Params: { id: string } }>("/:id/confirm-category", async (request) => {
+    const a = requireWriter(request);
+    const id = Uuid.parse(request.params.id);
+    const res = await pool.query<{ category_id: string }>(
+      `UPDATE transactions SET categorized_by = 'user', updated_at = now(), user_modified = true,
+              locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY['category']::text[]) x)
+        WHERE id = $1 AND household_id = $2 AND category_id IS NOT NULL AND acct_editable(account_id, $3)
+        RETURNING category_id`,
+      [id, a.householdId, a.userId],
+    );
+    const categoryId = res.rows[0]?.category_id;
+    if (!categoryId) throw notFound("Transaction not found, or it has no category to confirm");
+    await learnFromCorrections(pool, {
+      userId: a.userId,
+      householdId: a.householdId,
+      ids: [id],
+      categoryId,
+      secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
+    });
+    await audit(pool, request, "transaction.confirm_category", "transaction", id);
     return { ok: true };
+  });
+
+  /** After a correction: the other transactions of the same payee, to tick, before anything is changed. */
+  app.post("/similar", async (request) => {
+    const a = requireAuth(request);
+    const body = z.object({ transactionId: Uuid, categoryId: Uuid }).parse(request.body);
+    const preview = await similarTransactions(pool, {
+      householdId: a.householdId,
+      userId: a.userId,
+      ...body,
+    });
+    if (!preview) throw notFound("Transaction not found");
+    return preview;
+  });
+
+  app.post("/similar/apply", async (request) => {
+    const a = requireWriter(request);
+    const body = z.object({ ids: z.array(Uuid).min(1).max(500), categoryId: Uuid }).parse(request.body);
+    const r = await applyToSimilar(pool, {
+      householdId: a.householdId,
+      userId: a.userId,
+      ids: body.ids,
+      categoryId: body.categoryId,
+      secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
+    }).catch((e: unknown) => {
+      if (e instanceof Error && e.message === "That category does not exist") throw badRequest(e.message);
+      throw e;
+    });
+    await audit(pool, request, "transaction.similar_apply", "transaction", "", { changed: r.changed });
+    return r;
+  });
+
+  app.post("/similar/undo", async (request) => {
+    const a = requireWriter(request);
+    const { batchId } = z.object({ batchId: Uuid }).parse(request.body);
+    const r = await undoBatch(pool, { householdId: a.householdId, batchId });
+    if (!r) throw notFound("Nothing to undo: that change was already taken back, or is too old");
+    await audit(pool, request, "transaction.similar_undo", "transaction", "", { restored: r.restored });
+    return r;
+  });
+
+  /** What still has no category, by payee, biggest rupees first. */
+  app.get("/needs-category", async (request) => {
+    const a = requireAuth(request);
+    return needsCategoryGroups(pool, { householdId: a.householdId, userId: a.userId });
+  });
+
+  app.post("/needs-category/snooze", async (request) => {
+    const a = requireAuth(request);
+    const body = z
+      .object({ merchantKey: z.string().min(1).max(120), days: z.number().int().min(1).max(365).default(14) })
+      .parse(request.body);
+    await snoozeGroup(pool, { householdId: a.householdId, userId: a.userId, ...body });
+    return { ok: true };
+  });
+
+  /** A suggestion by built-in name ("Groceries") as this household's category, created if it is not there yet. */
+  app.post("/needs-category/resolve", async (request) => {
+    const a = requireWriter(request);
+    const { categoryName } = z.object({ categoryName: z.string().min(1).max(80) }).parse(request.body);
+    const categoryId = await categoryIdForCatalogueName(pool, a.householdId, categoryName);
+    if (!categoryId) throw notFound("No such built-in category");
+    return { categoryId };
   });
 
   app.delete<{ Params: { id: string } }>("/:id", async (request) => {
@@ -433,19 +594,32 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     const input = z
       .object({ ids: z.array(Uuid).min(1).max(500), categoryId: Uuid.nullable() })
       .parse(request.body);
+    let kind = "transfer"; // no category to set: nothing to fit
     if (input.categoryId) {
-      const c = await pool.query("SELECT 1 FROM categories WHERE id = $1 AND household_id = $2", [
-        input.categoryId,
-        a.householdId,
-      ]);
+      const c = await pool.query<{ kind: string }>(
+        "SELECT kind FROM categories WHERE id = $1 AND household_id = $2",
+        [input.categoryId, a.householdId],
+      );
       if (!c.rowCount) throw badRequest("That category does not exist");
+      kind = c.rows[0]?.kind as string;
     }
+    // rows the category does not fit are left as they were
     const res = await pool.query(
       `UPDATE transactions SET category_id = $1, categorized_by = $2, updated_at = now(),
               locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY['category']::text[]) x)
-        WHERE household_id = $3 AND id = ANY($4::uuid[]) AND NOT is_transfer AND acct_editable(account_id, $5)`,
-      [input.categoryId, input.categoryId ? "user" : "", a.householdId, input.ids, a.userId],
+        WHERE household_id = $3 AND id = ANY($4::uuid[]) AND NOT is_transfer AND acct_editable(account_id, $5)
+          AND ($6 = 'transfer' OR amount_minor = 0 OR ($6 = 'income' AND amount_minor > 0) OR ($6 = 'expense' AND amount_minor < 0))`,
+      [input.categoryId, input.categoryId ? "user" : "", a.householdId, input.ids, a.userId, kind],
     );
+    if (input.categoryId && (res.rowCount ?? 0) > 0) {
+      await learnFromCorrections(pool, {
+        userId: a.userId,
+        householdId: a.householdId,
+        ids: input.ids,
+        categoryId: input.categoryId,
+        secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
+      });
+    }
     await audit(pool, request, "transaction.bulk_categorize", "transaction", "", { count: res.rowCount });
     return { updated: res.rowCount };
   });

@@ -2,7 +2,7 @@
   "name": "@financer/desktop",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Financiere for Windows: a Tauri 2 window around the same API and screens, with the database (PGlite) inside the app and the data in %APPDATA%.",
   "scripts": {
@@ -10,6 +10,9 @@
     "engine:build": "node scripts/build-engine.mjs",
     "tauri": "tauri",
     "build": "node scripts/build-engine.mjs && tauri build",
+    "sign:integrity": "node scripts/sign-integrity.mjs",
+    "license:issue": "node scripts/issue-license.mjs",
+    "release": "node scripts/release.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

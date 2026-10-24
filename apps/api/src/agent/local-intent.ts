@@ -8,7 +8,7 @@
  * It understands a few dozen phrasings of the questions people ask most. Anything else gets an honest "I can
  * answer these" list, so nobody is left guessing what to type.
  */
-import { DEFAULT_CURRENCY, todayIn } from "@financer/core";
+import { addDays, DEFAULT_CURRENCY, endOfMonth, startOfMonth, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
 
 type Json = Record<string, unknown>;
@@ -73,6 +73,28 @@ const HELP = [
   "• Add 450 for groceries (I will prepare it and ask you to confirm)",
 ].join("\n");
 
+type Period = "this month" | "last month" | "this year" | "last year";
+
+const PERIOD_SAID: Record<Period, string> = {
+  "this month": "This month you spent",
+  "last month": "Last month you spent",
+  "this year": "So far this year you spent",
+  "last year": "Last year you spent",
+};
+
+/** The dates a spending question covers. Always whole periods (to today, for the current one), never a guess. */
+function periodRange(period: Period, today: string): { from: string; to?: string } {
+  const year = Number(today.slice(0, 4));
+  if (period === "this year") return { from: `${year}-01-01` };
+  if (period === "last year") return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` };
+  const thisMonth = startOfMonth(today as never);
+  if (period === "last month") {
+    const prev = addDays(thisMonth, -1);
+    return { from: startOfMonth(prev), to: endOfMonth(prev) };
+  }
+  return { from: thisMonth };
+}
+
 type Intent =
   | { kind: "overview" }
   | { kind: "bills" }
@@ -80,7 +102,7 @@ type Intent =
   | { kind: "budgets" }
   | { kind: "goals" }
   | { kind: "plan" }
-  | { kind: "spent_on"; term: string }
+  | { kind: "spent_on"; term: string; period: Period | "unsupported" }
   | { kind: "add"; amountMinor: bigint; term: string }
   | { kind: "none" };
 
@@ -99,8 +121,17 @@ export function detectIntent(raw: string): Intent {
       return { kind: "add", amountMinor: BigInt(Math.round(amt * 100)), term: (add[2] ?? "").trim() };
   }
   const spent = /(?:spend|spent|spending)\b.*?\b(?:on|for|at)\s+([a-z][a-z &'-]{1,40})/.exec(t);
-  if (spent?.[1] && !/(this month|today|week|year)$/.test(spent[1].trim()))
-    return { kind: "spent_on", term: spent[1].replace(/\b(this|last)\s+(month|week|year)\b/, "").trim() };
+  if (spent?.[1]) {
+    // the period can sit anywhere in the question; one that cannot be answered exactly is said so, not guessed
+    const period = (/\b(?:this|last)\s+(?:month|year)\b/.exec(t)?.[0] ?? "this month") as Period;
+    const other = /\b(?:today|yesterday|weeks?|quarter|fortnight|days)\b/;
+    const term = spent[1]
+      .replace(/\b(?:this|last)\s+(?:month|year)\b/g, "")
+      .replace(new RegExp(other, "g"), "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (term.length >= 2) return { kind: "spent_on", term, period: other.test(t) ? "unsupported" : period };
+  }
   if (/\b(plan|independen|retire|financial freedom|wealth|10 years|20 years|future)\b/.test(t))
     return { kind: "plan" };
   if (/\b(net worth|networth|how much (?:do i|am i) (?:have|worth|own)|total assets)\b/.test(t))
@@ -141,11 +172,21 @@ export class LocalIntentClient implements LlmClient {
           return { content: "", toolCalls: [call("pot.list"), call("goal.list")] };
         case "plan":
           return { content: "", toolCalls: [call("plan.get", { months: 120 })] };
-        case "spent_on":
+        case "spent_on": {
+          if (intent.period === "unsupported")
+            return {
+              content:
+                "I can add that up for this month, last month, this year or last year. Which one do you mean?",
+              toolCalls: [],
+            };
+          const range = periodRange(intent.period, today);
           return {
             content: "",
-            toolCalls: [call("transaction.search", { q: intent.term, from: `${month}-01`, limit: 200 })],
+            toolCalls: [
+              call("transaction.search", { q: intent.term, from: range.from, to: range.to, limit: 500 }),
+            ],
           };
+        }
         case "add":
           return { content: "", toolCalls: [call("account.list")] };
         default:
@@ -358,8 +399,12 @@ function compose(intent: Intent, seen: Json[], fallbackCurrency: string): string
     if (t) {
       const out = t.transactions.filter((x) => !x.isTransfer && BigInt(x.amountMinor) < 0n);
       const total = out.reduce((s, x) => s + -BigInt(x.amountMinor), 0n);
-      if (out.length === 0) return `I found nothing matching "${intent.term}" this month.`;
-      return `This month you spent ${money(total.toString(), fallbackCurrency)} across ${out.length} transaction${out.length === 1 ? "" : "s"} matching "${intent.term}".`;
+      const said = PERIOD_SAID[intent.period === "unsupported" ? "this month" : intent.period];
+      if (out.length === 0)
+        return `I found nothing matching "${intent.term}" ${said.replace(/ you spent$/, "").toLowerCase()}.`;
+      // a full page back means there may be more than were added up
+      const atLeast = t.transactions.length >= 500 ? "at least " : "";
+      return `${said} ${atLeast}${money(total.toString(), fallbackCurrency)} across ${out.length} transaction${out.length === 1 ? "" : "s"} matching "${intent.term}".`;
     }
   }
   return `I could not find that in your records. Try one of these:\n${HELP.split("\n").slice(1).join("\n")}`;

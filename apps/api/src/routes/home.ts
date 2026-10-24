@@ -5,11 +5,14 @@
  * short plain-language insights each with the evidence behind it, and a setup checklist for new households.
  * Everything is computed from the viewer's own visible accounts, in the household currency.
  */
-import { todayIn } from "@financer/core";
+import { keptMinor, todayIn } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
 import { computeBudgetMonth } from "../budget-service.js";
+import { dataQuality } from "../data-quality.js";
+import { dueItems, PAY_KINDS } from "../due-service.js";
+import { FLOW_FROM, flow } from "../flow-sql.js";
 import { computeInsights } from "../insights-service.js";
 
 const Query = z.object({
@@ -18,6 +21,15 @@ const Query = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
 });
+
+const onePerKind = <T extends { kind: string }>(list: T[]): T[] => {
+  const seen = new Set<string>();
+  return list.filter((i) => {
+    if (seen.has(i.kind)) return false;
+    seen.add(i.kind);
+    return true;
+  });
+};
 
 const pct = (part: bigint, whole: bigint) => (whole > 0n ? Number((part * 1000n) / whole) / 10 : 0);
 
@@ -32,8 +44,15 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const h = a.householdId;
     const u = a.userId;
 
+    // the same measures everywhere (packages/core definitions.ts): this month, last month, last month up to the same day
+    const cur = flow("l.posted_on >= m.start");
+    const prev = flow("l.posted_on < m.start");
+    const sameDays = flow(
+      "l.posted_on < m.start AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)",
+    );
+
     // every read starts now, together: the screen waits for the slowest one, not for the sum of them all
-    const [flow, bills, setup, pend, funds, budgetMonth, shared, oneTime] = await Promise.all([
+    const [flowRows, bills, setup, pend, funds, budgetMonth, shared, oneTime, cash] = await Promise.all([
       pool.query<{
         inc: string;
         exp: string;
@@ -45,45 +64,21 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         loans: string;
       }>(
         `WITH m AS (SELECT date_trunc('month', $2::date)::date AS start)
-         SELECT COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on >= m.start), 0)::text AS inc,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.start), 0)::text AS exp,
-                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.start), 0)::text AS pinc,
-                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.start
-                   AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)), 0)::text AS pinc_same,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.start
-                   AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)), 0)::text AS pexp,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.start), 0)::text AS pexp_full,
-                -- money put into investments counts as spent for the budget but as saved for "what you kept"
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.start
-                   AND t.kind = 'investment_contribution'), 0)::text AS inv,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.start
-                   AND t.kind = 'loan_payment'), 0)::text AS loans
-           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id, m
+         SELECT ${cur.income}::text AS inc,
+                ${cur.spent}::text AS exp,
+                ${prev.income}::text AS pinc,
+                ${sameDays.income}::text AS pinc_same,
+                ${sameDays.spent}::text AS pexp,
+                ${prev.spent}::text AS pexp_full,
+                ${cur.invested}::text AS inv,
+                ${cur.loans}::text AS loans
+           FROM ${FLOW_FROM}, m
           WHERE l.household_id = $1 AND l.posted_on >= m.start - interval '1 month' AND l.posted_on <= $2::date
             AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))`,
         [h, today, u],
       ),
-      pool.query<{
-        id: string;
-        name: string;
-        kind: string;
-        due_on: string;
-        amount: string;
-        currency: string;
-        overdue: boolean;
-      }>(
-        `SELECT o.id, s.name, s.kind, to_char(o.due_on,'YYYY-MM-DD') AS due_on,
-                COALESCE(o.expected_minor, s.amount_minor)::text AS amount, trim(s.currency) AS currency,
-                (o.due_on < $2::date) AS overdue
-           FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-          WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
-            AND o.due_on <= $2::date + 60 AND o.due_on >= $2::date - 60
-            AND (o.snoozed_until IS NULL OR o.snoozed_until <= $2::date OR o.due_on < $2::date)
-            AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'confirmed')
-            AND ($3::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($3::uuid)))
-          ORDER BY o.due_on, s.name`,
-        [h, today, u],
-      ),
+      // the one definition of due, overdue and looks-paid (due-service.ts), shared with the bell and the insights
+      dueItems(pool, { householdId: h, userId: u }, today, 90),
       pool.query<{
         accounts: string;
         transactions: string;
@@ -132,25 +127,34 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
           AND ($3::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($3::uuid)))`,
         [h, today, u],
       ),
+      // what sits in bank and cash accounts now, to say what is left after what is coming up
+      pool.query<{ liquid: string }>(
+        `SELECT COALESCE(sum(b.balance_minor), 0)::text AS liquid
+           FROM accounts a JOIN account_balances b ON b.account_id = a.id
+          WHERE a.household_id = $1 AND a.kind IN ('bank','cash') AND NOT a.archived AND NOT a.exclude_from_reports
+            AND ($2::uuid IS NULL OR a.id IN (SELECT visible_accounts($2::uuid))) AND trim(a.currency) = $3`,
+        [h, u, a.currency],
+      ),
     ]);
 
-    const f = flow.rows[0];
+    const f = flowRows.rows[0];
     const received = BigInt(f?.inc ?? "0");
     const spent = BigInt(f?.exp ?? "0");
     const invested = BigInt(f?.inv ?? "0");
     const loanPayments = BigInt(f?.loans ?? "0");
     // what the household kept: money put into investments is saved, not spent
-    const keptMinor = received - (spent - invested);
+    const kept = keptMinor({ incomeMinor: received, spentMinor: spent, investedMinor: invested });
 
     // bills, subscriptions and instalments still to pay this month (what "left to spend" must hold back)
-    const payKinds = new Set(["bill", "subscription", "installment"]);
     let stillToPay = 0n;
     let overdueCount = 0;
     let overdueMinor = 0n;
     const windows = {
-      d7: { payMinor: 0n, receiveMinor: 0n, count: 0 },
-      d30: { payMinor: 0n, receiveMinor: 0n, count: 0 },
-      d60: { payMinor: 0n, receiveMinor: 0n, count: 0 },
+      // `count` is every item; `otherCurrency` of them are in another currency and are left out of the sums
+      d7: { payMinor: 0n, receiveMinor: 0n, count: 0, otherCurrency: 0 },
+      d30: { payMinor: 0n, receiveMinor: 0n, count: 0, otherCurrency: 0 },
+      d60: { payMinor: 0n, receiveMinor: 0n, count: 0, otherCurrency: 0 },
+      d90: { payMinor: 0n, receiveMinor: 0n, count: 0, otherCurrency: 0 },
     };
     const dayMs = 86_400_000;
     const daysFrom = (iso: string) =>
@@ -164,27 +168,32 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
       currency: string;
       inDays: number;
     }[] = [];
-    for (const r of bills.rows) {
+    for (const r of bills) {
       const home = r.currency === a.currency;
-      const amt = BigInt(r.amount);
-      const pays = payKinds.has(r.kind);
+      const amt = BigInt(r.amountMinor);
+      const pays = PAY_KINDS.has(r.kind);
       if (r.overdue) {
         if (pays && home) {
-          overdueCount++;
-          overdueMinor += amt;
+          // a payment that merely looks like it was found is asked about, not called late; the money still counts as owed
+          if (r.looksPaidMinor === null) {
+            overdueCount++;
+            overdueMinor += amt;
+          }
           stillToPay += amt; // overdue is owed now, whichever month it fell in
         }
         continue;
       }
-      const d = daysFrom(r.due_on);
-      if (pays && home && r.due_on.slice(0, 7) === month) stillToPay += amt;
+      const d = daysFrom(r.dueOn);
+      if (pays && home && r.dueOn.slice(0, 7) === month) stillToPay += amt;
       for (const [key, limit] of [
         ["d7", 7],
         ["d30", 30],
         ["d60", 60],
+        ["d90", 90],
       ] as const) {
         if (d > limit) continue;
         windows[key].count++;
+        if (!home) windows[key].otherCurrency++;
         if (home) {
           if (pays) windows[key].payMinor += amt;
           else if (r.kind === "income") windows[key].receiveMinor += amt;
@@ -194,16 +203,16 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         id: r.id,
         name: r.name,
         kind: r.kind,
-        dueOn: r.due_on,
-        amountMinor: r.amount,
+        dueOn: r.dueOn,
+        amountMinor: r.amountMinor,
         currency: r.currency,
         inDays: d,
       });
     }
 
-    // left to spend. With budgets, it is what is left of them: the same figure the budgets screen adds up,
-    // counting only spending in budgeted categories (what is spent outside them is reported beside it, not
-    // taken off a budget it was never part of). Without budgets, it is what came in less what is spent
+    // left to spend. With budgets, it is what is left of them (the figure the budgets screen adds up) less
+    // everything spent outside them: money that has no budget is still money gone, so rent with no Rent budget
+    // cannot leave this showing a comfortable figure. Without budgets, it is what came in less what is spent
     // and what is still to pay.
     const basis: "budget" | "income" = budgetMonth.lines.length > 0 ? "budget" : "income";
     const sum = (f: (l: (typeof budgetMonth.lines)[number]) => string) =>
@@ -215,11 +224,10 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const countedSpent = basis === "budget" ? sum((l) => l.spentMinor) : spent;
     const countedBills = basis === "budget" ? sum((l) => l.billsReservedMinor) : stillToPay;
     const outsideBudgets = basis === "budget" ? BigInt(budgetMonth.summary.unbudgetedSpentMinor) : 0n;
-    // spending with no category is real money gone: with budgets it comes off what they leave (it belongs to no
-    // budget yet, so it cannot sit inside one); without budgets it is already in "spent"
+    // with no category at all (reported on its own, and already part of the outside-budgets total)
     const uncategorisedSpent = BigInt(budgetMonth.summary.uncategorisedSpentMinor);
     const leftToSpend =
-      (basis === "budget" ? sum((l) => l.freeMinor) - uncategorisedSpent : received - spent - stillToPay) -
+      (basis === "budget" ? sum((l) => l.freeMinor) - outsideBudgets : received - spent - stillToPay) -
       holdBack;
 
     // purchases marked one-time stay out of every average and budget on purpose; say how much, so nothing hides
@@ -249,7 +257,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         totalSpentMinor: spent.toString(),
         outsideBudgetsMinor: outsideBudgets.toString(),
         uncategorisedSpentMinor: uncategorisedSpent.toString(),
-        savedMinor: keptMinor.toString(),
+        savedMinor: kept.toString(),
         investedMinor: invested.toString(),
         loanPaymentsMinor: loanPayments.toString(),
         everydaySpentMinor: (spent - invested - loanPayments).toString(),
@@ -264,6 +272,8 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         },
         otherBillsToPayMinor: (basis === "budget" ? stillToPay - countedBills : 0n).toString(),
         pendingPayableDueMinor: holdBack.toString(),
+        // the household's own idea of a good saving rate, so no screen hard-codes one
+        goodSavingRatePct: a.settings.goodSavingRatePct,
         basis,
         envelopeMinor: envelope.toString(),
         leftToSpendMinor: leftToSpend.toString(),
@@ -271,26 +281,27 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
         overdueMinor: overdueMinor.toString(),
       },
       comingUp: {
-        windows: {
-          d7: {
-            ...windows.d7,
-            payMinor: windows.d7.payMinor.toString(),
-            receiveMinor: windows.d7.receiveMinor.toString(),
-          },
-          d30: {
-            ...windows.d30,
-            payMinor: windows.d30.payMinor.toString(),
-            receiveMinor: windows.d30.receiveMinor.toString(),
-          },
-          d60: {
-            ...windows.d60,
-            payMinor: windows.d60.payMinor.toString(),
-            receiveMinor: windows.d60.receiveMinor.toString(),
-          },
-        },
+        windows: Object.fromEntries(
+          (["d7", "d30", "d60", "d90"] as const).map((key) => [
+            key,
+            {
+              ...windows[key],
+              payMinor: windows[key].payMinor.toString(),
+              receiveMinor: windows[key].receiveMinor.toString(),
+              // what would be left in bank and cash after these, if everything arrives and is paid as set up
+              projectedMinor: (
+                BigInt(cash.rows[0]?.liquid ?? "0") -
+                windows[key].payMinor +
+                windows[key].receiveMinor
+              ).toString(),
+            },
+          ]),
+        ),
         items: upcoming.slice(0, 40),
       },
-      insights: insights.slice(0, 6),
+      // at most one card of each of the six kinds, so no single worry crowds the rest out
+      insights: onePerKind(insights).slice(0, 6),
+      dataQuality: await dataQuality(pool, { householdId: h, userId: u }, today),
       pending: {
         receivableMinor: pend.rows.find((r) => r.direction === "receivable")?.outstanding ?? "0",
         payableMinor: pend.rows.find((r) => r.direction === "payable")?.outstanding ?? "0",

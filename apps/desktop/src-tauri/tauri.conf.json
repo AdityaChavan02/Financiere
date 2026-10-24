@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Financiere",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "identifier": "app.financiere.desktop",
   "build": {
     "frontendDist": "../splash"
@@ -24,20 +24,39 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "Financiere",
     "shortDescription": "Personal, family and business finance on this computer",
-    "longDescription": "Financiere keeps a household's accounts, budgets, bills, goals, investments and documents on this computer. Nothing is sent anywhere.",
+    "longDescription": "Financiere keeps a household's accounts, budgets, bills, goals, investments and documents on this computer. It only contacts GitHub, to check for a newer version.",
     "category": "Finance",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
-    "resources": { "resources/engine/": "engine/" },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "resources/engine/": "engine/"
+    },
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico"
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBDMERBNDVDMjgyQjlBNEMKUldSTW1pc29YS1FOREYvd3FaQ1AyV1JCbTFSRWhGLzJ1YS9IWUlhWFhML1lnTzFZK2ZLUXlrUWMK",
+      "endpoints": [
+        "https://github.com/AdityaChavan02/Financiere-releases/releases/latest/download/latest.json"
+      ]
     }
   }
 }

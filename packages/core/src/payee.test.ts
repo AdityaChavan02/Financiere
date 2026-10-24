@@ -8,7 +8,7 @@ describe("cleanPayee", () => {
     ["UPI-AMAZON-PAY-8123456789@apl-AMAZONPAY", "Amazon"],
     ["NEFT-HDFCN52026123-ACME CORP-SALARY", "Acme Corp"],
     ["IMPS-412345678901-RAVI KUMAR-HDFC-XXXXXX1234-LOAN", "Ravi Kumar"],
-    ["POS 4829XXXXXXXX1234 BIG BAZAAR MUMBAI", "Big Bazaar Mumbai"],
+    ["POS 4829XXXXXXXX1234 BIG BAZAAR MUMBAI", "Big Bazaar"],
     ["ATM-CASH WITHDRAWAL-SBIN0001234", "ATM Cash Withdrawal"],
     ["swiggy@ybl", "Swiggy"],
     ["ELECTRICITY BILL", "Electricity Bill"],

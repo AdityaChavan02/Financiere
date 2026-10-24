@@ -233,3 +233,48 @@ describe("exchange rates", () => {
     await expect(off(job, app.pool)).rejects.toThrow(/switched off/);
   });
 });
+
+describe("account safety rules", () => {
+  const patch = (id: string, body: Record<string, unknown>) => c.req("PATCH", `/api/accounts/${id}`, body);
+  const idOf = (r: { body: string }) => (JSON.parse(r.body) as { account: { id: string } }).account.id;
+
+  it("currency can change while the account is empty, and not once it has transactions (M-001)", async () => {
+    const id = idOf(await account({ name: "Empty USD", kind: "bank", currency: "USD" }));
+    expect((await patch(id, { currency: "EUR" })).statusCode).toBe(200);
+
+    const used = idOf(await account({ name: "Used INR", kind: "bank" }));
+    await c.req("POST", "/api/transactions", {
+      accountId: used,
+      postedOn: today,
+      amountMinor: "-1000",
+      payee: "Chai",
+    });
+    const res = await patch(used, { currency: "USD" });
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toContain("currency");
+    // sending the same currency back (the edit form always does) is not a change
+    expect((await patch(used, { currency: "INR", name: "Used INR renamed" })).statusCode).toBe(200);
+  });
+
+  it("money owed is entered as a negative amount: a positive opening balance on a card or loan is refused (M-004)", async () => {
+    for (const kind of ["credit_card", "loan"]) {
+      const bad = await account({ name: `Owed ${kind}`, kind, openingBalanceMinor: "400000" });
+      expect(bad.statusCode).toBe(400);
+      expect(bad.body).toContain("negative");
+      expect((await account({ name: `Ok ${kind}`, kind, openingBalanceMinor: "-400000" })).statusCode).toBe(
+        201,
+      );
+    }
+    expect(
+      (await account({ name: "Plain bank", kind: "bank", openingBalanceMinor: "400000" })).statusCode,
+    ).toBe(201);
+  });
+
+  it("the same rule holds when an existing account is edited into a card or its opening balance is changed", async () => {
+    const bank = idOf(await account({ name: "Was a bank", kind: "bank", openingBalanceMinor: "500000" }));
+    expect((await patch(bank, { kind: "credit_card" })).statusCode).toBe(400);
+    const card = idOf(await account({ name: "Card", kind: "credit_card", openingBalanceMinor: "-500000" }));
+    expect((await patch(card, { openingBalanceMinor: "500000" })).statusCode).toBe(400);
+    expect((await patch(card, { openingBalanceMinor: "-100000" })).statusCode).toBe(200);
+  });
+});

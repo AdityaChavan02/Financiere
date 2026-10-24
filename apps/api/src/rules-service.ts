@@ -23,6 +23,118 @@ interface RuleRow {
   effective_date: string | null;
 }
 
+/** A category's kind has to fit the direction of the money: income in, expense out, transfers either way. */
+export function kindFitsSign(kind: string, amountMinor: string | bigint): boolean {
+  const n = BigInt(amountMinor);
+  return kind === "transfer" || n === 0n || (n > 0n ? kind === "income" : kind === "expense");
+}
+
+const TEXT = new Set(["payee", "memo", "notes"]);
+/** The lone text condition of a rule, when that is all it asks (anything more makes a subset check unsafe). */
+function loneText(r: EngineRule) {
+  const only = r.conditions.items.length === 1 ? r.conditions.items[0] : undefined;
+  if (!only || "items" in only || !TEXT.has(only.field) || !("value" in only) || !only.value) return null;
+  return { field: only.field, op: only.op, value: only.value.toLowerCase() };
+}
+const categoryOf = (r: EngineRule) => r.actions.find((a) => a.type === "set_category")?.categoryId ?? null;
+
+/**
+ * Rules that can never win: an earlier rule asks only "contains X" on the same field, the later one only needs text
+ * that contains X, and they file under different categories. Whole-condition check only, so it never cries wolf.
+ * Rules must be given in the order they run.
+ */
+export function shadowWarnings(rules: readonly EngineRule[]): { ruleId: string; message: string }[] {
+  const out: { ruleId: string; message: string }[] = [];
+  rules.forEach((later, j) => {
+    const l = loneText(later);
+    if (!l || !["contains", "equals", "starts_with"].includes(l.op)) return;
+    for (const earlier of rules.slice(0, j)) {
+      const e = loneText(earlier);
+      if (e?.op !== "contains" || e.field !== l.field || !l.value.includes(e.value)) continue;
+      const [ce, cl] = [categoryOf(earlier), categoryOf(later)];
+      if (!ce || !cl || ce === cl) continue;
+      const [a, b] = [earlier.name || "An earlier rule", later.name || "this rule"];
+      out.push({
+        ruleId: later.id,
+        message: `"${a}" comes first and already catches everything "${b}" looks for, under a different category, so "${b}" may never apply.`,
+      });
+      break;
+    }
+  });
+  return out;
+}
+
+export interface DraftPreview {
+  matched: number;
+  wouldChange: number;
+  /** the different payees it would catch, most transactions first, so surprises show */
+  payees: { payee: string; count: number }[];
+  sample: { id: string; payee: string; postedOn: string; amountMinor: string }[];
+}
+
+/** A rule that is not saved yet, tried on the household's transactions (the newest 20,000), changing nothing. */
+export async function previewDraftRule(
+  db: Queryable,
+  householdId: string,
+  conditions: ConditionGroup,
+  actions: Action[],
+): Promise<DraftPreview> {
+  const draft: EngineRule = {
+    id: "draft",
+    name: "",
+    active: true,
+    conditions,
+    actions,
+    stopProcessing: false,
+    effectiveDate: null,
+  };
+  const { rows } = await db.query<FactRow & { posted_on: string }>(
+    `SELECT t.id, t.payee, t.memo, t.notes, t.amount_minor::text, t.is_transfer, t.kind, t.merchant_id, t.category_id,
+            t.account_id, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.locked_attrs, t.excluded,
+            COALESCE((SELECT array_agg(x.tag_id::text) FROM transaction_tags x WHERE x.transaction_id = t.id), '{}') AS tag_ids
+       FROM transactions t WHERE t.household_id = $1 AND NOT t.is_split
+      ORDER BY t.posted_on DESC, t.id DESC LIMIT 20000`,
+    [householdId],
+  );
+  const out: DraftPreview = { matched: 0, wouldChange: 0, payees: [], sample: [] };
+  const byPayee = new Map<string, number>();
+  for (const r of rows) {
+    const facts: TxFacts = {
+      payee: r.payee,
+      memo: r.memo,
+      notes: r.notes,
+      amountMinor: BigInt(r.amount_minor),
+      isTransfer: r.is_transfer,
+      kind: r.kind,
+      merchantId: r.merchant_id,
+      categoryId: r.category_id,
+      tagIds: r.tag_ids,
+      accountId: r.account_id,
+      postedOn: r.posted_on,
+    };
+    const res = applyRules([draft], facts, { locked: new Set(r.locked_attrs as Attribute[]) });
+    if (res.matched.length === 0) continue;
+    out.matched++;
+    const c = res.changes;
+    if (
+      (c.categoryId !== undefined && c.categoryId !== r.category_id) ||
+      (c.kind !== undefined && c.kind !== r.kind) ||
+      (c.merchantId !== undefined && c.merchantId !== r.merchant_id) ||
+      (c.excluded && !r.excluded)
+    )
+      out.wouldChange++;
+    const label = r.payee.trim().slice(0, 60);
+    byPayee.set(label, (byPayee.get(label) ?? 0) + 1);
+    if (out.sample.length < 5)
+      out.sample.push({ id: r.id, payee: r.payee, postedOn: r.posted_on, amountMinor: r.amount_minor });
+  }
+  out.payees = [...byPayee.entries()]
+    .map(([payee, count]) => ({ payee, count }))
+    .sort((x, y) => y.count - x.count)
+    .slice(0, 12);
+  return out;
+}
+
 /** Rules in the order they run: by priority, then creation. */
 export async function loadEngineRules(
   db: Queryable,
@@ -128,6 +240,14 @@ export async function runRules(
   const summary: RunSummary = { processed: 0, modified: 0, perRule: new Map(), sample: [] };
   if (rules.length === 0) return summary;
   const nameOf = new Map(rules.map((r) => [r.id, r.name]));
+  const categoryKind = new Map(
+    (
+      await db.query<{ id: string; kind: string }>(
+        "SELECT id, kind FROM categories WHERE household_id = $1",
+        [householdId],
+      )
+    ).rows.map((c) => [c.id, c.kind]),
+  );
 
   // with a single-rule run, the rules ABOVE it still claim attributes, the ones below never run
   let effective = rules;
@@ -202,7 +322,12 @@ export async function runRules(
 
       // only count what really differs from the stored value
       const real: Changes = {};
-      if (changes.categoryId !== undefined && changes.categoryId !== r.category_id)
+      // a rule never files money under a category of the wrong direction; the rest of the rule still applies
+      if (
+        changes.categoryId !== undefined &&
+        changes.categoryId !== r.category_id &&
+        kindFitsSign(categoryKind.get(changes.categoryId) ?? "transfer", r.amount_minor)
+      )
         real.categoryId = changes.categoryId;
       if (changes.merchantId !== undefined && changes.merchantId !== r.merchant_id)
         real.merchantId = changes.merchantId;

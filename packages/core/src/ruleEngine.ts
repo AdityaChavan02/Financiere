@@ -5,12 +5,13 @@
  * actions. Rules run in order; the first rule to set an attribute on a transaction owns it, a rule can
  * stop everything after it, and attributes a person has set by hand are never overwritten unless asked.
  */
-import { compileSafeRegex, normalizeText } from "./rules.js";
+import { normalizeText, wordsOf } from "./rules.js";
 
 // ------------------------------------------------------------------ conditions
 export const TEXT_FIELDS = ["payee", "memo", "notes"] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
-export type TextOp = "contains" | "equals" | "starts_with" | "regex" | "is_empty";
+/** "has_word" is the everyday one: the words must appear whole ("ola" is not in "coca cola"); "contains" matches letters anywhere. */
+export type TextOp = "has_word" | "contains" | "equals" | "starts_with" | "is_empty";
 export type NumberOp = "gt" | "gte" | "lt" | "lte" | "equals";
 export type SelectOp = "equals" | "not_equals";
 
@@ -36,7 +37,11 @@ export type Action =
   | { type: "set_merchant"; merchantId: string }
   | { type: "set_payee"; value: string }
   | { type: "exclude" }
-  | { type: "set_kind"; kind: "standard" | "one_time" };
+  | { type: "set_kind"; kind: RuleKind };
+
+/** What a rule can mark a transaction as: ordinary, a one-off, or saving/investing (a SIP is saved, not spent). */
+export type RuleKind = "standard" | "one_time" | "investment_contribution";
+export const RULE_KINDS: readonly RuleKind[] = ["standard", "one_time", "investment_contribution"];
 
 export type Attribute = "category" | "tags" | "merchant" | "payee" | "excluded" | "kind";
 
@@ -96,10 +101,17 @@ function textMatches(op: TextOp, value: string, actual: string): boolean {
       return needle !== "" && hay === needle;
     case "starts_with":
       return needle !== "" && hay.startsWith(needle);
-    case "regex": {
-      const re = compileSafeRegex(value);
-      return re ? re.test(actual) : false; // an unsafe pattern never matches rather than hanging
+    case "has_word": {
+      const want = wordsOf(value);
+      if (want.length === 0) return false;
+      const have = wordsOf(actual);
+      for (let i = 0; i + want.length <= have.length; i++) {
+        if (want.every((w, j) => have[i + j] === w)) return true;
+      }
+      return false;
     }
+    default:
+      return false; // an operator this version no longer has (an old pattern rule) matches nothing, never everything
   }
 }
 
@@ -168,7 +180,7 @@ export interface Changes {
   merchantId?: string;
   payee?: string;
   excluded?: true;
-  kind?: "standard" | "one_time";
+  kind?: RuleKind;
 }
 
 export interface ApplyOutcome {
@@ -254,12 +266,10 @@ export function validateRuleShape(conditions: ConditionGroup, actions: readonly 
       case "payee":
       case "memo":
       case "notes":
-        if (!["contains", "equals", "starts_with", "regex", "is_empty"].includes(c.op))
+        if (!["has_word", "contains", "equals", "starts_with", "is_empty"].includes(c.op))
           return "Unknown text comparison";
         if (c.op !== "is_empty" && !(c.value ?? "").trim()) return "A text condition needs a value";
         if ((c.value ?? "").length > 200) return "A condition value is too long";
-        if (c.op === "regex" && !compileSafeRegex(c.value ?? ""))
-          return "That pattern is not allowed or not valid";
         return null;
       case "amount":
         if (!["gt", "gte", "lt", "lte", "equals"].includes(c.op)) return "Unknown amount comparison";
@@ -310,7 +320,7 @@ export function validateRuleShape(conditions: ConditionGroup, actions: readonly 
       return "Choose at least one tag";
     if (a.type === "set_merchant" && !a.merchantId) return "Choose a merchant";
     if (a.type === "set_payee" && (!a.value.trim() || a.value.length > 200)) return "Enter the new name";
-    if (a.type === "set_kind" && !["standard", "one_time"].includes(a.kind)) return "Unknown kind";
+    if (a.type === "set_kind" && !RULE_KINDS.includes(a.kind)) return "Unknown kind";
   }
   return null;
 }

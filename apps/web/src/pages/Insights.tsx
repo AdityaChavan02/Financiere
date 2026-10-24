@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 
 interface Insight {
   id: string;
+  kind: string;
   tone: "good" | "watch" | "info";
   title: string;
   detail: string;
@@ -40,7 +41,34 @@ export function InsightsPage() {
   const canSync = me.data?.user.role === "owner" || me.data?.user.role === "admin";
   const q = useQuery({
     queryKey: ["insights"],
-    queryFn: () => api<{ insights: Insight[]; asOf: string }>("/api/insights"),
+    queryFn: () =>
+      api<{
+        insights: Insight[];
+        asOf: string;
+        kinds: Record<string, { label: string; formula: string; minData: string }>;
+      }>("/api/insights"),
+  });
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ["insights"] });
+    await qc.invalidateQueries({ queryKey: ["home"] });
+  };
+  const hide = useMutation({
+    mutationFn: (b: { id: string; days?: number }) =>
+      api("/api/insights/dismiss", { method: "POST", body: b }),
+    onSuccess: async (_r, b) => {
+      await refresh();
+      toast.success(b.days ? `Put off for ${b.days} days` : "Hidden", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void api(`/api/insights/dismiss?id=${encodeURIComponent(b.id)}`, { method: "DELETE" }).then(
+              refresh,
+            );
+          },
+        },
+      });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
   });
   const index = useQuery({
     queryKey: ["embeddings-status"],
@@ -60,6 +88,11 @@ export function InsightsPage() {
     onError: (e) => toast.error(errorMessage(e)),
   });
   const items = q.data?.insights ?? [];
+  const kinds = q.data?.kinds ?? {};
+  const KIND_ORDER = ["saving", "spending", "regular", "duplicates", "budget", "tidy"];
+  const groups = KIND_ORDER.map((k) => ({ kind: k, items: items.filter((i) => i.kind === k) })).filter(
+    (g) => g.items.length > 0,
+  );
 
   return (
     <>
@@ -86,50 +119,85 @@ export function InsightsPage() {
           />
         </Card>
       ) : (
-        <ul className="grid gap-4 xl:grid-cols-2" aria-label="Insights">
-          {items.map((i) => {
-            const t = TONE[i.tone];
-            return (
-              <li key={i.id}>
-                <Card data-insight={i.id}>
-                  <CardBody className="flex h-full flex-col gap-4">
-                    <span
-                      className={cn(
-                        "inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold",
-                        t.box,
-                      )}
-                    >
-                      <t.icon className="size-4" aria-hidden="true" />
-                      <span>{t.word}</span>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h2 className="text-lg font-semibold leading-snug">{i.title}</h2>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{i.detail}</p>
-                      <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
-                        <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-                          What we noticed
-                        </p>
-                        <p className="mt-1 text-sm leading-relaxed">{i.evidence}</p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-wrap gap-2 border-t border-border pt-3">
-                      <Button asChild variant="secondary" size="sm">
-                        <Link to={`/assistant?ask=${encodeURIComponent(i.ask)}`}>
-                          <MessageCircle aria-hidden="true" /> Ask about this
-                        </Link>
-                      </Button>
-                      <Button asChild variant="ghost" size="sm">
-                        <Link to={i.link} aria-label={`Open: ${i.title}`}>
-                          Open <ArrowRight aria-hidden="true" />
-                        </Link>
-                      </Button>
-                    </div>
-                  </CardBody>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-8">
+          {groups.map((g) => (
+            <section key={g.kind} aria-labelledby={`kind-${g.kind}`}>
+              <h2 id={`kind-${g.kind}`} className="text-base font-semibold">
+                {kinds[g.kind]?.label ?? g.kind}
+              </h2>
+              {kinds[g.kind] ? (
+                <details className="mt-1 text-sm text-muted-foreground">
+                  <summary className="cursor-pointer">How this is worked out</summary>
+                  <p className="mt-1">{kinds[g.kind]?.formula}</p>
+                  <p className="mt-1">Needs: {kinds[g.kind]?.minData}</p>
+                </details>
+              ) : null}
+              <ul className="mt-3 grid gap-4 xl:grid-cols-2" aria-label={kinds[g.kind]?.label ?? "Insights"}>
+                {g.items.map((i) => {
+                  const t = TONE[i.tone];
+                  return (
+                    <li key={i.id}>
+                      <Card data-insight={i.id}>
+                        <CardBody className="flex h-full flex-col gap-4">
+                          <span
+                            className={cn(
+                              "inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold",
+                              t.box,
+                            )}
+                          >
+                            <t.icon className="size-4" aria-hidden="true" />
+                            <span>{t.word}</span>
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h2 className="text-lg font-semibold leading-snug">{i.title}</h2>
+                            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{i.detail}</p>
+                            <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
+                              <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                                What we noticed
+                              </p>
+                              <p className="mt-1 text-sm leading-relaxed">{i.evidence}</p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-3">
+                            <Button asChild variant="secondary" size="sm">
+                              <Link to={`/assistant?ask=${encodeURIComponent(i.ask)}`}>
+                                <MessageCircle aria-hidden="true" /> Ask about this
+                              </Link>
+                            </Button>
+                            <Button asChild variant="ghost" size="sm">
+                              <Link to={i.link} aria-label={`Open: ${i.title}`}>
+                                Open <ArrowRight aria-hidden="true" />
+                              </Link>
+                            </Button>
+                            <span className="ml-auto flex gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => hide.mutate({ id: i.id, days: 7 })}
+                                disabled={hide.isPending}
+                              >
+                                Not now
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => hide.mutate({ id: i.id })}
+                                disabled={hide.isPending}
+                                aria-label={`This is wrong or not useful: hide ${i.title}`}
+                              >
+                                Hide
+                              </Button>
+                            </span>
+                          </div>
+                        </CardBody>
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
 
       <Card className="mt-6" data-section="semantic">

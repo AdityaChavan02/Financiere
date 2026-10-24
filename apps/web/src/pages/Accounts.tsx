@@ -30,6 +30,7 @@ import {
   ValueDialogBody,
 } from "@/components/AccountExtras";
 import { AccountSharingBody } from "@/components/AccountSharing";
+import { BankLogo } from "@/components/BankLogo";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
@@ -248,9 +249,12 @@ function AccountCard({
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold">{a.name}</h2>
-              <p className="truncate text-xs text-muted-foreground">
-                {a.institution || meta.label}
-                {a.last4 ? ` ····${a.last4}` : ""}
+              <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                <BankLogo name={a.institution} className="size-4" />
+                <span className="truncate">
+                  {a.institution || meta.label}
+                  {a.last4 ? ` ····${a.last4}` : ""}
+                </span>
               </p>
             </div>
           </div>
@@ -445,7 +449,14 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Currency" required error={errors.currency}>
+        <Field
+          label="Currency"
+          required
+          error={errors.currency}
+          help={
+            initial && initial.transactionCount > 0 ? "Fixed once an account has transactions." : undefined
+          }
+        >
           {(p) => (
             <Input
               {...p}

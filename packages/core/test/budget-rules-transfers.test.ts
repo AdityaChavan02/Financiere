@@ -211,15 +211,15 @@ describe("rules engine", () => {
     expect(applyRules([a, b], tx()).changes.categoryId).toBe("dining");
   });
 
-  it("validates shape: groups, regex safety, duplicate actions", () => {
+  it("validates shape: groups, no pattern rules, duplicate actions", () => {
     const good = all({ field: "payee", op: "contains", value: "x" });
     expect(validateRuleShape(good, [{ type: "exclude" }])).toBeNull();
     expect(validateRuleShape({ match: "all", items: [] }, [{ type: "exclude" }])).toMatch(/condition/);
     expect(validateRuleShape(good, [])).toMatch(/action/);
     expect(validateRuleShape(good, [{ type: "exclude" }, { type: "exclude" }])).toMatch(/once/);
     expect(
-      validateRuleShape(all({ field: "payee", op: "regex", value: "(a+)+$" }), [{ type: "exclude" }]),
-    ).toMatch(/pattern/);
+      validateRuleShape(all({ field: "payee", op: "regex", value: "(a+)+$" } as never), [{ type: "exclude" }]),
+    ).toMatch(/Unknown text comparison/);
     const nested: ConditionGroup = all({
       match: "any",
       items: [{ match: "all", items: [{ field: "payee", op: "contains", value: "x" }] }],

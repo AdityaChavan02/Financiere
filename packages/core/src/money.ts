@@ -220,6 +220,8 @@ export function parseMinor(text: string, currency: string, options: ParseOptions
   } else if (s.startsWith("+")) {
     s = s.slice(1).trim();
   }
+  // a sign can come before the currency symbol too: "-₹1,234.00"
+  s = s.replace(/^(rs\.?|inr|usd|eur|gbp|aed|[₹$€£¥])\s*/i, "").trim();
   if (s.endsWith("-")) {
     negative = !negative;
     s = s.slice(0, -1).trim();

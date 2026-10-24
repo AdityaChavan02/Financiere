@@ -195,6 +195,36 @@ export function useImportBatches() {
   });
 }
 
+export type ContinuityLink =
+  | { kind: "joined"; before: string; after: string; proven: boolean; message: string | null }
+  | { kind: "gap"; before: string; after: string; from: string; to: string; days: number; message: string | null }
+  | { kind: "overlap"; before: string; after: string; days: number; message: string | null }
+  | {
+      kind: "balance-break";
+      before: string;
+      after: string;
+      expectedMinor: string;
+      statedMinor: string;
+      message: string | null;
+    };
+
+export interface Continuity {
+  links: ContinuityLink[];
+  unplaced: string[];
+  coveredFrom: string | null;
+  coveredTo: string | null;
+  unverifiedCount: number;
+}
+
+/** How the statements of one account join up in time. Empty until an account is chosen. */
+export function useContinuity(accountId: string | undefined) {
+  return useQuery({
+    queryKey: [...qk.batches, "continuity", accountId ?? ""],
+    enabled: Boolean(accountId),
+    queryFn: () => api<Continuity>(`/api/import/continuity?accountId=${accountId}`),
+  });
+}
+
 export interface TxFilters {
   accountId?: string;
   categoryId?: string;

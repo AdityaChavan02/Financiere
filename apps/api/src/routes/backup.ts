@@ -41,13 +41,19 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       await audit(pool, request, "export.backup", "household", a.householdId, {
         version: BACKUP_VERSION,
         files: payload.files.length,
+        skipped: payload.skipped.length,
       });
       const stamp = todayIn(a.settings.timezone);
-      return reply
+      reply
         .header("content-type", "application/octet-stream")
         .header("content-disposition", `attachment; filename="${stem}-backup-${stamp}.fncrbak"`)
-        .header("cache-control", "no-store")
-        .send(sealed);
+        .header("cache-control", "no-store");
+      // the file is sealed, so anything left out is said here for the screen to show
+      if (payload.skipped.length)
+        reply
+          .header("x-backup-skipped", encodeURIComponent(JSON.stringify(payload.skipped.slice(0, 50))))
+          .header("access-control-expose-headers", "x-backup-skipped");
+      return reply.send(sealed);
     },
   );
 

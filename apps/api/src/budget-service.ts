@@ -181,6 +181,7 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
       rolledInMinor: carried,
       spentMinor: spent,
       billsReservedMinor: reserved,
+      warnRatio: a.settings.budgetWarnPct / 100,
     });
     const roll = rollRows.rows.find((r) => r.category_id === categoryId);
     return {

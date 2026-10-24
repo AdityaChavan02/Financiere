@@ -124,7 +124,6 @@ Food & dining | restaurant, cafe, swiggy, zomato, eatery
   Bars, pubs & alcohol | bar, pub, wine, beer, liquor
 Rent & housing | rent, society, maintenance, flat
   House rent | rent paid, landlord
-  Home loan EMI
   Society maintenance & charges | maintenance, society, sinking fund, association
   Property tax | municipal tax
   Home insurance premium
@@ -174,7 +173,6 @@ Transport & fuel | transport, travel local
   Tolls & FASTag | fastag, toll
   Courier & delivery
 Vehicle
-  Vehicle loan EMI | car loan, bike loan
   Vehicle insurance premium
   Servicing & repairs | service, garage, mechanic
   Tyres, battery & accessories
@@ -217,7 +215,6 @@ Children & family
   Toys & games
   Daycare & childcare
   Pocket money
-  Kids clothing
   Kids activities & events
 Shopping | shopping, mall, amazon, flipkart, myntra, ajio
   Clothing
@@ -248,7 +245,6 @@ Entertainment | fun, leisure
   Events & concerts
   Music & instruments
   Hobbies & crafts
-  Clubs & memberships
   Amusement parks & outings
 Travel | trip, holiday
   Flights | indigo, air india, vistara, flight
@@ -278,6 +274,8 @@ Pets
   Grooming & boarding
   Pet supplies
 Loan EMI | emi, instalment
+  Home loan EMI
+  Vehicle loan EMI | car loan, bike loan
   Personal loan EMI
   Education loan EMI
   Credit card EMI
@@ -525,4 +523,23 @@ export function suggestFromText(text: string, limit = 3): CatalogueNode[] {
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((s) => s.node);
+}
+
+/**
+ * Nodes that moved or merged when the tree was tidied: their old stable key, and the key that now means the same
+ * thing. A household that already has the old one is adopted onto the new node, never given a second copy; its own
+ * category is left where it is (the merge tool in Categories moves things if the person wants).
+ */
+export const RETIRED_KEYS: Readonly<Record<string, string>> = {
+  "rent-and-housing.home-loan-emi": "loan-emi.home-loan-emi",
+  "vehicle.vehicle-loan-emi": "loan-emi.vehicle-loan-emi",
+  "children-and-family.kids-clothing": "shopping.clothing.kids-clothing",
+  "entertainment.clubs-and-memberships": "subscriptions.memberships-and-clubs",
+};
+
+/** Old keys that now mean this catalogue key. */
+export function catalogueKeyAliases(key: string): string[] {
+  return Object.entries(RETIRED_KEYS)
+    .filter(([, now]) => now === key)
+    .map(([old]) => old);
 }

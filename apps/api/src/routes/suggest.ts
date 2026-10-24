@@ -1,10 +1,11 @@
 /**
  * "What category and tags fit this?" for a payee or narration.
  *
- * Two sources, in order of trust: what this household has done before with the same payee (a count it can see),
- * then the built-in keyword catalogue. Every suggestion says why it was made. Nothing is applied here.
+ * Three sources, in order of trust: what this household has done before with the same payee (a count it can see),
+ * the built-in Indian merchant dictionary, then the category tree's own keywords. Every suggestion says why it was
+ * made. Nothing is applied here.
  */
-import { cleanPayee, suggestFromText } from "@financer/core";
+import { catalogueNodeByName, categoriseNarration, cleanPayee, suggestFromText } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
@@ -12,6 +13,11 @@ import { requireAuth } from "../app.js";
 const Query = z.object({
   payee: z.string().trim().max(200).default(""),
   memo: z.string().trim().max(300).default(""),
+  /** signed minor units, when the screen knows them: money out is negative */
+  amount: z
+    .string()
+    .regex(/^-?\d{1,15}$/)
+    .optional(),
 });
 
 interface Cat {
@@ -80,6 +86,17 @@ export async function suggestRoutes(app: FastifyInstance): Promise<void> {
         path: pathOf(c.id),
         reason: `You put ${clean || "this payee"} here ${n} time${n === 1 ? "" : "s"} before`,
       });
+    }
+    // the built-in dictionary of Indian merchants and statement words (both directions when the screen has no amount)
+    for (const sign of q.amount ? [BigInt(q.amount)] : [-1n, 1n]) {
+      const found = categoriseNarration(text, sign);
+      const node = found.categoryName ? catalogueNodeByName(found.categoryName) : undefined;
+      const c = node
+        ? (byKey.get(node.key) ?? cats.rows.find((x) => x.name.toLowerCase() === node.name.toLowerCase()))
+        : undefined;
+      if (!c || seen.has(c.id)) continue;
+      seen.add(c.id);
+      out.push({ id: c.id, name: c.name, path: pathOf(c.id), reason: found.why });
     }
     for (const node of suggestFromText(text, 4)) {
       const c =

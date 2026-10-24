@@ -17,7 +17,7 @@ describe("legacy spreadsheet reading", () => {
 
     expect(buffer.subarray(0, 4)).toEqual(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
     expect(isSpreadsheetFile(buffer)).toBe(true);
-    expect(readXlsx(buffer)).toEqual({
+    expect(readXlsx(buffer)).toMatchObject({
       sheetNames: ["Statement"],
       table: [
         ["Date", "Description", "Amount"],
@@ -32,9 +32,10 @@ describe("legacy spreadsheet reading", () => {
     );
 
     expect(isSpreadsheetFile(buffer)).toBe(true);
+    // an HTML table is all text: the amount is kept exactly as printed, and the importer reads text amounts
     expect(readXlsx(buffer).table).toEqual([
       ["Date", "Amount"],
-      ["2025-01-01", 25],
+      ["2025-01-01", "25"],
     ]);
   });
 });

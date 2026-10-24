@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { checksumStillValid } from "./migration-checksums.js";
 
 export type Queryable = Pick<pg.Pool | pg.PoolClient, "query">;
 
@@ -91,7 +92,7 @@ export async function migrate(pool: pg.Pool): Promise<MigrationResult> {
       const checksum = createHash("sha256").update(sql).digest("hex");
       const previous = done.get(file);
       if (previous !== undefined) {
-        if (previous !== checksum) throw new Error(`Migration ${file} was modified after it was applied`);
+        if (!checksumStillValid(file, previous, checksum)) throw new Error(`Migration ${file} was modified after it was applied`);
         continue;
       }
       await client.query("BEGIN");

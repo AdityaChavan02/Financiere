@@ -28,6 +28,7 @@ interface Home {
     basis: "budget" | "income";
     envelopeMinor: string;
     leftToSpendMinor: string;
+    outsideBudgetsMinor: string;
   };
   comingUp: {
     windows: Record<"d7" | "d30" | "d60", { payMinor: string; receiveMinor: string; count: number }>;
@@ -149,6 +150,31 @@ describe("money overview", () => {
     await owner.req("PUT", "/api/budgets", { month, categoryId: groceries, amountMinor: "50000" });
   });
 
+  it("with budgets, money spent in a category that has no budget comes off what is left too, not just uncategorised spending", async () => {
+    const before = await home(owner);
+    expect(before.overview.basis).toBe("budget");
+    const gym = owner.json<{ id: string }>(
+      await owner.req("POST", "/api/categories", { name: "Gym fees", kind: "expense", parentId: null }),
+    ).id;
+    const posted = await owner.req("POST", "/api/transactions", {
+      accountId: shared,
+      postedOn: today,
+      amountMinor: "-30000",
+      payee: "Gym",
+      memo: "",
+      categoryId: gym,
+    });
+    expect(posted.statusCode).toBe(201);
+    const after = await home(owner);
+    // clean up first, so a failing check below cannot leave the figures other tests rely on changed
+    const id = owner.json<{ transaction: { id: string } }>(posted).transaction.id;
+    await owner.req("DELETE", `/api/transactions/${id}`);
+    expect(BigInt(after.overview.outsideBudgetsMinor) - BigInt(before.overview.outsideBudgetsMinor)).toBe(
+      30000n,
+    );
+    expect(BigInt(before.overview.leftToSpendMinor) - BigInt(after.overview.leftToSpendMinor)).toBe(30000n);
+  });
+
   it("counts only what the viewer can see", async () => {
     await tx(owner, secret, "-70000", "Hidden purchase");
     expect((await home(owner)).overview.totalSpentMinor).toBe("90000");
@@ -217,12 +243,19 @@ describe("setup checklist", () => {
 
 describe("dashboard category totals", () => {
   it("reports what lies beyond the largest twelve categories so the parts add up", async () => {
-    const cats = owner
-      .json<{ categories: { id: string; kind: string }[] }>(await owner.req("GET", "/api/categories"))
-      .categories.filter((c) => c.kind === "expense");
-    expect(cats.length).toBeGreaterThanOrEqual(14);
-    for (const [i, c] of cats.slice(0, 14).entries())
-      await tx(owner, shared, String(-(100 + i)), `Spread ${i}`, c.id);
+    // the chart rolls categories up to their top level, so spread the spending over 14 separate top-level ones
+    const made: { id: string }[] = [];
+    for (let i = 0; i < 14; i++)
+      made.push(
+        owner.json<{ id: string }>(
+          await owner.req("POST", "/api/categories", {
+            name: `Spread top ${i}`,
+            kind: "expense",
+            parentId: null,
+          }),
+        ),
+      );
+    for (const [i, c] of made.entries()) await tx(owner, shared, String(-(100 + i)), `Spread ${i}`, c.id);
     const d = owner.json<{
       cashflow: { month: string; expenseMinor: string }[];
       spendingByCategory: { totalMinor: string }[];

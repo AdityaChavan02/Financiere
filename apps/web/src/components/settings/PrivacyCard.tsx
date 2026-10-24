@@ -68,7 +68,7 @@ export function PrivacyCard() {
           </p>
           <p className="text-muted-foreground">
             Receipt {receipt.id}, {new Date(receipt.erasedAt).toLocaleString()}. Backups you took yourself
-            still hold the data until you delete them.
+            still hold the data until you delete them. On the desktop app, its own safety copies were removed.
           </p>
           <Button asChild variant="secondary">
             <a href="/login">Back to sign in</a>
@@ -158,7 +158,8 @@ export function PrivacyCard() {
             <h3 className="text-sm font-semibold text-danger-ink">Erase this household</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Removes every record, document and sign-in in {p.household.name}, for everyone in it. This
-              cannot be undone. Take a backup first if you may want it back.
+              cannot be undone. On the desktop app, its automatic safety copies in the data folder are removed
+              too. Take a backup first if you may want it back.
             </p>
             {!erasing ? (
               <Button className="mt-3" variant="secondary" onClick={() => setErasing(true)}>

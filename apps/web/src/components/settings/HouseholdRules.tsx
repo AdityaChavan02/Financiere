@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { errorMessage, invalidateMoney, qk, useMe } from "@/lib/queries";
 
-type Values = Record<string, string | number | boolean | number[]>;
+type Values = Record<string, string | number | boolean | number[] | string[]>;
 interface Payload {
   settings: Values;
   defaults: Values;
@@ -21,6 +21,7 @@ type FieldSpec =
   | { key: string; label: string; help: string; kind: "boolean" }
   | { key: string; label: string; help: string; kind: "text"; list?: string[] }
   | { key: string; label: string; help: string; kind: "month" }
+  | { key: string; label: string; help: string; kind: "multi"; options: { value: string; label: string }[] }
   | { key: string; label: string; help: string; kind: "rates" };
 
 const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
@@ -159,6 +160,42 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
         unit: "months",
       },
       {
+        key: "insightOutlierMultiple",
+        label: "Point out a payment this many times the usual",
+        help: "So a one-off purchase can be marked one-time and not skew your averages.",
+        kind: "number",
+        min: 2,
+        max: 1000,
+        unit: "times",
+      },
+      {
+        key: "insightMinHistoryMonths",
+        label: "Need at least this many whole months",
+        help: "Before the app says what is usual for you. A half month at the start never counts.",
+        kind: "number",
+        min: 1,
+        max: 12,
+        unit: "months",
+      },
+      {
+        key: "goodSavingRatePct",
+        label: "A good share of income to keep",
+        help: "Shown in green on the home screen.",
+        kind: "number",
+        min: 0,
+        max: 100,
+        unit: "% of income",
+      },
+      {
+        key: "budgetWarnPct",
+        label: "Warn on a budget once this much is spent",
+        help: "Share of what is available in the budget line.",
+        kind: "number",
+        min: 1,
+        max: 100,
+        unit: "%",
+      },
+      {
         key: "insightMinDayOfMonth",
         label: "Stay quiet until day",
         help: "Early in the month there is too little to compare.",
@@ -168,6 +205,24 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
         unit: "of the month",
       },
       {
+        key: "duplicateChargeMinAmount",
+        label: "Only for payments of at least",
+        help: "Smaller repeat payments (two teas, two recharges) are never called double charges.",
+        kind: "number",
+        min: 0,
+        max: 1000000,
+        unit: "currency units",
+      },
+      {
+        key: "insightMinIncomeSharePct",
+        label: "Compare with income once this much has arrived",
+        help: "A late salary is not a shortfall: income comparisons wait until this share of a usual month's income is in.",
+        kind: "number",
+        min: 1,
+        max: 100,
+        unit: "% of usual income",
+      },
+      {
         key: "duplicateChargeDays",
         label: "Same payment twice within",
         help: "Same payee, amount and account looks like a double charge.",
@@ -175,6 +230,30 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
         min: 1,
         max: 30,
         unit: "days",
+      },
+    ],
+  },
+  {
+    title: "Tax dates",
+    description:
+      "General Indian tax and GST dates as reminders. They are a starting point, not advice: confirm each date for you with your accountant.",
+    fields: [
+      {
+        key: "statutoryReminders",
+        label: "Remind me of tax and GST dates",
+        help: "Advance tax, Form 16, return dates, the year-end tax-saving deadline and GST returns.",
+        kind: "boolean",
+      },
+      {
+        key: "statutoryAudiences",
+        label: "Which apply to you",
+        help: "Businesses with books in the app are always shown the GST and audit dates.",
+        kind: "multi",
+        options: [
+          { value: "taxpayer", label: "I pay advance tax or claim 80C/80D" },
+          { value: "salaried", label: "I get a salary (Form 16)" },
+          { value: "business", label: "I run a business (GST, audit)" },
+        ],
       },
     ],
   },
@@ -412,6 +491,30 @@ export function HouseholdRules() {
           />
           <span>{value === true ? "On" : "Off"}</span>
         </label>
+      );
+    if (f.kind === "multi")
+      return (
+        <div className="flex flex-wrap gap-x-5">
+          {f.options.map((o) => (
+            <label key={o.value} className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                disabled={!canEdit}
+                className="size-4"
+                checked={((value as string[] | undefined) ?? []).includes(o.value)}
+                onChange={(e) =>
+                  setDraft((d) => {
+                    const now = new Set((d[f.key] as string[] | undefined) ?? []);
+                    if (e.target.checked) now.add(o.value);
+                    else now.delete(o.value);
+                    return { ...d, [f.key]: [...now] };
+                  })
+                }
+              />
+              {o.label}
+            </label>
+          ))}
+        </div>
       );
     if (f.kind === "rates")
       return (

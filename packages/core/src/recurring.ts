@@ -276,7 +276,14 @@ export interface MatchTarget {
 
 export interface MatchResult {
   score: number;
-  signals: { dateOffsetDays: number; amountDiffMinor: bigint; payeeMatch: boolean; merchantMatch: boolean };
+  signals: {
+    dateOffsetDays: number;
+    amountDiffMinor: bigint;
+    /** 1 for the exact amount, falling to 0 at the edge of the tolerance */
+    amountScore: number;
+    payeeMatch: boolean;
+    merchantMatch: boolean;
+  };
 }
 
 const normalise = (s: string) =>
@@ -328,7 +335,7 @@ export function matchScore(target: MatchTarget, tx: MatchCandidate): MatchResult
   const score = 0.4 * dateScore + 0.25 * amountScore + 0.35 * identity;
   return {
     score: Math.round(score * 1000) / 1000,
-    signals: { dateOffsetDays: offset, amountDiffMinor: diff, payeeMatch, merchantMatch },
+    signals: { dateOffsetDays: offset, amountDiffMinor: diff, amountScore, payeeMatch, merchantMatch },
   };
 }
 

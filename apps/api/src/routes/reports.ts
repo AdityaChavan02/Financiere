@@ -2,10 +2,11 @@
  * Read-only aggregates for the dashboard and reports. Heavy lifting is done in SQL (GROUP BY on
  * indexed columns); the shaping/percent logic is the shared core code so web and API agree.
  */
-import { cleanPayee, lastMonths, todayIn } from "@financer/core";
+import { cleanPayee, keptMinor, lastMonths, todayIn } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
+import { FLOW_FROM, flow } from "../flow-sql.js";
 import { computeWealth } from "../wealth-service.js";
 
 const Range = z.object({
@@ -19,6 +20,8 @@ const Range = z.object({
 
 export async function reportRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
+  // the same meaning of income, spending and kept as home and the insights (packages/core definitions.ts)
+  const F = flow();
 
   /**
    * A financial year, month by month: income, spending, what went into investments and loans, and what was kept.
@@ -50,12 +53,9 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         loans: string;
       }>(
         `SELECT to_char(l.posted_on,'YYYY-MM') AS month,
-                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0), 0)::text AS income,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0), 0)::text AS expense,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
-                   AND t.kind = 'investment_contribution'), 0)::text AS invested,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND t.kind = 'loan_payment'), 0)::text AS loans
-           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
+                ${F.income}::text AS income, ${F.spent}::text AS expense,
+                ${F.invested}::text AS invested, ${F.loans}::text AS loans
+           FROM ${FLOW_FROM}
           WHERE l.household_id = $1 AND l.posted_on >= $2::date
             AND l.posted_on < ($3 || '-01')::date + interval '1 month' AND ($4::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($4::uuid)))
           GROUP BY 1`,
@@ -68,7 +68,14 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         const expense = BigInt(r?.expense ?? "0");
         const invested = BigInt(r?.invested ?? "0");
         const loans = BigInt(r?.loans ?? "0");
-        return { month: m, income, expense, invested, loans, kept: income - (expense - invested) };
+        return {
+          month: m,
+          income,
+          expense,
+          invested,
+          loans,
+          kept: keptMinor({ incomeMinor: income, spentMinor: expense, investedMinor: invested }),
+        };
       });
       const sum = (f: (r: (typeof out)[number]) => bigint) => out.reduce((t, r) => t + f(r), 0n);
       return {
@@ -90,6 +97,12 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
       loanPaymentsMinor: t.loans.toString(),
       keptMinor: t.kept.toString(),
     });
+    // months of this financial year that have begun: a part-year is compared with the same months of the year before
+    const thisMonthKey = today.slice(0, 7);
+    const elapsed = cur.months.filter((r) => r.month <= thisMonthKey).length;
+    const sameMonthsPrev = prev.months.slice(0, elapsed);
+    const sumOf = (rows: typeof sameMonthsPrev, f: (r: (typeof sameMonthsPrev)[number]) => bigint) =>
+      rows.reduce((t, r) => t + f(r), 0n);
     const first = monthsOf(startYear)[0] as string;
     const end = monthsOf(startYear)[11] as string;
     return {
@@ -101,8 +114,11 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         startMonth === 1
           ? String(startYear)
           : `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`,
+      elapsedMonths: elapsed,
       months: cur.months.map((r) => ({
         month: r.month,
+        // a month that has not begun: shown empty, not as a month with nothing in it
+        future: r.month > thisMonthKey,
         incomeMinor: r.income.toString(),
         expenseMinor: r.expense.toString(),
         investedMinor: r.invested.toString(),
@@ -110,7 +126,18 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
         keptMinor: r.kept.toString(),
       })),
       totals: wire(cur.totals),
-      previous: { startYear: startYear - 1, totals: wire(prev.totals) },
+      previous: {
+        startYear: startYear - 1,
+        totals: wire(prev.totals),
+        // the year before, over only the months this year has had, so the two can be set side by side
+        sameMonths: wire({
+          income: sumOf(sameMonthsPrev, (r) => r.income),
+          expense: sumOf(sameMonthsPrev, (r) => r.expense),
+          invested: sumOf(sameMonthsPrev, (r) => r.invested),
+          loans: sumOf(sameMonthsPrev, (r) => r.loans),
+          kept: sumOf(sameMonthsPrev, (r) => r.kept),
+        }),
+      },
     };
   });
 
@@ -126,25 +153,27 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
     const [flow, cats, uncategorized, recent, wealth] = await Promise.all([
       pool.query<{ month: string; income: string; expense: string; invested: string; loans: string }>(
         `SELECT to_char(l.posted_on,'YYYY-MM') AS month,
-                COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0), 0)::text AS income,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0), 0)::text AS expense,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
-                   AND t.kind = 'investment_contribution'), 0)::text AS invested,
-                COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0
-                   AND t.kind = 'loan_payment'), 0)::text AS loans
-           FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id
+                ${F.income}::text AS income, ${F.spent}::text AS expense,
+                ${F.invested}::text AS invested, ${F.loans}::text AS loans
+           FROM ${FLOW_FROM}
           WHERE l.household_id = $1 AND l.posted_on >= $2 AND l.posted_on <= $3
             AND ($4::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($4::uuid)))
           GROUP BY 1`,
         [a.householdId, firstDay, today, a.userId],
       ),
+      // where it went, rolled up to the top-level category (Food = groceries + restaurants + cafes), measured the same way as
+      // everything else: a debit, less refunds in an expense category
       pool.query<{ category_id: string | null; total: string; n: string }>(
-        `SELECT category_id, (-sum(amount_minor))::text AS total, count(*)::text AS n
-           FROM analytics_lines
-          WHERE household_id = $1 AND amount_minor < 0
-            AND posted_on >= $2::date AND posted_on <= ($2::date + interval '1 month' - interval '1 day')
-            AND ($3::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($3::uuid)))
-          GROUP BY category_id ORDER BY sum(amount_minor) ASC LIMIT 12`,
+        `WITH RECURSIVE root AS (
+            SELECT id, id AS root_id FROM categories WHERE household_id = $1 AND parent_id IS NULL
+            UNION ALL
+            SELECT c.id, r.root_id FROM categories c JOIN root r ON c.parent_id = r.id WHERE c.household_id = $1)
+          SELECT r.root_id AS category_id, ${F.spent}::text AS total, count(*)::text AS n
+            FROM ${FLOW_FROM} LEFT JOIN root r ON r.id = l.category_id
+           WHERE l.household_id = $1 AND (l.amount_minor < 0 OR c.kind = 'expense')
+             AND l.posted_on >= $2::date AND l.posted_on <= ($2::date + interval '1 month' - interval '1 day')
+             AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
+           GROUP BY r.root_id ORDER BY ${F.spent} DESC LIMIT 12`,
         [a.householdId, `${thisMonth}-01`, a.userId],
       ),
       pool.query<{ n: string }>(
@@ -192,7 +221,11 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
           loanPaymentsMinor: (r?.loans ?? "0").toString(),
           netMinor: (income - expense).toString(),
           // what was kept: income less everything spent, with investing counted as kept
-          keptMinor: (income - (expense - invested)).toString(),
+          keptMinor: keptMinor({
+            incomeMinor: income,
+            spentMinor: expense,
+            investedMinor: invested,
+          }).toString(),
         };
       }),
       spendingByCategory: cats.rows.map((c) => ({

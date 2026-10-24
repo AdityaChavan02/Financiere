@@ -12,7 +12,7 @@ import { Field, Input } from "@/components/ui/form";
 import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { minorToInputText, parseAmountText } from "@/lib/money";
+import { dateLabel, minorToInputText, parseAmountText } from "@/lib/money";
 import {
   errorMessage,
   invalidateMoney,
@@ -106,6 +106,12 @@ const EXEC_LABEL: Record<string, string> = {
 
 const blankCond = (): Cond => ({ field: "payee", op: "contains", value: "" });
 
+/** A rule hidden behind an earlier, broader one: the server says so in a plain sentence. */
+function showWarnings(r: unknown) {
+  const warnings = (r as { warnings?: string[] } | null)?.warnings ?? [];
+  for (const w of warnings) toast.warning(w, { duration: 12_000 });
+}
+
 export function RulesPage() {
   const qc = useQueryClient();
   const me = useMe();
@@ -151,7 +157,10 @@ export function RulesPage() {
   });
   const order = useMutation({
     mutationFn: (ids: string[]) => api("/api/rules/order", { method: "PUT", body: { ids } }),
-    onSuccess: refresh,
+    onSuccess: async (r) => {
+      await refresh();
+      showWarnings(r);
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const del = useMutation({
@@ -256,7 +265,7 @@ export function RulesPage() {
                         <span className="tnum text-muted-foreground">{i + 1}.</span>
                         <span className="truncate">{r.name || summarise(r.conditions)}</span>
                         {r.stopProcessing ? <Badge>Stops here</Badge> : null}
-                        {r.effectiveDate ? <Badge>From {r.effectiveDate}</Badge> : null}
+                        {r.effectiveDate ? <Badge>From {dateLabel(r.effectiveDate)}</Badge> : null}
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         {r.name ? `${summarise(r.conditions)} → ` : "→ "}
@@ -465,8 +474,9 @@ function RuleForm({ initial, onDone }: { initial?: RuleItem; onDone: () => void 
       initial
         ? api(`/api/rules/${initial.id}`, { method: "PUT", body })
         : api("/api/rules", { method: "POST", body }),
-    onSuccess: () => {
+    onSuccess: (r) => {
       toast.success("Rule saved");
+      showWarnings(r);
       onDone();
     },
     onError: (e) => setError(errorMessage(e)),

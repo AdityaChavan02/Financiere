@@ -110,7 +110,11 @@ export async function download(path: string, fallbackName: string): Promise<void
 }
 
 /** Download a file produced by a POST (the body carries something that must not sit in a URL). */
-export async function downloadPost(path: string, body: unknown, fallbackName: string): Promise<void> {
+export async function downloadPost(
+  path: string,
+  body: unknown,
+  fallbackName: string,
+): Promise<{ skipped: string[] }> {
   const res = await fetch(path, {
     method: "POST",
     headers: { "X-Financer-CSRF": "1", "Content-Type": "application/json" },
@@ -138,4 +142,7 @@ export async function downloadPost(path: string, body: unknown, fallbackName: st
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 5000);
+  // a backup says here what it could not include
+  const skipped = res.headers.get("x-backup-skipped");
+  return { skipped: skipped ? (JSON.parse(decodeURIComponent(skipped)) as string[]) : [] };
 }

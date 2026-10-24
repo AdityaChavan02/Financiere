@@ -40,7 +40,7 @@ section({
     "On first start the app creates its data folder, <code>%APPDATA%\\Financiere</code>, with your database, your documents and a random encryption key made on this computer.",
     "You create your household and your sign-in. From then on, the app opens straight to your money.",
   ],
-  why: "Your data stays on this computer. Nothing is sent anywhere unless you choose to (for example, an optional assistant model).",
+  why: "Your data stays on this computer. Nothing leaves it unless you choose to (for example, an optional assistant model), apart from a check on GitHub for a newer version, which carries no personal data.",
   flow: {
     title: "From installer to your first screen",
     rows: [

@@ -7,6 +7,20 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
+import { checksumStillValid } from "../../api/src/migration-checksums.js";
+
+/** The migration files not yet recorded as applied, without running anything. */
+export async function pendingMigrations(db: PGlite, dir: string): Promise<string[]> {
+  await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
+  const done = new Set(
+    (await db.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((r) => r.name),
+  );
+  return readdirSync(dir)
+    .filter((f) => /^\d{3}_.+\.sql$/.test(f))
+    .sort()
+    .filter((f) => !done.has(f));
+}
 
 export async function migratePglite(db: PGlite, dir: string): Promise<string[]> {
   await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -24,7 +38,8 @@ export async function migratePglite(db: PGlite, dir: string): Promise<string[]> 
     const checksum = createHash("sha256").update(sql).digest("hex");
     const previous = done.get(file);
     if (previous !== undefined) {
-      if (previous !== checksum) throw new Error(`Migration ${file} was modified after it was applied`);
+      if (!checksumStillValid(file, previous, checksum))
+        throw new Error(`Migration ${file} was modified after it was applied`);
       continue;
     }
     await db.transaction(async (tx) => {

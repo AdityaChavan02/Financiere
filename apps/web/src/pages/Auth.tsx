@@ -11,6 +11,7 @@ import { Field, Input } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { ApiError, api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
+import { useDesktopStatus } from "@/lib/desktop";
 import { qk, useAuthStatus, useMe } from "@/lib/queries";
 
 function AuthFrame({
@@ -93,6 +94,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const desktop = useDesktopStatus();
+  const [remember, setRemember] = useState(false);
   const [params] = useSearchParams();
   const from = (location.state as { from?: string } | null)?.from ?? "/";
   const sso = useQuery({
@@ -109,6 +112,12 @@ export function LoginPage() {
 
   // a sign-in remembered from last time only counts once the server has confirmed it this time
   if (me.isSuccess && !me.isFetching && me.data) return <Navigate to={from} replace />;
+
+  /** Only in the Windows app, and only if ticked: a failure here never stops the sign-in itself. */
+  async function rememberIfAsked() {
+    if (!remember || !desktop.data?.enabled) return;
+    await api("/api/desktop/remember", { method: "POST", body: {} }).catch(() => {});
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -128,6 +137,7 @@ export function LoginPage() {
         setChallenge(r.challenge);
         return;
       }
+      await rememberIfAsked();
       await qc.invalidateQueries({ queryKey: qk.me });
       navigate(from, { replace: true });
     } catch (err) {
@@ -143,6 +153,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       await api("/api/auth/mfa", { method: "POST", body: { challenge, code } });
+      await rememberIfAsked();
       await qc.invalidateQueries({ queryKey: qk.me });
       navigate(from, { replace: true });
     } catch (err) {
@@ -255,6 +266,17 @@ export function LoginPage() {
             />
           )}
         </Field>
+        {desktop.data?.enabled ? (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--brand)]"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            Remember me on this computer
+          </label>
+        ) : null}
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
           Sign in
         </Button>

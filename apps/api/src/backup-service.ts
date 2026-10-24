@@ -145,6 +145,8 @@ export interface BackupPayload {
   counts: Record<string, number>;
   tables: Record<string, Record<string, unknown>[]>;
   files: BackupFile[];
+  /** Files the backup could not include (missing or unreadable), by name, so a silent gap is never a surprise. */
+  skipped: string[];
   note: string;
 }
 
@@ -222,6 +224,7 @@ export async function buildBackup(
   // same logins work after restore)
 
   const files: BackupFile[] = [];
+  const skipped: string[] = [];
   let total = 0;
   if (deps.includeFiles) {
     for (const d of tables.documents ?? []) {
@@ -238,6 +241,7 @@ export async function buildBackup(
         files.push({ kind: "document", id, key, mime: String(d.mime), dataBase64: plain.toString("base64") });
       } catch (err) {
         if (err instanceof HttpError) throw err; // a missing file should not sink the whole backup
+        skipped.push(`document "${String(d.title)}"`);
       }
     }
     for (const a of tables.transaction_attachments ?? []) {
@@ -259,6 +263,7 @@ export async function buildBackup(
         });
       } catch (err) {
         if (err instanceof HttpError) throw err;
+        skipped.push(`attachment "${String(a.filename)}"`);
       }
     }
   }
@@ -268,6 +273,7 @@ export async function buildBackup(
     counts,
     tables,
     files,
+    skipped,
     note: "Sealed with the owner's passphrase. Restore into a fresh install of the same app.",
   };
 }

@@ -33,8 +33,11 @@ export function ReportsPage() {
       api<{
         currency: string;
         label: string;
+        elapsedMonths?: number;
         months: {
           month: string;
+          /** a month that has not begun */
+          future?: boolean;
           incomeMinor: string;
           expenseMinor: string;
           investedMinor: string;
@@ -45,6 +48,8 @@ export function ReportsPage() {
         previous: {
           startYear: number;
           totals: { incomeMinor: string; expenseMinor: string; keptMinor: string };
+          /** the year before, over only the months this year has had */
+          sameMonths?: { incomeMinor: string; expenseMinor: string; keptMinor: string };
         };
       }>("/api/reports/fiscal-year"),
   });
@@ -147,10 +152,22 @@ export function ReportsPage() {
                     <th scope="row" className="py-2 pr-3 text-left font-normal">
                       {monthLabel(m.month)}
                     </th>
-                    <td className="tnum py-2 pr-3 text-right">{fmt(m.incomeMinor, fy.data.currency)}</td>
-                    <td className="tnum py-2 pr-3 text-right">{fmt(m.expenseMinor, fy.data.currency)}</td>
-                    <td className="tnum py-2 pr-3 text-right">{fmt(m.investedMinor, fy.data.currency)}</td>
-                    <td className="tnum py-2 text-right">{fmt(m.keptMinor, fy.data.currency, "always")}</td>
+                    {m.future ? (
+                      <td colSpan={4} className="py-2 text-right text-muted-foreground">
+                        not yet
+                      </td>
+                    ) : (
+                      <>
+                        <td className="tnum py-2 pr-3 text-right">{fmt(m.incomeMinor, fy.data.currency)}</td>
+                        <td className="tnum py-2 pr-3 text-right">{fmt(m.expenseMinor, fy.data.currency)}</td>
+                        <td className="tnum py-2 pr-3 text-right">
+                          {fmt(m.investedMinor, fy.data.currency)}
+                        </td>
+                        <td className="tnum py-2 text-right">
+                          {fmt(m.keptMinor, fy.data.currency, "always")}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
                 <tr className="border-t-2 border-border font-medium">
@@ -173,8 +190,28 @@ export function ReportsPage() {
               </tbody>
             </table>
             <p className="mt-3 text-xs text-muted-foreground">
-              The year before kept {fmt(fy.data.previous.totals.keptMinor, fy.data.currency, "always")} from{" "}
-              {fmt(fy.data.previous.totals.incomeMinor, fy.data.currency)} of income.
+              {fy.data.elapsedMonths !== undefined &&
+              fy.data.elapsedMonths < 12 &&
+              fy.data.previous.sameMonths
+                ? `In the same ${fy.data.elapsedMonths} month${fy.data.elapsedMonths === 1 ? "" : "s"} of the year before, you kept `
+                : "The year before kept "}
+              {fmt(
+                (fy.data.elapsedMonths !== undefined && fy.data.elapsedMonths < 12
+                  ? fy.data.previous.sameMonths
+                  : undefined
+                )?.keptMinor ?? fy.data.previous.totals.keptMinor,
+                fy.data.currency,
+                "always",
+              )}{" "}
+              from{" "}
+              {fmt(
+                (fy.data.elapsedMonths !== undefined && fy.data.elapsedMonths < 12
+                  ? fy.data.previous.sameMonths
+                  : undefined
+                )?.incomeMinor ?? fy.data.previous.totals.incomeMinor,
+                fy.data.currency,
+              )}{" "}
+              of income.
             </p>
           </CardBody>
         </Card>

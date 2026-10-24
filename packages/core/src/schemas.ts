@@ -164,7 +164,7 @@ export type TransactionQuery = z.infer<typeof TransactionQuery>;
 // ---------------------------------------------------------------- rules
 export const RuleInput = z.object({
   field: z.enum(["payee", "memo", "amount"]),
-  op: z.enum(["contains", "equals", "starts_with", "regex", "gt", "lt"]),
+  op: z.enum(["has_word", "contains", "equals", "starts_with", "gt", "lt"]),
   value: z.string().trim().min(1).max(200),
   categoryId: Uuid,
   priority: z.number().int().min(0).max(10000).default(100),
@@ -186,14 +186,25 @@ export const ImportCommit = z.object({
   rows: z
     .array(
       z.object({
+        /** The row's line in the file, for messages; the position in this list when omitted. */
+        line: z.number().int().positive().max(1_000_000).optional(),
         date: IsoDateString,
         description: z.string().max(500),
         reference: z.string().max(200).default(""),
         amountMinor: MinorString,
+        /** The running balance printed on this row, when the file has one. Null when it does not. */
+        balanceMinor: MinorString.nullable().default(null),
       }),
     )
     .min(1)
     .max(20000),
+  /** Opening and closing balances the file states in words, when it does. The server checks them against the rows. */
+  statement: z
+    .object({
+      openingMinor: MinorString.optional(),
+      closingMinor: MinorString.optional(),
+    })
+    .optional(),
   filename: z.string().max(200).default(""),
 });
 export type ImportCommit = z.infer<typeof ImportCommit>;

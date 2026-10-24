@@ -1,13 +1,18 @@
 import {
+  addDays,
   type ColumnMapping,
   DEFAULT_CURRENCY,
+  dateOrderWarning,
+  deriveOpening,
   detectHeaderRow,
+  findStatementSummary,
+  formatMoney,
   type ImportRow,
   isCompleteMapping,
+  money,
   normalizeRows,
-  parseMinor,
+  openingMismatch,
   suggestMapping,
-  verifyRunningBalance,
 } from "@financer/core";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -25,10 +30,11 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { BankLogo } from "@/components/BankLogo";
 import { Button } from "@/components/ui/button";
 import { ApiError, api, upload } from "@/lib/api";
-import { isNamedCategoryLabel } from "@/lib/category-label";
-import { invalidateMoney, qk, useAccounts, useCategories, useMe } from "@/lib/queries";
+import { dateLabel } from "@/lib/money";
+import { invalidateMoney, qk, useAccounts, useMe } from "@/lib/queries";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -65,7 +71,6 @@ const STEPS = [
   "Your banks",
   "Statement preview",
   "What to track",
-  "Your categories",
   "Your preferences",
   "You’re ready",
 ];
@@ -78,32 +83,6 @@ const TRACK_AREAS = [
   ["loans", "Loans and other balances"],
   ["policies", "Insurance and policies"],
 ] as const;
-const BANK_MARKS: Record<string, { mark: string; color: string; surface: string }> = {
-  "State Bank of India": { mark: "SBI", color: "#2856a3", surface: "#e8effb" },
-  "HDFC Bank": { mark: "H", color: "#0757a5", surface: "#e7f0fb" },
-  "ICICI Bank": { mark: "i", color: "#c74432", surface: "#fff0e8" },
-  "Axis Bank": { mark: "A", color: "#8a246e", surface: "#f8eaf4" },
-  "Kotak Mahindra Bank": { mark: "K", color: "#b32131", surface: "#fbeaec" },
-  "Bank of Baroda": { mark: "BoB", color: "#bd3428", surface: "#fff0e8" },
-  "Punjab National Bank": { mark: "PNB", color: "#a72b34", surface: "#fbeaec" },
-  "Canara Bank": { mark: "C", color: "#087c59", surface: "#e7f5ef" },
-  "Union Bank of India": { mark: "U", color: "#a92d42", surface: "#fbeaec" },
-  "Indian Bank": { mark: "IB", color: "#185da8", surface: "#e7f0fb" },
-  "Bank of India": { mark: "BOI", color: "#c23b2a", surface: "#fff0e8" },
-  "IndusInd Bank": { mark: "I", color: "#762d79", surface: "#f5eaf6" },
-  "IDFC FIRST Bank": { mark: "IDFC", color: "#a32e31", surface: "#fbeaec" },
-  "Yes Bank": { mark: "YES", color: "#176c9b", surface: "#e7f3f8" },
-  "Federal Bank": { mark: "F", color: "#17659d", surface: "#e7f0fb" },
-  "AU Small Finance Bank": { mark: "AU", color: "#7d4e9b", surface: "#f2ebf8" },
-  "IDBI Bank": { mark: "IDBI", color: "#1f5898", surface: "#e7f0fb" },
-  "Central Bank of India": { mark: "CB", color: "#24704a", surface: "#e9f4eb" },
-  "Indian Overseas Bank": { mark: "IOB", color: "#2865a8", surface: "#e7f0fb" },
-  "UCO Bank": { mark: "UCO", color: "#bf4a26", surface: "#fff0e8" },
-  "Bank of Maharashtra": { mark: "BoM", color: "#ae2832", surface: "#fbeaec" },
-  "Punjab & Sind Bank": { mark: "PSB", color: "#2466a0", surface: "#e7f0fb" },
-  "RBL Bank": { mark: "RBL", color: "#ae262f", surface: "#fbeaec" },
-  "Bandhan Bank": { mark: "B", color: "#9c2a36", surface: "#fbeaec" },
-};
 const QUOTES = [
   {
     text: "Our favorite holding period is forever.",
@@ -153,8 +132,6 @@ type SetupState = {
   trackedAreas: string[];
   goal: string;
   style: string;
-  frequentCategories: string[];
-  categoryExamples: Record<string, { merchant: string; category: string }>;
   customGoal?: string;
   fileName?: string;
 };
@@ -181,8 +158,6 @@ function readSetup(userId: string): SetupState {
         trackedAreas: [],
         goal: "",
         style: "balanced",
-        frequentCategories: [],
-        categoryExamples: {},
         ...JSON.parse(stored),
       };
   } catch {
@@ -196,8 +171,6 @@ function readSetup(userId: string): SetupState {
     trackedAreas: [],
     goal: "",
     style: "balanced",
-    frequentCategories: [],
-    categoryExamples: {},
   };
 }
 function saveSetup(userId: string, state: SetupState) {
@@ -210,7 +183,6 @@ function saveSetup(userId: string, state: SetupState) {
 
 export function OnboardingPage() {
   const me = useMe();
-  const householdCategories = useCategories();
   const accounts = useAccounts();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -226,12 +198,11 @@ export function OnboardingPage() {
   const [accountBank, setAccountBank] = useState("");
   const [accountType, setAccountType] = useState("");
   const [accountName, setAccountName] = useState("");
-  const [openingBalance, setOpeningBalance] = useState("");
-  const [openingDate, setOpeningDate] = useState("");
   const [existingAccountId, setExistingAccountId] = useState("");
   const [createdAccountId, setCreatedAccountId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [acceptTruncated, setAcceptTruncated] = useState(false);
   const [quoteOffset] = useState(() => Math.floor(Math.random() * QUOTES.length));
   const header = headerRow;
   const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
@@ -239,7 +210,27 @@ export function OnboardingPage() {
     if (!file || !isCompleteMapping(mapping)) return null;
     return normalizeRows(file.rows, headerRow, mapping as ColumnMapping, currency);
   }, [file, mapping, headerRow, currency]);
+  const derivedOpening = useMemo(
+    () => (normalizedPreview?.rows.length ? deriveOpening(normalizedPreview.rows) : null),
+    [normalizedPreview],
+  );
   const firstName = me.data?.user.name.trim().split(/\s+/)[0] ?? "there";
+  const dateWarning = useMemo(
+    () => (file ? dateOrderWarning(file.rows, headerRow, mapping) : null),
+    [file, headerRow, mapping],
+  );
+  // an opening balance the statement states in words, checked against the one its balance column works out to
+  const openingWarning = useMemo(
+    () =>
+      file && derivedOpening?.ok
+        ? openingMismatch(
+            findStatementSummary(file.rows, currency).opening,
+            derivedOpening.openingMinor,
+            currency,
+          )
+        : null,
+    [file, derivedOpening, currency],
+  );
   const quote = QUOTES[(step + quoteOffset) % QUOTES.length] ?? QUOTES[0]!;
 
   function update(next: Partial<SetupState>) {
@@ -255,6 +246,7 @@ export function OnboardingPage() {
     try {
       const parsed = await upload<ParsedFile>("/api/import/parse", selected);
       setFile(parsed);
+      setAcceptTruncated(false);
       const detectedHeader = detectHeaderRow(parsed.rows);
       setHeaderRow(detectedHeader);
       setMapping(suggestMapping(parsed.rows[detectedHeader] ?? []));
@@ -297,20 +289,14 @@ export function OnboardingPage() {
             trackedAreas: next.trackedAreas,
             goal: next.goal === "custom" ? (next.customGoal ?? "") : next.goal,
             tone: next.style,
-            frequentCategories: next.frequentCategories.filter((category) => isNamedCategoryLabel(category)),
-            categoryExamples: Object.values(next.categoryExamples).filter((example) => {
-              const available = householdCategories.data ?? [];
-              return (
-                example.merchant.trim().length >= 3 &&
-                available.some(
-                  (category) => category.name === example.category && isNamedCategoryLabel(category.name),
-                )
-              );
-            }),
           },
         },
       });
       if (file) {
+        if (file.truncated && !acceptTruncated)
+          throw new Error(
+            "This file is longer than 20,000 rows, so later transactions were not read. Tick the box under the statement preview to import just these rows, or split the file.",
+          );
         const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
         if (!isCompleteMapping(mapping))
           throw new Error("Match the date, description, and amount columns before importing.");
@@ -321,12 +307,12 @@ export function OnboardingPage() {
           );
         if (normalized.errors.length)
           throw new Error(
-            `Please fix the statement mapping. First issue: row ${normalized.errors[0]?.line}: ${normalized.errors[0]?.reason}`,
+            `${normalized.errors.length} row${normalized.errors.length === 1 ? "" : "s"} in this statement can't be read, so nothing was imported. The first is row ${normalized.errors[0]?.line}: ${normalized.errors[0]?.reason}. Correct it in the file and choose it again, or check the column choices above.`,
           );
-        const balanceCheck = verifyRunningBalance(normalized.rows);
-        if (mapping.balance !== undefined && balanceCheck.checked > 0 && !balanceCheck.ok)
+        const opening = deriveOpening(normalized.rows);
+        if (mapping.balance !== undefined && !opening.ok && opening.reason === "does-not-reconcile")
           throw new Error(
-            "The statement balances do not reconcile with this mapping. Check the amount sign and balance columns before importing.",
+            "The statement balances do not add up with these columns. Check the amount and balance columns before importing.",
           );
 
         let targetAccountId = existingAccountId;
@@ -334,16 +320,8 @@ export function OnboardingPage() {
           if (!accountBank || !accountType)
             throw new Error("Select the bank and account type for this statement.");
           if (!accountName.trim()) throw new Error("Enter a name for the account you’re adding.");
-          const openingMinor = parseMinor(openingBalance, currency);
-          if (openingMinor === null || !openingDate)
-            throw new Error(
-              "Enter the opening balance and the date it was true. This is needed for accurate account totals.",
-            );
           const firstTransactionDate = normalized.rows.map((row) => row.date).sort()[0];
-          if (firstTransactionDate && openingDate >= firstTransactionDate)
-            throw new Error(
-              `The opening balance date must be before the first transaction (${firstTransactionDate}).`,
-            );
+          if (!firstTransactionDate) throw new Error("No transaction rows were found in this statement.");
           if (!createdAccountId) {
             const facts = ACCOUNT_KIND[accountType] ?? { kind: "bank", subtype: "" };
             const created = await api<{ account: { id: string } }>("/api/accounts", {
@@ -354,11 +332,9 @@ export function OnboardingPage() {
                 subtype: facts.subtype,
                 currency,
                 institution: accountBank,
-                openingBalanceMinor:
-                  facts.kind === "loan" || facts.kind === "credit_card"
-                    ? (openingMinor > 0n ? -openingMinor : openingMinor).toString()
-                    : openingMinor.toString(),
-                openingDate,
+                // worked out from the statement's own balance column; a file without one starts the account at zero
+                openingBalanceMinor: (opening.ok ? opening.openingMinor : 0n).toString(),
+                openingDate: opening.ok ? opening.openingDate : addDays(firstTransactionDate, -1),
                 details: {},
                 excludeFromReports: false,
                 visibility: "household",
@@ -376,10 +352,12 @@ export function OnboardingPage() {
               accountId: targetAccountId,
               filename: file.filename,
               rows: normalized.rows.map((row: ImportRow) => ({
+                line: row.line,
                 date: row.date,
                 description: row.description,
                 reference: row.reference,
                 amountMinor: row.amountMinor.toString(),
+                balanceMinor: row.balanceMinor === null ? null : row.balanceMinor.toString(),
               })),
             },
           },
@@ -440,10 +418,6 @@ export function OnboardingPage() {
   }
 
   const previewRows = file?.rows.slice(header, header + 4) ?? [];
-  const statementHeaders = file?.rows[header] ?? [];
-  const merchantColumn = statementHeaders.findIndex((cell) =>
-    /description|narration|particular|transaction details|remarks|merchant|payee/i.test(String(cell ?? "")),
-  );
   const progress = Math.round(((step + 1) / STEPS.length) * 100);
 
   function selectMapping(key: keyof ColumnMapping, value: string) {
@@ -452,7 +426,7 @@ export function OnboardingPage() {
       if (!value) delete next[key];
       else if (key === "dateOrder") next.dateOrder = value as "dmy" | "mdy";
       else if (key === "invertSign") next.invertSign = value === "true";
-      else next[key] = Number(value);
+      else if (key !== "flagDebit" && key !== "flagCredit") next[key] = Number(value);
       if (key === "amount" && value) {
         delete next.debit;
         delete next.credit;
@@ -574,15 +548,6 @@ export function OnboardingPage() {
                   <div className="grid max-h-64 items-start gap-2 overflow-y-auto pr-2 sm:grid-cols-2">
                     {BANKS.map((bank) => {
                       const checked = setup.banks.includes(bank);
-                      const mark = BANK_MARKS[bank] ?? {
-                        mark: bank
-                          .split(/\s+/)
-                          .map((word) => word[0])
-                          .join("")
-                          .slice(0, 3),
-                        color: "var(--brand)",
-                        surface: "var(--primary-soft)",
-                      };
                       return (
                         <div
                           key={bank}
@@ -612,14 +577,8 @@ export function OnboardingPage() {
                                 })
                               }
                             />
+                            <BankLogo name={bank} />
                             <span className="flex-1">{bank}</span>
-                            <span
-                              aria-hidden="true"
-                              className="grid size-8 shrink-0 place-items-center rounded-md text-xs font-bold"
-                              style={{ color: mark.color, backgroundColor: mark.surface }}
-                            >
-                              {mark.mark}
-                            </span>
                           </div>
                           {checked ? (
                             <fieldset className="mt-2 border-t border-border/70 pt-2">
@@ -663,8 +622,7 @@ export function OnboardingPage() {
                 <p className="mt-4 flex gap-2 text-xs leading-relaxed text-muted-foreground">
                   <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   These choices only help match statements. A bank may have several account types; no bank
-                  connection or account is created. You’ll review each account and opening balance before
-                  import.
+                  connection or account is created. You’ll review each account before import.
                 </p>
               </>
             ) : null}
@@ -729,8 +687,8 @@ export function OnboardingPage() {
                       </div>
                     </div>
                     <p className="mt-3 text-xs text-muted-foreground">
-                      This is a preview until you finish setup and confirm the import. Choose the account and
-                      opening balance carefully; these determine the ledger’s totals.
+                      This is a preview until you finish setup and confirm the import. The opening balance is
+                      worked out from your statement, so there is nothing to type.
                     </p>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       {(accounts.data ?? []).some((item) => !item.archived) ? (
@@ -811,30 +769,6 @@ export function OnboardingPage() {
                               maxLength={80}
                             />
                           </label>
-                          <label className="grid gap-1 text-xs font-medium">
-                            Opening balance ({currency})
-                            <input
-                              className="min-h-10 rounded-md border border-input bg-background px-3 text-sm"
-                              value={openingBalance}
-                              onChange={(e) => setOpeningBalance(e.target.value)}
-                              inputMode="decimal"
-                              placeholder="Balance just before this statement starts"
-                            />
-                          </label>
-                          <label className="grid gap-1 text-xs font-medium">
-                            Opening balance date
-                            <input
-                              className="min-h-10 rounded-md border border-input bg-background px-3 text-sm"
-                              type="date"
-                              value={openingDate}
-                              onChange={(e) => setOpeningDate(e.target.value)}
-                            />
-                          </label>
-                          <p className="sm:col-span-2 text-xs leading-relaxed text-muted-foreground">
-                            Enter the account balance immediately before the earliest transaction in this
-                            file, and date it before that transaction. This opening balance is what lets the
-                            app calculate your total accurately.
-                          </p>
                         </>
                       ) : (
                         <p className="self-center text-xs text-muted-foreground">
@@ -854,6 +788,7 @@ export function OnboardingPage() {
                             "date",
                             "description",
                             "amount",
+                            "flag",
                             "debit",
                             "credit",
                             "reference",
@@ -867,6 +802,7 @@ export function OnboardingPage() {
                                   date: "Date",
                                   description: "Description",
                                   amount: "Amount (signed)",
+                                  flag: "Dr / Cr column (optional)",
                                   debit: "Money out",
                                   credit: "Money in",
                                   reference: "Reference (optional)",
@@ -905,24 +841,51 @@ export function OnboardingPage() {
                           className={cn(
                             "mt-3 rounded-lg p-3 text-xs",
                             normalizedPreview.errors.length ||
-                              (mapping.balance !== undefined &&
-                                normalizedPreview.rows.length > 1 &&
-                                !verifyRunningBalance(normalizedPreview.rows).ok)
+                              (derivedOpening &&
+                                !derivedOpening.ok &&
+                                derivedOpening.reason === "does-not-reconcile")
                               ? "bg-danger/10 text-danger"
                               : "bg-success-soft text-success",
                           )}
                         >
                           {normalizedPreview.rows.length} transaction rows recognized ·{" "}
                           {normalizedPreview.errors.length} row errors
-                          {mapping.balance !== undefined
-                            ? ` · running balance ${verifyRunningBalance(normalizedPreview.rows).ok ? "reconciles" : "does not reconcile"}`
-                            : " · no running-balance column selected"}
+                          {derivedOpening?.ok
+                            ? ` · every balance in the statement adds up · opening balance ${formatMoney(money(derivedOpening.openingMinor, currency))} on ${dateLabel(derivedOpening.openingDate)}, worked out from the first transaction`
+                            : derivedOpening?.reason === "does-not-reconcile"
+                              ? " · the running balance does not add up with these columns"
+                              : " · no running-balance column, so the account will start at zero just before the first transaction"}
                         </div>
                       ) : (
                         <p className="mt-3 text-xs text-warning">
                           Map date, description and amount (or money-out/money-in) to continue.
                         </p>
                       )}
+                      {[dateWarning, openingWarning].map((w) =>
+                        w ? (
+                          <p
+                            key={w}
+                            className="mt-2 rounded-lg bg-warning-soft p-3 text-xs text-warning"
+                            role="status"
+                          >
+                            {w}
+                          </p>
+                        ) : null,
+                      )}
+                      {file.truncated ? (
+                        <label className="mt-2 flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-xs text-warning">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 size-4"
+                            checked={acceptTruncated}
+                            onChange={(e) => setAcceptTruncated(e.target.checked)}
+                          />
+                          <span>
+                            Only the first 20,000 rows were read, so later transactions are missing. Tick to
+                            import just these rows anyway, or split the file and import it in parts.
+                          </span>
+                        </label>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -974,128 +937,7 @@ export function OnboardingPage() {
 
             {step === 4 ? (
               <>
-                <p className="text-sm font-medium text-primary-text">Step 5 · Categories</p>
-                <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
-                  Which categories come up often?
-                </h1>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Pick the categories you care about most. If you previewed a statement, you can label a few
-                  sample rows. These are preferences and corrections—not model training—and you can change
-                  them later.
-                </p>
-                <fieldset className="mt-5 grid gap-2 sm:grid-cols-2">
-                  <legend className="mb-2 text-sm font-medium">Categories to keep close</legend>
-                  {[
-                    "Groceries",
-                    "Food & dining",
-                    "Rent & housing",
-                    "Utilities & bills",
-                    "Transport & fuel",
-                    "Shopping",
-                    "Health",
-                    "Entertainment",
-                    "Education",
-                    "Subscriptions",
-                    "Insurance",
-                    "Salary",
-                    "Transfer",
-                    "Fees & charges",
-                  ].map((category) => (
-                    <label
-                      key={category}
-                      className="flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-[var(--brand)]"
-                        checked={setup.frequentCategories.includes(category)}
-                        onChange={() =>
-                          update({
-                            frequentCategories: setup.frequentCategories.includes(category)
-                              ? setup.frequentCategories.filter((item) => item !== category)
-                              : [...setup.frequentCategories, category],
-                          })
-                        }
-                      />
-                      {category}
-                    </label>
-                  ))}
-                </fieldset>
-                {file && merchantColumn >= 0 && file.rows.length > header + 1 ? (
-                  <fieldset className="mt-5 space-y-2">
-                    <legend className="mb-2 text-sm font-medium">
-                      Label up to five sample statement rows
-                    </legend>
-                    {file.rows.slice(header + 1, header + 6).map((row, index) => {
-                      const rowKey = `${file.filename}:${index}`;
-                      const description = String(row[merchantColumn] ?? "")
-                        .trim()
-                        .slice(0, 200);
-                      const categories = (householdCategories.data ?? [])
-                        .filter((category) => isNamedCategoryLabel(category.name))
-                        .map((category) => category.name.trim())
-                        .filter(
-                          (category, categoryIndex, all) =>
-                            all.findIndex(
-                              (candidate) => candidate.toLocaleLowerCase() === category.toLocaleLowerCase(),
-                            ) === categoryIndex,
-                        )
-                        .sort((a, b) => a.localeCompare(b));
-                      return (
-                        // biome-ignore lint/a11y/noLabelWithoutControl: the select inside is a custom component
-                        <label
-                          key={rowKey}
-                          className="grid gap-2 rounded-lg border border-border p-3 text-sm sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center"
-                        >
-                          <span className="min-w-0 break-words">
-                            {description || `Statement row ${index + 1}`}
-                          </span>
-                          {description.length >= 3 ? (
-                            <select
-                              className="min-h-10 rounded-md border border-input bg-background px-2"
-                              aria-label={`Category for ${description}`}
-                              value={setup.categoryExamples[rowKey]?.category ?? ""}
-                              onChange={(event) => {
-                                const category = event.target.value;
-                                const categoryExamples = { ...setup.categoryExamples };
-                                if (category) categoryExamples[rowKey] = { merchant: description, category };
-                                else delete categoryExamples[rowKey];
-                                update({ categoryExamples });
-                              }}
-                            >
-                              <option value="">Choose a category</option>
-                              {categories.map((category) => (
-                                <option key={category} value={category}>
-                                  {category}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              No clear merchant text to label
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })}
-                  </fieldset>
-                ) : (
-                  <p className="mt-4 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-                    We couldn’t confidently identify a description column in this preview. Import it later,
-                    map the columns, and label transactions there.
-                  </p>
-                )}
-                <p className="mt-auto pt-5 text-xs text-muted-foreground">
-                  If you label sample rows, only a keyed fingerprint of each merchant and your chosen category
-                  is saved for exact-match categorization. Raw statement text is not retained as a learning
-                  example, and this does not train the language model.
-                </p>
-              </>
-            ) : null}
-
-            {step === 5 ? (
-              <>
-                <p className="text-sm font-medium text-primary-text">Step 6 · Your preferences</p>
+                <p className="text-sm font-medium text-primary-text">Step 5 · Your preferences</p>
                 <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
                   What would you like your money to help you do?
                 </h1>
@@ -1186,7 +1028,7 @@ export function OnboardingPage() {
               </>
             ) : null}
 
-            {step === 6 ? (
+            {step === 5 ? (
               <div className="my-auto text-center">
                 <span className="mx-auto grid size-20 place-items-center rounded-full bg-success-soft text-success">
                   <Check className="size-10 onboarding-check" strokeWidth={2.5} aria-hidden="true" />
@@ -1238,7 +1080,7 @@ export function OnboardingPage() {
                 <ArrowLeft aria-hidden="true" />
                 Back
               </Button>
-              {step < 6 ? (
+              {step < STEPS.length - 1 ? (
                 <button
                   type="button"
                   onClick={skip}
@@ -1252,19 +1094,19 @@ export function OnboardingPage() {
               <Button
                 type="button"
                 variant="primary"
-                disabled={busy || (step === 6 && !!file && accounts.isPending)}
-                onClick={step === 6 ? () => void finish() : next}
+                disabled={busy || (step === STEPS.length - 1 && !!file && accounts.isPending)}
+                onClick={step === STEPS.length - 1 ? () => void finish() : next}
               >
                 {busy
                   ? file
                     ? "Creating account & importing…"
                     : "Saving your setup…"
-                  : step === 6
+                  : step === STEPS.length - 1
                     ? file
                       ? "Create account, import & open dashboard"
                       : "Open my dashboard"
                     : "Next"}
-                {step === 6 ? <Check aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
+                {step === STEPS.length - 1 ? <Check aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
               </Button>
             </div>
           </section>
@@ -1378,7 +1220,7 @@ export function OnboardingPage() {
 
         <p className="mx-auto mt-2 max-w-4xl shrink-0 text-center text-xs text-muted-foreground">
           You can pause, leave, or return to Setup later. Bank statements are sensitive: check the account,
-          date range and opening balance before confirming an import.
+          date range and opening balance (worked out for you) before confirming an import.
         </p>
       </div>
     </main>

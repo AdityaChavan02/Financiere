@@ -5,15 +5,24 @@
  *   POST /commit  normalised rows -> stored, de-duplicated, auto-categorised, recorded as a batch.
  */
 
-import { ImportCommit, type ImportRow, rowKeys, todayIn } from "@financer/core";
+import {
+  continuityMessage,
+  gateStatement,
+  ImportCommit,
+  type ImportRow,
+  rowKeys,
+  statementContinuity,
+  todayIn,
+  Uuid,
+} from "@financer/core";
 import type { FastifyInstance } from "fastify";
-import { requireWriter } from "../app.js";
+import { categoriseRows, toCategorizedBy } from "../categorise-service.js";
+import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, HttpError, notFound } from "../errors.js";
 import { refreshHoldings } from "../investments-service.js";
-import { merchantFingerprint } from "../merchant-hints.js";
-import { loadRules, pickCategory, runRules } from "../rules-service.js";
+import { loadRules, runRules } from "../rules-service.js";
 import { isSpreadsheetFile, MAX_ROWS, readCsv, readXlsx } from "../spreadsheet.js";
 import { flagImportDuplicates, promotePending, suggestRefunds } from "../statement-reality-service.js";
 
@@ -50,33 +59,70 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const a = requireWriter(request);
       const input = ImportCommit.parse(request.body);
-      const acct = await pool.query(
-        "SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_editable(id, $3)",
+      const acct = await pool.query<{ currency: string }>(
+        "SELECT currency FROM accounts WHERE id = $1 AND household_id = $2 AND acct_editable(id, $3)",
         [input.accountId, a.householdId, a.userId],
       );
       if (!acct.rowCount) throw badRequest("That account does not exist");
+      const currency = acct.rows[0]?.currency ?? a.currency;
 
       const rowsForKeys: ImportRow[] = input.rows.map((r, i) => ({
-        line: i + 1,
+        line: r.line ?? i + 1,
         date: r.date,
         description: r.description,
         reference: r.reference,
         amountMinor: BigInt(r.amountMinor),
-        balanceMinor: null,
+        balanceMinor: r.balanceMinor === null ? null : BigInt(r.balanceMinor),
       }));
-      const keys = rowKeys(rowsForKeys);
-      const rules = await loadRules(pool, a.householdId);
-      const savedHints = await pool.query<{ descriptor_hash: string; category_id: string }>(
-        "SELECT descriptor_hash, category_id FROM user_category_hints WHERE user_id = $1 AND household_id = $2",
-        [a.userId, a.householdId],
+      // the gate: a statement whose balances do not add up is never written. The browser runs the same check, but
+      // the server does not take its word for it.
+      const proof = gateStatement(
+        rowsForKeys,
+        {
+          openingMinor: input.statement?.openingMinor === undefined ? undefined : BigInt(input.statement.openingMinor),
+          closingMinor: input.statement?.closingMinor === undefined ? undefined : BigInt(input.statement.closingMinor),
+        },
+        currency,
       );
-      const hintMap = new Map(savedHints.rows.map((row) => [row.descriptor_hash, row.category_id]));
+      if (proof.status === "broken")
+        throw new HttpError(422, "does_not_add_up", proof.message, { line: proof.line, reason: proof.reason });
+      const verified = proof.status === "verified";
+      const keys = rowKeys(rowsForKeys);
+      // the one categoriser: the person's earlier choice for the payee, their rules, the built-in merchant list, then
+      // the household's own model, sure-only. Each row gets its category and says how it was chosen.
+      const rules = await loadRules(pool, a.householdId);
+      const categorised = await categoriseRows(
+        pool,
+        a.householdId,
+        a.userId,
+        input.rows.map((r) => ({
+          narration: `${r.description} ${r.reference}`.trim(),
+          payee: r.description,
+          memo: r.reference,
+          amountMinor: BigInt(r.amountMinor),
+          postedOn: r.date,
+          accountId: input.accountId,
+        })),
+        { hintSecret: app.config.FIELD_ENCRYPTION_KEY ?? "", rules },
+      );
 
       const result = await withTransaction(pool, async (client) => {
         const batch = await client.query<{ id: string }>(
-          `INSERT INTO import_batches (household_id, account_id, filename, row_count, imported_count, skipped_count, created_by)
-         VALUES ($1,$2,$3,$4,0,0,$5) RETURNING id`,
-          [a.householdId, input.accountId, input.filename, input.rows.length, a.userId],
+          `INSERT INTO import_batches (household_id, account_id, filename, row_count, imported_count, skipped_count, created_by,
+                                      verification, period_from, period_to, opening_minor, closing_minor)
+         VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,$10) RETURNING id`,
+          [
+            a.householdId,
+            input.accountId,
+            input.filename,
+            input.rows.length,
+            a.userId,
+            verified ? "verified" : "unverified",
+            proof.status === "unverified" ? null : proof.periodFrom,
+            proof.status === "unverified" ? null : proof.periodTo,
+            verified ? proof.openingMinor.toString() : null,
+            verified ? proof.closingMinor.toString() : null,
+          ],
         );
         const batchId = batch.rows[0]?.id as string;
         const dates: string[] = [];
@@ -102,20 +148,13 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         );
         input.rows.forEach((r, i) => {
           if (absorbed.has(keys[i] as string)) return;
-          const fingerprint = merchantFingerprint(r.description, app.config.FIELD_ENCRYPTION_KEY ?? "");
-          const hintedCategory = fingerprint ? hintMap.get(fingerprint) : undefined;
-          const cat =
-            hintedCategory ??
-            pickCategory(rules, r.description, r.reference, BigInt(r.amountMinor), {
-              postedOn: r.date,
-              accountId: input.accountId,
-            });
+          const chosen = categorised[i];
           dates.push(r.date);
           amounts.push(r.amountMinor);
           payees.push(r.description);
           memos.push(r.reference);
-          cats.push(cat);
-          by.push(hintedCategory ? "user" : cat ? "rule" : "");
+          cats.push(chosen?.categoryId ?? null);
+          by.push(toCategorizedBy(chosen?.provenance ?? null));
           extKeys.push(keys[i] as string);
         });
         const ins = await client.query(
@@ -167,7 +206,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         imported: result.imported,
         skipped: result.skipped,
       });
-      return reply.status(201).send({ ...result, possibleDuplicates, refundsFound });
+      return reply.status(201).send({ ...result, verification: verified ? "verified" : "unverified", possibleDuplicates, refundsFound });
     },
   );
 
@@ -181,8 +220,12 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       imported_count: number;
       skipped_count: number;
       created_at: string;
+      verification: string;
+      period_from: string | null;
+      period_to: string | null;
     }>(
-      `SELECT b.id, b.account_id, b.filename, b.row_count, b.imported_count, b.skipped_count, b.created_at::text
+      `SELECT b.id, b.account_id, b.filename, b.row_count, b.imported_count, b.skipped_count, b.created_at::text,
+              b.verification, b.period_from::text, b.period_to::text
          FROM import_batches b WHERE b.household_id = $1
           AND NOT EXISTS (SELECT 1 FROM transactions t
                            WHERE t.import_batch_id = b.id AND NOT ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))))
@@ -200,7 +243,62 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         importedCount: r.imported_count,
         skippedCount: r.skipped_count,
         createdAt: r.created_at,
+        verification: r.verification,
+        periodFrom: r.period_from,
+        periodTo: r.period_to,
       })),
+    };
+  });
+
+  /**
+   * How the statements of one account join up in time: gaps, overlaps and balances that do not carry over (A2).
+   * Built from the banks' own opening and closing balances, so manual entries do not create a false break.
+   */
+  app.get<{ Querystring: { accountId?: string } }>("/continuity", async (request) => {
+    const a = requireAuth(request);
+    const accountId = Uuid.parse(request.query.accountId);
+    const acct = await pool.query<{ currency: string }>(
+      "SELECT currency FROM accounts WHERE id = $1 AND household_id = $2 AND id IN (SELECT visible_accounts($3::uuid))",
+      [accountId, a.householdId, a.userId],
+    );
+    if (!acct.rowCount) throw notFound("Account not found");
+    const { rows } = await pool.query<{
+      id: string;
+      filename: string;
+      period_from: string | null;
+      period_to: string | null;
+      verification: "verified" | "unverified";
+      opening_minor: string | null;
+      closing_minor: string | null;
+    }>(
+      `SELECT b.id, b.filename, b.period_from::text, b.period_to::text, b.verification,
+              b.opening_minor::text, b.closing_minor::text
+         FROM import_batches b
+        WHERE b.household_id = $1 AND b.account_id = $2
+        ORDER BY b.created_at`,
+      [a.householdId, accountId],
+    );
+    const currency = acct.rows[0]?.currency ?? a.currency;
+    const continuity = statementContinuity(
+      rows.map((r) => ({
+        id: r.id,
+        filename: r.filename,
+        periodFrom: r.period_from,
+        periodTo: r.period_to,
+        verification: r.verification,
+        openingMinor: r.opening_minor === null ? null : BigInt(r.opening_minor),
+        closingMinor: r.closing_minor === null ? null : BigInt(r.closing_minor),
+      })),
+    );
+    return {
+      ...continuity,
+      links: continuity.links.map((link) => ({
+        ...link,
+        expectedMinor: "expectedMinor" in link ? link.expectedMinor.toString() : undefined,
+        statedMinor: "statedMinor" in link ? link.statedMinor.toString() : undefined,
+        message: continuityMessage(link, currency),
+      })),
+      unverifiedCount: rows.filter((r) => r.verification === "unverified").length,
     };
   });
 

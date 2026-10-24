@@ -63,6 +63,8 @@ export interface BudgetLineInput {
   spentMinor: bigint;
   /** Unpaid bills due this month that belong to this category. */
   billsReservedMinor: bigint;
+  /** Spending as a fraction of what is available at which a warning shows (0.85 unless the household says otherwise). */
+  warnRatio?: number;
 }
 
 export interface BudgetLineResult {
@@ -84,7 +86,7 @@ export function budgetLine(i: BudgetLineInput): BudgetLineResult {
   const ratio =
     available === 0n ? (i.spentMinor > 0n ? 9.9999 : 0) : Number((i.spentMinor * 10000n) / available) / 10000;
   // "over" counts reserved bills too: money already spoken for cannot be spent again
-  const status = remaining < 0n || free < 0n ? "over" : ratio >= 0.85 ? "warning" : "ok";
+  const status = remaining < 0n || free < 0n ? "over" : ratio >= (i.warnRatio ?? 0.85) ? "warning" : "ok";
   return { availableMinor: available, remainingMinor: remaining, freeMinor: free, ratio, status };
 }
 

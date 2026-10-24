@@ -151,6 +151,11 @@ export function AlertsPage() {
           })}
         </div>
       )}
+      <p className="mt-6 text-xs text-muted-foreground">
+        Tax and GST dates here are general reminders from a table your accountant has yet to confirm for you.
+        They are not advice, and notified extensions can move them. You can turn them off, or say which apply
+        to you, under Settings, Tax dates.
+      </p>
     </>
   );
 }

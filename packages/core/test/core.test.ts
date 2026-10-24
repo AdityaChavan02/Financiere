@@ -4,8 +4,6 @@ import {
   addDays,
   allocateEvenly,
   budgetStatus,
-  categorize,
-  compileSafeRegex,
   detectHeaderRow,
   endOfMonth,
   formatMoney,
@@ -20,12 +18,10 @@ import {
   normalizeRows,
   parseDate,
   parseMinor,
-  type Rule,
   rowKeys,
   spendingByCategory,
   subtract,
   suggestMapping,
-  suggestRules,
   sum,
   toDecimalString,
   verifyRunningBalance,
@@ -137,68 +133,6 @@ describe("dates", () => {
   });
 });
 
-describe("rules", () => {
-  const rules: Rule[] = [
-    {
-      id: "b",
-      priority: 20,
-      active: true,
-      field: "payee",
-      op: "contains",
-      value: "amazon",
-      categoryId: "shopping",
-    },
-    {
-      id: "a",
-      priority: 10,
-      active: true,
-      field: "payee",
-      op: "contains",
-      value: "amazon prime",
-      categoryId: "subs",
-    },
-    {
-      id: "c",
-      priority: 30,
-      active: false,
-      field: "payee",
-      op: "contains",
-      value: "uber",
-      categoryId: "travel",
-    },
-    { id: "d", priority: 40, active: true, field: "amount", op: "gt", value: "5000000", categoryId: "big" },
-  ];
-  it("uses priority, then falls through", () => {
-    expect(
-      categorize(rules, { payee: "AMAZON PRIME MEMBERSHIP", memo: "", amountMinor: -1n })?.categoryId,
-    ).toBe("subs");
-    expect(categorize(rules, { payee: "Amazon.in", memo: "", amountMinor: -1n })?.categoryId).toBe(
-      "shopping",
-    );
-  });
-  it("ignores inactive rules and non-matches", () => {
-    expect(categorize(rules, { payee: "Uber trip", memo: "", amountMinor: -100n })).toBeNull();
-  });
-  it("matches amount thresholds on absolute value", () => {
-    expect(categorize(rules, { payee: "x", memo: "", amountMinor: -6000000n })?.ruleId).toBe("d");
-  });
-  it("rejects catastrophic regexes", () => {
-    expect(compileSafeRegex("(a+)+$")).toBeNull();
-    expect(compileSafeRegex("swig+y")).not.toBeNull();
-  });
-  it("suggests a rule after repeated corrections", () => {
-    const s = suggestRules(
-      [
-        { payee: "Blue Tokai Coffee", categoryId: "food" },
-        { payee: "BLUE TOKAI COFFEE", categoryId: "food" },
-        { payee: "One-off", categoryId: "x" },
-      ],
-      [],
-    );
-    expect(s).toEqual([{ value: "blue tokai coffee", categoryId: "food", count: 2 }]);
-  });
-});
-
 describe("import mapping", () => {
   const table = [
     ["HDFC BANK Ltd.", "", "", "", "", "", ""],
@@ -225,7 +159,7 @@ describe("import mapping", () => {
     expect(r.errors).toEqual([]);
     expect(r.rows.map((x) => x.amountMinor)).toEqual([-45000n, 5000000n, -45000n]);
     expect(r.skipped).toBe(2);
-    expect(verifyRunningBalance(r.rows)).toEqual({ ok: true, firstBreakIndex: null, checked: 2 });
+    expect(verifyRunningBalance(r.rows)).toEqual({ ok: true, firstBreakIndex: null, firstBreakLine: null, checked: 2 });
   });
 
   it("gives identical rows distinct but stable keys", () => {

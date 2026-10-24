@@ -45,7 +45,7 @@ services:
       LOG_LEVEL: info
       RATE_LIMIT_PER_MINUTE: ${FINANCER_RATE_LIMIT:-600}
       STORAGE_DIR: /data
-      # sign-in options; all optional (see docs/sure-audit/010-access.md)
+      # sign-in options; all optional
       PUBLIC_URL: ${FINANCER_PUBLIC_URL:-}
       WEBAUTHN_RP_ID: ${FINANCER_WEBAUTHN_RP_ID:-}
       OIDC_ISSUER: ${FINANCER_OIDC_ISSUER:-}

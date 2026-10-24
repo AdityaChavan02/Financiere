@@ -2,7 +2,14 @@
  * Accounts and their balances. Balance = opening balance + sum of the account's transactions.
  * All SQL filters on the caller's household_id: an id from another household simply does not exist.
  */
-import { AccountInput, AccountPatch, isSubtypeOf, parseAccountDetails, Uuid } from "@financer/core";
+import {
+  AccountInput,
+  AccountPatch,
+  isSubtypeOf,
+  LIABILITY_KIND_SET,
+  parseAccountDetails,
+  Uuid,
+} from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
@@ -76,6 +83,15 @@ function checkTypeFacts(kind: string, subtype: string, details: unknown): Record
   return parseAccountDetails(kind, details);
 }
 
+/**
+ * Money owed is stored negative everywhere (net worth, balances, the owed figures). A positive opening balance on a
+ * card or loan would silently turn a debt into an asset, so it is refused with the fix, never flipped for the person.
+ */
+function checkOwedSign(kind: string, openingMinor: string): void {
+  if (LIABILITY_KIND_SET.has(kind) && BigInt(openingMinor) > 0n)
+    throw badRequest("Money you owe is entered as a negative amount, for example -4000. Add the minus sign.");
+}
+
 export async function accountRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
@@ -94,6 +110,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const input = AccountInput.parse(request.body);
     await assertOwnPerson(pool, a.householdId, input.ownerPersonId);
     const details = checkTypeFacts(input.kind, input.subtype, input.details);
+    checkOwedSign(input.kind, input.openingBalanceMinor);
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO accounts (household_id, name, kind, currency, institution, last4, opening_balance_minor, opening_date,
                              owner_person_id, subtype, details, exclude_from_reports, notes,
@@ -161,6 +178,23 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       );
       patch.subtype = subtype;
       patch.details = details;
+    }
+    if (patch.currency !== undefined || patch.kind !== undefined || patch.openingBalanceMinor !== undefined) {
+      const cur = await pool.query<{ kind: string; currency: string; opening: string; used: string }>(
+        `SELECT kind, trim(currency) AS currency, opening_balance_minor::text AS opening,
+                (SELECT count(*) FROM transactions t WHERE t.account_id = a.id)::text AS used
+           FROM accounts a
+          WHERE id = $1 AND household_id = $2 AND (visibility = 'household' OR owner_user_id = $3)`,
+        [id, a.householdId, a.userId],
+      );
+      const c = cur.rows[0];
+      if (!c) throw notFound("Account not found");
+      // the amounts already stored are in this currency: relabelling them would change what they mean
+      if (patch.currency !== undefined && patch.currency !== c.currency && Number(c.used) > 0)
+        throw conflict(
+          "The currency cannot be changed once an account has transactions. Add a new account in the other currency.",
+        );
+      checkOwedSign(patch.kind ?? c.kind, patch.openingBalanceMinor ?? c.opening);
     }
     if (patch.ownerPersonId !== undefined) await assertOwnPerson(pool, a.householdId, patch.ownerPersonId);
     for (const [k, v] of Object.entries(patch)) {

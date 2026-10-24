@@ -132,6 +132,7 @@ export function PlanStrategy() {
             : "Pick one to read about it. Your plan follows the one marked In use."
         }
         onClose={wizard ? () => setWizard(null) : undefined}
+        collapsible={!wizard}
       >
         {wizard ? (
           <Wizard

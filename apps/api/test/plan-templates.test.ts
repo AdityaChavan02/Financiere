@@ -54,7 +54,7 @@ describe("plan templates", () => {
     const r = a.json<{ activeId: string; templates: TemplateView[] }>(
       await a.req("GET", "/api/plan/templates"),
     );
-    expect(r.templates.filter((t) => t.builtIn).length).toBeGreaterThanOrEqual(5);
+    expect(r.templates.filter((t) => t.builtIn).length).toBeGreaterThanOrEqual(3);
     expect(r.activeId).toBe("life-stage");
   });
 
@@ -87,9 +87,9 @@ describe("plan templates", () => {
     const looked = a.json<{
       plan: { allocation: { target: Record<string, number> } };
       template: { id: string; inUse: boolean };
-    }>(await a.req("GET", "/api/plan?months=240&template=four-quarters"));
-    expect(looked.template).toMatchObject({ id: "four-quarters", inUse: false });
-    expect(looked.plan.allocation.target).toMatchObject({ equity: 25, gold: 25 });
+    }>(await a.req("GET", "/api/plan?months=240&template=all-seasons"));
+    expect(looked.template).toMatchObject({ id: "all-seasons", inUse: false });
+    expect(looked.plan.allocation.target).toMatchObject({ equity: 30, debt: 55 });
     // the one in use did not change
     const still = a.json<{ template: { id: string; inUse: boolean } }>(
       await a.req("GET", "/api/plan?months=240"),

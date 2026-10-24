@@ -18,11 +18,13 @@ import { vector } from "@electric-sql/pglite-pgvector";
 import { buildApp } from "../../api/src/app.js";
 import { backfillIcons } from "../../api/src/category-catalogue-service.js";
 import { loadConfig } from "../../api/src/config.js";
+import { registerDesktopRemember } from "../../api/src/desktop-remember.js";
 import { fxRefreshHandler } from "../../api/src/fx-service.js";
 import { enqueue, startWorker } from "../../api/src/jobs.js";
 import { recurringMaintainHandler } from "../../api/src/recurring-service.js";
-import { migratePglite, PG_PARSERS } from "./migrate.js";
+import { migratePglite, PG_PARSERS, pendingMigrations } from "./migrate.js";
 import { pglitePool, requestScope } from "./pglite-pool.js";
+import { removeSnapshots, snapshot } from "./snapshots.js";
 
 const DATA = resolve(process.env.FINANCIERE_DATA ?? join(process.env.APPDATA ?? ".", "Financiere"));
 const RES = resolve(process.env.FINANCIERE_RESOURCES ?? ".");
@@ -45,6 +47,7 @@ const secrets = JSON.parse(readFileSync(secretsFile, "utf8")) as { fieldKey: str
 const db = new PGlite(join(DATA, "db"), { extensions: { vector, pg_trgm }, parsers: PG_PARSERS });
 await db.waitReady;
 
+if ((await pendingMigrations(db, MIGRATIONS)).length > 0) await snapshot(db, DATA, "before-update");
 await migratePglite(db, MIGRATIONS);
 
 const pool = pglitePool(db);
@@ -74,6 +77,42 @@ const app = await buildApp({
   llm: null,
   embedder: null,
   requestScope: (run) => requestScope.run({ id: nextId++ }, run),
+});
+
+// ------------------------------------------------------------------ remember me on this computer
+// The shell keeps a device key in the Windows Credential Manager and gives it to this process, with a nonce that only
+// the app window knows, through the environment. Both are taken out of the environment at once. Without them (the
+// engine run by hand, tests) the feature is simply off.
+const deviceKey = process.env.FINANCIERE_DEVICE_KEY ?? "";
+const launchNonce = process.env.FINANCIERE_LAUNCH_NONCE ?? "";
+delete process.env.FINANCIERE_DEVICE_KEY;
+delete process.env.FINANCIERE_LAUNCH_NONCE;
+if (/^[0-9a-f]{64}$/.test(deviceKey) && launchNonce.length >= 32)
+  registerDesktopRemember(app, {
+    deviceKey: Buffer.from(deviceKey, "hex"),
+    nonce: launchNonce,
+    file: join(DATA, "remember.bin"),
+  });
+
+// ------------------------------------------------------------------ safety copies
+// a copy of the whole database before an import is written, so a bad import can always be taken back
+app.addHook("preHandler", async (request) => {
+  const path = request.url.split("?")[0] ?? "";
+  if (request.method === "POST" && /^\/api\/import\/(commit|sessions\/[^/]+\/commit)$/.test(path)) {
+    try {
+      await snapshot(db, DATA, "before-import");
+    } catch (err) {
+      app.log.warn({ err }, "could not take the safety copy before an import");
+    }
+  }
+});
+app.addHook("onResponse", async (request, reply) => {
+  if (
+    request.method === "DELETE" &&
+    request.url.split("?")[0] === "/api/privacy/household" &&
+    reply.statusCode < 300
+  )
+    removeSnapshots(DATA);
 });
 
 // ------------------------------------------------------------------ the screens, as nginx serves them on a server
@@ -129,7 +168,15 @@ const worker = startWorker(
 );
 await enqueue(pool as never, "recurring.maintain", {}, { dedupeKey: "daily" });
 
-const address = await app.listen({ host: "127.0.0.1", port: Number(process.env.FINANCIERE_PORT ?? 0) });
+// The same address every launch, because the browser keeps saved preferences and half-finished setup per
+// address; any free port only when this one is taken.
+const WANTED_PORT = Number(process.env.FINANCIERE_PORT ?? 38417);
+const address = await app
+  .listen({ host: "127.0.0.1", port: WANTED_PORT })
+  .catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== "EADDRINUSE" || WANTED_PORT === 0) throw err;
+    return app.listen({ host: "127.0.0.1", port: 0 });
+  });
 process.stdout.write(`FINANCIERE_READY ${address}\n`);
 
 let stopping = false;

@@ -257,7 +257,13 @@ export async function matchOccurrences(
         [householdId, lo, hi, s.account_id, s.id],
       );
       const expected = await expectedFor(db, s, occ.expected_minor);
-      let best: { id: string; score: number; amount: bigint; date: string; signals: object } | null = null;
+      let best: {
+        id: string;
+        score: number;
+        amount: bigint;
+        date: string;
+        signals: object;
+      } | null = null;
       for (const t of cands.rows) {
         const cand: MatchCandidate = {
           id: t.id,
@@ -383,6 +389,18 @@ export async function detectSuggestions(db: Db, householdId: string, today: stri
     "SELECT account_id, merchant_id, payee, name, trim(currency) AS currency FROM recurring_series WHERE household_id = $1",
     [householdId],
   );
+  // what the payments were filed under: only a category that is itself about subscriptions makes one a subscription
+  const filed = await db.query<{ id: string; name: string | null; parent: string | null }>(
+    `SELECT t.id, c.name, p.name AS parent FROM transactions t
+       LEFT JOIN categories c ON c.id = t.category_id LEFT JOIN categories p ON p.id = c.parent_id
+      WHERE t.id = ANY($1::uuid[])`,
+    [found.flatMap((d) => d.transactionIds)],
+  );
+  const subscriptionFiled = new Set(
+    filed.rows
+      .filter((r) => /subscription|streaming/i.test(`${r.name ?? ""} ${r.parent ?? ""}`))
+      .map((r) => r.id),
+  );
   let added = 0;
   for (const d of found) {
     // a series the owner dismissed is deleted; one they track or already have suggested is not repeated
@@ -394,10 +412,12 @@ export async function detectSuggestions(db: Db, householdId: string, today: stri
     );
     if (dup) continue;
     const sch = scheduleFromDetected(d);
+    // rent, EMIs, electricity and the maid all repeat monthly too: they are bills unless filed as a subscription
     const kind =
       d.direction === "in"
         ? "income"
-        : d.frequency === "annual" || d.frequency === "monthly"
+        : (d.frequency === "annual" || d.frequency === "monthly") &&
+            d.transactionIds.filter((id) => subscriptionFiled.has(id)).length * 2 > d.transactionIds.length
           ? "subscription"
           : "bill";
     await db.query(

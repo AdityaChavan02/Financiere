@@ -385,6 +385,14 @@ export function TransactionsPage() {
                             {t.categorizedBy === "rule" ? (
                               <span className="sr-only">(set by a rule)</span>
                             ) : null}
+                            {t.categorizedBy === "model" ? (
+                              <span
+                                className="rounded-sm bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-warning"
+                                title="Chosen from the categories you already use for similar lines. Check it, and correct it if it is wrong."
+                              >
+                                Guess
+                              </span>
+                            ) : null}
                           </span>
                         ) : (
                           <CategorySelect

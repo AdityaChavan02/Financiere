@@ -187,6 +187,10 @@ export interface ImportBatch {
   importedCount: number;
   skippedCount: number;
   createdAt: string;
+  /** "verified" when its balances were checked row by row; "unverified" when the file had no usable balance column. */
+  verification: "verified" | "unverified";
+  periodFrom: string | null;
+  periodTo: string | null;
 }
 
 export interface Person {

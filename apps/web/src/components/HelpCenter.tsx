@@ -20,7 +20,7 @@ const TOPICS = [
     id: "start",
     label: "Getting started",
     path: "/",
-    text: "Start with one account, then import a statement and check the date range, opening balance, and detected columns before confirming. Your dashboard grows as verified data is added.",
+    text: "Start with one account, then import a statement and check the date range, the opening balance we work out from it, and the detected columns before confirming. Your dashboard grows as verified data is added.",
     faq: "Why is my dashboard empty?",
     answer:
       "A file preview is not an import. An account and its transactions appear only after you create/select the account, review the statement, and confirm the import.",

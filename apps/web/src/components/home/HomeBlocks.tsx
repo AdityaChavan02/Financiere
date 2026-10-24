@@ -23,6 +23,8 @@ export interface Home {
     outsideBudgetsMinor?: string;
     /** bills still to pay that belong to no budget */
     otherBillsToPayMinor?: string;
+    /** the household's own idea of a good share of income to keep */
+    goodSavingRatePct?: number;
     /** one-time purchases, left out of averages and budgets on purpose */
     oneTimeMinor?: string;
     /** last month up to the same day, to compare like with like */
@@ -40,7 +42,18 @@ export interface Home {
     overdueMinor: string;
   };
   comingUp: {
-    windows: Record<"d7" | "d30" | "d60", { payMinor: string; receiveMinor: string; count: number }>;
+    windows: Record<
+      "d7" | "d30" | "d60" | "d90",
+      {
+        payMinor: string;
+        receiveMinor: string;
+        count: number;
+        /** how many of `count` are in another currency and left out of the sums */
+        otherCurrency?: number;
+        /** what would be left in bank and cash after these */
+        projectedMinor?: string;
+      }
+    >;
     items: {
       id: string;
       name: string;
@@ -107,7 +120,7 @@ export function LeftToSpend({ home }: { home: Home }) {
           {over
             ? "You are over for the month. Bills still to come are included."
             : o.basis === "budget"
-              ? "What is left of your budgets, after what you have spent in them and the bills still to pay."
+              ? "What is left of your budgets, after everything you have spent this month (inside them or not) and the bills still to pay."
               : "What came in this month, less what you have spent and the bills still to pay. Set a budget for a firmer number."}
         </p>
       </div>
@@ -147,7 +160,7 @@ export function LeftToSpend({ home }: { home: Home }) {
         {o.basis === "budget" && BigInt(o.outsideBudgetsMinor ?? "0") > 0n ? (
           <p className="mt-3 text-xs text-muted-foreground" data-note="outside-budgets">
             Another <MoneyText minor={o.outsideBudgetsMinor ?? "0"} currency={home.currency} tone="plain" />{" "}
-            was spent outside your budgets this month.
+            was spent outside your budgets this month; it is already taken off the figure above.
           </p>
         ) : null}
         {BigInt(o.oneTimeMinor ?? "0") > 0n ? (
@@ -176,8 +189,8 @@ const KIND_WORD: Record<string, string> = {
 
 /** What is due, and what is expected, in the next 7, 30 or 60 days. */
 export function ComingUp({ home }: { home: Home }) {
-  const [tab, setTab] = useState<"d7" | "d30" | "d60">("d30");
-  const days = { d7: 7, d30: 30, d60: 60 } as const;
+  const [tab, setTab] = useState<"d7" | "d30" | "d60" | "d90">("d30");
+  const days = { d7: 7, d30: 30, d60: 60, d90: 90 } as const;
   const w = home.comingUp.windows[tab];
   const items = home.comingUp.items.filter((i) => i.inDays <= days[tab]);
   const o = home.overview;
@@ -211,9 +224,10 @@ export function ComingUp({ home }: { home: Home }) {
             <TabsTrigger value="d7">7 days</TabsTrigger>
             <TabsTrigger value="d30">30 days</TabsTrigger>
             <TabsTrigger value="d60">60 days</TabsTrigger>
+            <TabsTrigger value="d90">90 days</TabsTrigger>
           </TabsList>
           <TabsContent value={tab} className="mt-3 outline-none">
-            <dl className="grid grid-cols-2 gap-3 text-sm">
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-md bg-muted px-3 py-2">
                 <dt className="text-xs text-muted-foreground">To pay</dt>
                 <dd className="text-base font-semibold">
@@ -226,7 +240,22 @@ export function ComingUp({ home }: { home: Home }) {
                   <MoneyText minor={w.receiveMinor} currency={home.currency} tone="plain" />
                 </dd>
               </div>
+              {w.projectedMinor !== undefined ? (
+                <div className="col-span-2 rounded-md bg-muted px-3 py-2 sm:col-span-1">
+                  <dt className="text-xs text-muted-foreground">Left in accounts after</dt>
+                  <dd className="text-base font-semibold">
+                    <MoneyText minor={w.projectedMinor} currency={home.currency} tone="plain" />
+                  </dd>
+                </div>
+              ) : null}
             </dl>
+            {(w.otherCurrency ?? 0) > 0 ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                {w.otherCurrency} of these {w.otherCurrency === 1 ? "is" : "are"} in another currency and not
+                in the totals.
+              </p>
+            ) : null}
+            <dl className="hidden"></dl>
             {items.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
                 Nothing due in the next {days[tab]} days.

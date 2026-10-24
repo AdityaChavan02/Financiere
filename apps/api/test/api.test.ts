@@ -301,7 +301,7 @@ describe("import", () => {
       payload: m.body,
     });
     expect(res.statusCode).toBe(400);
-    expect(res.body).toContain("Excel format");
+    expect(res.body).toContain("saving it again as .xlsx or .csv");
   });
 });
 

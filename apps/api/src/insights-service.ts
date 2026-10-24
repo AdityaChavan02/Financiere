@@ -9,18 +9,78 @@
  */
 import {
   cleanPayee,
+  completedMonths,
   type HouseholdSettings,
   localeFor,
   monthlyEquivalentMinor,
+  savingRatePct,
   todayIn,
+  usualOf,
 } from "@financer/core";
 import type pg from "pg";
 import { computeBudgetMonth } from "./budget-service.js";
+import { dueItems, looksPaidCount, overdueSummary } from "./due-service.js";
+import { FLOW_FROM, flow } from "./flow-sql.js";
 import { SERIES_COLUMNS, type SeriesRow, scheduleOf } from "./recurring-service.js";
 
 export type Tone = "good" | "watch" | "info";
+
+/**
+ * Six kinds, not fourteen. Each says what it measures, the least data it needs before it speaks, and how it talks.
+ * A person sees at most one card per kind on the home screen.
+ */
+export type InsightKind = "spending" | "saving" | "regular" | "duplicates" | "budget" | "tidy";
+export const INSIGHT_KINDS: Record<InsightKind, { label: string; formula: string; minData: string }> = {
+  spending: {
+    label: "Where spending changed",
+    formula:
+      "A category this month so far against the middle of the same days of the completed months; the biggest single payment; a payee never paid before.",
+    minData:
+      "At least three completed months (a half-month start never counts); a category must have been seen in two of them.",
+  },
+  saving: {
+    label: "What you keep",
+    formula:
+      "Kept = income less spending, with money put into investments counted as kept, as a share of income; spending ahead of income; cash held against whole months of spending.",
+    minData:
+      "Three completed months, and at least half of a usual month's income already in, so a late salary is never a shortfall.",
+  },
+  regular: {
+    label: "Regular payments",
+    formula:
+      "A bill or subscription that got dearer; what the subscriptions come to a month; bills past their date; payments that look like a bill and wait for a yes.",
+    minData: "A bill or subscription set up or detected; a price change needs two matched payments.",
+  },
+  duplicates: {
+    label: "Possible double charges",
+    formula:
+      "The same payee, amount and account twice within a few days, for amounts above the household's minimum.",
+    minData: "Two matching payments in the last 30 days.",
+  },
+  budget: {
+    label: "Budgets",
+    formula: "A budget line whose spending, including what sits under it, has passed what is available.",
+    minData: "At least one budget line set for this month.",
+  },
+  tidy: {
+    label: "Tidy-up",
+    formula: "Transactions with no category; a goal whose date is near.",
+    minData: "At least one uncategorised transaction or a dated goal within sixty days.",
+  },
+};
+const KIND_OF: [RegExp, InsightKind][] = [
+  [/^(rise-|biggest$|new-|outlier-)/, "spending"],
+  [/^(saving-rate$|income-pending$|overspending$|idle-cash$)/, "saving"],
+  [/^(price-|subscriptions$|confirm-payments$|overdue$)/, "regular"],
+  [/^dup-/, "duplicates"],
+  [/^budget-over$/, "budget"],
+  [/^(uncategorised$|goal-date$)/, "tidy"],
+];
+export const kindOf = (id: string): InsightKind => KIND_OF.find(([re]) => re.test(id))?.[1] ?? "tidy";
+
 export interface Insight {
   id: string;
+  kind: InsightKind;
   tone: Tone;
   title: string;
   detail: string;
@@ -52,11 +112,14 @@ export async function computeInsights(
   const locale = localeFor(cur, cfg.locale);
   const c2 = (m: bigint | string, c: string = cur) => money(m, c, locale);
   const hist = cfg.insightHistoryMonths;
+  const fullFlow = flow();
+  const sameDaysFlow = flow("extract(day FROM l.posted_on) <= d.d");
 
   // every read this needs starts now, together; the rules below only wait for what they use
   const [
-    byCat,
-    month,
+    catMonths,
+    monthly,
+    firstData,
     outflows,
     priceChanges,
     cash,
@@ -64,75 +127,50 @@ export async function computeInsights(
     recentTx,
     history,
     budgetMonth,
-    overdue,
-    looksPaid,
+    due,
     subs,
     goal,
   ] = await Promise.all([
-    // each category this month so far, against its usual over the same days of the earlier months
-    pool.query<{
-      name: string | null;
-      id: string | null;
-      cur: string;
-      avg: string;
-      obs: string;
-      cat_months: string;
-    }>(
-      `WITH m AS NOT MATERIALIZED (SELECT date_trunc('month', $2::date)::date AS s, extract(day FROM $2::date)::int AS d),
-            obs AS (SELECT GREATEST(count(DISTINCT date_trunc('month', l.posted_on)), 1) AS n
-                      FROM analytics_lines l, m
-                     WHERE l.household_id = $1 AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
-                       AND l.posted_on < m.s AND l.posted_on >= m.s - make_interval(months => $4::int))
-       SELECT c.name, c.id,
-              COALESCE(-sum(l.amount_minor) FILTER (WHERE l.posted_on >= m.s), 0)::text AS cur,
-              (COALESCE(-sum(l.amount_minor) FILTER (WHERE l.posted_on < m.s
-                 AND extract(day FROM l.posted_on) <= m.d), 0) / (SELECT n FROM obs))::bigint::text AS avg,
-              (SELECT n FROM obs)::text AS obs,
-              count(DISTINCT date_trunc('month', l.posted_on)) FILTER (WHERE l.posted_on < m.s)::text AS cat_months
-         FROM analytics_lines l CROSS JOIN m LEFT JOIN categories c ON c.id = l.category_id
-        WHERE l.household_id = $1 AND l.amount_minor < 0
-          AND l.posted_on >= m.s - make_interval(months => $4::int) AND l.posted_on <= $2::date
+    // each category, month by month: the whole month and the days up to today's day-of-month, so this month so far
+    // can be set against the same days of the completed months
+    pool.query<{ name: string | null; id: string | null; month: string; full: string; sd: string }>(
+      `WITH d AS (SELECT extract(day FROM $2::date)::int AS d)
+       SELECT c.name, c.id, to_char(l.posted_on,'YYYY-MM') AS month,
+              ${fullFlow.spent}::text AS full, ${sameDaysFlow.spent}::text AS sd
+         FROM ${FLOW_FROM}, d
+        WHERE l.household_id = $1 AND (l.amount_minor < 0 OR c.kind = 'expense')
+          AND l.posted_on >= date_trunc('month', $2::date) - make_interval(months => $4::int) AND l.posted_on <= $2::date
           AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
-        GROUP BY c.name, c.id`,
+        GROUP BY c.name, c.id, to_char(l.posted_on,'YYYY-MM')`,
       [h, today, u, hist],
     ),
-    // this month so far, the same days of earlier months, and whole earlier months, per month that has data
+    // income, spending and investing, month by month, in full and up to today's day-of-month
     pool.query<{
-      spent: string;
+      month: string;
       income: string;
-      inv: string;
-      pspent: string;
-      pincome: string;
-      pinv: string;
-      full_spent: string;
-      obs: string;
-      has_history: boolean;
+      spent: string;
+      invested: string;
+      sd_income: string;
+      sd_spent: string;
+      sd_invested: string;
     }>(
-      `WITH m AS NOT MATERIALIZED (SELECT date_trunc('month', $2::date)::date AS s, extract(day FROM $2::date)::int AS d),
-            obs AS (SELECT count(DISTINCT date_trunc('month', l.posted_on)) AS n
-                      FROM analytics_lines l, m
-                     WHERE l.household_id = $1 AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
-                       AND l.posted_on < m.s AND l.posted_on >= m.s - make_interval(months => $4::int)),
-            div AS (SELECT GREATEST(n, 1) AS n FROM obs)
-       SELECT COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.s), 0)::text AS spent,
-              COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on >= m.s), 0)::text AS income,
-              COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on >= m.s
-                 AND t.kind = 'investment_contribution'), 0)::text AS inv,
-              (COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.s
-                 AND extract(day FROM l.posted_on) <= m.d), 0) / (SELECT n FROM div))::bigint::text AS pspent,
-              (COALESCE(sum(l.amount_minor) FILTER (WHERE l.amount_minor > 0 AND l.posted_on < m.s
-                 AND extract(day FROM l.posted_on) <= m.d), 0) / (SELECT n FROM div))::bigint::text AS pincome,
-              (COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.s
-                 AND extract(day FROM l.posted_on) <= m.d AND t.kind = 'investment_contribution'), 0)
-                 / (SELECT n FROM div))::bigint::text AS pinv,
-              (COALESCE(-sum(l.amount_minor) FILTER (WHERE l.amount_minor < 0 AND l.posted_on < m.s), 0)
-                 / (SELECT n FROM div))::bigint::text AS full_spent,
-              (SELECT n FROM obs)::text AS obs,
-              ((SELECT n FROM obs) > 0) AS has_history
-         FROM analytics_lines l JOIN transactions t ON t.id = l.transaction_id CROSS JOIN m
-        WHERE l.household_id = $1 AND l.posted_on >= m.s - make_interval(months => $4::int)
-          AND l.posted_on <= $2::date AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))`,
+      `WITH d AS (SELECT extract(day FROM $2::date)::int AS d)
+       SELECT to_char(l.posted_on,'YYYY-MM') AS month,
+              ${fullFlow.income}::text AS income, ${fullFlow.spent}::text AS spent, ${fullFlow.invested}::text AS invested,
+              ${sameDaysFlow.income}::text AS sd_income, ${sameDaysFlow.spent}::text AS sd_spent,
+              ${sameDaysFlow.invested}::text AS sd_invested
+         FROM ${FLOW_FROM}, d
+        WHERE l.household_id = $1
+          AND l.posted_on >= date_trunc('month', $2::date) - make_interval(months => $4::int) AND l.posted_on <= $2::date
+          AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
+        GROUP BY to_char(l.posted_on,'YYYY-MM')`,
       [h, today, u, hist],
+    ),
+    // where the household's data starts, so a half-month at the start is never taken for a usual month
+    pool.query<{ first_on: string | null }>(
+      `SELECT to_char(min(l.posted_on),'YYYY-MM-DD') AS first_on FROM analytics_lines l
+        WHERE l.household_id = $1 AND ($2::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($2::uuid)))`,
+      [h, u],
     ),
     // this month's outgoing payments, one row each, for the biggest payment and first-time payees
     pool.query<{ payee: string; amount: string; posted_on: string }>(
@@ -183,23 +221,8 @@ export async function computeInsights(
       [h, u, today, hist],
     ),
     computeBudgetMonth(pool, a, today.slice(0, 7)),
-    pool.query<{ n: string; amt: string }>(
-      `SELECT count(*)::text AS n, COALESCE(sum(COALESCE(o.expected_minor, s.amount_minor)), 0)::text AS amt
-         FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-        WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
-          AND s.kind IN ('bill','subscription','installment') AND trim(s.currency) = $4
-          AND o.due_on < $2::date AND o.due_on >= $2::date - 60 AND ($3::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($3::uuid)))
-          AND NOT EXISTS (SELECT 1 FROM recurring_allocations x
-                           WHERE x.occurrence_id = o.id AND x.state IN ('confirmed','suggested'))`,
-      [h, today, u, cur],
-    ),
-    pool.query<{ n: string }>(
-      `SELECT count(*)::text AS n
-         FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
-        WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active' AND ($2::uuid IS NULL OR s.account_id IS NULL OR s.account_id IN (SELECT visible_accounts($2::uuid)))
-          AND EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'suggested')`,
-      [h, u],
-    ),
+    // the one definition of overdue and looks-paid (due-service.ts), the same the bell and the home screen use
+    dueItems(pool, { householdId: h, userId: u }, today, 30),
     pool.query<SeriesRow>(
       `SELECT ${SERIES_COLUMNS} FROM recurring_series
         WHERE household_id = $1 AND status = 'active' AND kind = 'subscription' AND ($2::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($2::uuid)))
@@ -216,31 +239,65 @@ export async function computeInsights(
     ),
   ]);
 
-  const out: Insight[] = [];
-  const mrow = month.rows[0];
+  const out: Omit<Insight, "kind">[] = [];
+  // ONE baseline for every comparison: the completed months (never this one, never a half-month start), and a
+  // "usual" is only claimed with at least insightMinHistoryMonths of them
+  const curMonth = today.slice(0, 7);
+  const byMonth = new Map(monthly.rows.map((r) => [r.month, r]));
+  const completed = completedMonths(today, hist, firstData.rows[0]?.first_on ?? null);
+  const mrow = byMonth.get(curMonth);
   const spent = BigInt(mrow?.spent ?? "0");
   const income = BigInt(mrow?.income ?? "0");
-  const avgSpent = BigInt(mrow?.pspent ?? "0");
-  const avgIncome = BigInt(mrow?.pincome ?? "0");
-  const fullMonthSpend = BigInt(mrow?.full_spent ?? "0");
   // money put into investments is saved, not spent, when measuring what the household keeps
-  const invested = BigInt(mrow?.inv ?? "0");
-  const avgInvested = BigInt(mrow?.pinv ?? "0");
-  const monthsOfHistory = Number(mrow?.obs ?? 0);
-  const hasHistory = mrow?.has_history === true;
+  const invested = BigInt(mrow?.invested ?? "0");
+  const monthsOfHistory = completed.length;
+  const hasHistory = monthsOfHistory >= cfg.insightMinHistoryMonths;
+  const usual = (pick: (r: (typeof monthly.rows)[number]) => string) =>
+    usualOf(
+      completed.map((m) =>
+        BigInt(byMonth.get(m) ? pick(byMonth.get(m) as (typeof monthly.rows)[number]) : "0"),
+      ),
+      cfg.insightMinHistoryMonths,
+    ) ?? 0n;
+  const avgSpent = usual((r) => r.sd_spent);
+  const avgIncome = usual((r) => r.sd_income);
+  const avgInvested = usual((r) => r.sd_invested);
+  const fullMonthSpend = usual((r) => r.spent);
+  // What a whole completed month brings in. Anything said "against income" waits until most of it has arrived, so a
+  // salary paid on the 25th is not a shortfall on the 8th. With no usual there is nothing to judge by.
+  const fullIncome = usual((r) => r.income);
+  const incomeSettled =
+    hasHistory && fullIncome > 0n && income * 100n >= fullIncome * BigInt(cfg.insightMinIncomeSharePct);
   const dayOfMonth = Number(today.slice(8, 10));
-  const basis = `the same days of the ${monthsOfHistory} earlier month${monthsOfHistory === 1 ? "" : "s"} with data`;
+  const basis = `the same days of the ${monthsOfHistory} completed month${monthsOfHistory === 1 ? "" : "s"} before this one`;
 
   // 1. a category running well above its usual
   const minExtra = (spent * BigInt(cfg.insightRiseMinSharePct)) / 100n;
+  const catRows = new Map<
+    string,
+    { name: string; cur: bigint; sd: Map<string, bigint>; full: Map<string, bigint> }
+  >();
+  for (const r of catMonths.rows) {
+    if (!r.name) continue;
+    const e = catRows.get(r.name) ?? { name: r.name, cur: 0n, sd: new Map(), full: new Map() };
+    if (r.month === curMonth) e.cur += BigInt(r.full);
+    else {
+      e.sd.set(r.month, BigInt(r.sd));
+      e.full.set(r.month, BigInt(r.full));
+    }
+    catRows.set(r.name, e);
+  }
   const rising = hasHistory
-    ? byCat.rows
-        .filter((r) => r.name)
-        .map((r) => ({
-          name: r.name as string,
-          cur: BigInt(r.cur),
-          avg: BigInt(r.avg),
-          seenInMonths: Number(r.cat_months),
+    ? [...catRows.values()]
+        .map((e) => ({
+          name: e.name,
+          cur: e.cur,
+          avg:
+            usualOf(
+              completed.map((m) => e.sd.get(m) ?? 0n),
+              cfg.insightMinHistoryMonths,
+            ) ?? 0n,
+          seenInMonths: completed.filter((m) => (e.full.get(m) ?? 0n) > 0n).length,
         }))
         // an irregular cost (a quarterly fee, an annual premium) has no "usual" month to rise above
         .filter((r) => r.seenInMonths >= Math.min(cfg.insightRiseMinMonths, monthsOfHistory))
@@ -276,6 +333,23 @@ export async function computeInsights(
       link: "/transactions",
       ask: "What was my biggest expense this month?",
     });
+
+  // 2b. one payment far above the usual size of payments: it may be a one-off that skews every average, so ask
+  const amounts = outflows.rows.map((r) => BigInt(r.amount)).sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+  const usualPayment = amounts.length >= 8 ? (amounts[Math.floor(amounts.length / 2)] as bigint) : 0n;
+  if (big && usualPayment > 0n && BigInt(big.amount) >= usualPayment * BigInt(cfg.insightOutlierMultiple)) {
+    const who = cleanPayee(big.payee) || "a payment";
+    out.push({
+      id: `outlier-${who}`,
+      tone: "info",
+      title: `${c2(big.amount)} to ${who} is far above your usual payments`,
+      detail:
+        "If it is a one-off, mark it one-time so it does not skew your averages and budgets. If it is regular, leave it as it is.",
+      evidence: `The largest payment this month is at least ${cfg.insightOutlierMultiple} times the middle payment of ${amounts.length} this month.`,
+      link: `/transactions?q=${encodeURIComponent(who)}`,
+      ask: `Should I mark the ${who} payment as a one-time purchase?`,
+    });
+  }
 
   // 3. somewhere new: compared by the cleaned payee name, so a changing reference number is not "new"
   const known = new Set(history.rows.map((r) => cleanPayee(r.payee).toLowerCase()));
@@ -313,6 +387,8 @@ export async function computeInsights(
   const dayNum = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
   const dups = [...groups.values()]
     .filter((g) => g.dates.length >= 2)
+    // two teas or two recharges are not a double charge
+    .filter((g) => BigInt(g.amount) >= BigInt(cfg.duplicateChargeMinAmount) * 100n)
     .map((g) => {
       const days = g.dates.map(dayNum).sort((x, y) => x - y);
       // the tightest run of two or more payments inside the window
@@ -354,9 +430,10 @@ export async function computeInsights(
     });
 
   // 6. how this month's saving compares, like for like (same days of earlier months), and not in the first days
-  if (hasHistory && income > 0n && avgIncome > 0n && dayOfMonth >= cfg.insightMinDayOfMonth) {
-    const now = Number(((income - (spent - invested)) * 100n) / income);
-    const before = Number(((avgIncome - (avgSpent - avgInvested)) * 100n) / avgIncome);
+  if (incomeSettled && income > 0n && avgIncome > 0n && dayOfMonth >= cfg.insightMinDayOfMonth) {
+    const now = savingRatePct({ incomeMinor: income, spentMinor: spent, investedMinor: invested }) ?? 0;
+    const before =
+      savingRatePct({ incomeMinor: avgIncome, spentMinor: avgSpent, investedMinor: avgInvested }) ?? 0;
     if (Math.abs(now - before) >= cfg.insightSavingRateDeltaPts)
       out.push({
         id: "saving-rate",
@@ -419,10 +496,10 @@ export async function computeInsights(
   }
 
   // 9. bills past their due date
-  const overdueCount = Number(overdue.rows[0]?.n ?? 0);
+  const { count: overdueCount, amountMinor: overdueAmount } = overdueSummary(due, cur);
 
   // 9b. payments that look like a bill but wait for a yes
-  const toConfirm = Number(looksPaid.rows[0]?.n ?? 0);
+  const toConfirm = looksPaidCount(due);
   if (toConfirm > 0)
     out.push({
       id: "confirm-payments",
@@ -441,7 +518,7 @@ export async function computeInsights(
       id: "overdue",
       tone: "watch",
       title: `${overdueCount} ${overdueCount === 1 ? "bill is" : "bills are"} overdue`,
-      detail: `${c2(overdue.rows[0]?.amt ?? "0")} is waiting. Pay them, or mark them paid or skipped so they stop showing up.`,
+      detail: `${c2(overdueAmount)} is waiting. Pay them, or mark them paid or skipped so they stop showing up.`,
       evidence: "Scheduled payments past their due date.",
       link: "/bills",
       ask: "Which bills are overdue?",
@@ -478,12 +555,24 @@ export async function computeInsights(
     });
 
   // 12. spending ahead of income, once there is enough of the month to say so
-  if (income > 0n && spent - invested > income && dayOfMonth >= cfg.insightMinDayOfMonth)
+  const aheadOfIncome = spent - invested > income && dayOfMonth >= cfg.insightMinDayOfMonth;
+  if (hasHistory && fullIncome > 0n && !incomeSettled && aheadOfIncome)
+    out.push({
+      id: "income-pending",
+      tone: "info",
+      title: "Most of this month's income has not arrived yet",
+      detail: `${c2(income)} in so far, against about ${c2(fullIncome)} in a usual month. Comparisons with income wait until more of it is in.`,
+      evidence: `Money in this month so far, against the average whole month over ${monthsOfHistory} earlier month${monthsOfHistory === 1 ? "" : "s"}.`,
+      link: "/transactions",
+      ask: "When does my income usually arrive?",
+    });
+  if (incomeSettled && income > 0n && aheadOfIncome)
     out.push({
       id: "overspending",
       tone: "watch",
-      title: "You have spent more than came in this month",
-      detail: "This can be normal after a large payment. Check where it went.",
+      title: "Spending is ahead of the money that has come in this month",
+      detail:
+        "This can be normal after a large payment or before a salary. It may be worth seeing where it went.",
       evidence:
         "Money in and out this month, excluding transfers and excluded entries. Money put into investments is not counted as spent.",
       link: "/transactions",
@@ -491,8 +580,16 @@ export async function computeInsights(
     });
 
   // the ones that need action first
-  const order: Record<Tone, number> = { watch: 0, good: 1, info: 2 };
-  out.sort((x, y) => order[x.tone] - order[y.tone]);
+  // good news first, then what is worth a look, then what is good to know; what a person already dismissed stays away
+  const order: Record<Tone, number> = { good: 0, watch: 1, info: 2 };
+  const dismissed = await pool.query<{ insight_key: string }>(
+    `SELECT insight_key FROM insight_dismissals
+      WHERE user_id = $1 AND (state = 'dismissed' OR until >= $2::date)`,
+    [u, today],
+  );
+  const hidden = new Set(dismissed.rows.map((r) => r.insight_key));
+  const shown = out.filter((i) => !hidden.has(i.id));
+  shown.sort((x, y) => order[x.tone] - order[y.tone]);
 
-  return { asOf: today, currency: cur, insights: out };
+  return { asOf: today, currency: cur, insights: shown.map((i) => ({ ...i, kind: kindOf(i.id) })) };
 }

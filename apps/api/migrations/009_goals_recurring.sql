@@ -1,5 +1,5 @@
 -- 009_goals_recurring: savings goals with pledges, and recurring payments (bills, subscriptions, income).
--- Derived from the Sure audit in docs/sure-audit/003-goals.md and 004-recurring-bills.md.
+-- Goals, savings pots and recurring bills.
 
 -- ------------------------------------------------------------------ goals
 CREATE TABLE goals (

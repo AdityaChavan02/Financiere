@@ -1,6 +1,8 @@
 import {
   type ColumnMapping,
   DEFAULT_CURRENCY,
+  dateOrderWarning,
+  gateStatement,
   detectHeaderRow,
   formatLocale,
   type ImportRow,
@@ -8,7 +10,6 @@ import {
   normalizeRows,
   suggestMapping,
   type Table,
-  verifyRunningBalance,
 } from "@financer/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, CheckCircle2, FileSpreadsheet, FileUp, TriangleAlert, Undo2, Upload } from "lucide-react";
@@ -25,7 +26,7 @@ import { Field } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { ApiError, api, upload } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
-import { errorMessage, invalidateMoney, useAccounts, useImportBatches } from "@/lib/queries";
+import { errorMessage, invalidateMoney, useAccounts, useContinuity, useImportBatches } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 type Step = "upload" | "map" | "review" | "done";
@@ -49,6 +50,7 @@ export function ImportPage() {
   const qc = useQueryClient();
   const [step, setStep] = useState<Step>("upload");
   const [accountId, setAccountId] = useState("");
+  const continuity = useContinuity(accountId || undefined);
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [headerRow, setHeaderRow] = useState(0);
   const [mapping, setMapping] = useState<Partial<ColumnMapping>>({});
@@ -80,8 +82,13 @@ export function ImportPage() {
   const normalized = useMemo(() => {
     if (!parsed || !isCompleteMapping(mapping)) return null;
     const res = normalizeRows(parsed.rows, headerRow, mapping, currency);
-    return { ...res, balance: verifyRunningBalance(res.rows) };
+    return { ...res, proof: gateStatement(res.rows, {}, currency) };
   }, [parsed, mapping, headerRow, currency]);
+
+  const dateWarning = useMemo(
+    () => (parsed ? dateOrderWarning(parsed.rows, headerRow, mapping) : null),
+    [parsed, headerRow, mapping],
+  );
 
   async function handleFile(file: File) {
     setError(undefined);
@@ -153,10 +160,12 @@ export function ImportPage() {
         accountId: account.id,
         filename: parsed.filename,
         rows: normalized.rows.map((r: ImportRow) => ({
+          line: r.line,
           date: r.date,
           description: r.description,
           reference: r.reference,
           amountMinor: r.amountMinor.toString(),
+          balanceMinor: r.balanceMinor === null ? null : r.balanceMinor.toString(),
         })),
       };
       const res = await api<{ imported: number; skipped: number; batchId: string }>("/api/import/commit", {
@@ -390,6 +399,14 @@ export function ImportPage() {
                   />
                 )}
               </Field>
+              {dateWarning ? (
+                <p
+                  className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning sm:col-span-2"
+                  role="status"
+                >
+                  {dateWarning}
+                </p>
+              ) : null}
               <Field label="Date" required>
                 {(p) => (
                   <Select
@@ -419,6 +436,24 @@ export function ImportPage() {
                       {...p}
                       value={mapping.amount?.toString() ?? ""}
                       onValueChange={setCol("amount")}
+                      options={columnOptions}
+                      allowEmpty
+                      emptyLabel="Not used"
+                      placeholder="Not used"
+                    />
+                  )}
+                </Field>
+              ) : null}
+              {!usesSplit && mapping.amount !== undefined ? (
+                <Field
+                  label="Dr / Cr column (optional)"
+                  help="Use this when the amounts have no minus sign and another column says Dr or Cr (or Debit or Credit)."
+                >
+                  {(p) => (
+                    <Select
+                      {...p}
+                      value={mapping.flag?.toString() ?? ""}
+                      onValueChange={setCol("flag")}
                       options={columnOptions}
                       allowEmpty
                       emptyLabel="Not used"
@@ -507,24 +542,38 @@ export function ImportPage() {
               {normalized.skipped > 0 ? (
                 <Badge>{normalized.skipped} blank or total rows skipped</Badge>
               ) : null}
-              {normalized.balance.checked > 0 ? (
-                normalized.balance.ok ? (
-                  <Badge tone="success">
-                    <CheckCircle2 className="size-3" aria-hidden="true" /> Running balance adds up (
-                    {normalized.balance.checked} checks)
-                  </Badge>
-                ) : (
-                  <Badge tone="warning">
-                    <TriangleAlert className="size-3" aria-hidden="true" /> Balance does not add up at row{" "}
-                    {normalized.balance.firstBreakIndex}
-                  </Badge>
-                )
-              ) : null}
+              {normalized.proof.status === "verified" ? (
+                <Badge tone="success">
+                  <CheckCircle2 className="size-3" aria-hidden="true" /> Adds up to the cent: opening{" "}
+                  <MoneyText minor={normalized.proof.openingMinor} currency={currency} /> and closing{" "}
+                  <MoneyText minor={normalized.proof.closingMinor} currency={currency} />
+                </Badge>
+              ) : normalized.proof.status === "unverified" ? (
+                <Badge tone="warning">
+                  <TriangleAlert className="size-3" aria-hidden="true" /> Unverified: this file has no running
+                  balance, so its totals cannot be proved
+                </Badge>
+              ) : (
+                <Badge tone="danger">
+                  <TriangleAlert className="size-3" aria-hidden="true" /> Does not add up
+                </Badge>
+              )}
             </div>
-            {!normalized.balance.ok ? (
+            {dateWarning ? (
               <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning" role="status">
-                The balance column disagrees with the amounts. This usually means money in and out are swapped
-                or a column is wrong. Go back and check the column match before importing.
+                {dateWarning}
+              </p>
+            ) : null}
+            {parsed?.truncated ? (
+              <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+                This file is longer than 20,000 rows, so only the first 20,000 were read. Nothing is imported from
+                a partial file: split it by date range and import each part.
+              </p>
+            ) : null}
+            {normalized.proof.status === "broken" ? (
+              <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+                {normalized.proof.message} Nothing is imported until the statement adds up. Go back to the column
+                match, correct it, and review again.
               </p>
             ) : null}
             {normalized.errors.length > 0 ? (
@@ -586,7 +635,9 @@ export function ImportPage() {
                 variant="primary"
                 onClick={commit}
                 loading={committing}
-                disabled={normalized.rows.length === 0}
+                disabled={
+                  normalized.rows.length === 0 || parsed?.truncated === true || normalized.proof.status === "broken"
+                }
               >
                 Import {normalized.rows.length} transactions
               </Button>
@@ -641,6 +692,46 @@ export function ImportPage() {
         </Card>
       ) : null}
 
+      {accountId && continuity.data && step === "upload" ? (
+        <Card className="mt-6">
+          <CardHeader title="How this account’s statements join up" />
+          <CardBody className="space-y-2 text-sm">
+            {continuity.data.coveredFrom && continuity.data.coveredTo ? (
+              <p>
+                Statements cover {dateLabel(continuity.data.coveredFrom)} to {dateLabel(continuity.data.coveredTo)}.
+              </p>
+            ) : (
+              <p className="text-muted-foreground">No statement for this account has a readable period yet.</p>
+            )}
+            {continuity.data.unverifiedCount > 0 ? (
+              <p className="text-muted-foreground">
+                {continuity.data.unverifiedCount} statement{continuity.data.unverifiedCount === 1 ? " is" : "s are"}{" "}
+                unverified: the file had no usable balance column, so its totals cannot be proved.
+              </p>
+            ) : null}
+            {continuity.data.links.filter((l) => l.message).length > 0 ? (
+              <ul className="space-y-1.5">
+                {continuity.data.links
+                  .filter((l) => l.message)
+                  .map((l) => (
+                    <li key={`${l.before}-${l.after}`} className="rounded-md bg-warning-soft px-3 py-2 text-warning">
+                      {l.message}
+                    </li>
+                  ))}
+              </ul>
+            ) : continuity.data.links.length > 0 ? (
+              <p className="text-success">Every statement joins to the next, and the balances carry over.</p>
+            ) : null}
+            {continuity.data.unplaced.length > 0 ? (
+              <p className="text-muted-foreground">
+                {continuity.data.unplaced.length} statement{continuity.data.unplaced.length === 1 ? "" : "s"} had no
+                readable period, so {continuity.data.unplaced.length === 1 ? "it is" : "they are"} not placed in the
+                chain.
+              </p>
+            ) : null}
+          </CardBody>
+        </Card>
+      ) : null}
       {(batches.data ?? []).length > 0 && step === "upload" ? (
         <Card className="mt-6">
           <CardHeader title="Recent imports" />
@@ -652,7 +743,11 @@ export function ImportPage() {
                     <span className="block truncate font-medium">{b.filename || "Statement"}</span>
                     <span className="block text-xs text-muted-foreground">
                       {new Date(b.createdAt).toLocaleString(formatLocale(DEFAULT_CURRENCY))} ·{" "}
-                      {b.importedCount} added, {b.skippedCount} skipped
+                      {b.importedCount} added, {b.skippedCount} skipped ·{" "}
+                      {b.verification === "verified" ? "verified to the cent" : "unverified (no balance column)"}
+                      {b.periodFrom && b.periodTo
+                        ? ` · covers ${dateLabel(b.periodFrom)} to ${dateLabel(b.periodTo)}`
+                        : ""}
                     </span>
                   </span>
                   <Button

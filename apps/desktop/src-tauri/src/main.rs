@@ -10,11 +10,168 @@
 
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use base64::Engine as _;
+use minisign_verify::{PublicKey, Signature};
+use sha2::{Digest, Sha256};
 use tauri::{Manager, RunEvent, Url};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_updater::UpdaterExt;
+
+/// The same key pair that signs updates (one secret to protect, not several). Public, so embedding it is fine.
+const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBDMERBNDVDMjgyQjlBNEMKUldSTW1pc29YS1FOREYvd3FaQ1AyV1JCbTFSRWhGLzJ1YS9IWUlhWFhML1lnTzFZK2ZLUXlrUWMK";
+
+fn sha256_hex(data: &[u8]) -> String {
+    Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// True if `sig_path` (a `tauri signer sign` output file: base64 of a minisign signature) verifies against
+/// `data` under the embedded public key.
+fn verify_signed(data: &[u8], sig_path: &Path) -> bool {
+    let Ok(outer) = std::fs::read_to_string(sig_path) else { return false };
+    let Ok(sig_text) = base64::engine::general_purpose::STANDARD.decode(outer.trim()) else { return false };
+    let Ok(sig_text) = String::from_utf8(sig_text) else { return false };
+    // the configured key is base64 of the whole two-line key file, not of the key line alone
+    let Ok(pk_text) = base64::engine::general_purpose::STANDARD.decode(PUBKEY) else { return false };
+    let Ok(pk_text) = String::from_utf8(pk_text) else { return false };
+    let Ok(pk) = PublicKey::decode(&pk_text) else { return false };
+    let Ok(sig) = Signature::decode(&sig_text) else { return false };
+    pk.verify(data, &sig, false).is_ok()
+}
+
+/// Every file under `dir` (recursively), as paths relative to `dir` with forward slashes, except the integrity
+/// manifest itself — must list files in exactly the same way `scripts/sign-integrity.mjs` does, or a legitimate
+/// build would fail its own check.
+fn list_files(dir: &Path, base: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let rel = path.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/");
+        if rel == "integrity.json" || rel == "integrity.json.sig" {
+            continue;
+        }
+        if path.is_dir() {
+            list_files(&path, base, out)?;
+        } else {
+            out.push(rel);
+        }
+    }
+    Ok(())
+}
+
+/// The same root hash `scripts/sign-integrity.mjs` computed at release time, recomputed now over the files
+/// actually on disk. A mismatch means a file changed since the release was signed.
+fn hash_tree(root: &Path) -> std::io::Result<String> {
+    let mut files = Vec::new();
+    list_files(root, root, &mut files)?;
+    files.sort();
+    let mut combined = String::new();
+    for rel in &files {
+        combined.push_str(rel);
+        combined.push('\n');
+        combined.push_str(&sha256_hex(&std::fs::read(root.join(rel))?));
+        combined.push('\n');
+    }
+    Ok(sha256_hex(combined.as_bytes()))
+}
+
+/// Refuses to start on anything but an exact, signed release build: the signature proves the manifest came
+/// from the signing key, and the recomputed hash proves the files on disk are what that manifest described.
+fn verify_integrity(resources: &Path) -> Result<(), String> {
+    let manifest = std::fs::read(resources.join("integrity.json")).map_err(|_| "its integrity manifest is missing".to_string())?;
+    if !verify_signed(&manifest, &resources.join("integrity.json.sig")) {
+        return Err("its integrity manifest's signature does not check out".into());
+    }
+    let expected = serde_json::from_slice::<serde_json::Value>(&manifest)
+        .ok()
+        .and_then(|v| v.get("hash").and_then(|h| h.as_str()).map(str::to_string))
+        .ok_or("its integrity manifest is malformed")?;
+    let actual = hash_tree(resources).map_err(|e| e.to_string())?;
+    if actual != expected {
+        return Err("its files do not match what was published".into());
+    }
+    Ok(())
+}
+
+fn verify_license(data_dir: &Path) -> bool {
+    match std::fs::read(data_dir.join("license.lic")) {
+        Ok(bytes) => verify_signed(&bytes, &data_dir.join("license.lic.sig")),
+        Err(_) => false,
+    }
+}
+
+/// Blocks (this runs during setup, before the window is interactive) until a valid licence sits in the data
+/// folder, or the person gives up. A `.lic` file is paired with a `.lic.sig` right next to it — both are copied
+/// in; the pair alone is checked, never contacting anything.
+fn ensure_licensed(app: &tauri::AppHandle, data_dir: &Path) -> bool {
+    if verify_license(data_dir) {
+        return true;
+    }
+    loop {
+        let proceed = app
+            .dialog()
+            .message("This copy of Financiere needs a licence file to run. Choose the .lic file you received when you bought it.")
+            .title("Licence needed")
+            .buttons(MessageDialogButtons::OkCancelCustom("Choose licence file…".into(), "Quit".into()))
+            .blocking_show();
+        if !proceed {
+            return false;
+        }
+        let Some(chosen) = app.dialog().file().add_filter("Financiere licence", &["lic"]).blocking_pick_file() else {
+            continue;
+        };
+        let Ok(chosen_path) = chosen.into_path() else { continue };
+        let mut sig_source = chosen_path.clone().into_os_string();
+        sig_source.push(".sig");
+        if std::fs::copy(PathBuf::from(sig_source), data_dir.join("license.lic.sig")).is_err()
+            || std::fs::copy(&chosen_path, data_dir.join("license.lic")).is_err()
+        {
+            app.dialog()
+                .message("That doesn't look like a licence file — its .sig file should sit right next to it.")
+                .title("Not a licence file")
+                .blocking_show();
+            continue;
+        }
+        if verify_license(data_dir) {
+            return true;
+        }
+        app.dialog()
+            .message("That licence file doesn't check out. Use the files exactly as you received them.")
+            .title("Invalid licence")
+            .blocking_show();
+    }
+}
+
+/// Checked a few seconds after launch (so it never competes with the engine for startup time): if an update is
+/// signed and newer, ask in a native dialog (nothing reaches the webview, which has zero permissions), then
+/// download, install, and restart. Silent on any failure (offline is the common case) — this is a background
+/// check, not something to interrupt startup over.
+async fn check_for_update(app: tauri::AppHandle) {
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let updater = match app.updater() {
+        Ok(u) => u,
+        Err(_) => return,
+    };
+    let Ok(Some(update)) = updater.check().await else { return };
+    let notes = update.body.clone().unwrap_or_default();
+    let message = format!("Financiere {} is ready to install.\n\n{}", update.version, notes);
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .message(message)
+        .title("Update available")
+        .buttons(MessageDialogButtons::OkCancelCustom("Update now".into(), "Later".into()))
+        .show(move |confirmed| {
+            let _ = tx.send(confirmed);
+        });
+    if rx.await.unwrap_or(false) {
+        if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
+            app.request_restart();
+        }
+    }
+}
 
 struct Engine(Mutex<Option<Child>>);
 
@@ -44,6 +201,69 @@ fn show_failure(app: &tauri::AppHandle, message: &str) {
     }
 }
 
+#[cfg(test)]
+mod integrity_tests {
+    use super::{device_key_in, hash_tree, random_hex, verify_signed};
+    use std::fs::{create_dir, write};
+    use std::path::PathBuf;
+
+    fn fixture(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join(name)
+    }
+
+    #[test]
+    fn random_values_are_the_right_length_and_never_repeat() {
+        let (a, b) = (random_hex(32).unwrap(), random_hex(32).unwrap());
+        assert_eq!(a.len(), 64);
+        assert!(a.bytes().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a, b);
+    }
+
+    /// Uses the real Windows Credential Manager, under a throwaway name that is removed afterwards.
+    #[test]
+    fn the_device_key_is_made_once_and_then_read_back_from_the_credential_store() {
+        let name = format!("test-{}", std::process::id());
+        let first = device_key_in(&name).expect("the credential store should accept a new key");
+        assert_eq!(first.len(), 64);
+        assert_eq!(device_key_in(&name).unwrap(), first, "the second read must return the stored key");
+        keyring::Entry::new("Financiere", &name).unwrap().delete_credential().unwrap();
+    }
+
+    #[test]
+    fn a_real_signature_from_the_release_key_verifies_and_any_change_does_not() {
+        let data = std::fs::read(fixture("signed.txt")).unwrap();
+        let sig = fixture("signed.txt.sig");
+        assert!(verify_signed(&data, &sig), "the embedded public key must accept a signature made with the release key");
+        let mut changed = data.clone();
+        changed[0] ^= 1;
+        assert!(!verify_signed(&changed, &sig), "one changed byte must fail");
+        assert!(!verify_signed(&data, &fixture("does-not-exist.sig")), "a missing signature must fail");
+    }
+
+    #[test]
+    fn same_files_same_hash_one_byte_different_hash_and_manifest_excluded() {
+        let dir = std::env::temp_dir().join(format!("financiere-hash-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        create_dir(&dir).unwrap();
+        create_dir(dir.join("sub")).unwrap();
+        write(dir.join("a.txt"), b"hello").unwrap();
+        write(dir.join("sub").join("b.txt"), b"world").unwrap();
+
+        let first = hash_tree(&dir).unwrap();
+        assert_eq!(first, hash_tree(&dir).unwrap(), "hashing the same tree twice must agree");
+
+        // the manifest files themselves must never affect the hash they describe
+        write(dir.join("integrity.json"), b"{\"hash\":\"whatever\"}").unwrap();
+        write(dir.join("integrity.json.sig"), b"not real").unwrap();
+        assert_eq!(first, hash_tree(&dir).unwrap(), "the manifest and its signature are excluded");
+
+        write(dir.join("a.txt"), b"HELLO").unwrap();
+        assert_ne!(first, hash_tree(&dir).unwrap(), "changing a covered file must change the hash");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 fn stop_engine(app: &tauri::AppHandle) {
     let child = app.state::<Engine>().0.lock().ok().and_then(|mut g| g.take());
     if let Some(mut child) = child {
@@ -59,6 +279,107 @@ fn stop_engine(app: &tauri::AppHandle) {
     }
 }
 
+fn random_hex(bytes: usize) -> Option<String> {
+    let mut b = vec![0u8; bytes];
+    getrandom::fill(&mut b).ok()?;
+    Some(b.iter().map(|x| format!("{x:02x}")).collect())
+}
+
+/// The key that seals the "remember me" file. It lives only in the Windows Credential Manager (protected for this
+/// Windows user), is made on first use, and is never written anywhere else. `None` switches the feature off for this
+/// launch (for example when the credential store is locked): the person simply signs in with the password.
+fn device_key() -> Option<String> {
+    device_key_in("remember-me-device-key")
+}
+
+fn device_key_in(name: &str) -> Option<String> {
+    let entry = keyring::Entry::new("Financiere", name).ok()?;
+    match entry.get_password() {
+        Ok(k) if k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()) => Some(k.to_lowercase()),
+        Ok(_) | Err(keyring::Error::NoEntry) => {
+            let k = random_hex(32)?;
+            entry.set_password(&k).ok()?;
+            Some(k)
+        }
+        Err(_) => None,
+    }
+}
+
+/// Starts the engine and wires its output to the window. Runs on a background thread after the start-up checks, so
+/// the window is never frozen behind a dialog.
+fn start_engine(handle: tauri::AppHandle, resources: PathBuf, data: PathBuf, log: PathBuf) {
+    let mut cmd = Command::new(resources.join("node.exe"));
+    cmd.arg(resources.join("engine.mjs"))
+        .env("FINANCIERE_DATA", &data)
+        .env("FINANCIERE_RESOURCES", &resources)
+        .env("FINANCIERE_WATCH_STDIN", "1")
+        .current_dir(&resources)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    // the key and a one-time launch nonce go to the engine through its environment (not the command line); only
+    // this window ever learns the nonce, so nothing else can use the remembered sign-in
+    let launch_nonce = match (device_key(), random_hex(24)) {
+        (Some(key), Some(nonce)) => {
+            cmd.env("FINANCIERE_DEVICE_KEY", key).env("FINANCIERE_LAUNCH_NONCE", &nonce);
+            Some(nonce)
+        }
+        _ => None,
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console window behind the app
+    }
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            log_line(&log, &format!("could not start the engine: {e}"));
+            show_failure(&handle, &format!("The engine could not be started ({e}). Reinstalling usually fixes this."));
+            return;
+        }
+    };
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    handle.state::<Engine>().0.lock().unwrap().replace(child);
+
+    let ready = Arc::new(AtomicBool::new(false));
+    if let Some(err) = stderr {
+        let log = log.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(err).lines().map_while(Result::ok) {
+                log_line(&log, &line);
+            }
+        });
+    }
+    if let Some(out) = stdout {
+        let log = log.clone();
+        let ready = ready.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                if let Some(address) = line.strip_prefix("FINANCIERE_READY ") {
+                    ready.store(true, Ordering::SeqCst);
+                    let target = match &launch_nonce {
+                        Some(n) => format!("{}/api/desktop/resume?nonce={n}", address.trim().trim_end_matches('/')),
+                        None => address.trim().to_string(),
+                    };
+                    if let (Some(w), Ok(url)) = (handle.get_webview_window("main"), Url::parse(&target)) {
+                        let _ = w.navigate(url);
+                    }
+                } else {
+                    log_line(&log, &line);
+                }
+            }
+            if !ready.load(Ordering::SeqCst) {
+                show_failure(
+                    &handle,
+                    "The engine stopped while starting. Details are in %APPDATA%\\Financiere\\engine.log.",
+                );
+            }
+        });
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -67,72 +388,44 @@ fn main() {
                 let _ = w.set_focus();
             }
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .manage(Engine(Mutex::new(None)))
         .setup(|app| {
+            tauri::async_runtime::spawn(check_for_update(app.handle().clone()));
             let resources = plain_path(app.path().resource_dir()?.join("engine"));
             let data = plain_path(app.path().data_dir()?.join("Financiere"));
             std::fs::create_dir_all(&data)?;
             let log = data.join("engine.log");
             log_line(&log, "---- starting");
-
-            let mut cmd = Command::new(resources.join("node.exe"));
-            cmd.arg(resources.join("engine.mjs"))
-                .env("FINANCIERE_DATA", &data)
-                .env("FINANCIERE_RESOURCES", &resources)
-                .env("FINANCIERE_WATCH_STDIN", "1")
-                .current_dir(&resources)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped());
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console window behind the app
-            }
             let handle = app.handle().clone();
-            let mut child = match cmd.spawn() {
-                Ok(c) => c,
-                Err(e) => {
-                    log_line(&log, &format!("could not start the engine: {e}"));
-                    show_failure(&handle, &format!("The engine could not be started ({e}). Reinstalling usually fixes this."));
-                    return Ok(());
-                }
-            };
-            let stdout = child.stdout.take();
-            let stderr = child.stderr.take();
-            app.state::<Engine>().0.lock().unwrap().replace(child);
 
-            let ready = Arc::new(AtomicBool::new(false));
-            if let Some(err) = stderr {
-                let log = log.clone();
-                std::thread::spawn(move || {
-                    for line in BufReader::new(err).lines().map_while(Result::ok) {
-                        log_line(&log, &line);
+            // Everything that can show a dialog or take a moment happens off the main thread, so the window opens at
+            // once on its loading page instead of showing "not responding" behind a prompt.
+            std::thread::spawn(move || {
+                // Skipped in dev builds: `cargo tauri dev` never produces a signed resources/engine, and a
+                // developer running their own build needs no licence. A packaged release always has both.
+                #[cfg(not(debug_assertions))]
+                {
+                    if let Err(reason) = verify_integrity(&resources) {
+                        log_line(&log, &format!("integrity check failed: {reason}"));
+                        handle
+                            .dialog()
+                            .message(format!("This copy of Financiere does not match what was published: {reason}.
+
+Reinstall it from the official download."))
+                            .title("Financiere cannot start")
+                            .blocking_show();
+                        handle.exit(1);
+                        return;
                     }
-                });
-            }
-            if let Some(out) = stdout {
-                let log = log.clone();
-                let ready = ready.clone();
-                std::thread::spawn(move || {
-                    for line in BufReader::new(out).lines().map_while(Result::ok) {
-                        if let Some(address) = line.strip_prefix("FINANCIERE_READY ") {
-                            ready.store(true, Ordering::SeqCst);
-                            if let (Some(w), Ok(url)) = (handle.get_webview_window("main"), Url::parse(address.trim())) {
-                                let _ = w.navigate(url);
-                            }
-                        } else {
-                            log_line(&log, &line);
-                        }
+                    if !ensure_licensed(&handle, &data) {
+                        handle.exit(0);
+                        return;
                     }
-                    if !ready.load(Ordering::SeqCst) {
-                        show_failure(
-                            &handle,
-                            "The engine stopped while starting. Details are in %APPDATA%\\Financiere\\engine.log.",
-                        );
-                    }
-                });
-            }
+                }
+                start_engine(handle, resources, data, log);
+            });
             Ok(())
         })
         .build(tauri::generate_context!())

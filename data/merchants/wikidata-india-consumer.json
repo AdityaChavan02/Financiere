@@ -1,0 +1,3732 @@
+{
+  "generated": "2026-10-24",
+  "query": "India (Q668) companies with a consumer-facing industry (P452); see tools/merchants/fetch-wikidata.mjs",
+  "count": 336,
+  "records": [
+    {
+      "name": "A. H. Wheeler & Co",
+      "wikidataId": "Q4657233",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Aaron Impex",
+      "wikidataId": "Q140380199",
+      "industries": [
+        "Restaurant ware",
+        "furniture"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Accesco Living",
+      "wikidataId": "Q137661216",
+      "industries": [
+        "e-commerce",
+        "food delivery",
+        "grocery delivery"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Adani Wilmar",
+      "wikidataId": "Q109979847",
+      "industries": [
+        "food processing"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Adya Designs",
+      "wikidataId": "Q134966360",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "AEKAM PHARMA LTD",
+      "wikidataId": "Q15628633",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Aircel",
+      "wikidataId": "Q3533647",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Airtel India",
+      "wikidataId": "Q12417027",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Alembic Pharmaceuticals Ltd",
+      "wikidataId": "Q28451082",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Aleson Foods Private Limited",
+      "wikidataId": "Q140008276",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Alkem Laboratories",
+      "wikidataId": "Q23679985",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "AllYonos",
+      "wikidataId": "Q139269750",
+      "industries": [
+        "online gambling"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Amazon.in",
+      "wikidataId": "Q123036952",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Amul",
+      "wikidataId": "Q2721482",
+      "industries": [
+        "dairy industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ankit Pulps & Boards Pvt. Ltd.",
+      "wikidataId": "Q140675866",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Aplus Foods",
+      "wikidataId": "Q139898862",
+      "industries": [
+        "e-commerce",
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "ARVYAM",
+      "wikidataId": "Q138653062",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ashara Jewels",
+      "wikidataId": "Q141257405",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Asquare Media",
+      "wikidataId": "Q116829024",
+      "industries": [
+        "online newspaper"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Auric Jewels",
+      "wikidataId": "Q140006998",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Aurobindo Pharma",
+      "wikidataId": "Q4822431",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Avantra",
+      "wikidataId": "Q137667895",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Aykez",
+      "wikidataId": "Q140689705",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Basics Life",
+      "wikidataId": "Q128711197",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Bembos",
+      "wikidataId": "Q466971",
+      "industries": [
+        "fast food"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Better Basics",
+      "wikidataId": "Q141597059",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "BFN Furniture",
+      "wikidataId": "Q137821725",
+      "industries": [
+        "furniture industry"
+      ],
+      "sector": "home",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Bharat Electronics",
+      "wikidataId": "Q3630918",
+      "industries": [
+        "electronics industry",
+        "telecommunications device"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Bharat Sanchar Nigam Limited",
+      "wikidataId": "Q278834",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Bharti Airtel",
+      "wikidataId": "Q854867",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Bhima Gold Private Limited",
+      "wikidataId": "Q17004889",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Biba Apparels",
+      "wikidataId": "Q19882351",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Bihar State Milk Co-operative Federation",
+      "wikidataId": "Q4907080",
+      "industries": [
+        "dairy"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "BizAcuity",
+      "wikidataId": "Q141805999",
+      "industries": [
+        "online gambling"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "BlazeEats",
+      "wikidataId": "Q141635394",
+      "industries": [
+        "food service"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Bloom Hotel",
+      "wikidataId": "Q130536721",
+      "industries": [
+        "hotel industry"
+      ],
+      "sector": "travel",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Borentis",
+      "wikidataId": "Q140867949",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Boxall",
+      "wikidataId": "Q140941035",
+      "industries": [
+        "online food ordering"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "BPL Group",
+      "wikidataId": "Q1130521",
+      "industries": [
+        "electronics"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Brihans Natural Products",
+      "wikidataId": "Q27863816",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Britannia Industries",
+      "wikidataId": "Q4969284",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "BSNL Mobile",
+      "wikidataId": "Q4982025",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Buzzmeeh",
+      "wikidataId": "Q134484758",
+      "industries": [
+        "consumer electronics industry",
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Cadila Pharmaceuticals",
+      "wikidataId": "Q18379736",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "California Burrito",
+      "wikidataId": "Q124374596",
+      "industries": [
+        "fast food",
+        "quick service restaurant sector"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Canteen Stores Department",
+      "wikidataId": "Q5033570",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Carat Money",
+      "wikidataId": "Q140314790",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "CareOne",
+      "wikidataId": "Q140124951",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Carpets Of Kashmir",
+      "wikidataId": "Q136891960",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "CARS24",
+      "wikidataId": "Q104844987",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "CashJosh",
+      "wikidataId": "Q141403686",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Central Cottage Industries Emporium",
+      "wikidataId": "Q132852620",
+      "industries": [
+        "clothing industry",
+        "retail"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Centre for Excellence in Telecom Technology and Management",
+      "wikidataId": "Q5062440",
+      "industries": [
+        "telecommunications"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Centreal Bazaar",
+      "wikidataId": "Q125826687",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Chaayos",
+      "wikidataId": "Q117235235",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Chai Point",
+      "wikidataId": "Q28173415",
+      "industries": [
+        "food service"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Chaitanya Global",
+      "wikidataId": "Q139877327",
+      "industries": [
+        "e-commerce",
+        "gift shop retail chain",
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "CharmBox",
+      "wikidataId": "Q139905663",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Chef-Farmer",
+      "wikidataId": "Q138529377",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Chirag Parmar Signatures",
+      "wikidataId": "Q141270968",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Cipla",
+      "wikidataId": "Q905572",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Clothovia",
+      "wikidataId": "Q136479244",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Cocomera",
+      "wikidataId": "Q140288056",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Cottonworld",
+      "wikidataId": "Q30672372",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Coyote MediaTech",
+      "wikidataId": "Q140176999",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "CREO",
+      "wikidataId": "Q25303337",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Crossword Bookstores",
+      "wikidataId": "Q5188909",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Curio Cottage",
+      "wikidataId": "Q140136416",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "D'bebe Kids Private Limited",
+      "wikidataId": "Q139574420",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Daphub",
+      "wikidataId": "Q138822618",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Deelo",
+      "wikidataId": "Q139943050",
+      "industries": [
+        "e-commerce",
+        "online food ordering"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "deSal",
+      "wikidataId": "Q140753676",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "DevPunya",
+      "wikidataId": "Q138848881",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Dharishah Ayurveda",
+      "wikidataId": "Q139591581",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Dialog",
+      "wikidataId": "Q5270580",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Dindigul Thalappakatti Restaurant",
+      "wikidataId": "Q16312263",
+      "industries": [
+        "restaurant"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Divi's Laboratories",
+      "wikidataId": "Q52751473",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Dixon Technologies",
+      "wikidataId": "Q104876658",
+      "industries": [
+        "consumer electronics industry",
+        "electronics manufacturing services"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Dr. Reddy's Laboratories",
+      "wikidataId": "Q908961",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "DSM Fresh Foods Pvt Ltd",
+      "wikidataId": "Q107043318",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Duke and Sons",
+      "wikidataId": "Q5312928",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Dune Aura Industries Private Limited",
+      "wikidataId": "Q141048220",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ecoyaan",
+      "wikidataId": "Q140473125",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Edify Club",
+      "wikidataId": "Q139500742",
+      "industries": [
+        "electronics refurbishment"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Electric Ji",
+      "wikidataId": "Q140036847",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Electronics Corporation of Tamil Nadu",
+      "wikidataId": "Q5358474",
+      "industries": [
+        "electronics"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Emcure Pharmaceuticals",
+      "wikidataId": "Q17067368",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Enamor",
+      "wikidataId": "Q123366970",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Farson store",
+      "wikidataId": "Q111585479",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "FeelOri",
+      "wikidataId": "Q136528607",
+      "industries": [
+        "jewelry industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Fibre-Optic Link Around the Globe",
+      "wikidataId": "Q641659",
+      "industries": [
+        "telecommunications"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Fire Beast India Pvt. Ltd.",
+      "wikidataId": "Q140288978",
+      "industries": [
+        "beverage industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "First Resort by Ramola Bachchan",
+      "wikidataId": "Q139383415",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "FirstCry",
+      "wikidataId": "Q96377962",
+      "industries": [
+        "e-commerce",
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "fleksa",
+      "wikidataId": "Q116685407",
+      "industries": [
+        "food technology"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Flipkart",
+      "wikidataId": "Q1381966",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Freecharge",
+      "wikidataId": "Q17053129",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Fresh n Fine",
+      "wikidataId": "Q124799651",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Gadbadi",
+      "wikidataId": "Q137732327",
+      "industries": [
+        "street fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Gandhi Medicos",
+      "wikidataId": "Q140331208",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Gaurav x Cricket",
+      "wikidataId": "Q117029280",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Gemlux Jewels",
+      "wikidataId": "Q139549060",
+      "industries": [
+        "jewelry industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "GENRAGE",
+      "wikidataId": "Q138856960",
+      "industries": [
+        "street fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Get Trip Go",
+      "wikidataId": "Q140289777",
+      "industries": [
+        "online travel agency"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "GIIAVA Group",
+      "wikidataId": "Q140274450",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Glamaya",
+      "wikidataId": "Q131290164",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "GlobalBuyersOnline",
+      "wikidataId": "Q140264834",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Godrej Interio",
+      "wikidataId": "Q105821445",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "GoldHartz",
+      "wikidataId": "Q134971851",
+      "industries": [
+        "e-commerce",
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "GoodDot",
+      "wikidataId": "Q111165780",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Goonj",
+      "wikidataId": "Q18345404",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Grofers",
+      "wikidataId": "Q19891628",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Gujarat Tea Processors & Packers Ltd",
+      "wikidataId": "Q17054124",
+      "industries": [
+        "food service"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Haldiram's",
+      "wikidataId": "Q17054442",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Hamdard Laboratories (India)",
+      "wikidataId": "Q5644379",
+      "industries": [
+        "food"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "HAP daily",
+      "wikidataId": "Q127441800",
+      "industries": [
+        "dairy industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Hathway",
+      "wikidataId": "Q4166311",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Haus of Handmade",
+      "wikidataId": "Q140530571",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Hearty Mart",
+      "wikidataId": "Q110269458",
+      "industries": [
+        "retail chain"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Hepatolean",
+      "wikidataId": "Q141212381",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Higginbotham's",
+      "wikidataId": "Q1572944",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "HomeShop18",
+      "wikidataId": "Q5887965",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "House of Falguni",
+      "wikidataId": "Q140274902",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Human kind Pharma",
+      "wikidataId": "Q6750540",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "HyperCity",
+      "wikidataId": "Q5957555",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Idea Cellular",
+      "wikidataId": "Q96381927",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ideal Ice Cream",
+      "wikidataId": "Q5987957",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "IGP.com",
+      "wikidataId": "Q141753840",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ikkayi",
+      "wikidataId": "Q112280646",
+      "industries": [
+        "retail",
+        "retail chain"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "India News Journal",
+      "wikidataId": "Q136366363",
+      "industries": [
+        "online newspaper"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "India Scoop",
+      "wikidataId": "Q139826319",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Indian Coffee House",
+      "wikidataId": "Q3595301",
+      "industries": [
+        "restaurant industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Indian electronic commerce, retail, internet and consumer products company",
+      "wikidataId": "Q56575681",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Indian Institute of Cosmetology, Trichology & Nutrition",
+      "wikidataId": "Q140588882",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Indus Towers",
+      "wikidataId": "Q6027444",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Infibeam",
+      "wikidataId": "Q6029591",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Intas Pharmaceuticals",
+      "wikidataId": "Q108782794",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ipca Laboratories",
+      "wikidataId": "Q6064951",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "iSpring",
+      "wikidataId": "Q132224002",
+      "industries": [
+        "online education"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "ITKORI",
+      "wikidataId": "Q140329832",
+      "industries": [
+        "Fashion Industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ivana by Jindal",
+      "wikidataId": "Q141521662",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Janakeeya Hotel",
+      "wikidataId": "Q136086613",
+      "industries": [
+        "food service"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "JhaJi Store",
+      "wikidataId": "Q138744688",
+      "industries": [
+        "food"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Jilla Ventures",
+      "wikidataId": "Q138744525",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Jio",
+      "wikidataId": "Q18643672",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "JioMart",
+      "wikidataId": "Q96337137",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Jodhpur Handicraft",
+      "wikidataId": "Q141695549",
+      "industries": [
+        "furniture industry",
+        "furniture maker"
+      ],
+      "sector": "home",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Jubilant Life Sciences (India)",
+      "wikidataId": "Q30262952",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "KaatiZone",
+      "wikidataId": "Q6343638",
+      "industries": [
+        "restaurant"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Kalyan Jewellers",
+      "wikidataId": "Q6354854",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Kamrupa Dairy",
+      "wikidataId": "Q21121390",
+      "industries": [
+        "dairy product"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Kanan Devan Hills Plantations Company",
+      "wikidataId": "Q97933207",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Kanchan Fashion",
+      "wikidataId": "Q124079911",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Kapoor Watch Company",
+      "wikidataId": "Q65586520",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Karim's",
+      "wikidataId": "Q17064086",
+      "industries": [
+        "restaurant"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Kedarnath Gold",
+      "wikidataId": "Q140753478",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "KIWLA PRIVATE LIMITED",
+      "wikidataId": "Q141679402",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "KMF Nandini Coop",
+      "wikidataId": "Q11041431",
+      "industries": [
+        "dairy"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Krazy Caterpillar",
+      "wikidataId": "Q135113064",
+      "industries": [
+        "book retail industry"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "KRP Tech Solutions OPC Private Limited",
+      "wikidataId": "Q141618340",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Kushwah Oil Mill",
+      "wikidataId": "Q141279938",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Laroyal",
+      "wikidataId": "Q139713043",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "LeBrands.Space",
+      "wikidataId": "Q139831952",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Lecoanet Hemant",
+      "wikidataId": "Q3228750",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Leotude",
+      "wikidataId": "Q136291777",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Little Side Quest",
+      "wikidataId": "Q140418799",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Loop Mobile",
+      "wikidataId": "Q2328981",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "lumentee",
+      "wikidataId": "Q141371468",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Lumio",
+      "wikidataId": "Q138306720",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Lupin Ltd.",
+      "wikidataId": "Q12988589",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "LUQI HARVEST",
+      "wikidataId": "Q138675092",
+      "industries": [
+        "food processing"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "LYF",
+      "wikidataId": "Q24589909",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Magic in Mohmaya",
+      "wikidataId": "Q136675560",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Mahanagar Telephone Nigam",
+      "wikidataId": "Q1884798",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "McLeod Russel",
+      "wikidataId": "Q18127937",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Melting Pot Concepts Private Limited",
+      "wikidataId": "Q141118444",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Meraki Lifestyle Store",
+      "wikidataId": "Q139769220",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Metro Shoes",
+      "wikidataId": "Q16938284",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "MicNode",
+      "wikidataId": "Q29207993",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Micromax",
+      "wikidataId": "Q6839659",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Milk Mantra",
+      "wikidataId": "Q25245717",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Mimiq",
+      "wikidataId": "Q140143904",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Minorplayz Kids Corner LLP",
+      "wikidataId": "Q135113035",
+      "industries": [
+        "book retail industry"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Miracle Electronic Devices",
+      "wikidataId": "Q140354389",
+      "industries": [
+        "electronics"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "MomsRack",
+      "wikidataId": "Q110132622",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "More",
+      "wikidataId": "Q6910891",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Mother Dairy",
+      "wikidataId": "Q6917320",
+      "industries": [
+        "food processing"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Mrkiit",
+      "wikidataId": "Q141533259",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Mrs. India Inc",
+      "wikidataId": "Q135901859",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "MTR Foods",
+      "wikidataId": "Q28169242",
+      "industries": [
+        "food"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Murugan Idli Shop",
+      "wikidataId": "Q6939785",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Mylan (India)",
+      "wikidataId": "Q30262991",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Myntra",
+      "wikidataId": "Q6947830",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "MyOperator",
+      "wikidataId": "Q19899158",
+      "industries": [
+        "telecommunications"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "MySmartPrice",
+      "wikidataId": "Q139010159",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Naksham",
+      "wikidataId": "Q140030246",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Namma Veedu Vasanta Bhavan",
+      "wikidataId": "Q6961947",
+      "industries": [
+        "restaurant"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Nanmayil",
+      "wikidataId": "Q140148333",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Natco Pharma",
+      "wikidataId": "Q1966372",
+      "industries": [
+        "pharmaceutical company"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Nature Plates",
+      "wikidataId": "Q140285485",
+      "industries": [
+        "food packaging"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Nayoora",
+      "wikidataId": "Q141457556",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Nearby Pets India",
+      "wikidataId": "Q141618308",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Nesta Toys",
+      "wikidataId": "Q138779194",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Net Access Internet India Pvt. Ltd.",
+      "wikidataId": "Q135976832",
+      "industries": [
+        "telecommunications"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Netcloud Consulting",
+      "wikidataId": "Q141753864",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Neuland Laboratories",
+      "wikidataId": "Q135489874",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "NeuMeal",
+      "wikidataId": "Q139594276",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "NG EarSafe",
+      "wikidataId": "Q141539805",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "NikahForever",
+      "wikidataId": "Q139591592",
+      "industries": [
+        "online dating service"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "NikkiFlower",
+      "wikidataId": "Q141270989",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Nivara One Technologies Private Limited",
+      "wikidataId": "Q141687123",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Novology",
+      "wikidataId": "Q141489165",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Nykaa",
+      "wikidataId": "Q22907412",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "NYOD",
+      "wikidataId": "Q141816961",
+      "industries": [
+        "beverage industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "OdishaDesiHaat",
+      "wikidataId": "Q140128127",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Odyssey",
+      "wikidataId": "Q7078417",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "One97 Communications",
+      "wikidataId": "Q97486409",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Oren",
+      "wikidataId": "Q140185582",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Orient Electric",
+      "wikidataId": "Q25303119",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Oushadhi",
+      "wikidataId": "Q7111342",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Oxford Bookstore",
+      "wikidataId": "Q7115252",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Panaah",
+      "wikidataId": "Q138412941",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Panacea Biotec",
+      "wikidataId": "Q7129751",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Paper Boat",
+      "wikidataId": "Q24910061",
+      "industries": [
+        "beverage industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Parag Milk Foods",
+      "wikidataId": "Q65091087",
+      "industries": [
+        "dairy industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Parle Products",
+      "wikidataId": "Q17081914",
+      "industries": [
+        "food service"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "PEBIGLOBE",
+      "wikidataId": "Q134506265",
+      "industries": [
+        "online travel agency"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Perfality Business Solutions",
+      "wikidataId": "Q140479495",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "PerfumeDock",
+      "wikidataId": "Q141256161",
+      "industries": [
+        "e-commerce",
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Pharmatradz",
+      "wikidataId": "Q140753973",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Pinstorm",
+      "wikidataId": "Q7196493",
+      "industries": [
+        "online advertising"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Pista House",
+      "wikidataId": "Q123377238",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Prince and Sanjay Jewellers",
+      "wikidataId": "Q140811543",
+      "industries": [
+        "jewelry",
+        "jewelry design",
+        "retail"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Qmax Systems",
+      "wikidataId": "Q141717784",
+      "industries": [
+        "electronics engineering"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "QOTN",
+      "wikidataId": "Q140518399",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Quriox",
+      "wikidataId": "Q139821231",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "QWEEN",
+      "wikidataId": "Q141711475",
+      "industries": [
+        "jewelry industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Reddy Anna",
+      "wikidataId": "Q137735859",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Rediff",
+      "wikidataId": "Q140676",
+      "industries": [
+        "online service"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Relaxo",
+      "wikidataId": "Q96401486",
+      "industries": [
+        "footwear"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Reliance Communications",
+      "wikidataId": "Q729342",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Reliance Retail",
+      "wikidataId": "Q7311028",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Reliance Trends",
+      "wikidataId": "Q131830350",
+      "industries": [
+        "clothing industry",
+        "retail"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ringing Bells Private Limited",
+      "wikidataId": "Q24050573",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "RinuzMart",
+      "wikidataId": "Q135117282",
+      "industries": [
+        "e-commerce",
+        "online marketplace"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "RM Psyllium LLP",
+      "wikidataId": "Q141783334",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Royal Orchid Hotels",
+      "wikidataId": "Q17087631",
+      "industries": [
+        "hotel"
+      ],
+      "sector": "travel",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "SA Fab",
+      "wikidataId": "Q140136211",
+      "industries": [
+        "clothing industry",
+        "sustainable fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sacred Weaves",
+      "wikidataId": "Q140829934",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Safal",
+      "wikidataId": "Q7398357",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Salteen",
+      "wikidataId": "Q138593508",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sangeetha Mobiles",
+      "wikidataId": "Q127604335",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Saregama",
+      "wikidataId": "Q122575",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Semsons Tech",
+      "wikidataId": "Q141104757",
+      "industries": [
+        "jewelry industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Serenity International",
+      "wikidataId": "Q136373736",
+      "industries": [
+        "furniture industry"
+      ],
+      "sector": "home",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sharda Cropchem Limited",
+      "wikidataId": "Q20819676",
+      "industries": [
+        "food distributor"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "ShopClues",
+      "wikidataId": "Q17080523",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Showoffff",
+      "wikidataId": "Q139890308",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Shraddhey",
+      "wikidataId": "Q140030782",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Shuddhati",
+      "wikidataId": "Q139695092",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Siacera",
+      "wikidataId": "Q140052935",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "SimplyMarry",
+      "wikidataId": "Q28134128",
+      "industries": [
+        "online matrimony industry"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Smart Bazaar",
+      "wikidataId": "Q3631008",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "SMSTAKE",
+      "wikidataId": "Q141654826",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Smush",
+      "wikidataId": "Q140299773",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Snapdeal",
+      "wikidataId": "Q7547283",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Snitch",
+      "wikidataId": "Q141822832",
+      "industries": [
+        "fashion",
+        "retail chain"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Society Tea",
+      "wikidataId": "Q60769840",
+      "industries": [
+        "food"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "SOISU",
+      "wikidataId": "Q139963543",
+      "industries": [
+        "furniture"
+      ],
+      "sector": "home",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sozān Jaipur",
+      "wikidataId": "Q136399825",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Spencer's",
+      "wikidataId": "Q7575959",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Spice Telecom",
+      "wikidataId": "Q3537575",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sports Station",
+      "wikidataId": "Q130027563",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sri Krishna Sweets",
+      "wikidataId": "Q7585868",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Storzu",
+      "wikidataId": "Q139679508",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sun Pharmaceutical",
+      "wikidataId": "Q3291801",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Supertails",
+      "wikidataId": "Q140390107",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "SurveyMonkey",
+      "wikidataId": "Q162852",
+      "industries": [
+        "online survey service"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "SVAR Media Network",
+      "wikidataId": "Q138937971",
+      "industries": [
+        "jewelry industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sweet Duet",
+      "wikidataId": "Q140090300",
+      "industries": [
+        "human food"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Swiggy",
+      "wikidataId": "Q65944364",
+      "industries": [
+        "food delivery"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Swords Rebel",
+      "wikidataId": "Q117074697",
+      "industries": [
+        "clothing industry",
+        "retail"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Sylvi",
+      "wikidataId": "Q139820151",
+      "industries": [
+        "watchmaking"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tanishq",
+      "wikidataId": "Q13117711",
+      "industries": [
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "TANLA",
+      "wikidataId": "Q7669310",
+      "industries": [
+        "telecommunications"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tata 1mg",
+      "wikidataId": "Q107144226",
+      "industries": [
+        "pharmacy"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tata Consumer Products",
+      "wikidataId": "Q795622",
+      "industries": [
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tata DoCoMo",
+      "wikidataId": "Q3518849",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tata Teleservices",
+      "wikidataId": "Q2151534",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tech Serve Solutions",
+      "wikidataId": "Q140157557",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "TEENUD",
+      "wikidataId": "Q140786709",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Telangana State Beverages Corporation",
+      "wikidataId": "Q19898598",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Telenor India",
+      "wikidataId": "Q3358931",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Ten x You",
+      "wikidataId": "Q141323626",
+      "industries": [
+        "clothing industry",
+        "footwear industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Texaura",
+      "wikidataId": "Q134426430",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Texture Clothing Company",
+      "wikidataId": "Q139888265",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "The Artment",
+      "wikidataId": "Q140547257",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "The International Glamour Project",
+      "wikidataId": "Q139701425",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "The Maison World - House of Distinction",
+      "wikidataId": "Q141276756",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "THE MEN THING",
+      "wikidataId": "Q140365914",
+      "industries": [
+        "e-commerce",
+        "jewelry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "The MobileStore",
+      "wikidataId": "Q7751833",
+      "industries": [
+        "telecommunications"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "The Tea Planet",
+      "wikidataId": "Q141662979",
+      "industries": [
+        "beverage industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "threadoire",
+      "wikidataId": "Q135225773",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "THS Impex",
+      "wikidataId": "Q140358478",
+      "industries": [
+        "food industry",
+        "food ingredient"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tira",
+      "wikidataId": "Q139751043",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tiso Studio",
+      "wikidataId": "Q141449851",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Toolsvilla",
+      "wikidataId": "Q138835542",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Torrent Group",
+      "wikidataId": "Q2444610",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Torrent Pharmaceuticals",
+      "wikidataId": "Q12430250",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Trenbee",
+      "wikidataId": "Q111909897",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Trent Limited",
+      "wikidataId": "Q2336948",
+      "industries": [
+        "retail"
+      ],
+      "sector": "retail and grocery",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Tummy & Mummy",
+      "wikidataId": "Q141246451",
+      "industries": [
+        "e-commerce",
+        "food industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "TYKA Sports",
+      "wikidataId": "Q19903747",
+      "industries": [
+        "fashion accessory"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "United Spirits Limited",
+      "wikidataId": "Q17086814",
+      "industries": [
+        "beverage industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Vaidyaratnam Oushadhasala",
+      "wikidataId": "Q7908716",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Value Plus Retail Pvt. Ltd.",
+      "wikidataId": "Q140248687",
+      "industries": [
+        "consumer electronics industry"
+      ],
+      "sector": "electronics",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Veblr",
+      "wikidataId": "Q65640660",
+      "industries": [
+        "online video platform"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Vettofit",
+      "wikidataId": "Q140717630",
+      "industries": [
+        "pet food"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Vijaya Telangana Mega Dairy",
+      "wikidataId": "Q123014788",
+      "industries": [
+        "dairy industry"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "VitaminHaat",
+      "wikidataId": "Q98143697",
+      "industries": [
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Vodafone Idea",
+      "wikidataId": "Q1656673",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "VodafoneIN",
+      "wikidataId": "Q2719715",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "WERQ",
+      "wikidataId": "Q135285566",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Wingit",
+      "wikidataId": "Q140225573",
+      "industries": [
+        "cosmetics industry",
+        "e-commerce"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Wiseplix",
+      "wikidataId": "Q138611324",
+      "industries": [
+        "online marketplace"
+      ],
+      "sector": "online retail",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Wow! Momo",
+      "wikidataId": "Q8037446",
+      "industries": [
+        "food service"
+      ],
+      "sector": "food and drink",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "XABARWAN",
+      "wikidataId": "Q139656953",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Xipid Sports",
+      "wikidataId": "Q141438614",
+      "industries": [
+        "clothing industry"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Yeshveda",
+      "wikidataId": "Q140442418",
+      "industries": [
+        "cosmetics industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "YOU Broadband",
+      "wikidataId": "Q4112076",
+      "industries": [
+        "telecommunications industry"
+      ],
+      "sector": "telecom",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Zaylore Studio",
+      "wikidataId": "Q139710737",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Zelthy",
+      "wikidataId": "Q138965444",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Zikhoya Jewellery",
+      "wikidataId": "Q138645874",
+      "industries": [
+        "jewelry shop"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "ZO Rooms",
+      "wikidataId": "Q24940016",
+      "industries": [
+        "hotel"
+      ],
+      "sector": "travel",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Zudio",
+      "wikidataId": "Q139964388",
+      "industries": [
+        "fashion"
+      ],
+      "sector": "apparel and accessories",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    },
+    {
+      "name": "Zydus Cadila",
+      "wikidataId": "Q5016462",
+      "industries": [
+        "pharmaceutical industry"
+      ],
+      "sector": "health and beauty",
+      "source": "Wikidata",
+      "licence": "CC0",
+      "review": true
+    }
+  ]
+}

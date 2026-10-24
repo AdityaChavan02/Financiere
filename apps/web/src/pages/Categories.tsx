@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { CategorySelect } from "@/components/CategorySelect";
+import { NeedsCategory } from "@/components/NeedsCategory";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -48,6 +49,7 @@ export function CategoriesPage() {
           </Button>
         }
       />
+      <NeedsCategory />
       <CategoryTree />
     </>
   );

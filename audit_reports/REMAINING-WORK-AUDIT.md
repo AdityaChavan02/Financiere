@@ -35,10 +35,10 @@ Legend: **Done** (built and tested) · **Partly** (some of it built; the rest na
 | First-sheet-only reading (I-004) | Unverified | |
 | Password-protected PDF message | Unverified | |
 | 8-page OCR cap (P-034) | Unverified | |
-| Staged formats (QIF, OFX, Mint/YNAB/Actual, PDF text, scans) run the gate | Open | No per-row balances, so they can only be labelled unverified; commit does not call the gate yet. |
-| Show every row for every format before commit (owner 8) | Partly | Plain CSV and Excel show all rows; staged formats show a summary. |
-| Repair assistant: fix options per row, and repairs for a non-adding-up statement (owner 7/8) | Partly | The refusal names the line; no repair choices on screen. |
-| Repair by proof, single-cause search (A1) | Open | Diagnoses exist in `analyze.ts`; the uniqueness search is not written. |
+| Staged formats: labelled unverified, period recorded, every row shown before commit | Done |
+| Show every row for every format before commit (owner 8) | Done |
+| Repair by proof: every proven explanation offered, the person chooses; the count is kept on the batch (owner 7/8, A1) | Done |
+| Repair by proof, single-cause search (A1) | Done (replaced by options) |
 | Layout memory that re-proves itself (A3) | Open | |
 | Mutation test suite for the gate (A8) | Open | Layout generator and damage tests cover the main cases. |
 | Card sign handling (I-009) | Partly | Core tests; not checked on the staged path. |
@@ -66,10 +66,10 @@ Legend: **Done** (built and tested) · **Partly** (some of it built; the rest na
 | Server sign check on category (C-052) | Done | |
 | Rule shadow warnings and delete cascade | Done | Tests exist. |
 | Household model (A5) and cadence (A6) | Done | Measured: low coverage on unseen dictionary merchants (4 of 342); value depends on real history. |
-| Payee-grouped worklist ranked by rupees (O5) | Open | |
+| Payee-grouped worklist ranked by rupees (O5) | Done (API and card on Categories) |
 | Import review category step (C-053) | Unverified | |
 | Measured target: share of rupees categorised right after one import and ten corrections | Open | No real-statement corpus yet. |
-| Retailer and apparel coverage (westside, pantaloons, trends and similar) | Partly | Dictionary has many; see the coverage section below. |
+| Retailer and apparel coverage (westside, pantaloons, trends and similar) | Partly: 15 named chains regression-tested; smaller brands open |
 
 ## P3 insights
 

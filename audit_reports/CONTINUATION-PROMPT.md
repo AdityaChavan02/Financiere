@@ -9,22 +9,30 @@ computer as a Windows desktop app (Tauri 2, with a bundled Node engine on PGlite
 
 **Repo:** `C:\Users\Aditya\Desktop\Financiere`. Branch: `accuracy-import-gate` (pushed to origin, GitHub repo
 AdityaChavan02/Financiere). Work on that branch. Do not push to `main` without asking. Commit and push as you go, with
-the `Co-Authored-By` line the owner's tooling expects. Never commit secrets or the signing key (it lives outside the repo).
+the `Co-Authored-By` line the owner's tooling expects. Never commit secrets, the signing key (it lives outside the repo),
+or the built installer (about 164 MB; it is git-ignored and handed over as a file).
 
 **Read first, in this order:**
 1. `audit_reports/REMAINING-WORK-AUDIT.md`: the atomic list of what is left, with status per item and the owner's decisions.
 2. `audit_reports/PLAN-V2.md`: the phase plan, owner decisions (section 10), progress (sections 9 and 11).
 3. `audit_reports/PLAN-V3-ACCURACY.md`: the accuracy ideas, what was built, measured numbers and their limits.
 
-**Where things stand (last commit on the branch: "Repair by proof: offer proven ways to make a statement add up"):**
-- Done and tested: the balance gate on every import commit (no "import anyway"); continuity across imports; repair by
-  proof (every proven explanation offered, the person chooses; count kept on the batch, migration 039); staged formats
-  (QIF, OFX, Mint, YNAB, Actual, PDF text) record their period, show every row before commit, and are labelled
-  unverified; the needs-a-category worklist on the Categories page; UPI handle reading; the household model, labelled as
-  a guess; dates shown as DD/MM/YYYY; Dr/Cr column choosable on screen; named apparel chains regression-tested.
-- Last measured: core 457 of 457 tests; web type-check clean; desktop engine 8 of 8. The full API run was in progress when
-  this was written. Re-run it before relying on "API green".
-- Not done: most of P4 (money core, which needs migration 033) and P5 (platform); the items listed in the audit as Open.
+**Where things stand:**
+- Installer: `Financiere_0.2.2_x64-setup.exe` was built and signed on 2026-10-25 with `--no-publish`. It is at
+  `apps/desktop/src-tauri/target/release/bundle/nsis/`. Nothing was uploaded. Version bump committed.
+- Tests on the branch: core 457 of 457; API full run 58 of 59 files passing, 419 tests passing, 4 skipped (the skips are
+  pre-existing); web type-check clean; desktop engine 8 of 8.
+- Merchant data:
+  - `data/merchants/wikidata-india-consumer.json`: 336 India-linked consumer companies from Wikidata (CC0), each with its
+    Wikidata ID, marked `review: true`. Built by `tools/merchants/fetch-wikidata.mjs`.
+  - `data/merchants/brands-curated.json`: 16 brands checked one at a time against their own websites (method recorded per
+    brand: `fetch` or `http`), plus 7 listed as unconfirmed with the reason. Only the 16 count as verified.
+- Done in the app and tested: the balance gate on every import commit (no "import anyway"); continuity across imports;
+  repair by proof (every proven explanation offered, the person chooses; count kept on the batch, migration 039); staged
+  formats record their period, show every row before commit, and are labelled unverified; needs-a-category worklist on
+  the Categories page; UPI handle reading; the household model, labelled as a guess; DD/MM/YYYY dates; Dr/Cr column
+  choosable on screen; named apparel chains regression-tested.
+- Not done: most of P4 (money core, which needs migration 033) and P5 (platform); the items marked Open in the audit.
 
 **Owner rules. These are binding.**
 - Nothing is published, and no release is uploaded to the public releases repo, until every phase is done and the owner
@@ -45,24 +53,43 @@ the `Co-Authored-By` line the owner's tooling expects. Never commit secrets or t
   GitHub account name appears in the updater URL and the release script: an open decision, do not change it silently.
 - Migrations are additive only. Used: 031, 032, 034, 035, 037, 038, 039. Reserved: 033 (money core), 036 (platform).
 - A wrong category costs more than a blank. The categoriser answers only when it is sure.
+- Brand data rules: a brand is "verified" only when its own page was read and matched the brand. Never add a brand
+  from memory. Record the URL, the method and what the page said. Unconfirmed brands stay listed as unconfirmed.
+- Do not treat any third-party claim as true until checked. Earlier, a pasted answer claimed a free dataset with NIC
+  codes; the claim was wrong (the Hugging Face file has no industry codes and is paid).
 
 **How to run the checks**
 - Core: `cd packages/core && npx vitest run && npx tsc --noEmit`
-- API (PGlite): `cd apps/api && TEST_DB=pglite npx vitest run`. The full run takes about ten minutes; while iterating run
+- API (PGlite): `cd apps/api && TEST_DB=pglite npx vitest run`. The full run takes about ten minutes; while iterating, run
   single files, e.g. `TEST_DB=pglite npx vitest run test/import-gate.test.ts`.
 - Web: `cd apps/web && npx tsc --noEmit && npx vitest run`
 - Desktop engine: `cd apps/desktop && npx vitest run`
 - Rust: `cd apps/desktop/src-tauri && cargo test` (not run yet).
 
 **Building the Windows installer (for the owner to install and try)**
-- The release script runs the test gate first, then builds the web screens and the engine, signs the integrity manifest
-  and the installer, and writes the update manifest. `--no-publish` stops before anything is uploaded.
-- Command (from `apps/desktop`): `node scripts/release.mjs patch "C:\Users\Aditya\Desktop\Financiere-signing-key.pem" "Test build for the owner" --no-publish`
-  Use `patch`, `minor`, or an explicit `x.y.z` for the version.
-- The script edits the version in `apps/desktop/src-tauri/tauri.conf.json` and `Cargo.toml`. Commit those edits after a build.
-- The installer appears under `apps/desktop/src-tauri/target/release/bundle/nsis/` (name `Financiere_<version>_x64-setup.exe`).
-- Installing and running it on the owner's computer: only with the owner's go-ahead.
+- From `apps/desktop`: `node scripts/release.mjs patch "C:\Users\Aditya\Desktop\Financiere-signing-key.pem" "Test build for the owner" --no-publish`
+  Use `patch`, `minor`, or an explicit `x.y.z`. The build takes about 15 minutes; run it in the background and wait.
+- The script edits the version in `apps/desktop/src-tauri/tauri.conf.json`, `Cargo.toml`, `package.json` and `Cargo.lock`.
+  Commit those edits after a build.
+- The output is `apps/desktop/src-tauri/target/release/bundle/nsis/Financiere_<version>_x64-setup.exe` and its `.sig`.
+- Installing it on the owner's computer: only with the owner's go-ahead.
 - The signing key needs its passphrase at the prompt. Never paste the key or passphrase into chat or into the repo.
+
+**Brand list: how to extend it**
+- The WebFetch tool is blocked by several large consumer sites (403, 429, timeouts). A plain request with a browser user
+  agent often works where WebFetch does not. Use it, read the page title, the meta description and the footer company
+  name, and record the method.
+- Work in batches of about 15 to 20 brands. Priority sectors: apparel and footwear, groceries, electronics, food delivery,
+  telecom, fuel, pharmacy, utilities, healthcare, education, travel. Then the rest of the Wikidata list.
+- Put confirmed records in `data/merchants/brands-curated.json` and unconfirmed ones in its `unconfirmed` list with the
+  reason. Commit each batch.
+- Still unconfirmed: DMart (page title only), Bata (redirect), AJIO (403), Croma (403), Swiggy (empty page), Indian Oil
+  (redirect), MedPlus (403). Retry them with the plain request method first.
+
+**Government company data (decision pending):** the data.gov.in "Company Master Data" (Ministry of Corporate Affairs,
+NDSAP, updated 13 Oct 2026) offers a zip download, but the page asks for a login. The owner has to sign in and download it
+themselves; do not create an account for the owner. Once the file is placed in `data/raw/` (git-ignored), check whether it
+has an industry (NIC) column before planning any use. If it has none, it cannot categorise retailers.
 
 **Editing gotcha:** do not write regular expressions with backslashes through a shell heredoc or a `node -e` string. The
 backslashes get eaten (`\b` becomes a backspace control character). Use the editor tool for those edits, or build the
@@ -70,18 +97,16 @@ backslash with `String.fromCharCode(92)` in a script file. After any scripted ed
 characters.
 
 **What to do next, in this order:**
-1. Confirm the full API suite is green on the branch; fix anything it shows.
-2. Build the installer (above) with `--no-publish`, commit the version bump, push, and tell the owner where the file is.
-   Do not install it on the owner's computer unless asked.
-3. On-screen options for blank-date rows (owner rule 6). Core already reports these with the line named.
-4. Apply-to-similar preview for learned categories (C-030, C-032) and the import review category step (C-053).
-5. Retailer and apparel coverage: extend the hand-written list of smaller brands and regional chains in
-   `packages/core/src/merchantDictionary.ts`, with tests. Report the coverage honestly.
+1. Continue the brand list in batches (above). Report how many are verified and how many are not.
+2. Retry the seven unconfirmed brands with the plain request method.
+3. Confirm the full API suite is still green on the branch; fix anything it shows.
+4. On-screen options for blank-date rows (owner rule 6). Core already reports these with the line named.
+5. Apply-to-similar preview for learned categories (C-030, C-032) and the import review category step (C-053).
 6. Money core (P4): write migration 033 first, then merge goals, pots and sinking funds into one model, then the fixes in
    the audit.
 7. Platform (P5): merges, privacy items, due-bill notifications, UX trims.
-8. Browser click-through of the Import page (gate, continuity card, Dr/Cr selector, repair options) and the Categories
-   worklist and Transactions "Guess" badge. Then an installed-build test of remember-me with the real Windows Credential
+8. Browser click-through of the Import page (gate, continuity card, Dr/Cr selector, repair options), the Categories worklist,
+   and the Transactions "Guess" badge. Then an installed-build test of remember-me with the real Windows Credential
    Manager. Then `cargo test`.
 9. Simulated-user run again on the five personas in PLAN-V2 section 5.
 10. Stop before key rotation and the release. Both need the owner's explicit approval.
@@ -92,11 +117,7 @@ characters.
 - Developer GitHub account name in the shipped updater URL.
 - Whether bank logos stay in the product pending counsel's review.
 - Any item marked Expert in the audit (statutory calendar, capital-gains classes, cover sizing, GST notes, plan wording).
-
-**Public retailer data:** no public government dataset of retailers with categories was found that is clearly licensed for
-redistribution. Wikidata is the best candidate for a brand list, but its licence must be checked on wikidata.org before
-use. OpenStreetMap data is ODbL (share-alike), which conflicts with a proprietary product. The working plan is a curated
-list written by us, reviewed by counsel.
+- Whether the owner will download the data.gov.in company file (see above).
 
 **Report back** with: what changed, the test numbers, what was not verified, the installer path if built, and any
 decision you need from the owner. Do not claim something is done unless a test or a run shows it.

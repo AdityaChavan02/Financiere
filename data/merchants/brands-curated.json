@@ -1,0 +1,150 @@
+{
+  "about": "Brands checked one by one against their own official website. 'consistent' means the page named the brand, described its business, and linked to the brand's own domain. 'method' says how it was read: 'fetch' (the WebFetch tool) or 'http' (a plain request with a browser user agent, reading the page title and meta description). The domain itself was not independently verified. 'unconfirmed' means the check failed (blocked, timed out, redirected or empty) and the brand is NOT yet verified. Sector labels are the business description from the page, not the app's categories. Parent companies are listed only where the page showed them.",
+  "checkedOn": "2026-10-25",
+  "records": [
+    {
+      "name": "Westside",
+      "sector": "apparel and lifestyle",
+      "parent": "Trent (a Tata Enterprise)",
+      "sources": ["https://www.westside.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Page names Westside, 'A Tata Enterprise'; menus list apparel, footwear, beauty, home and jewellery."
+    },
+    {
+      "name": "Pantaloons",
+      "sector": "apparel and fashion",
+      "parent": "Aditya Birla Fashion & Retail",
+      "sources": ["https://www.pantaloons.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Page describes itself as 'the hotspot for the latest and trendiest fashion'; copyright notice names Aditya Birla Fashion & Retail Limited."
+    },
+    {
+      "name": "Shoppers Stop",
+      "sector": "department store (apparel, footwear, bags, watches)",
+      "parent": null,
+      "sources": ["https://www.shoppersstop.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Page title describes clothes, shoes, bags and watches; links to its own app listings."
+    },
+    {
+      "name": "Lifestyle",
+      "sector": "apparel and fashion",
+      "parent": "Landmark Group (Lifestyle International)",
+      "sources": ["https://www.lifestylestores.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Page titled 'Online Shopping for Men, Women & Kids in India | Lifestyle Stores'; links to lifestylestores.com."
+    },
+    {
+      "name": "Fabindia",
+      "sector": "ethnic wear and home products",
+      "parent": null,
+      "sources": ["https://www.fabindia.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Page offers women's, men's, kids' and home and living products."
+    },
+    {
+      "name": "Decathlon",
+      "sector": "sports goods and sportswear",
+      "parent": "Decathlon Sports India Pvt Ltd",
+      "sources": ["https://www.decathlon.in/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Footer names Decathlon Sports India Pvt Ltd and links to decathlon.in; title says sporting goods, sportswear and equipment."
+    },
+    {
+      "name": "Metro Shoes",
+      "sector": "footwear and accessories",
+      "parent": "Metro Brands Limited",
+      "sources": ["https://www.metroshoes.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Copyright names Metro Brands Limited; describes itself as an online store for fashion footwear and accessories."
+    },
+    {
+      "name": "Zudio",
+      "sector": "apparel, footwear and beauty (value fashion)",
+      "parent": null,
+      "sources": ["https://www.zudio.com/"],
+      "check": "consistent",
+      "method": "http",
+      "note": "Title 'Men & Women Fashion Clothing Store in India - Zudio'; description lists menswear, womenswear, kidswear, ethnic, beauty and footwear."
+    },
+    {
+      "name": "Myntra",
+      "sector": "online fashion and lifestyle",
+      "parent": "Myntra Designs Private Limited",
+      "sources": ["https://www.myntra.com/"],
+      "check": "consistent",
+      "method": "http",
+      "note": "Title 'Online Shopping for Women, Men, Kids Fashion & Lifestyle - Myntra'; footer names Myntra Designs Private Limited."
+    },
+    {
+      "name": "Jio",
+      "sector": "telecom and digital services",
+      "parent": null,
+      "sources": ["https://www.jio.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Page offers 5G connectivity, TV and OTT entertainment and other digital services."
+    },
+    {
+      "name": "Airtel",
+      "sector": "telecom (mobile, broadband, DTH, payments bank)",
+      "parent": "Bharti Airtel",
+      "sources": ["https://www.airtel.in/"],
+      "check": "consistent",
+      "method": "http",
+      "note": "Title 'Airtel: Wi-Fi, Postpaid, Prepaid, DTH, Bank & Business'; description: India's leading telecom provider."
+    },
+    {
+      "name": "Zomato",
+      "sector": "food delivery and restaurant discovery",
+      "parent": null,
+      "sources": ["https://www.zomato.com/"],
+      "check": "consistent",
+      "method": "http",
+      "note": "Description: 'India's largest Food Delivery, Dining and Restaurant Discovery Service'."
+    },
+    {
+      "name": "Apollo Pharmacy",
+      "sector": "pharmacy",
+      "parent": null,
+      "sources": ["https://www.apollopharmacy.in/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Describes itself as an online pharmacy store for medicine needs; links to apollopharmacy.in throughout."
+    },
+    {
+      "name": "Nature's Basket",
+      "sector": "premium grocery",
+      "parent": null,
+      "sources": ["https://www.naturesbasket.co.in/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Footer uses naturesbasket.co.in; describes itself as a source of premium organic and natural products."
+    },
+    {
+      "name": "Vijay Sales",
+      "sector": "electronics and home appliances",
+      "parent": null,
+      "sources": ["https://www.vijaysales.com/"],
+      "check": "consistent",
+      "method": "fetch",
+      "note": "Sells mobiles, air conditioners, laptops, TVs, kitchen and home appliances; prices in rupees, pincode checks."
+    }
+  ],
+  "unconfirmed": [
+    { "name": "DMart (Avenue Supermarts)", "reason": "page title 'DMart' only; no description or company name on the page", "url": "https://www.dmartindia.com/" },
+    { "name": "Bata", "reason": "redirect to bata.com/in not followed successfully", "url": "https://www.bata.com/in/" },
+    { "name": "AJIO", "reason": "403 Forbidden to plain requests and timed out to WebFetch", "url": "https://www.ajio.com/" },
+    { "name": "Croma", "reason": "403 Forbidden to WebFetch; no response to plain request", "url": "https://www.croma.com/" },
+    { "name": "Swiggy", "reason": "empty body on plain request and WebFetch", "url": "https://www.swiggy.com/" },
+    { "name": "Indian Oil (IOCL)", "reason": "307 redirect; target page not read", "url": "https://iocl.com/" },
+    { "name": "MedPlus", "reason": "403 Forbidden to both methods", "url": "https://www.medplusmart.com/" }
+  ]
+}

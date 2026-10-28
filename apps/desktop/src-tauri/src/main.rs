@@ -103,6 +103,23 @@ fn verify_license(data_dir: &Path) -> bool {
     }
 }
 
+/// Copies the licence an installer carries (a `.lic` and its `.lic.sig`) into the data folder and checks it exactly
+/// like a chosen file. A licence that does not verify is removed again, so nothing unchecked is left behind and the
+/// person is asked for a real one.
+fn install_bundled_license(bundled: &Path, data_dir: &Path) -> bool {
+    let (lic, sig) = (bundled.join("license.lic"), bundled.join("license.lic.sig"));
+    if !lic.exists() || !sig.exists() || std::fs::create_dir_all(data_dir).is_err() {
+        return false;
+    }
+    let (to_lic, to_sig) = (data_dir.join("license.lic"), data_dir.join("license.lic.sig"));
+    if std::fs::copy(&sig, &to_sig).is_ok() && std::fs::copy(&lic, &to_lic).is_ok() && verify_license(data_dir) {
+        return true;
+    }
+    let _ = std::fs::remove_file(to_lic);
+    let _ = std::fs::remove_file(to_sig);
+    false
+}
+
 /// Blocks (this runs during setup, before the window is interactive) until a valid licence sits in the data
 /// folder, or the person gives up. A `.lic` file is paired with a `.lic.sig` right next to it — both are copied
 /// in; the pair alone is checked, never contacting anything.
@@ -113,15 +130,7 @@ fn ensure_licensed(app: &tauri::AppHandle, data_dir: &Path) -> bool {
     // An installer built for a named person carries that person's licence in its own `license` folder. It is copied
     // in and checked exactly like a chosen file, so a changed or unsigned licence is still refused.
     if let Ok(dir) = app.path().resource_dir() {
-        let bundled = dir.join("license");
-        let (lic, sig) = (bundled.join("license.lic"), bundled.join("license.lic.sig"));
-        if lic.exists()
-            && sig.exists()
-            && std::fs::create_dir_all(data_dir).is_ok()
-            && std::fs::copy(&sig, data_dir.join("license.lic.sig")).is_ok()
-            && std::fs::copy(&lic, data_dir.join("license.lic")).is_ok()
-            && verify_license(data_dir)
-        {
+        if install_bundled_license(&dir.join("license"), data_dir) {
             return true;
         }
     }
@@ -218,7 +227,7 @@ fn show_failure(app: &tauri::AppHandle, message: &str) {
 
 #[cfg(test)]
 mod integrity_tests {
-    use super::{device_key_in, hash_tree, random_hex, verify_signed};
+    use super::{device_key_in, hash_tree, install_bundled_license, random_hex, verify_license, verify_signed};
     use std::fs::{create_dir, write};
     use std::path::PathBuf;
 
@@ -242,6 +251,41 @@ mod integrity_tests {
         assert_eq!(first.len(), 64);
         assert_eq!(device_key_in(&name).unwrap(), first, "the second read must return the stored key");
         keyring::Entry::new("Financiere", &name).unwrap().delete_credential().unwrap();
+    }
+
+    /// A scratch folder that is removed afterwards, one per test name.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("financiere-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_licence_carried_by_the_installer_is_installed_and_verified_without_asking() {
+        // the fixture is a real file signed with the release key, standing in for a signed licence
+        let (bundled, data) = (scratch("lic-ok-bundled"), scratch("lic-ok-data").join("Financiere"));
+        std::fs::copy(fixture("signed.txt"), bundled.join("license.lic")).unwrap();
+        std::fs::copy(fixture("signed.txt.sig"), bundled.join("license.lic.sig")).unwrap();
+        assert!(install_bundled_license(&bundled, &data));
+        assert!(verify_license(&data), "what was copied in must verify");
+    }
+
+    #[test]
+    fn a_changed_bundled_licence_is_refused_and_leaves_nothing_behind() {
+        let (bundled, data) = (scratch("lic-bad-bundled"), scratch("lic-bad-data"));
+        write(bundled.join("license.lic"), b"not what was signed").unwrap();
+        std::fs::copy(fixture("signed.txt.sig"), bundled.join("license.lic.sig")).unwrap();
+        assert!(!install_bundled_license(&bundled, &data));
+        assert!(!data.join("license.lic").exists() && !data.join("license.lic.sig").exists());
+        assert!(!verify_license(&data));
+    }
+
+    #[test]
+    fn an_installer_without_a_licence_installs_nothing() {
+        let (bundled, data) = (scratch("lic-none-bundled"), scratch("lic-none-data"));
+        write(bundled.join("README.txt"), b"No licence is bundled in this installer.").unwrap();
+        assert!(!install_bundled_license(&bundled, &data));
     }
 
     #[test]

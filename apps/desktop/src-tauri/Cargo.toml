@@ -1,6 +1,6 @@
 [package]
 name = "financiere"
-version = "0.2.3"
+version = "0.2.4"
 description = "Financiere: personal, family and business finance, on this computer"
 edition = "2021"
 

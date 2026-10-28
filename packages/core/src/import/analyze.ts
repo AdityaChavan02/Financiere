@@ -108,9 +108,14 @@ const abs = (v: bigint) => (v < 0n ? -v : v);
  * the layout detection off and make a real statement look like "not a bank statement".
  */
 function blankDecorations(table: Table): Table {
-  return table.map((r) =>
-    r.some((c) => cellText(c) !== "") && r.every((c) => /^[*=_ .-]*$/.test(cellText(c))) ? r.map(() => "") : r,
-  );
+  return table.map((r) => {
+    const filled = r.map(cellText).filter((t) => t !== "");
+    const decorative = filled.length > 0 && r.every((c) => /^[*=_ .-]*$/.test(cellText(c)));
+    // a row of column numbers (1, 2, 3 ...) printed under the header
+    const columnNumbers =
+      filled.length >= 3 && filled.every((t, k) => /^\d{1,2}$/.test(t) && Number(t) === Number(filled[0]) + k);
+    return decorative || columnNumbers ? r.map(() => "") : r;
+  });
 }
 
 /**

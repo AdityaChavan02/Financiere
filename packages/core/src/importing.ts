@@ -273,6 +273,17 @@ export function normalizeRows(
       skipped++; // the header repeated on a new page
       continue;
     }
+    // page furniture: a row of column numbers (1, 2, 3 ...) under the header, or a printed-on / page / branch line.
+    // Neither is a transaction, and neither may be glued onto the narration above as a wrapped line.
+    const filled = r.map(cellText).filter((t) => t !== "");
+    const firstRaw = (filled[0] ?? "").toLowerCase();
+    if (
+      (filled.length >= 3 && filled.every((t, k) => /^\d{1,2}$/.test(t) && Number(t) === Number(filled[0]) + k)) ||
+      /^(generated on|printed on|page \d+|branch\s*:|this is a computer generated)/.test(firstRaw)
+    ) {
+      skipped++;
+      continue;
+    }
     const desc = cellText(r[mapping.description]);
     const label = normalizeText(desc || r.map(cellText).filter(Boolean).join(" "));
     const dateCell = r[mapping.date];

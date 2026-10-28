@@ -141,3 +141,25 @@ describe("normalizeRows stops at the statement summary block", () => {
     expect(result.issues).toEqual([]);
   });
 });
+
+describe("normalizeRows ignores page furniture", () => {
+  const mapping = { date: 0, description: 1, amount: 2 } as const;
+  it("skips a row of column numbers and does not glue printed-on or branch lines onto a narration", () => {
+    const result = normalizeRows(
+      [
+        ["Date", "Narration", "Amount"],
+        ["1", "2", "3"],
+        ["09/10/26", "UPI-SWIGGY", "-120.00"],
+        ["Generated on 25/10/2026 14:22:07", "", ""],
+        ["Branch: MG Road Branch, Bengaluru 560001", "", ""],
+        ["10/10/26", "UPI-ZOMATO", "-80.00"],
+      ],
+      0,
+      mapping,
+      "INR",
+      { wrapContinuations: true },
+    );
+    expect(result.rows.map((r) => r.description)).toEqual(["UPI-SWIGGY", "UPI-ZOMATO"]);
+    expect(result.errors).toEqual([]);
+  });
+});

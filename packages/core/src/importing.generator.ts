@@ -126,6 +126,10 @@ export interface Style {
   maskedRow: boolean;
   /** a STATEMENT SUMMARY block at the end: totals under labels on the row above, and Dr/Cr counts */
   summaryBlock: boolean;
+  /** a row of column numbers (1, 2, 3 ...) under the header */
+  colNumbers: boolean;
+  /** page furniture in the middle of the table: a generated-on line, a branch address with a PIN code */
+  pageFurniture: boolean;
   openingRow: boolean;
   blanks: boolean;
   shuffleWithinDay: boolean;
@@ -355,6 +359,7 @@ export function render(l: Ledger, s: Style, r: R): Rendered {
     table.push(row);
   } else if (header) table.push(header);
   if (s.maskedRow && header && !(s.openingRow && s.balance)) table.push(header.map(() => "********"));
+  if (s.colNumbers && header && !(s.openingRow && s.balance)) table.push(header.map((_, i) => String(i + 1)));
   const lines: number[] = new Array(l.rows.length).fill(0);
   let sinceHeader = 0;
   for (const blk of ordered) {
@@ -364,6 +369,10 @@ export function render(l: Ledger, s: Style, r: R): Rendered {
       sinceHeader = 0;
     }
     if (s.blanks && chance(r, 0.03)) table.push([]);
+    if (s.pageFurniture && chance(r, 0.04)) {
+      table.push(["Generated on 25/10/2026 14:22:07"]);
+      table.push(["Branch: MG Road Branch, Bengaluru 560001", "", "", "Page 1 of 3"]);
+    }
     lines[blk.ledgerIndex] = table.length + 1;
     for (const line of blk.lines) table.push(line);
     sinceHeader++;
@@ -451,6 +460,8 @@ export function randomStyle(r: R, over: Partial<Style> = {}): Style {
     footer: chance(r, 0.5),
     maskedRow: chance(r, 0.2),
     summaryBlock: chance(r, 0.25),
+    colNumbers: chance(r, 0.15),
+    pageFurniture: chance(r, 0.2),
     openingRow: chance(r, 0.15),
     blanks: chance(r, 0.3),
     shuffleWithinDay: false,

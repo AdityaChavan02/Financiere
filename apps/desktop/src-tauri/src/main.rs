@@ -110,6 +110,21 @@ fn ensure_licensed(app: &tauri::AppHandle, data_dir: &Path) -> bool {
     if verify_license(data_dir) {
         return true;
     }
+    // An installer built for a named person carries that person's licence in its own `license` folder. It is copied
+    // in and checked exactly like a chosen file, so a changed or unsigned licence is still refused.
+    if let Ok(dir) = app.path().resource_dir() {
+        let bundled = dir.join("license");
+        let (lic, sig) = (bundled.join("license.lic"), bundled.join("license.lic.sig"));
+        if lic.exists()
+            && sig.exists()
+            && std::fs::create_dir_all(data_dir).is_ok()
+            && std::fs::copy(&sig, data_dir.join("license.lic.sig")).is_ok()
+            && std::fs::copy(&lic, data_dir.join("license.lic")).is_ok()
+            && verify_license(data_dir)
+        {
+            return true;
+        }
+    }
     loop {
         let proceed = app
             .dialog()

@@ -12,11 +12,14 @@
  * toolchain, and the private signing key — never run this with that key anywhere it could end up committed.
  */
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const noPublish = process.argv.includes("--no-publish");
+// --license=<folder holding license.lic and license.lic.sig>: bundle that person's licence in the installer, so the app
+// starts without asking for one. The pair is checked by the app exactly like a chosen file (see ensure_licensed).
+const licenseDir = process.argv.find((a) => a.startsWith("--license="))?.slice("--license=".length);
 const [bump, privateKeyPath, notes = "Bug fixes and improvements."] = process.argv
   .slice(2)
   .filter((a) => !a.startsWith("--"));
@@ -76,6 +79,17 @@ run("pnpm", ["--filter", "@financer/api", "exec", "vitest", "run", "src"], repo)
 // ---- 2. build the screens, then the engine, then sign what the engine folder actually contains
 run("pnpm", ["--filter", "@financer/web", "build"], repo);
 run("node", ["scripts/build-engine.mjs"], desktop);
+// the licence folder is outside resources/engine, so the signed integrity manifest does not cover it
+const licenseOut = join(desktop, "src-tauri", "resources", "license");
+rmSync(licenseOut, { recursive: true, force: true });
+mkdirSync(licenseOut, { recursive: true });
+if (licenseDir) {
+  for (const name of ["license.lic", "license.lic.sig"]) {
+    if (!existsSync(join(licenseDir, name))) throw new Error(`--license folder has no ${name}`);
+    copyFileSync(join(licenseDir, name), join(licenseOut, name));
+  }
+  console.log(`Bundling the licence from ${licenseDir}`);
+} else writeFileSync(join(licenseOut, "README.txt"), "No licence is bundled in this installer.\n");
 run("cargo", ["test"], join(desktop, "src-tauri"));
 run("node", ["scripts/sign-integrity.mjs", privateKeyPath], desktop);
 

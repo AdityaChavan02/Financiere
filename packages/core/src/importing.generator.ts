@@ -122,6 +122,10 @@ export interface Style {
   wrap: boolean;
   repeatHeader: boolean;
   footer: boolean;
+  /** a row of stars under the header, as some banks print to mask a divider */
+  maskedRow: boolean;
+  /** a STATEMENT SUMMARY block at the end: totals under labels on the row above, and Dr/Cr counts */
+  summaryBlock: boolean;
   openingRow: boolean;
   blanks: boolean;
   shuffleWithinDay: boolean;
@@ -350,6 +354,7 @@ export function render(l: Ledger, s: Style, r: R): Rendered {
     if (header) table.push(header);
     table.push(row);
   } else if (header) table.push(header);
+  if (s.maskedRow && header && !(s.openingRow && s.balance)) table.push(header.map(() => "********"));
   const lines: number[] = new Array(l.rows.length).fill(0);
   let sinceHeader = 0;
   for (const blk of ordered) {
@@ -372,6 +377,15 @@ export function render(l: Ledger, s: Style, r: R): Rendered {
     if (s.balance) closing[col("bal")] = num(printed[printed.length - 1] as bigint, s.num);
     table.push(closing);
     table.push(["This is a computer generated statement and needs no signature"]);
+  }
+  if (s.summaryBlock) {
+    table.push([]);
+    table.push(["STATEMENT SUMMARY  :-"]);
+    table.push(["Opening Balance", "", "", "", "Debits", "Credits", "Closing Bal"]);
+    table.push(["515839.16", "", "", "", "27331.09", "28350", "516858.07"]);
+    table.push([]);
+    table.push(["", "", "", "", "Dr Count", "Cr Count", ""]);
+    table.push(["", "", "", "", "61", "1", ""]);
   }
   return {
     table,
@@ -435,6 +449,8 @@ export function randomStyle(r: R, over: Partial<Style> = {}): Style {
     wrap: chance(r, 0.4),
     repeatHeader: chance(r, 0.3),
     footer: chance(r, 0.5),
+    maskedRow: chance(r, 0.2),
+    summaryBlock: chance(r, 0.25),
     openingRow: chance(r, 0.15),
     blanks: chance(r, 0.3),
     shuffleWithinDay: false,

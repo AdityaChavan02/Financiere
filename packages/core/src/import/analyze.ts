@@ -102,7 +102,32 @@ export interface Analysis {
 const fmt = (v: bigint, currency: string) => formatMoney(money(v < 0n ? -v : v, currency));
 const abs = (v: bigint) => (v < 0n ? -v : v);
 
-export function analyzeStatement(table: Table, options: AnalyzeOptions = {}): Analysis {
+/**
+ * Rows made only of stars, rules or dashes (a masked divider under the header, a line of "=====") say nothing. They are
+ * blanked, keeping their position so line numbers still match the file, because on a short statement they can throw
+ * the layout detection off and make a real statement look like "not a bank statement".
+ */
+function blankDecorations(table: Table): Table {
+  return table.map((r) =>
+    r.some((c) => cellText(c) !== "") && r.every((c) => /^[*=_ .-]*$/.test(cellText(c))) ? r.map(() => "") : r,
+  );
+}
+
+/**
+ * A statement ends at its own summary or legend block (opening, debits, credits, closing, counts). Those numbers sit
+ * under labels on the row above, so left in they look like data and confuse the layout detection. Same marker the
+ * row reader stops at (see normalizeRows).
+ */
+function cutAtSummary(table: Table): Table {
+  const end = table.findIndex((r) => {
+    const first = cellText(r.find((c) => cellText(c) !== "")).toLowerCase().trim();
+    return /^(statement summary|legends?\b|end of statement|summary of)/.test(first);
+  });
+  return end < 0 ? table : table.slice(0, end);
+}
+
+export function analyzeStatement(input: Table, options: AnalyzeOptions = {}): Analysis {
+  const table = cutAtSummary(blankDecorations(input));
   const currency = options.currency ?? "INR";
   let layout = inferLayout(table, {
     currency,

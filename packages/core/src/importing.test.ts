@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IsoDate } from "./dates.js";
-import { deriveOpening, type ImportRow, verifyRunningBalance } from "./importing.js";
+import { deriveOpening, normalizeRows, type ImportRow, verifyRunningBalance } from "./importing.js";
 
 const row = (date: string, amount: number, balance: number | null, line = 1): ImportRow => ({
   line,
@@ -82,5 +82,62 @@ describe("verifyRunningBalance reads either order", () => {
     const broken = [row("2026-04-02", -750, 9250), row("2026-04-03", 2000, 12000)];
     expect(verifyRunningBalance(broken).ok).toBe(false);
     expect(verifyRunningBalance([...broken].reverse()).ok).toBe(false);
+  });
+});
+
+describe("normalizeRows ignores non-transaction description and masked rows", () => {
+  const mapping = { date: 0, description: 1, amount: 2 } as const;
+
+  it("does not report page text with no amount as an unreadable date", () => {
+    const result = normalizeRows(
+      [
+        ["Date", "Narration", "Amount"],
+        ["09/10/26", "UPI-SWIGGY", "-120.00"],
+        ["Account details", "Masked account number", ""],
+      ],
+      0,
+      mapping,
+      "INR",
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("skips masked cover rows whose date and amount cells contain asterisks", () => {
+    const result = normalizeRows(
+      [
+        ["Date", "Narration", "Amount"],
+        ["********", "************************", "********"],
+        ["09/10/26", "UPI-SWIGGY", "-120.00"],
+      ],
+      0,
+      mapping,
+      "INR",
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.errors).toEqual([]);
+  });
+});
+
+describe("normalizeRows stops at the statement summary block", () => {
+  it("does not read the summary numbers or counts under it as transactions", () => {
+    const result = normalizeRows(
+      [
+        ["Date", "Narration", "Amount"],
+        ["09/10/26", "UPI-SWIGGY", "-120.00"],
+        ["", "", ""],
+        ["STATEMENT SUMMARY  :-", "", ""],
+        ["Opening Balance", "Debits", "Credits"],
+        ["515839.16", "27331.09", "28350"],
+        ["", "Dr Count", "Cr Count"],
+        ["", "61", "1"],
+      ],
+      0,
+      { date: 0, description: 1, amount: 2 },
+      "INR",
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.errors).toEqual([]);
+    expect(result.issues).toEqual([]);
   });
 });

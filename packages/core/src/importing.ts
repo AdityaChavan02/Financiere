@@ -262,6 +262,13 @@ export function normalizeRows(
       skipped++;
       continue;
     }
+    // a statement ends with its own summary or legend block (opening, debits, credits, closing, counts). Nothing after
+    // that marker is a transaction, and its numbers sit under labels on the row above, so they must not be read as rows.
+    const firstText = normalizeText(cellText(r.find((c) => cellText(c) !== "")));
+    if (/^(statement summary|legends?\b|end of statement|summary of)/.test(firstText)) {
+      skipped += table.length - i;
+      break;
+    }
     if (headerKey !== null && rowKey(r) === headerKey) {
       skipped++; // the header repeated on a new page
       continue;
@@ -270,10 +277,12 @@ export function normalizeRows(
     const label = normalizeText(desc || r.map(cellText).filter(Boolean).join(" "));
     const dateCell = r[mapping.date];
     const dateText = cellText(dateCell);
+    // A value in an amount column is not enough to make a row a transaction: statement
+    // banners and masked cover rows often contain stars or other non-money text.
     const hasAmount = moneyCols.some((c) => {
       if (isBlankAmount(cellText(r[c]))) return false;
       const p = parseAmountCell(r[c], currency);
-      return p === null || p.mag !== 0n;
+      return p !== null && p.mag !== 0n;
     });
 
     if (dateText === "") {
@@ -309,7 +318,7 @@ export function normalizeRows(
     if (!date) {
       if (SUMMARY_LABEL.test(normalizeText(dateText)) || SUMMARY_LABEL.test(label)) {
         summary(line, label, r);
-      } else if (options.wrapContinuations && !hasAmount) {
+      } else if (!hasAmount) {
         skipped++; // text sitting in the date column with no amount: page furniture
       } else {
         issue(line, "unreadable-date", `Unreadable date "${dateText}"`, [

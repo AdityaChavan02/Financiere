@@ -75,6 +75,52 @@ const STEPS = [
   "You’re ready",
 ];
 const ACCOUNT_TYPES = ["Savings", "Current", "Loan", "Demat", "Fixed deposit", "Credit card", "Other"];
+const STATEMENT_BANKS = [
+  ["State Bank of India", /\b(?:state bank of india|sbi)\b/i],
+  ["HDFC Bank", /\bhdfc\b/i],
+  ["ICICI Bank", /\bicici\b/i],
+  ["Axis Bank", /\baxis bank\b/i],
+  ["Kotak Mahindra Bank", /\bkotak\b/i],
+  ["Bank of Baroda", /\bbank of baroda\b|\bbob\b/i],
+  ["Punjab National Bank", /\bpunjab national bank\b|\bpnb\b/i],
+  ["Canara Bank", /\bcanara bank\b/i],
+  ["Union Bank of India", /\bunion bank of india\b/i],
+  ["Indian Overseas Bank", /\bindian overseas bank\b/i],
+  ["Indian Bank", /\bindian bank\b/i],
+  ["Bank of India", /\bbank of india\b/i],
+  ["IndusInd Bank", /\bindus ?ind\b/i],
+  ["IDFC FIRST Bank", /\bidfc(?: first)?\b/i],
+  ["Yes Bank", /\byes bank\b/i],
+  ["Federal Bank", /\bfederal bank\b/i],
+  ["AU Small Finance Bank", /\bau small finance\b/i],
+  ["IDBI Bank", /\bidbi bank\b/i],
+  ["Central Bank of India", /\bcentral bank of india\b/i],
+  ["UCO Bank", /\buco bank\b/i],
+  ["Bank of Maharashtra", /\bbank of maharashtra\b/i],
+  ["Punjab & Sind Bank", /\bpunjab.{0,3}sind bank\b/i],
+  ["RBL Bank", /\brbl bank\b/i],
+  ["Bandhan Bank", /\bbandhan bank\b/i],
+] as const;
+
+function inferStatementAccount(rows: ParsedFile["rows"]) {
+  // Bank and account labels are statement metadata near the top, before transaction narrations.
+  const text = rows.slice(0, 30).flat().map((cell) => String(cell ?? "")).join(" ");
+  const bank = STATEMENT_BANKS.find(([, pattern]) => pattern.test(text))?.[0] ?? "";
+  const accountType = /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:credit\s*card|card)\b|\b(?:credit card|card statement)\b/i.test(text)
+    ? "Credit card"
+    : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:fixed deposit|term deposit|fd)\b|\b(?:fixed deposit|term deposit|fd account)\b/i.test(text)
+      ? "Fixed deposit"
+      : /\b(?:demat|brokerage)\b/i.test(text)
+        ? "Demat"
+        : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:current|ca)\b|\b(?:current account|business account)\b/i.test(text)
+          ? "Current"
+          : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:savings?|sb)\b|\b(?:savings account|saving account|savings bank)\b/i.test(text)
+            ? "Savings"
+            : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*loan\b|\b(?:loan account|loan statement)\b/i.test(text)
+              ? "Loan"
+              : "";
+  return { bank, accountType };
+}
 const TRACK_AREAS = [
   ["spending", "Everyday spending and budgets"],
   ["goals", "Savings goals"],
@@ -197,6 +243,8 @@ export function OnboardingPage() {
   const [mapping, setMapping] = useState<Partial<ColumnMapping>>({});
   const [accountBank, setAccountBank] = useState("");
   const [accountType, setAccountType] = useState("");
+  const [statementBank, setStatementBank] = useState("");
+  const [statementAccountType, setStatementAccountType] = useState("");
   const [accountName, setAccountName] = useState("");
   const [existingAccountId, setExistingAccountId] = useState("");
   const [createdAccountId, setCreatedAccountId] = useState("");
@@ -247,7 +295,16 @@ export function OnboardingPage() {
       const parsed = await upload<ParsedFile>("/api/import/parse", selected);
       setFile(parsed);
       setAcceptTruncated(false);
+      // the bank and account type are printed above the table, so only the rows above the header are read for them
       const detectedHeader = detectHeaderRow(parsed.rows);
+      const detectedAccount = inferStatementAccount(parsed.rows.slice(0, detectedHeader));
+      setStatementBank(detectedAccount.bank);
+      setStatementAccountType(detectedAccount.accountType);
+      if (detectedAccount.bank) setAccountBank(detectedAccount.bank);
+      if (detectedAccount.accountType) setAccountType(detectedAccount.accountType);
+      if (detectedAccount.bank || detectedAccount.accountType) {
+        setAccountName([detectedAccount.bank, detectedAccount.accountType].filter(Boolean).join(" "));
+      }
       setHeaderRow(detectedHeader);
       setMapping(suggestMapping(parsed.rows[detectedHeader] ?? []));
       update({ fileName: parsed.filename || selected.name });
@@ -417,7 +474,11 @@ export function OnboardingPage() {
     else finish();
   }
 
-  const previewRows = file?.rows.slice(header, header + 4) ?? [];
+  // rows made only of stars or rules (a masked divider under the header) are not worth showing in a preview
+  const previewRows = (file?.rows ?? [])
+    .slice(header)
+    .filter((row, i) => i === 0 || !row.every((cell) => /^[*=_ -]*$/.test(String(cell ?? ""))))
+    .slice(0, 4);
   const progress = Math.round(((step + 1) / STEPS.length) * 100);
 
   function selectMapping(key: keyof ColumnMapping, value: string) {
@@ -729,11 +790,13 @@ export function OnboardingPage() {
                               }}
                             >
                               <option value="">Choose bank</option>
-                              {(setup.banks.length ? setup.banks : BANKS).map((bank) => (
+                              {[...new Set([...(setup.banks.length ? setup.banks : BANKS), statementBank])]
+                                .filter(Boolean)
+                                .map((bank) => (
                                 <option key={bank} value={bank}>
                                   {bank}
                                 </option>
-                              ))}
+                                ))}
                             </select>
                           </label>
                           <label className="grid gap-1 text-xs font-medium">
@@ -749,14 +812,15 @@ export function OnboardingPage() {
                               }}
                             >
                               <option value="">Choose type</option>
-                              {(setup.bankAccounts[accountBank]?.length
+                              {[...(setup.bankAccounts[accountBank]?.length
                                 ? setup.bankAccounts[accountBank]
-                                : ACCOUNT_TYPES
-                              ).map((type) => (
+                                : ACCOUNT_TYPES), statementAccountType]
+                                .filter((type, index, list) => Boolean(type) && list.indexOf(type) === index)
+                                .map((type) => (
                                 <option key={type} value={type}>
                                   {type}
                                 </option>
-                              ))}
+                                ))}
                             </select>
                           </label>
                           <label className="grid gap-1 text-xs font-medium">
@@ -1113,53 +1177,83 @@ export function OnboardingPage() {
 
           <aside
             className="flex min-h-0 flex-col rounded-2xl border border-border/80 bg-card/70 p-4 backdrop-blur sm:p-5 lg:h-full lg:overflow-y-auto"
-            aria-label="A preview of Financiere"
+            aria-label="A preview of your setup"
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">A preview of your money home</span>
+              <span className="text-sm font-medium">Your profile taking shape</span>
               <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs text-primary-text">
-                Example
+                Setup preview
               </span>
             </div>
             <div className="mt-5 flex-1 rounded-xl border border-border bg-background p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium">Good morning, {firstName}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Your money, in one clear view</p>
+                  <p className="text-sm font-medium">{firstName}’s Financiere profile</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {file ? "Your statement is ready for review" : "Your choices appear here as you make them"}
+                  </p>
                 </div>
                 <span className="grid size-9 place-items-center rounded-full bg-primary-soft text-primary-text">
                   <Landmark className="size-4" aria-hidden="true" />
                 </span>
               </div>
               <div className="mt-6 border-b border-border pb-4">
-                <p className="text-xs text-muted-foreground">Accounts ready to review</p>
-                <p className="mt-1 text-xl font-semibold">
-                  {setup.banks.length
-                    ? `${setup.banks.length} bank${setup.banks.length === 1 ? "" : "s"} selected`
-                    : "Your accounts"}
-                </p>
-              </div>
-              <div className="mt-4 space-y-3">
-                {["Income", "Everyday spending", "Your next goal"].map((label, i) => (
-                  <div key={label} className="flex items-center gap-3">
-                    <span
-                      className={cn(
-                        "grid size-8 place-items-center rounded-full",
-                        i === 2 ? "bg-primary-soft text-primary-text" : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {i === 2 ? (
-                        <Heart className="size-4" aria-hidden="true" />
-                      ) : (
-                        <span className="text-xs">{i === 0 ? "+" : "−"}</span>
-                      )}
-                    </span>
-                    <span className="flex-1 text-sm">{label}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {i === 2 && setup.goal ? "Chosen" : "Waiting for your data"}
-                    </span>
+                <p className="text-xs text-muted-foreground">Banks and account types</p>
+                {setup.banks.length ? (
+                  <div className="mt-2 space-y-1.5">
+                    {setup.banks.map((bank) => (
+                      <p key={bank} className="text-sm font-medium">
+                        {bank}
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          {setup.bankAccounts[bank]?.length
+                            ? setup.bankAccounts[bank].join(", ")
+                            : "Account type not chosen"}
+                        </span>
+                      </p>
+                    ))}
                   </div>
-                ))}
+                ) : (
+                  <p className="mt-1 text-sm font-medium">No banks selected yet</p>
+                )}
+              </div>
+              <div className="mt-4 space-y-3 border-b border-border pb-4">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                    <span className="text-xs">◎</span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-muted-foreground">What you’ll track</p>
+                    <p className="mt-1 text-sm">
+                      {setup.trackedAreas.length
+                        ? TRACK_AREAS.filter(([value]) => setup.trackedAreas.includes(value))
+                            .map(([, label]) => label.replace(" and budgets", ""))
+                            .join(" · ")
+                        : "Choose the areas that matter to you"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-text">
+                    <Heart className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-muted-foreground">Your next goal</p>
+                    <p className="mt-1 text-sm">
+                      {setup.goal === "custom"
+                        ? setup.customGoal || "Another goal"
+                        : ({
+                            emergency: "Build an emergency fund",
+                            debt: "Pay down debt",
+                            home: "Save for a home",
+                            travel: "Plan a trip",
+                            invest: "Grow long-term savings",
+                          }[setup.goal] ?? "Decide later")}
+                    </p>
+                  </div>
+                </div>
+                <p className="pl-11 text-xs text-muted-foreground">
+                  Updates: {setup.style === "gentle" ? "Gentle and encouraging" : setup.style === "direct" ? "Direct and numbers-first" : "Balanced and clear"}
+                </p>
               </div>
               {file ? (
                 <div className="mt-5 overflow-hidden rounded-lg border border-border">
@@ -1183,10 +1277,8 @@ export function OnboardingPage() {
                   </div>
                 </div>
               ) : (
-                <div className="mt-5 grid h-28 place-items-center rounded-lg border border-dashed border-border text-center text-sm text-muted-foreground">
-                  Your preview will appear here
-                  <br />
-                  as you set things up.
+                <div className="mt-4 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+                  No statement added yet. Your profile can be created now, and you can import an account later.
                 </div>
               )}
             </div>

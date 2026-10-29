@@ -131,8 +131,17 @@ function cutAtSummary(table: Table): Table {
   return end < 0 ? table : table.slice(0, end);
 }
 
+/**
+ * The table as the layout detection should see it: decorative rows blanked and the summary block cut off. Everything
+ * that judges whether a sheet is a statement (the sheet picker in the file reader as well as the analyser) must use
+ * this, so they cannot disagree about the same file.
+ */
+export function cleanStatementTable(table: Table): Table {
+  return cutAtSummary(blankDecorations(table));
+}
+
 export function analyzeStatement(input: Table, options: AnalyzeOptions = {}): Analysis {
-  const table = cutAtSummary(blankDecorations(input));
+  const table = cleanStatementTable(input);
   const currency = options.currency ?? "INR";
   let layout = inferLayout(table, {
     currency,

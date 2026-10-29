@@ -1,5 +1,5 @@
 import * as XLSX from "@e965/xlsx";
-import { excelSerialToIso, findHeaderRow, inferLayout, parseDate } from "@financer/core";
+import { cleanStatementTable, excelSerialToIso, findHeaderRow, inferLayout, parseDate } from "@financer/core";
 import Papa from "papaparse";
 import { badRequest } from "./errors.js";
 
@@ -276,7 +276,7 @@ function statementTier(table: Cell[][]): number {
   if (table.length === 0) return 0;
   let layout: ReturnType<typeof inferLayout> = null;
   try {
-    layout = inferLayout(table);
+    layout = inferLayout(cleanStatementTable(table));
   } catch {
     layout = null;
   }

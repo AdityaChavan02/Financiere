@@ -56,3 +56,11 @@ No free Marathi voice with a checkable licence was found. Marathi replies stay o
 | Svarah, Vistaar | **No licence found** | Accent benchmark, benchmark suite | Gated | Do not use until a licence is read |
 
 Attribution lines for every CC-BY item must appear in the product's credits screen.
+
+## Screen languages (built 2026-10-29)
+
+`apps/web/src/lib/i18n.ts` and `locales.ts`: a picker under Settings, Appearance; the choice is kept on the device; English is the fallback for anything untranslated; Urdu is right to left. 15 languages: English, Hindi, Marathi, Bengali, Telugu, Tamil, Gujarati, Kannada, Malayalam, Odia, Punjabi, Assamese, Urdu, Konkani, Nepali (every state's main language except Manipur, Mizoram, Tripura and Meghalaya's regional ones). So far only the sidebar, section names and 17 common words are translated (45 strings); the rest of the screens still show English. **Drafted by us, not checked by native speakers**; the picker says so. Still to add with native translators: Meitei, Mizo, Kokborok, Khasi, Garo, Kashmiri, Dogri, Bodo, Santali, Maithili. Test: `language.spec.ts` (click-through in Edge) and `i18n.test.ts` (every language has every string).
+
+## IndicConformer download (checked 2026-10-29)
+
+`Financiere-models/indic-conformer` holds 503 files (1.0 GB) with 4 unfinished `.incomplete` files: the download was not complete when checked. The token file next to it must be deleted by the owner once it finishes.

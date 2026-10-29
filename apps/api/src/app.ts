@@ -60,6 +60,7 @@ import { transactionRoutes } from "./routes/transactions.js";
 import { transferRoutes } from "./routes/transfers.js";
 import { feedbackRoutes } from "./routes/feedback.js";
 import { registerSpeech } from "./speech.js";
+import { type IntentModel, loadIntentModel } from "./agent/intent-model.js";
 import { userPreferenceRoutes } from "./routes/userPreferences.js";
 import { valuationRoutes } from "./routes/valuations.js";
 import { FieldCipher, hashToken } from "./security.js";
@@ -129,6 +130,8 @@ export async function buildApp(deps: {
   llm?: LlmClient | null;
   /** Override the embedding model (tests pass a fake one); `null` switches search by meaning off. */
   embedder?: Embedder | null;
+  /** Override the decision model (tests pass a fake one); `null` leaves the built-in rules to answer alone. */
+  intentModel?: IntentModel | null;
   registry?: ActionRegistry;
   /** Called once for every route as it is registered; lets tests enumerate the API without parsing a printout. */
   onRoute?: (route: { method: string | string[]; url: string }) => void;
@@ -316,7 +319,7 @@ export async function buildApp(deps: {
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });
-  await app.register(actionRoutes(registry, llm, embedder), { prefix: "/api" });
+  await app.register(actionRoutes(registry, llm, embedder, deps.intentModel !== undefined ? deps.intentModel : loadIntentModel(config.SPEECH_MODELS_DIR)), { prefix: "/api" });
 
   return app;
 }

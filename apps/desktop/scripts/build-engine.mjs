@@ -109,6 +109,15 @@ if (existsSync(join(modelSrc, "config.json")) && copied.has("@huggingface/transf
   console.log("speech model: NOT included (no model folder at " + modelSrc + "), so the voice pill will offer typing only");
 }
 
+// 2c. the decision model's encoder (multilingual-e5-small, MIT, 8-bit); without it the built-in rules answer alone
+const encoderSrc = process.env.ENCODER_SRC ?? join(repo, "..", "Financiere-models", "Xenova", "multilingual-e5-small");
+if (existsSync(join(encoderSrc, "onnx", "model_quantized.onnx")) && copied.has("@huggingface/transformers")) {
+  cpSync(encoderSrc, join(out, "models", "Xenova", "multilingual-e5-small"), { recursive: true });
+  console.log("decision model: multilingual-e5-small included");
+} else {
+  console.log("decision model: NOT included (no encoder at " + encoderSrc + "), so the assistant will use its built-in rules only");
+}
+
 // 3. the runtime, 4. the schema, 5. the screens
 cpSync(process.execPath, join(out, "node.exe"));
 // the compiled argon2 module needs the Visual C++ runtime, which a fresh Windows may not have; Microsoft allows

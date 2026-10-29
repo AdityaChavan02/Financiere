@@ -10,6 +10,7 @@ import { confirmRun, rejectRun, runAction } from "../actions/executor.js";
 import type { ActionRegistry } from "../actions/registry.js";
 import { runAgentTurn } from "../agent/agent.js";
 import type { LlmClient } from "../agent/llm.js";
+import type { IntentModel } from "../agent/intent-model.js";
 import { LocalIntentClient } from "../agent/local-intent.js";
 import { requireAuth } from "../app.js";
 import type { Embedder } from "../embeddings.js";
@@ -28,12 +29,13 @@ export function actionRoutes(
   registry: ActionRegistry,
   llm: LlmClient | null,
   embedder: Embedder | null = null,
+  intentModel: IntentModel | null = null,
 ) {
   return async function routes(app: FastifyInstance): Promise<void> {
     const { pool } = app;
     // built-in answers serve the common questions through the same pipeline; a language model is used only
     // when one is configured AND the household has agreed to what is sent to it
-    const builtIn: LlmClient = new LocalIntentClient();
+    const builtIn: LlmClient = new LocalIntentClient(intentModel);
 
     // ---- catalogue, filtered to what this user may do
     app.get("/actions", async (request) => {

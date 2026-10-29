@@ -1,3 +1,4 @@
+import type { IntentModel } from "../src/agent/intent-model.js";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import type { LlmClient } from "../src/agent/llm.js";
@@ -7,7 +8,7 @@ import { createPool, migrate } from "../src/db.js";
 
 export async function freshApp(
   overrides: Record<string, string> = {},
-  extra: { llm?: LlmClient | null } = {},
+  extra: { llm?: LlmClient | null; intentModel?: IntentModel | null } = {},
 ): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
   const config = loadConfig({
     ...process.env,
@@ -22,7 +23,7 @@ export async function freshApp(
   await pool.query("DROP SCHEMA public CASCADE");
   await pool.query("CREATE SCHEMA public");
   await migrate(pool);
-  const app = await buildApp({ config, pool, llm: extra.llm });
+  const app = await buildApp({ config, pool, llm: extra.llm, intentModel: extra.intentModel });
   return {
     app,
     close: async () => {
@@ -34,7 +35,7 @@ export async function freshApp(
 
 async function freshPgliteApp(
   config: ReturnType<typeof loadConfig>,
-  extra: { llm?: LlmClient | null },
+  extra: { llm?: LlmClient | null; intentModel?: IntentModel | null },
 ): Promise<{ app: FastifyInstance; close: () => Promise<void> }> {
   // loaded by path at run time, so the server build never needs the desktop app's packages
   const desktop = (file: string) => new URL(`../../desktop/engine/${file}`, import.meta.url).href;
@@ -52,6 +53,7 @@ async function freshPgliteApp(
     config,
     pool: pool as never,
     llm: extra.llm,
+    intentModel: extra.intentModel,
     requestScope: (run) => requestScope.run({ id: id++ }, run),
   });
   return {

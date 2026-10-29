@@ -8,6 +8,7 @@
  * It understands a few dozen phrasings of the questions people ask most. Anything else gets an honest "I can
  * answer these" list, so nobody is left guessing what to type.
  */
+import { decide, INTENT_LABELS, type IntentModel } from "./intent-model.js";
 import { addDays, DEFAULT_CURRENCY, endOfMonth, startOfMonth, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
 
@@ -61,6 +62,8 @@ function results(messages: ChatMessage[], after: number): Json[] {
   return out;
 }
 
+const HELP_SHORT = "I can answer questions about your bills, budgets, goals, plan and net worth, and add spending."; // ponytail: keep in step with HELP
+
 const HELP = [
   "I can answer questions like these from your own records:",
   "• How much can I spend this month? / Where do I stand?",
@@ -105,6 +108,7 @@ type Intent =
   | { kind: "spent_on"; term: string; period: Period | "unsupported" }
   | { kind: "add"; amountMinor: bigint; term: string }
   | { kind: "feedback"; type: "suggestion" | "error" | "question" | "improvement"; body: string }
+  | { kind: "unclear"; reply: string }
   | { kind: "none" };
 
 export function detectIntent(raw: string): Intent {
@@ -159,13 +163,51 @@ export function detectIntent(raw: string): Intent {
   return { kind: "none" };
 }
 
+// the questions the built-in answers can run themselves; every other intent is only named back to the person
+const READS: Record<string, Intent> = {
+  net_worth: { kind: "networth" },
+  left_to_spend: { kind: "overview" },
+  upcoming_bills: { kind: "bills" },
+  bills_summary: { kind: "bills" },
+  budget_status: { kind: "budgets" },
+  goals_list: { kind: "goals" },
+  plan_outlook: { kind: "plan" },
+};
+
+/**
+ * What the decision model makes of a sentence the rules did not understand. A question it is sure of is answered; anything
+ * else is named back or asked about, never run: a change to money is only ever prepared from the rules' own reading, with
+ * the amount in the sentence, and still waits for a tap.
+ */
+export async function modelIntent(model: IntentModel, text: string): Promise<Intent> {
+  const d = decide(model, await model.rank(text));
+  if (d.kind === "act") {
+    const run = READS[d.intent];
+    if (run) return run;
+    return {
+      kind: "unclear",
+      reply: `I understood that as ${INTENT_LABELS[d.intent] ?? d.intent}, but I cannot do that from here yet. ${HELP_SHORT}`,
+    };
+  }
+  if (d.kind === "ask")
+    return {
+      kind: "unclear",
+      reply: `Did you mean ${INTENT_LABELS[d.options[0]] ?? d.options[0]}, or ${INTENT_LABELS[d.options[1]] ?? d.options[1]}? Say it again with a few more words and I will answer.`,
+    };
+  return { kind: "none" };
+}
+
 export class LocalIntentClient implements LlmClient {
   readonly model = "built-in answers";
+
+  constructor(private readonly decisions: IntentModel | null = null) {}
 
   async chat(messages: ChatMessage[], _tools: ToolSpec[]): Promise<LlmReply> {
     const { text, index } = lastUser(messages);
     const seen = results(messages, index);
-    const intent = detectIntent(text);
+    let intent = detectIntent(text);
+    // the rules only read English; the decision model reads the rest, and gives a second opinion on sentences the rules missed
+    if (intent.kind === "none" && this.decisions) intent = await modelIntent(this.decisions, text);
     const today = todayFrom(messages);
     const month = today.slice(0, 7);
 
@@ -219,6 +261,8 @@ export class LocalIntentClient implements LlmClient {
         }
         case "add":
           return { content: "", toolCalls: [call("account.list")] };
+        case "unclear":
+          return { content: intent.reply, toolCalls: [] };
         default:
           return { content: HELP, toolCalls: [] };
       }

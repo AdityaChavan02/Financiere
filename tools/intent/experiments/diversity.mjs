@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { build } from "./generate.mjs";
+import { build } from "../generate.mjs";
 import { FRESH } from "./fresh.mjs";
-import { embedder } from "./embed.mjs";
+import { embedder } from "../embed.mjs";
 const [modelsDir, cache, clincPath] = process.argv.slice(2);
 const clinc = JSON.parse(readFileSync(clincPath, "utf8"));
 const MAP = { spending_history: "spent_on", balance: "account_balance", bill_due: "upcoming_bills", bill_balance: "bills_summary", transfer: "transfer_money" };

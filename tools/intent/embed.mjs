@@ -3,11 +3,14 @@
  * Results are cached on disk by text, so a long evaluation is only slow the first time.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
 let extractor = null;
 export async function embedder(modelsDir, cachePath) {
-  const { pipeline, env } = await import("@huggingface/transformers");
+  // resolved from the api package, which is where the dependency is installed
+  const req = createRequire(new URL("../../apps/api/package.json", import.meta.url));
+  const { pipeline, env } = await import(pathToFileURL(req.resolve("@huggingface/transformers")).href);
   env.allowRemoteModels = false;
   env.localModelPath = modelsDir.replace(/\\/g, "/").replace(/\/?$/, "/");
   extractor ??= await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8" });

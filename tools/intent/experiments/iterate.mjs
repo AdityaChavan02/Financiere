@@ -1,7 +1,7 @@
-import { build } from "./generate.mjs";
+import { build } from "../generate.mjs";
 import { augment } from "./paraphrase.mjs";
 import { FRESH } from "./fresh.mjs";
-import { embedder } from "./embed.mjs";
+import { embedder } from "../embed.mjs";
 const [modelsDir, cache] = process.argv.slice(2);
 const base = build({ perTemplate: 8, seed: 7 });
 const embed = await embedder(modelsDir, cache);

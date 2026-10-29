@@ -51,6 +51,7 @@ export const TABLES: TableSpec[] = [
   { name: "account_shares", where: "account_id IN (SELECT id FROM accounts WHERE household_id = $1)" },
   { name: "account_valuations", where: HH },
   { name: "account_details", where: HH },
+  { name: "feedback_messages", where: HH },
   { name: "categories", where: HH },
   { name: "merchants", where: HH },
   { name: "tags", where: HH },
@@ -221,6 +222,11 @@ export async function buildBackup(
     if (typeof d.value_enc === "string" && d.value_enc)
       d.value_enc = deps.cipher.decrypt(d.value_enc, `account_detail.${String(d.field)}`);
     delete d.value_hash;
+  }
+  // an attached screenshot leaves the server key the same way (a bytea travels as \x plus hex)
+  for (const m of tables.feedback_messages ?? []) {
+    if (typeof m.screenshot_enc === "string" && m.screenshot_enc.startsWith("\\x"))
+      m.screenshot_enc = `\\x${deps.cipher.decryptBuffer(Buffer.from(m.screenshot_enc.slice(2), "hex"), `feedback.${String(m.id)}`).toString("hex")}`;
   }
   // the authenticator secret leaves the server key the same way
   for (const u of tables.users ?? []) {
@@ -400,6 +406,11 @@ export async function restoreBackup(
     const ctx = `account_detail.${String(d.field)}`;
     d.value_enc = deps.cipher.encrypt(plain, ctx);
     d.value_hash = deps.cipher.fingerprint(plain, ctx);
+  }
+
+  for (const m of payload.tables.feedback_messages ?? []) {
+    if (typeof m.screenshot_enc === "string" && m.screenshot_enc.startsWith("\\x"))
+      m.screenshot_enc = `\\x${deps.cipher.encryptBuffer(Buffer.from(m.screenshot_enc.slice(2), "hex"), `feedback.${String(m.id)}`).toString("hex")}`;
   }
 
   for (const u of payload.tables.users ?? []) {

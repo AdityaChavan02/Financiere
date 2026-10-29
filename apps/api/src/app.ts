@@ -58,6 +58,7 @@ import { statementRealityRoutes } from "./routes/statementRealities.js";
 import { suggestRoutes } from "./routes/suggest.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { transferRoutes } from "./routes/transfers.js";
+import { feedbackRoutes } from "./routes/feedback.js";
 import { userPreferenceRoutes } from "./routes/userPreferences.js";
 import { valuationRoutes } from "./routes/valuations.js";
 import { FieldCipher, hashToken } from "./security.js";
@@ -268,6 +269,7 @@ export async function buildApp(deps: {
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(settingsRoutes, { prefix: "/api/settings" });
   await app.register(userPreferenceRoutes, { prefix: "/api/user-preferences" });
+  await app.register(feedbackRoutes, { prefix: "/api/feedback" });
   await app.register(assistantMemoryRoutes(embedder), { prefix: "/api/assistant/memories" });
   await app.register(privacyRoutes, { prefix: "/api/privacy" });
   await app.register(securityRoutes, { prefix: "/api/security" });

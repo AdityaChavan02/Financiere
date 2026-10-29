@@ -118,7 +118,8 @@ describe("money overview", () => {
       amountMinor: "4000",
       frequency: "monthly",
       dayOfMonth: Number(due.slice(8)),
-      startsOn: ymd(-27),
+      // started long enough ago that last cycle exists whatever day of the month it is today
+      startsOn: ymd(-40),
       notifyDays: 5,
     });
     expect(r.statusCode).toBe(201);

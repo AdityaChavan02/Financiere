@@ -421,6 +421,11 @@ export function AppShell() {
                 {assistantOpen ? <X /> : <Sparkles />}
               </Button>
             </Tooltip>
+            <Tooltip content="Help">
+              <Button variant="ghost" size="icon" aria-label="Help" onClick={() => setHelpOpen(true)}>
+                <CircleHelp aria-hidden="true" />
+              </Button>
+            </Tooltip>
             <Notifications />
             <ThemeMenu />
             <DropdownMenu>

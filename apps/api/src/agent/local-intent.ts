@@ -104,6 +104,7 @@ type Intent =
   | { kind: "plan" }
   | { kind: "spent_on"; term: string; period: Period | "unsupported" }
   | { kind: "add"; amountMinor: bigint; term: string }
+  | { kind: "feedback"; type: "suggestion" | "error" | "question" | "improvement"; body: string }
   | { kind: "none" };
 
 export function detectIntent(raw: string): Intent {
@@ -111,6 +112,16 @@ export function detectIntent(raw: string): Intent {
     .toLowerCase()
     .replace(/[?.!]+$/g, "")
     .trim();
+  // "I want to suggest something", "suggestion: dark mode on the charts", "report a bug: the import button is stuck"
+  const fb = /\b(suggest(?:ion)?|feedback|report (?:a )?(?:bug|problem|error)|found a (?:bug|problem)|something is (?:broken|wrong)|improve(?:ment)?)\b/.exec(t);
+  if (fb) {
+    const after = raw.replace(/^[^:]*:\s*/s, "");
+    const hasColon = raw.includes(":");
+    const body = (hasColon ? after : raw.replace(/^.*?\b(?:suggest(?:ion)?|feedback)\b\s*(?:that|about|is|:)?\s*/is, "")).trim();
+    const type = /bug|problem|error|broken|wrong/.test(fb[1] ?? "") ? "error" : /improve/.test(fb[1] ?? "") ? "improvement" : "suggestion";
+    // "I want to suggest something" has no suggestion in it yet
+    return { kind: "feedback", type, body: /^(something|an idea|a thing|something\b.*)$/i.test(body) ? "" : body };
+  }
   const add =
     /\b(?:add|record|log|note)\b.*?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|rupees|inr)?\s*(?:for|on|at|to)?\s*([a-z][a-z &'-]{1,40})?/.exec(
       t,
@@ -157,6 +168,25 @@ export class LocalIntentClient implements LlmClient {
     const intent = detectIntent(text);
     const today = todayFrom(messages);
     const month = today.slice(0, 7);
+
+    // a suggestion or problem report: Warren writes it down, the person confirms, and it is kept on this computer
+    if (intent.kind === "feedback") {
+      const waiting = messages.slice(index + 1).some((m) => m.role === "tool" && m.content.startsWith("Not executed yet"));
+      if (waiting)
+        return {
+          content: "I have written that down. Check the card below and confirm it if it is right. It is kept on this computer and nothing is sent.",
+          toolCalls: [],
+        };
+      if (intent.body.length < 8)
+        return {
+          content: "Tell me your suggestion or the problem in one message, for example: suggestion: show the balance on the account cards. I will write it down for you to confirm.",
+          toolCalls: [],
+        };
+      return {
+        content: "",
+        toolCalls: [call("feedback.submit", { kind: intent.type, message: intent.body.slice(0, 2000), via: "warren" })],
+      };
+    }
 
     // first look: ask for the data
     if (seen.length === 0 && !messages.slice(index + 1).some((m) => m.role === "tool")) {

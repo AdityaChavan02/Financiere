@@ -168,8 +168,10 @@ export async function computeInsights(
     ),
     // where the household's data starts, so a half-month at the start is never taken for a usual month
     pool.query<{ first_on: string | null }>(
-      `SELECT to_char(min(l.posted_on),'YYYY-MM-DD') AS first_on FROM analytics_lines l
-        WHERE l.household_id = $1 AND ($2::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($2::uuid)))`,
+      // read from the transactions table (its date index answers this at once); going through the analytics view
+      // would price every line of the whole history just to find the oldest date
+      `SELECT to_char(min(t.posted_on),'YYYY-MM-DD') AS first_on FROM transactions t
+        WHERE t.household_id = $1 AND t.in_analytics AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))`,
       [h, u],
     ),
     // this month's outgoing payments, one row each, for the biggest payment and first-time payees

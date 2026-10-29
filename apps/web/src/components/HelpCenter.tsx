@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { FeedbackForm } from "@/components/FeedbackForm";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { AssistantPage } from "@/pages/Assistant";
@@ -243,6 +244,8 @@ export function HelpCenter({
   const [selected, setSelected] = useState<(typeof TOPICS)[number]["id"]>("start");
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   const [faqOpen, setFaqOpen] = useState(false);
+  // the "write to us" form takes the middle panel when it is chosen
+  const [writing, setWriting] = useState(false);
   const topic = TOPICS.find((item) => item.id === selected) ?? TOPICS[0]!;
   const active = tourIndex === null ? topic : (TOPICS[tourIndex] ?? TOPICS[0]!);
 
@@ -265,16 +268,32 @@ export function HelpCenter({
             aria-label="Help topics"
             className="min-w-0 border-b border-border pb-3 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pr-3"
           >
-            <Button variant="primary" className="mb-3 w-full" onClick={() => moveTour(0)}>
+            <Button
+              variant="primary"
+              className="mb-2 w-full"
+              onClick={() => {
+                setWriting(false);
+                moveTour(0);
+              }}
+            >
               Start guided tour
+            </Button>
+            <Button
+              variant="secondary"
+              className="mb-3 w-full"
+              aria-pressed={writing}
+              onClick={() => setWriting(true)}
+            >
+              Write to us
             </Button>
             <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
               {TOPICS.map((item, index) => (
                 <li key={item.id} className="shrink-0 lg:shrink">
                   <button
                     type="button"
-                    aria-current={active.id === item.id ? "page" : undefined}
+                    aria-current={!writing && active.id === item.id ? "page" : undefined}
                     onClick={() => {
+                      setWriting(false);
                       setTourIndex(null);
                       setSelected(item.id);
                       setFaqOpen(false);
@@ -293,6 +312,11 @@ export function HelpCenter({
               ))}
             </ul>
           </nav>
+          {writing ? (
+            <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label="Write to us">
+              <FeedbackForm />
+            </section>
+          ) : (
           <section
             key={active.id}
             className="min-w-0 overflow-y-auto rounded-xl border border-border p-4"
@@ -363,6 +387,7 @@ export function HelpCenter({
               are illustrative; the tour never edits your data.
             </p>
           </section>
+          )}
           <section
             className="flex min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-xl border border-border lg:min-h-0"
             aria-label="Ask Warren for help"

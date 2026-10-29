@@ -190,8 +190,9 @@ export function registerDesktopRemember(app: FastifyInstance, o: RememberOptions
   );
 
   // signing out, and "sign out everywhere", also forget this computer (a person who signs out expects to be
-  // asked for the password next time); a changed password is caught by the token check itself
-  app.addHook("onResponse", async (request, reply) => {
+  // asked for the password next time); a changed password is caught by the token check itself.
+  // This runs before the reply is sent, so the person is never told "signed out" while this computer still remembers them.
+  app.addHook("onSend", async (request, reply, payload) => {
     const path = request.url.split("?")[0];
     if (
       request.method === "POST" &&
@@ -200,5 +201,6 @@ export function registerDesktopRemember(app: FastifyInstance, o: RememberOptions
       request.auth
     )
       await forget(request.auth.userId);
+    return payload;
   });
 }

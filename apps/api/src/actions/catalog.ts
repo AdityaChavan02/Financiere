@@ -34,6 +34,24 @@ export function buildRegistry(): ActionRegistry {
   const r = new ActionRegistry();
   const { ALL, WRITERS } = ROLES;
 
+  // ---- help: the person's own message to us. Held on this computer; nothing is sent.
+  r.register({
+    name: "feedback.submit",
+    version: 1,
+    description:
+      "Save a suggestion, question or problem report from the person (kind: question, suggestion, improvement or error). It is kept on this computer; nothing is sent.",
+    input: z.object({
+      kind: z.enum(["question", "suggestion", "improvement", "error"]),
+      message: z.string().max(2000),
+      screen: z.string().max(200).optional(),
+      via: z.enum(["form", "warren"]).optional(),
+    }),
+    riskClass: "medium",
+    roles: ALL,
+    skillTags: ["help", "feedback", "suggestion"],
+    http: { method: "POST", path: "/api/feedback" },
+  });
+
   // ---- accounts
   r.register({
     name: "account.list",

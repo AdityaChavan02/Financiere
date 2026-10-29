@@ -31,8 +31,12 @@ export async function dataQuality(
       [who.householdId, who.userId, today],
     ),
     pool.query<{ n: string }>(
+      // only a line in an account whose currency differs from the household's can lack a rate, so the search starts
+      // from those accounts (usually none) instead of pricing every line of the history
       `SELECT count(*)::text AS n FROM analytics_lines_all
-        WHERE household_id = $1 AND home_minor IS NULL AND ${visible}`,
+        WHERE household_id = $1 AND home_minor IS NULL AND ${visible}
+          AND account_id IN (SELECT a.id FROM accounts a JOIN households h ON h.id = a.household_id
+                              WHERE a.household_id = $1 AND trim(a.currency) <> trim(h.currency))`,
       [who.householdId, who.userId],
     ),
     pool.query<{ last: string | null }>(

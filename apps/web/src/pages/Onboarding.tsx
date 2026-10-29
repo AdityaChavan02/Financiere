@@ -1,5 +1,7 @@
 import {
   addDays,
+  applyFixesToTable,
+  type ChosenFix,
   type ColumnMapping,
   DEFAULT_CURRENCY,
   dateOrderWarning,
@@ -31,6 +33,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { BankLogo } from "@/components/BankLogo";
+import { RowIssuesPanel } from "@/components/RowIssues";
 import { Button } from "@/components/ui/button";
 import { ApiError, api, upload } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
@@ -241,6 +244,8 @@ export function OnboardingPage() {
   const [file, setFile] = useState<ParsedFile | null>(null);
   const [headerRow, setHeaderRow] = useState(0);
   const [mapping, setMapping] = useState<Partial<ColumnMapping>>({});
+  // the person's choices for rows that cannot be read as they stand (skip, borrow a date, type it)
+  const [fixes, setFixes] = useState<ChosenFix[]>([]);
   const [accountBank, setAccountBank] = useState("");
   const [accountType, setAccountType] = useState("");
   const [statementBank, setStatementBank] = useState("");
@@ -256,8 +261,9 @@ export function OnboardingPage() {
   const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const normalizedPreview = useMemo(() => {
     if (!file || !isCompleteMapping(mapping)) return null;
-    return normalizeRows(file.rows, headerRow, mapping as ColumnMapping, currency);
-  }, [file, mapping, headerRow, currency]);
+    const table = fixes.length > 0 ? applyFixesToTable(file.rows, mapping as ColumnMapping, fixes) : file.rows;
+    return normalizeRows(table, headerRow, mapping as ColumnMapping, currency);
+  }, [file, mapping, headerRow, currency, fixes]);
   const derivedOpening = useMemo(
     () => (normalizedPreview?.rows.length ? deriveOpening(normalizedPreview.rows) : null),
     [normalizedPreview],
@@ -294,6 +300,7 @@ export function OnboardingPage() {
     try {
       const parsed = await upload<ParsedFile>("/api/import/parse", selected);
       setFile(parsed);
+      setFixes([]);
       setAcceptTruncated(false);
       // the bank and account type are printed above the table, so only the rows above the header are read for them
       const detectedHeader = detectHeaderRow(parsed.rows);
@@ -357,7 +364,8 @@ export function OnboardingPage() {
         const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
         if (!isCompleteMapping(mapping))
           throw new Error("Match the date, description, and amount columns before importing.");
-        const normalized = normalizeRows(file.rows, headerRow, mapping as ColumnMapping, currency);
+        const readable = fixes.length > 0 ? applyFixesToTable(file.rows, mapping as ColumnMapping, fixes) : file.rows;
+        const normalized = normalizeRows(readable, headerRow, mapping as ColumnMapping, currency);
         if (!normalized.rows.length)
           throw new Error(
             normalized.errors[0]?.reason ?? "No transaction rows were found in this statement.",
@@ -482,6 +490,7 @@ export function OnboardingPage() {
   const progress = Math.round(((step + 1) / STEPS.length) * 100);
 
   function selectMapping(key: keyof ColumnMapping, value: string) {
+    setFixes([]); // the column choices changed, so earlier row choices no longer apply
     setMapping((current) => {
       const next = { ...current };
       if (!value) delete next[key];
@@ -925,6 +934,14 @@ export function OnboardingPage() {
                           Map date, description and amount (or money-out/money-in) to continue.
                         </p>
                       )}
+                      {normalizedPreview ? (
+                        <div className="mt-3">
+                          <RowIssuesPanel
+                            issues={normalizedPreview.issues}
+                            onChoose={(fix) => setFixes((f) => [...f.filter((x) => x.line !== fix.line), fix])}
+                          />
+                        </div>
+                      ) : null}
                       {[dateWarning, openingWarning].map((w) =>
                         w ? (
                           <p

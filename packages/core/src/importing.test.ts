@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IsoDate } from "./dates.js";
+import { applyFixesToTable } from "./import/analyze.js";
 import { deriveOpening, normalizeRows, type ImportRow, verifyRunningBalance } from "./importing.js";
 
 const row = (date: string, amount: number, balance: number | null, line = 1): ImportRow => ({
@@ -161,5 +162,47 @@ describe("normalizeRows ignores page furniture", () => {
     );
     expect(result.rows.map((r) => r.description)).toEqual(["UPI-SWIGGY", "UPI-ZOMATO"]);
     expect(result.errors).toEqual([]);
+  });
+});
+
+describe("a row with an amount but no date is settled by the person's choice", () => {
+  const mapping = { date: 0, description: 1, amount: 2 } as const;
+  const table = [
+    ["Date", "Narration", "Amount"],
+    ["09/10/26", "UPI-SWIGGY", "-120.00"],
+    ["", "UPI-CHAI POINT", "-30.00"],
+    ["10/10/26", "UPI-ZOMATO", "-80.00"],
+  ];
+
+  it("is flagged as blocking and offers the previous date, the next date, a typed date, or skipping it", () => {
+    const res = normalizeRows(table, 0, mapping, "INR");
+    const issue = res.issues.find((i) => i.blocking);
+    expect(issue?.line).toBe(3);
+    expect(issue?.options.map((o) => o.action)).toEqual(
+      expect.arrayContaining(["use-previous-date", "use-next-date", "enter-value", "skip-row"]),
+    );
+  });
+
+  it("is read with the previous row's date once the person chooses it, with nothing left to settle", () => {
+    const fixed = applyFixesToTable(table, mapping, [{ line: 3, action: "use-previous-date" }]);
+    const res = normalizeRows(fixed, 0, mapping, "INR");
+    expect(res.issues.filter((i) => i.blocking)).toEqual([]);
+    expect(res.rows.map((r) => [r.date, r.description])).toEqual([
+      ["2026-10-09", "UPI-SWIGGY"],
+      ["2026-10-09", "UPI-CHAI POINT"],
+      ["2026-10-10", "UPI-ZOMATO"],
+    ]);
+  });
+
+  it("is read with a typed date, or left out when the person skips it", () => {
+    const typed = normalizeRows(
+      applyFixesToTable(table, mapping, [{ line: 3, action: "enter-value", field: "date", value: "09/10/2026" }]),
+      0,
+      mapping,
+      "INR",
+    );
+    expect(typed.rows[1]?.date).toBe("2026-10-09");
+    const skipped = normalizeRows(applyFixesToTable(table, mapping, [{ line: 3, action: "skip-row" }]), 0, mapping, "INR");
+    expect(skipped.rows.map((r) => r.description)).toEqual(["UPI-SWIGGY", "UPI-ZOMATO"]);
   });
 });

@@ -713,7 +713,18 @@ export function applyFixes(
 ): Analysis {
   const layout = analysis.layout;
   if (!layout) return analysis;
-  const m = layout.mapping;
+  return analyseWith(applyFixesToTable(table, layout.mapping, fixes), layout, currency);
+}
+
+/**
+ * The person's choices applied to a copy of the table, nothing else. For screens that read the table themselves with
+ * the column choices the person made (the Import page), where a full analysis is not wanted.
+ */
+export function applyFixesToTable(
+  table: Table,
+  m: Partial<ColumnMapping> & { date: number; description: number },
+  fixes: readonly ChosenFix[],
+): Table {
   const t: Table = table.map((r) => [...r]);
   const dateAt = (i: number) => readDateCell(t[i]?.[m.date], m.dateOrder ?? "dmy") !== null;
   for (const fix of [...fixes].sort((a, b) => a.line - b.line)) {
@@ -747,5 +758,5 @@ export function applyFixes(
       if (col !== undefined) (t[i] as (string | number | null | undefined)[])[col] = fix.value;
     }
   }
-  return analyseWith(t, layout, currency);
+  return t;
 }

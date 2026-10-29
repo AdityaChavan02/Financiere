@@ -2,7 +2,9 @@ import {
   type ColumnMapping,
   DEFAULT_CURRENCY,
   dateOrderWarning,
+  applyFixesToTable,
   applyRepair,
+  type ChosenFix,
   findRepair,
   gateStatement,
   type Repair,
@@ -21,6 +23,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { DuplicateReview } from "@/components/DuplicateReview";
 import { ImportOther } from "@/components/ImportOther";
+import { RowIssuesPanel } from "@/components/RowIssues";
 import { MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -70,6 +73,7 @@ export function ImportPage() {
   const [error, setError] = useState<string | undefined>();
   const [dragOver, setDragOver] = useState(false);
   const [repairs, setRepairs] = useState<Repair[]>([]);
+  const [fixes, setFixes] = useState<ChosenFix[]>([]);
   const [fileQueue, setFileQueue] = useState<File[]>([]);
   const [queueIndex, setQueueIndex] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -85,11 +89,13 @@ export function ImportPage() {
 
   const normalized = useMemo(() => {
     if (!parsed || !isCompleteMapping(mapping)) return null;
-    const res = normalizeRows(parsed.rows, headerRow, mapping, currency);
-    // the repairs the person chose, applied in the order they were chosen; the file itself is never changed
+    // the choices the person made for rows that could not be read as they stand; the file itself is never changed
+    const table = fixes.length > 0 ? applyFixesToTable(parsed.rows, mapping, fixes) : parsed.rows;
+    const res = normalizeRows(table, headerRow, mapping, currency);
+    // the repairs the person chose, applied in the order they were chosen
     const rows = repairs.reduce((current, repair) => applyRepair(current, repair.op), res.rows);
     return { ...res, rows, proof: gateStatement(rows, {}, currency) };
-  }, [parsed, mapping, headerRow, currency, repairs]);
+  }, [parsed, mapping, headerRow, currency, repairs, fixes]);
 
   // when the statement does not add up, every explanation the balances allow, most likely first
   const repairSearch = useMemo(
@@ -118,6 +124,7 @@ export function ImportPage() {
       setParsed({ filename: res.filename || file.name, rows: res.rows, truncated: res.truncated });
       setHeaderRow(h);
       setRepairs([]);
+      setFixes([]);
       setMapping(suggestMapping(res.rows[h] ?? []));
       setStep("map");
     } catch (err) {
@@ -146,6 +153,7 @@ export function ImportPage() {
     setParsed(null);
     setResult(null);
     setRepairs([]);
+      setFixes([]);
     setMapping({});
     setStep("upload");
     void handleFile(nextFile);
@@ -153,6 +161,7 @@ export function ImportPage() {
 
   const setCol = (key: keyof ColumnMapping) => (v: string) => {
     setRepairs([]);
+      setFixes([]);
     setMapping((m) => {
       const next = { ...m };
       if (v === "") delete next[key];
@@ -214,6 +223,7 @@ export function ImportPage() {
     setParsed(null);
     setResult(null);
     setRepairs([]);
+      setFixes([]);
     setMapping({});
     setError(undefined);
     setFileQueue([]);
@@ -391,6 +401,7 @@ export function ImportPage() {
                       const h = Number(v);
                       setHeaderRow(h);
                       setRepairs([]);
+      setFixes([]);
                       setMapping(suggestMapping(parsed.rows[h] ?? []));
                     }}
                     options={parsed.rows.slice(0, 30).map((r, i) => ({
@@ -631,19 +642,17 @@ export function ImportPage() {
                 </ul>
               </div>
             ) : null}
-            {normalized.errors.length > 0 ? (
-              <details className="rounded-md border border-border p-3 text-sm">
-                <summary className="cursor-pointer font-medium">
-                  Rows we could not read ({normalized.errors.length})
-                </summary>
-                <ul className="mt-2 space-y-1 text-muted-foreground">
-                  {normalized.errors.slice(0, 20).map((e) => (
-                    <li key={e.line}>
-                      Line {e.line}: {e.reason}
-                    </li>
-                  ))}
-                </ul>
-              </details>
+            <RowIssuesPanel
+              issues={normalized.issues}
+              onChoose={(fix) => setFixes((f) => [...f.filter((x) => x.line !== fix.line), fix])}
+            />
+            {fixes.length > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {fixes.length} row choice{fixes.length === 1 ? "" : "s"} applied.{" "}
+                <button type="button" className="underline" onClick={() => setFixes([])}>
+                  Undo them all
+                </button>
+              </p>
             ) : null}
             <div className="overflow-x-auto rounded-md border border-border">
               <table className="w-full min-w-[520px] text-sm">
@@ -691,7 +700,10 @@ export function ImportPage() {
                 onClick={commit}
                 loading={committing}
                 disabled={
-                  normalized.rows.length === 0 || parsed?.truncated === true || normalized.proof.status === "broken"
+                  normalized.rows.length === 0 ||
+                  parsed?.truncated === true ||
+                  normalized.proof.status === "broken" ||
+                  normalized.issues.some((i) => i.blocking)
                 }
               >
                 Import {normalized.rows.length} transactions
@@ -823,3 +835,4 @@ export function ImportPage() {
     </>
   );
 }
+

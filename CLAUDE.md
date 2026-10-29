@@ -23,3 +23,7 @@ Performance: a screen shows its content within 100 ms of a click once the app is
 Critical journeys: add a transaction; see what is left to spend; import a statement; scan a bill; confirm a suggestion; set up (first run).
 Domain vocabulary: say "money in / money out", "left to spend", "bills to pay"; never "ledger", "reconcile", "transaction kind".
 Approved deviations: none yet.
+
+## Next steps: prompts for everything still open
+
+`docs/NEXT-PROMPTS.md` holds a ready prompt for every remaining item (accuracy, speech, voices, languages, speed, product phases, release) with its standing rules, owner dependencies and "done when" tests. When the owner says "execute prompt <ID>", read that file and do exactly that prompt; when finished, update the status docs, commit and push, and say which ID is next and what only the owner can do first.

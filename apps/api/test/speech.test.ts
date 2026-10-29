@@ -162,7 +162,7 @@ describe("live transcription", () => {
 
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
 const WAV = `${MODELS}/spike/wav/p001.wav`;
-describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !existsSync(WAV))("the real speech model", () => {
+describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-onnx/config.json`) || !existsSync(WAV))("the real speech model", () => {
   it("hears a spoken request correctly, on this computer", async () => {
     const f = await freshApp({ SPEECH_MODELS_DIR: MODELS });
     try {
@@ -180,7 +180,7 @@ describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !exists
   }, 120_000);
 });
 
-describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !existsSync(WAV))("live transcription with the real model", () => {
+describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-onnx/config.json`) || !existsSync(WAV))("live transcription with the real model", () => {
   it("shows words while the phrase is still being spoken, and ends on the right sentence", async () => {
     const f = await freshApp({ SPEECH_MODELS_DIR: MODELS });
     try {

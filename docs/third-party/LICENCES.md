@@ -44,3 +44,8 @@ Every row marked **candidate** or **chosen** needs, on the day it is added: the 
 | multilingual-e5-small | Sentence embeddings for the decision model | MIT | candidate | 118 MB int8; runs through transformers.js (Apache-2.0). Not yet in the product |
 | Dolphin multilingual speech model | Hindi speech to text (measured about 15-16% character errors on FLEURS) | Apache-2.0 | candidate (Hindi beta only) | Marathi is not good enough to ship |
 | FLEURS speech set | Measuring Hindi and Marathi recognition only | CC-BY 4.0 | testing only | Never shipped |
+| sherpa-onnx-node | (was) running speech-to-text | Apache-2.0, **but its compiled library contains espeak-ng (GPL-3.0-or-later)**, found 29/10/2026 by reading the DLL strings (espeak_Initialize, espeak_TextToPhonemes) | **removed** | Replaced by transformers.js on onnxruntime. Never reintroduce a prebuilt sherpa-onnx |
+| @huggingface/transformers 4.3.0 | Runs speech and decision models locally | Apache-2.0 | in product | Its hard import of `sharp` is satisfied by an empty stand-in written by us (`build-engine.mjs`) |
+| onnxruntime-node 1.30.0 | Neural-network runtime | MIT | in product | Only the Windows x64 binaries are bundled |
+| sharp (libvips) | (not shipped) | Apache-2.0 for sharp, LGPL-3.0 for the bundled libvips | **excluded** | Never copied into the installer |
+| Moonshine tiny ONNX (onnx-community/moonshine-tiny-ONNX) | English speech to text, full-precision files | MIT (model card read 29/10/2026) | in product | 100% on the 40-phrase test; the int8 files scored 80% and are not used |

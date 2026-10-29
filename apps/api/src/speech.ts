@@ -19,47 +19,27 @@ export const MAX_SECONDS = 30;
 
 export interface Recogniser {
   /** Samples in -1..1 at 16 kHz; the words, as the model wrote them. */
-  transcribe(samples: Float32Array): string;
+  transcribe(samples: Float32Array): string | Promise<string>;
   readonly model: string;
   readonly languages: readonly string[];
 }
 
-/** Loads the Moonshine English model from `<dir>/moonshine-tiny-en`, or says why it cannot. */
+/** Loads the Moonshine English model (MIT) from `<dir>/moonshine-tiny-onnx`, or says why it cannot. Runs on onnxruntime. */
 export async function loadMoonshine(modelsDir: string): Promise<Recogniser> {
-  const d = join(modelsDir, "moonshine-tiny-en");
-  const files = ["preprocess.onnx", "encode.int8.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt"];
+  const d = join(modelsDir, "moonshine-tiny-onnx");
+  const files = ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"];
   for (const f of files) if (!existsSync(join(d, f))) throw new Error(`the speech model is missing ${f}`);
-  // the runtime is an optional package (a compiled module): without it speech is simply not offered
-  const sherpa = (await import("sherpa-onnx-node")).default as unknown as {
-    OfflineRecognizer: new (cfg: unknown) => {
-      createStream(): { acceptWaveform(w: { sampleRate: number; samples: Float32Array }): void };
-      decode(s: unknown): void;
-      getResult(s: unknown): { text: string };
-    };
-  };
-  const rec = new sherpa.OfflineRecognizer({
-    featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 },
-    modelConfig: {
-      moonshine: {
-        preprocessor: join(d, "preprocess.onnx"),
-        encoder: join(d, "encode.int8.onnx"),
-        uncachedDecoder: join(d, "uncached_decode.int8.onnx"),
-        cachedDecoder: join(d, "cached_decode.int8.onnx"),
-      },
-      tokens: join(d, "tokens.txt"),
-      numThreads: 2,
-      provider: "cpu",
-      debug: 0,
-    },
-  });
+  // the runtime is a compiled package: without it speech is simply not offered
+  const { pipeline, env } = await import("@huggingface/transformers");
+  env.allowRemoteModels = false; // nothing is fetched: the files are on this machine or speech is off
+  env.localModelPath = modelsDir;
+  const asr = await pipeline("automatic-speech-recognition", "moonshine-tiny-onnx", { dtype: "fp32", device: "cpu" });
   return {
     model: "Moonshine tiny (English)",
     languages: ["en"],
-    transcribe(samples) {
-      const s = rec.createStream();
-      s.acceptWaveform({ sampleRate: SAMPLE_RATE, samples });
-      rec.decode(s);
-      return rec.getResult(s).text.trim();
+    async transcribe(samples) {
+      const out = (await asr(samples)) as { text: string };
+      return out.text.trim();
     },
   };
 }

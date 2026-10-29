@@ -3,7 +3,7 @@
  *   engine.mjs      the engine and the whole API in one file (esbuild)
  *   node_modules/   the few packages that cannot be inlined: PGlite (WebAssembly + data files) and argon2 (a
  *                   compiled Windows module)
- *   models/         the speech model (Moonshine tiny, English, MIT) the voice pill uses, when it is on this machine
+ *   models/         the speech model (Moonshine tiny, English, MIT, on onnxruntime) the voice pill uses, when it is on this machine
  *   node.exe        the Node runtime it runs on (this machine's, the version the tests ran with)
  *   migrations/     the database schema, applied on first start and after updates
  *   web/            the screens (apps/web/dist without source maps)
@@ -36,7 +36,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // 1. the engine and the API in one file
-const external = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2", "sherpa-onnx-node"];
+const external = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2", "@huggingface/transformers"];
 await build({
   entryPoints: [join(desktop, "engine", "main.ts")],
   outfile: join(out, "engine.mjs"),
@@ -58,8 +58,10 @@ await build({
 
 // 2. the packages kept outside the bundle, copied whole (with their own dependencies) from where pnpm put them
 const copied = new Set();
+// left out on purpose: sharp ships an LGPL image library and onnxruntime-web is the browser runtime; neither is used for speech
+const skip = (n) => n === "sharp" || n === "onnxruntime-web" || n.startsWith("@img/");
 function copyPackage(name, fromDir) {
-  if (copied.has(name)) return;
+  if (copied.has(name) || skip(name)) return;
   const req = createRequire(join(fromDir, "noop.js"));
   // the package folder: from its package.json if exported, else walk up from its entry point
   let pkgJson = null;
@@ -87,18 +89,21 @@ function copyPackage(name, fromDir) {
 copyPackage("@electric-sql/pglite", desktop);
 copyPackage("@electric-sql/pglite-pgvector", desktop);
 copyPackage("@node-rs/argon2", join(repo, "apps", "api"));
-// the speech runtime (a compiled module, Apache-2.0) is optional: without it the voice pill offers typing
-copyPackage("sherpa-onnx-node", join(repo, "apps", "api"));
+// the speech and decision runtime (transformers.js, Apache-2.0, on onnxruntime, MIT) is optional: without it the voice pill offers typing
+copyPackage("@huggingface/transformers", join(repo, "apps", "api"));
+// transformers.js imports sharp even when no image is read. Ours is an empty stand-in so sharp's LGPL image library is not shipped.
+mkdirSync(join(out, "node_modules", "sharp"), { recursive: true });
+writeFileSync(join(out, "node_modules", "sharp", "package.json"), JSON.stringify({ name: "sharp", version: "0.0.0", type: "module", main: "index.js" }));
+writeFileSync(join(out, "node_modules", "sharp", "index.js"), "export default function sharp() { throw new Error('images are not supported in this build'); }\n");
+// onnxruntime ships every system's binaries (about 290 MB); this installer is Windows x64 only
+for (const other of ["darwin", "linux", "win32/arm64"]) rmSync(join(out, "node_modules", "onnxruntime-node", "bin", "napi-v6", other), { recursive: true, force: true });
 for (const must of ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2"])
   if (!copied.has(must)) throw new Error(`Could not find ${must} to copy`);
 
 // 2b. the speech model, from the folder next to the repository (see docs/third-party/LICENCES.md); never from the network
-const modelSrc = process.env.SPEECH_MODELS_SRC ?? join(repo, "..", "Financiere-models", "moonshine-tiny-en");
-if (existsSync(join(modelSrc, "tokens.txt")) && copied.has("sherpa-onnx-node")) {
-  cpSync(modelSrc, join(out, "models", "moonshine-tiny-en"), {
-    recursive: true,
-    filter: (p) => !/test_wavs/.test(p),
-  });
+const modelSrc = process.env.SPEECH_MODELS_SRC ?? join(repo, "..", "Financiere-models", "moonshine-tiny-onnx");
+if (existsSync(join(modelSrc, "config.json")) && copied.has("@huggingface/transformers")) {
+  cpSync(modelSrc, join(out, "models", "moonshine-tiny-onnx"), { recursive: true, filter: (p) => !/(int8|uint8|q4|fp16|bnb4|quantized).onnx$/.test(p) });
   console.log("speech model: Moonshine tiny (English) included");
 } else {
   console.log("speech model: NOT included (no model folder at " + modelSrc + "), so the voice pill will offer typing only");

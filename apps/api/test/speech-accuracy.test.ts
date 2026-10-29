@@ -7,7 +7,7 @@ import { loadMoonshine, pcm16ToFloat } from "../src/speech.js";
  * numbers), not on how a number is written: "450" and "four hundred and fifty" are the same request.
  *
  * Needs the model folder and a folder of test speech (tools/voice/make-test-speech.ps1); skipped when they are absent.
- *   TEST_SPEECH_MODELS=<folder with moonshine-tiny-en>   TEST_SPEECH_WAVS=<folder with p001.wav ...>
+ *   TEST_SPEECH_MODELS=<folder with moonshine-tiny-onnx>   TEST_SPEECH_WAVS=<folder with p001.wav ...>
  */
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
 const WAVS = process.env.TEST_SPEECH_WAVS ?? `${MODELS}/spike/wav`;
@@ -63,7 +63,7 @@ describe("the number reader used to judge phrases", () => {
   });
 });
 
-describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !existsSync(`${WAVS}/p001.wav`))("recognition accuracy on English", () => {
+describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-onnx/config.json`) || !existsSync(`${WAVS}/p001.wav`))("recognition accuracy on English", () => {
   it("gets at least 95% of the test requests right, and every one under a second", async () => {
     const rec = await loadMoonshine(MODELS);
     let right = 0;
@@ -74,7 +74,7 @@ describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !exists
       const wav = readFileSync(`${WAVS}/p${String(i).padStart(3, "0")}.wav`);
       const samples = pcm16ToFloat(wav.subarray(44));
       const t = performance.now();
-      const heard = rec.transcribe(samples);
+      const heard = await rec.transcribe(samples);
       slowest = Math.max(slowest, performance.now() - t);
       const want = PHRASES[(i - 1) % PHRASES.length] as string;
       if (canonical(heard) === canonical(want)) right++;

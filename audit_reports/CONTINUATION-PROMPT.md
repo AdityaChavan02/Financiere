@@ -145,3 +145,16 @@ decision you need from the owner. Do not claim something is done unless a test o
   section 10 has the owner's 28 questions. Do not start a step that depends on an unanswered question.
 - Licence rule for everything we ship: MIT, Apache-2.0, BSD, ISC, CC0, CC-BY or OFL only; no GPL, no non-commercial, no paid
   or metered services. Log each item in `docs/third-party/LICENCES.md` after reading its licence on its own page.
+
+## Update 2026-10-29 (plan v6)
+
+- `audit_reports/PLAN-V6-ANSWERS-RESEARCH-AND-STEPS.md` records the owner's 28 answers, the research (DeepOpen, voice stack,
+  parsing libraries, measured parse speed), the new features (help and feedback form, voice pill, action preview, account
+  details without duplicates, family, licensing design, automation catalogue) and steps R0 to R13 for the executing
+  assistant. It replaces V5's step list where they differ. Round-two questions are in its section 10; do not start a step
+  that depends on an unanswered one.
+- Measured: the largest real statement (1,336 transactions) reads in about 0.2 s and analyses in about 0.15 s, so speed is
+  not the problem; accuracy comes from the balance proof and tests. Do not rewrite the reader in another language without a
+  benchmark (R0) that shows a gap.
+- Licence facts to respect: weights licences differ from repository licences. Excluded: Fish Audio weights, F5-TTS weights,
+  Meta MMS, Seamless, PyMuPDF (AGPL), IndicF5 (lineage unclear), current Piper (GPL), TEN VAD (extra conditions).

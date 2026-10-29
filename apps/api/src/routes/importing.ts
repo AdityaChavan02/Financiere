@@ -6,8 +6,15 @@
  */
 
 import {
+  accountEnding,
+  analyzeStatement,
   continuityMessage,
+  detectBankAndType,
+  SENSITIVE_DETAIL_FIELDS,
+  maskTail,
+  extractStatementDetails,
   gateStatement,
+  groupStatements,
   ImportCommit,
   type ImportRow,
   rowKeys,
@@ -18,6 +25,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { categoriseRows, toCategorizedBy } from "../categorise-service.js";
 import { requireAuth, requireWriter } from "../app.js";
+import { recordAccountDetails } from "../account-details-service.js";
 import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, HttpError, notFound } from "../errors.js";
@@ -26,8 +34,100 @@ import { loadRules, runRules } from "../rules-service.js";
 import { isSpreadsheetFile, MAX_ROWS, readCsv, readXlsx } from "../spreadsheet.js";
 import { flagImportDuplicates, promotePending, suggestRefunds } from "../statement-reality-service.js";
 
+/** Most statements one intake call reads. */
+const MAX_INTAKE_FILES = 200;
+
+interface IntakeFile {
+  id: string;
+  filename: string;
+  ok: boolean;
+  error?: string;
+  bank?: string;
+  accountType?: string;
+  ending?: string | null;
+  rowCount?: number;
+  periodFrom?: string | null;
+  periodTo?: string | null;
+  openingMinor?: string | null;
+  closingMinor?: string | null;
+  proof?: "verified" | "unverified" | "broken";
+  blockingIssues?: number;
+  details?: Record<string, string | undefined>;
+}
+
 export async function importRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
+
+  /**
+   * Many statements at once. Each file is read and checked on its own; one bad file never stops the others. The reply
+   * holds what each statement says about itself (bank, kind, account ending, period, balances, proof, the details the
+   * bank printed) and how the files group into accounts. The rows are not sent back: the person's screen asks for a
+   * single file again (POST /parse) when it needs to fix one. Details are personal data: never logged.
+   */
+  app.post("/intake", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request) => {
+    const a = requireWriter(request);
+    const files: { name: string; buffer: Buffer | null; tooBig: boolean }[] = [];
+    for await (const part of request.parts({ limits: { files: MAX_INTAKE_FILES } })) {
+      if (part.type !== "file") continue;
+      const buffer = await part.toBuffer();
+      files.push({ name: (part.filename || "statement").slice(0, 200), buffer, tooBig: part.file.truncated });
+    }
+    if (files.length === 0) throw badRequest("Choose at least one file");
+
+    const results: IntakeFile[] = [];
+    for (const [i, f] of files.entries()) {
+      const id = `f${i + 1}`;
+      if (f.tooBig || !f.buffer || f.buffer.length === 0) {
+        results.push({ id, filename: f.name, ok: false, error: f.tooBig ? `Larger than ${app.config.MAX_UPLOAD_MB} MB` : "The file is empty" });
+        continue;
+      }
+      try {
+        const out = isSpreadsheetFile(f.buffer) ? readXlsx(f.buffer) : readCsv(f.buffer);
+        const analysis = analyzeStatement(out.table, { currency: a.currency });
+        if (!analysis.layout) {
+          results.push({ id, filename: f.name, ok: false, error: "This does not look like a bank statement" });
+          continue;
+        }
+        const header = analysis.layout.headerRow;
+        const { bank, accountType } = detectBankAndType(out.table.slice(0, header));
+        const d = extractStatementDetails(out.table, header);
+        const rec = analysis.reconciliation;
+        results.push({
+          id,
+          filename: f.name,
+          ok: true,
+          bank,
+          accountType,
+          ending: accountEnding(d.fields.accountNumber),
+          rowCount: analysis.rows.length,
+          periodFrom: analysis.chronological[0]?.date ?? null,
+          periodTo: analysis.chronological[analysis.chronological.length - 1]?.date ?? null,
+          openingMinor: rec.status === "verified" ? rec.openingMinor.toString() : null,
+          closingMinor: rec.status === "verified" ? rec.closingMinor.toString() : null,
+          proof: rec.status,
+          blockingIssues: analysis.issues.filter((x) => x.blocking).length,
+          // shown to the person masked; the full values travel only with the file itself (/parse) and the commit
+          details: Object.fromEntries(
+            Object.entries(d.fields).map(([k, v]) => [k, v !== undefined && SENSITIVE_DETAIL_FIELDS.has(k) ? maskTail(v) : v]),
+          ),
+        });
+      } catch (err) {
+        request.log.warn({ err: (err as Error).name }, "intake: a file could not be read");
+        results.push({ id, filename: f.name, ok: false, error: "That file could not be read" });
+      }
+    }
+
+    const known = await pool.query<{ id: string; name: string; institution: string; kind: string; last4: string }>(
+      "SELECT id, name, institution, kind, last4 FROM accounts WHERE household_id = $1 AND id IN (SELECT visible_accounts($2::uuid))",
+      [a.householdId, a.userId],
+    );
+    const groups = groupStatements(
+      results.filter((r) => r.ok).map((r) => ({ id: r.id, bank: r.bank ?? "", accountType: r.accountType ?? "", ending: r.ending ?? null })),
+      known.rows.map((k) => ({ id: k.id, name: k.name, institution: k.institution, accountType: k.kind, last4: k.last4 || null })),
+    );
+    return { files: results, groups };
+  });
+
 
   app.post("/parse", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (request) => {
     requireWriter(request);
@@ -203,6 +303,16 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         a.settings.importDuplicateDays,
       );
       const refundsFound = await suggestRefunds(pool, a.householdId, a.settings, { txIds: ids });
+      if (input.details) {
+        const seenOn = [...input.rows.map((r) => r.date)].sort().pop() ?? todayIn(a.settings.timezone);
+        await recordAccountDetails(pool, app.cipher, {
+          householdId: a.householdId,
+          accountId: input.accountId,
+          fields: input.details,
+          seenOn,
+          source: input.filename,
+        });
+      }
       await audit(pool, request, "import.commit", "import_batch", result.batchId, {
         imported: result.imported,
         skipped: result.skipped,

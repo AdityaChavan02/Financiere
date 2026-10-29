@@ -11,6 +11,7 @@ import {
   Uuid,
 } from "@financer/core";
 import type { FastifyInstance } from "fastify";
+import { listAccountDetails } from "../account-details-service.js";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import type { Queryable } from "../db.js";
@@ -103,6 +104,17 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       [a.householdId, a.userId],
     );
     return { accounts: rows.map(present) };
+  });
+
+  /** What the bank printed on this account's statements. Masked unless `reveal=1` (writers only, and audited). */
+  app.get<{ Params: { id: string }; Querystring: { reveal?: string; history?: string } }>("/:id/statement-details", async (request) => {
+    const reveal = request.query.reveal === "1";
+    const a = reveal ? requireWriter(request) : requireAuth(request);
+    const id = Uuid.parse(request.params.id);
+    const ok = await pool.query("SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND id IN (SELECT visible_accounts($3::uuid))", [id, a.householdId, a.userId]);
+    if (!ok.rowCount) throw notFound("Account not found");
+    if (reveal) await audit(pool, request, "account.details.reveal", "account", id);
+    return { details: await listAccountDetails(pool, app.cipher, a.householdId, id, { reveal, history: request.query.history === "1" }) };
   });
 
   app.post("/", async (request, reply) => {

@@ -395,6 +395,11 @@ describe("backup and restore", () => {
       payload: doc.body,
     });
     expect(up.statusCode).toBe(201);
+    // details a bank printed, sealed under the old key
+    const acct = c.json<{ accounts: { id: string }[] }>(await c.req("GET", "/api/accounts")).accounts[0]?.id as string;
+    const detailRows = [{ date: "2026-06-01", description: "DETAIL TEST", reference: "", amountMinor: "-100" }];
+    const detailBody = { accountId: acct, filename: "d.csv", rows: detailRows, details: { customerId: "555666777", branch: "Test Branch" } };
+    expect((await c.req("POST", "/api/import/commit", detailBody)).statusCode).toBe(201);
     const txBefore = await count("SELECT count(*)::int AS n FROM transactions");
     const balancesBefore = (
       await app.pool.query(
@@ -450,6 +455,14 @@ describe("backup and restore", () => {
       )
     ).rows;
     expect(balancesAfter).toEqual(balancesBefore);
+
+    // bank-printed details readable under the NEW key, and not duplicated when the same statement comes again
+    const restored = anon.json<{ details: { field: string; value: string }[] }>(
+      await anon.req("GET", `/api/accounts/${acct}/statement-details?reveal=1`),
+    ).details;
+    expect(restored.find((d) => d.field === "customerId")?.value).toBe("555666777");
+    expect((await anon.req("POST", "/api/import/commit", detailBody)).statusCode).toBe(201);
+    expect(await count("SELECT count(*)::int AS n FROM account_details")).toBe(2);
 
     // identity field readable under the NEW key, and the document decrypts
     const p = anon.json<{ details: { pan: string } }>(await anon.req("GET", `/api/people/${person}`));

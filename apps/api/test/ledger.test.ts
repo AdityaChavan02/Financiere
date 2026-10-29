@@ -315,7 +315,7 @@ describe("backup", () => {
   it("includes the new tables so a restore brings everything back", async () => {
     const { TABLES } = await import("../src/backup-service.js");
     const names = TABLES.map((t) => t.name);
-    for (const n of ["properties", "holdings", "policies", "sinking_funds", "pending_items", "reminders"])
+    for (const n of ["properties", "holdings", "policies", "sinking_funds", "pending_items", "reminders", "account_details"])
       expect(names).toContain(n);
   });
 });

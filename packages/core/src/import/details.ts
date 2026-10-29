@@ -51,6 +51,9 @@ export const DETAIL_FIELDS = [
   "bankContact",
 ] as const;
 
+/** Fields that identify the person or the account: shown as their last characters unless the person asks to reveal. */
+export const SENSITIVE_DETAIL_FIELDS: ReadonlySet<string> = new Set(["accountNumber", "customerId", "phone", "email", "micr"]);
+
 export interface StatementDetails {
   fields: Partial<Record<DetailField, string>>;
   period?: { from?: IsoDate; to?: IsoDate };

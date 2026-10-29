@@ -7,6 +7,7 @@
  */
 
 import { z } from "zod";
+import { DETAIL_FIELDS } from "./import/details.js";
 import { AccountKinds } from "./accountTypes.js";
 import { isIsoDate } from "./dates.js";
 import { DEFAULT_CURRENCY, MAX_MINOR } from "./money.js";
@@ -208,6 +209,8 @@ export const ImportCommit = z.object({
     })
     .optional(),
   filename: z.string().max(200).default(""),
+  /** Details the bank printed on the statement (customer ID, holder, branch...). Only the known fields are kept. */
+  details: z.record(z.enum(DETAIL_FIELDS), z.string().max(400)).optional(),
 });
 export type ImportCommit = z.infer<typeof ImportCommit>;
 

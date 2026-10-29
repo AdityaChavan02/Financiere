@@ -50,6 +50,7 @@ export const TABLES: TableSpec[] = [
   { name: "accounts", where: HH },
   { name: "account_shares", where: "account_id IN (SELECT id FROM accounts WHERE household_id = $1)" },
   { name: "account_valuations", where: HH },
+  { name: "account_details", where: HH },
   { name: "categories", where: HH },
   { name: "merchants", where: HH },
   { name: "tags", where: HH },
@@ -214,6 +215,12 @@ export async function buildBackup(
       const v = p[col];
       if (typeof v === "string" && v) p[col] = deps.cipher.decrypt(v, ctx);
     }
+  }
+  // bank-printed account details leave the server key the same way (the keyed fingerprint is recomputed on restore)
+  for (const d of tables.account_details ?? []) {
+    if (typeof d.value_enc === "string" && d.value_enc)
+      d.value_enc = deps.cipher.decrypt(d.value_enc, `account_detail.${String(d.field)}`);
+    delete d.value_hash;
   }
   // the authenticator secret leaves the server key the same way
   for (const u of tables.users ?? []) {
@@ -386,6 +393,13 @@ export async function restoreBackup(
       const v = p[col];
       if (typeof v === "string" && v) p[col] = deps.cipher.encrypt(v, ctx);
     }
+  }
+
+  for (const d of payload.tables.account_details ?? []) {
+    const plain = typeof d.value_enc === "string" ? d.value_enc : "";
+    const ctx = `account_detail.${String(d.field)}`;
+    d.value_enc = deps.cipher.encrypt(plain, ctx);
+    d.value_hash = deps.cipher.fingerprint(plain, ctx);
   }
 
   for (const u of payload.tables.users ?? []) {

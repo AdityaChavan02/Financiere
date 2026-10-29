@@ -138,3 +138,23 @@ export function floatToPcm16(samples: Float32Array): ArrayBuffer {
   }
   return out.buffer;
 }
+
+const AUTOSEND_KEY = "financiere.voice.autosend";
+
+/** A spoken phrase is sent to Warren as soon as the person stops speaking, unless they turned that off. Typing always waits for Enter. */
+export function voiceAutoSend(): boolean {
+  try {
+    return localStorage.getItem(AUTOSEND_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setVoiceAutoSend(on: boolean): void {
+  try {
+    localStorage.setItem(AUTOSEND_KEY, on ? "1" : "0");
+  } catch {
+    /* it holds for this session only */
+  }
+  window.dispatchEvent(new Event(VOICE_SETTINGS_EVENT));
+}

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Switch } from "@/components/ui/menu";
-import { setVoiceEnabled, VOICE_SETTINGS_EVENT, voiceEnabled } from "@/lib/voice";
+import { setVoiceAutoSend, setVoiceEnabled, VOICE_SETTINGS_EVENT, voiceAutoSend, voiceEnabled } from "@/lib/voice";
 
 const subscribe = (fn: () => void) => {
   window.addEventListener(VOICE_SETTINGS_EVENT, fn);
@@ -11,6 +11,7 @@ const subscribe = (fn: () => void) => {
 /** The voice pill is on unless the person turns it off here. Its key is in the shortcut list below. */
 export function VoiceSettings() {
   const on = useSyncExternalStore(subscribe, voiceEnabled, () => true);
+  const auto = useSyncExternalStore(subscribe, voiceAutoSend, () => true);
   return (
     <Card className="mb-4">
       <CardHeader
@@ -30,6 +31,19 @@ export function VoiceSettings() {
             </p>
           </div>
           <Switch aria-labelledby="voice-pill-label" checked={on} onCheckedChange={setVoiceEnabled} />
+        </div>
+        <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+          <div>
+            <p id="voice-auto-label" className="text-sm font-medium">
+              Send what I say when I stop speaking
+            </p>
+            <p className="text-sm text-muted-foreground">
+              The words appear while you speak. With this on, a finished phrase goes to Warren by itself; anything that changes your
+              money still waits for you to accept it. Turn it off to check and press Enter yourself. Typed requests always wait for
+              Enter.
+            </p>
+          </div>
+          <Switch aria-labelledby="voice-auto-label" checked={auto} onCheckedChange={setVoiceAutoSend} />
         </div>
       </CardBody>
     </Card>

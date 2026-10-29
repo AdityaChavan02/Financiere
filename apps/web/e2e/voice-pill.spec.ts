@@ -103,7 +103,37 @@ test("the microphone shows a live waveform, says honestly that speech-to-text is
   expect(await page.evaluate(() => (window as unknown as { __stopped: number }).__stopped)).toBeGreaterThan(0);
 });
 
-test("speaking a request puts the words in the box, and nothing is sent until Enter", async ({ page }) => {
+test("speaking: the words appear while speaking, the phrase sends itself at the pause, and money still waits for Accept", async ({ page }) => {
+  const status = (await (await page.request.get("/api/speech/status")).json()) as { available: boolean };
+  test.skip(!status.available || !WAV, "needs the speech model (SPEECH_MODELS_DIR) and a recording (VOICE_WAV)");
+  await open(page);
+  const heard: { kind: string; text: string }[] = [];
+  page.on("response", async (r) => {
+    const m = /\/api\/speech\/stream\/[^/]+\/(chunk|end)$/.exec(new URL(r.url()).pathname);
+    if (m) heard.push({ kind: m[1] as string, text: ((await r.json().catch(() => ({}))) as { text?: string }).text ?? "" });
+  });
+  const count = async () => (await (await page.request.get("/api/transactions?limit=200")).json()).transactions.length as number;
+  const before = await count();
+  await page.keyboard.press("Control+Space");
+  await page.getByRole("button", { name: "Start the microphone" }).click();
+  // no Enter pressed: the finished phrase goes to Warren and a card appears
+  const card = page.getByTestId("voice-proposal");
+  await expect(card).toContainText("−₹450.00", { timeout: 40_000 });
+  // (the box empties once the phrase is sent)
+  await expect(page.getByLabel("What would you like to do?")).toHaveValue("");
+  // words were shown before the phrase ended: a reading while it was still being spoken already had words in it
+  const chunks = heard.filter((h) => h.kind === "chunk" && h.text !== "");
+  expect(chunks.length, "readings with words before the end").toBeGreaterThan(0);
+  expect(heard.at(-1)?.kind).toBe("end");
+  // nothing was changed by speaking; only Accept does that
+  expect(await count()).toBe(before);
+  await card.getByRole("button", { name: "Accept" }).click();
+  await expect(card).toContainText("Done.");
+  expect(await count()).toBe(before + 1);
+});
+
+test("with automatic sending off, the words wait for Enter", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("financiere.voice.autosend", "0"));
   const status = (await (await page.request.get("/api/speech/status")).json()) as { available: boolean };
   test.skip(!status.available || !WAV, "needs the speech model (SPEECH_MODELS_DIR) and a recording (VOICE_WAV)");
   await open(page);
@@ -117,7 +147,7 @@ test("speaking a request puts the words in the box, and nothing is sent until En
   await expect(page.getByLabel("What would you like to do?")).toHaveValue(/Add (450|four hundred and fifty) rupees for coffee/i, { timeout: 30_000 });
   await expect(page.getByTestId("voice-note")).toContainText("Check the words");
   // only this computer was asked, and only to hear; the request to Warren has not been made
-  expect(calls.filter((c) => c.startsWith("POST"))).toEqual(["POST /api/speech/transcribe"]);
+  expect(calls.filter((c) => c.startsWith("POST")).every((c) => c.startsWith("POST /api/speech/stream"))).toBe(true);
   expect(calls.every((c) => !c.includes("/api/agent/"))).toBe(true);
   expect(await count()).toBe(before);
   // the person checks the words, presses Enter, and gets a card to accept

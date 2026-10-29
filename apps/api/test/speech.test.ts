@@ -109,6 +109,57 @@ describe("samples", () => {
   });
 });
 
+describe("live transcription", () => {
+  const base = "/api/speech-fake";
+  const start = async () => { const r = await post(`${base}/stream`, "", "application/octet-stream"); return JSON.parse(r.body).id as string; };
+  const chunk = (id: string, seconds: number) => post(`${base}/stream/${id}/chunk`, pcm(seconds));
+
+  it("returns the words so far as the phrase grows, and the whole phrase at the end", async () => {
+    const id = await start();
+    const a = await chunk(id, 0.2); // too little new audio to read again
+    expect(JSON.parse(a.body)).toEqual({ text: "", final: false });
+    const b = await chunk(id, 0.5);
+    expect(JSON.parse(b.body)).toEqual({ text: "hello there", final: false });
+    const calls0 = calls.length;
+    await chunk(id, 0.1); // less than 0.4 s since the last reading: no extra work
+    expect(calls.length).toBe(calls0);
+    const end = await post(`${base}/stream/${id}/end`, "", "application/octet-stream");
+    expect(JSON.parse(end.body)).toEqual({ text: "hello there", final: true });
+    // the whole phrase was read at the end: 0.8 s
+    expect(calls.at(-1)?.length).toBe(Math.round(0.8 * 16000));
+  });
+
+  it("is over once ended, and keeps nothing", async () => {
+    const id = await start();
+    await chunk(id, 0.5);
+    await post(`${base}/stream/${id}/end`, "", "application/octet-stream");
+    expect((await chunk(id, 0.5)).statusCode).toBe(404);
+    expect((await post(`${base}/stream/${id}/end`, "", "application/octet-stream")).statusCode).toBe(404);
+    expect((await chunk("00000000-0000-4000-8000-000000000000", 0.5)).statusCode).toBe(404);
+  });
+
+  it("refuses a phrase over thirty seconds, and a fourth phrase at once", async () => {
+    const id = await start();
+    for (let i = 0; i < 3; i++) expect((await chunk(id, 10)).statusCode).toBe(200);
+    expect((await chunk(id, 1)).statusCode).toBe(413);
+    const more = [await start(), await start()];
+    expect(more).toHaveLength(2);
+    expect((await post(`${base}/stream`, "", "application/octet-stream")).statusCode).toBe(429);
+    // end them, so the next test starts clean
+    for (const open of [id, ...more]) await post(`${base}/stream/${open}/end`, "", "application/octet-stream");
+  });
+
+  it("needs a signed-in person, and refuses anything that is not raw audio", async () => {
+    expect((await post(`${base}/stream`, "", "application/octet-stream", "")).statusCode).toBe(401);
+    const id = await start();
+    expect((await post(`${base}/stream/${id}/chunk`, JSON.stringify({ a: 1 }), "application/json")).statusCode).toBe(415);
+  });
+
+  it("says so when no model is installed", async () => {
+    expect((await post("/api/speech-broken/stream", "", "application/octet-stream")).statusCode).toBe(503);
+  });
+});
+
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
 const WAV = `${MODELS}/spike/wav/p001.wav`;
 describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !existsSync(WAV))("the real speech model", () => {
@@ -123,6 +174,34 @@ describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !exists
       const r = await f.app.inject({ method: "POST", url: "/api/speech/transcribe", headers: { "content-type": "application/octet-stream", "x-financer-csrf": "1", cookie: real.cookie }, payload: data });
       expect(r.statusCode).toBe(200);
       expect(JSON.parse(r.body).text).toMatch(/add (450|four hundred and fifty) rupees for coffee/i);
+    } finally {
+      await f.close();
+    }
+  }, 120_000);
+});
+
+describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-en/tokens.txt`) || !existsSync(WAV))("live transcription with the real model", () => {
+  it("shows words while the phrase is still being spoken, and ends on the right sentence", async () => {
+    const f = await freshApp({ SPEECH_MODELS_DIR: MODELS });
+    try {
+      const real = new Client(f.app);
+      await real.req("POST", "/api/auth/register", { householdName: "Live", name: "Ravi", email: "ravi.live@example.com", password: "correct-horse-battery", currency: "INR" });
+      const send = (url: string, body: Buffer | string, type = "application/octet-stream") =>
+        f.app.inject({ method: "POST", url, headers: { "content-type": type, "x-financer-csrf": "1", cookie: real.cookie }, payload: body });
+      const id = JSON.parse((await send("/api/speech/stream", "", "application/octet-stream")).body).id as string;
+      const data = readFileSync(WAV).subarray(44);
+      const piece = 16000; // half a second of 16-bit samples
+      const seen: string[] = [];
+      for (let at = 0; at < data.length; at += piece) {
+        const r = await send(`/api/speech/stream/${id}/chunk`, data.subarray(at, at + piece));
+        seen.push(JSON.parse(r.body).text);
+      }
+      const words = seen.filter((t) => t !== "");
+      // words appeared before the end of the audio, and grew as more was heard
+      expect(words.length).toBeGreaterThan(1);
+      expect(words[0]?.length).toBeLessThan((words.at(-1) as string).length + 1);
+      const end = JSON.parse((await send(`/api/speech/stream/${id}/end`, "")).body).text as string;
+      expect(end).toMatch(/add (450|four hundred and fifty) rupees for coffee/i);
     } finally {
       await f.close();
     }

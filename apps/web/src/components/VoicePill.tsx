@@ -14,6 +14,7 @@ import {
   microphoneProblem,
   rmsLevel,
   VOICE_SETTINGS_EVENT,
+  voiceAutoSend,
   voiceEnabled,
 } from "@/lib/voice";
 
@@ -80,28 +81,69 @@ export function VoicePill() {
     setListening(false);
   }, []);
 
-  /** Sends one finished phrase to this computer's recogniser and puts the words in the box for the person to check. */
-  const hear = useCallback(async (samples: Float32Array) => {
-    setNote("Working out what you said…");
-    try {
-      const res = await fetch("/api/speech/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream", "X-Financer-CSRF": "1" },
-        body: floatToPcm16(samples),
-        credentials: "same-origin",
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      const { text: heard } = (await res.json()) as { text: string };
-      if (heard.trim() === "") {
-        setNote("I did not catch that. Try again, or type it.");
-        return;
+  /**
+   * One spoken phrase, heard live. It is sent to this computer's recogniser in pieces while the person is still
+   * speaking, and the words so far appear in the box each time; when they pause, the whole phrase is read once more.
+   */
+  const sendRef = useRef<(message: string) => void>(() => undefined);
+  const beginPhrase = useCallback((first: Float32Array[]) => {
+    const s = {
+      pending: [...first],
+      ready: api<{ id: string }>("/api/speech/stream", { method: "POST" }).then((r) => r.id),
+      chain: Promise.resolve(),
+      timer: 0,
+    };
+    const post = (path: string, body: ArrayBuffer | undefined) =>
+      fetch(path, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Financer-CSRF": "1" }, body, credentials: "same-origin" }).then(
+        async (res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          return ((await res.json()) as { text: string }).text;
+        },
+      );
+    const join = (chunks: Float32Array[]) => {
+      const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+      let at = 0;
+      for (const c of chunks) {
+        all.set(c, at);
+        at += c.length;
       }
-      setText(heard.trim());
-      setNote("Check the words, fix them if needed, then press Enter. Nothing happens until you do.");
-      input.current?.focus();
-    } catch {
-      setNote("I could not turn that into words. Please type it instead.");
-    }
+      return all;
+    };
+    const push = () => {
+      const chunks = s.pending.splice(0);
+      if (chunks.length === 0) return;
+      const body = floatToPcm16(join(chunks));
+      s.chain = s.chain
+        .then(async () => setText(await post(`/api/speech/stream/${await s.ready}/chunk`, body)))
+        .catch(() => undefined);
+    };
+    s.timer = window.setInterval(push, 500);
+    return {
+      add: (c: Float32Array) => s.pending.push(c),
+      finish: () => {
+        window.clearInterval(s.timer);
+        push();
+        s.chain = s.chain
+          .then(async () => {
+            const heard = (await post(`/api/speech/stream/${await s.ready}/end`, undefined)).trim();
+            if (heard === "") {
+              setNote("I did not catch that. Try again, or type it.");
+              return;
+            }
+            setText(heard);
+            input.current?.focus();
+            if (voiceAutoSend()) {
+              setNote("Sent. Nothing changes until you accept it.");
+              sendRef.current(heard);
+            } else setNote("Check the words, fix them if needed, then press Enter. Nothing happens until you do.");
+          })
+          .catch(() => setNote("I could not turn that into words. Please type it instead."));
+      },
+      cancel: () => {
+        window.clearInterval(s.timer);
+        void s.ready.then((id) => fetch(`/api/speech/stream/${id}/end`, { method: "POST", headers: { "X-Financer-CSRF": "1" }, credentials: "same-origin" })).catch(() => undefined);
+      },
+    };
   }, []);
 
   const startListening = useCallback(async () => {
@@ -125,7 +167,7 @@ export function VoicePill() {
 
       // the phrase being recorded: a little before the first word, up to the pause after the last
       const preroll: Float32Array[] = [];
-      let phrase: Float32Array[] | null = null;
+      let phrase: ReturnType<typeof beginPhrase> | null = null;
       let phraseSamples = 0;
       const MAX_SAMPLES = 16_000 * 25;
       if (speechReady) {
@@ -134,27 +176,22 @@ export function VoicePill() {
           const chunk = new Float32Array(e.inputBuffer.getChannelData(0));
           const verdict = vad.push(rmsLevel(chunk), performance.now());
           if (verdict === "speech" && !phrase) {
-            phrase = [...preroll];
-            phraseSamples = phrase.reduce((n, c) => n + c.length, 0);
+            phrase = beginPhrase(preroll);
+            phraseSamples = preroll.reduce((n, c) => n + c.length, 0);
+            preroll.length = 0;
           }
           if (phrase) {
-            phrase.push(chunk);
+            phrase.add(chunk);
             phraseSamples += chunk.length;
           } else {
             preroll.push(chunk);
             if (preroll.length > 4) preroll.shift();
           }
           if (phrase && (verdict === "ended" || phraseSamples >= MAX_SAMPLES)) {
-            const all = new Float32Array(phraseSamples);
-            let at = 0;
-            for (const c of phrase) {
-              all.set(c, at);
-              at += c.length;
-            }
+            phrase.finish();
             phrase = null;
             phraseSamples = 0;
             vad.reset();
-            void hear(all);
           }
         };
         source.connect(node);
@@ -183,14 +220,14 @@ export function VoicePill() {
       setListening(true);
       setNote(
         speechReady
-          ? "Listening. Say what you want, then pause. The words appear here for you to check."
+          ? "Listening. Say what you want: the words appear as you speak, and it is sent when you pause."
           : "The microphone works, but turning speech into words is not installed yet. Type your request instead.",
       );
     } catch (err) {
       setNote(microphoneProblem(err));
       setListening(false);
     }
-  }, [speechReady, hear]);
+  }, [speechReady, beginPhrase]);
 
   const close = useCallback(() => {
     stopListening();
@@ -223,7 +260,9 @@ export function VoicePill() {
   }, [open, close]);
 
   async function submit() {
-    const message = text.trim();
+    await send(text.trim());
+  }
+  async function send(message: string) {
     if (!message || busy) return;
     stopListening();
     setBusy(true);
@@ -268,6 +307,7 @@ export function VoicePill() {
   }
   const waiting = proposals.filter((p) => (decided[p.runId]?.state ?? "waiting") === "waiting");
 
+  sendRef.current = (m) => void send(m);
   if (!enabled) return null;
   const key = getShortcutBindings().voice || "Ctrl+Space";
   const place = "fixed bottom-20 left-1/2 z-40 -translate-x-1/2 md:bottom-4";

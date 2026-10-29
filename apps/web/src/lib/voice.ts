@@ -1,0 +1,130 @@
+/**
+ * The voice pill's pure parts: whether it is on, how loud the microphone is, when a spoken phrase has ended, and how a
+ * prepared action is described to the person before they approve it. No screen code and no audio device here, so every
+ * rule can be tested on its own. Nothing in this file touches the network.
+ */
+
+const ENABLED_KEY = "financiere.voice.enabled";
+export const VOICE_SETTINGS_EVENT = "financiere:voice-settings-changed";
+
+/** The pill is on unless the person switches it off. */
+export function voiceEnabled(): boolean {
+  try {
+    return localStorage.getItem(ENABLED_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setVoiceEnabled(on: boolean): void {
+  try {
+    localStorage.setItem(ENABLED_KEY, on ? "1" : "0");
+  } catch {
+    /* it holds for this session only */
+  }
+  window.dispatchEvent(new Event(VOICE_SETTINGS_EVENT));
+}
+
+/** Loudness of a block of samples (-1..1), as 0..1. The pill draws this, and the VAD listens to it. */
+export function rmsLevel(samples: ArrayLike<number>): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i] as number;
+    sum += v * v;
+  }
+  // a quiet room is about 0.01, speech 0.05 to 0.3; a mild curve so the bars move visibly for ordinary speech
+  return Math.min(1, Math.sqrt(sum / samples.length) * 3);
+}
+
+export interface Vad {
+  /** Feed one level reading with its time in ms. Returns "speech" while someone talks, "ended" once, after a pause. */
+  push(level: number, nowMs: number): "silence" | "speech" | "ended";
+  reset(): void;
+}
+
+/**
+ * A simple voice-activity detector on the loudness alone: speech starts when the level passes the threshold and has
+ * lasted long enough to be speech and not a click; the phrase ends after a quiet pause. It never ends a phrase before
+ * speech was heard, so a silent microphone does not send an empty phrase.
+ */
+export function createVad(opts: { threshold?: number; minSpeechMs?: number; endSilenceMs?: number } = {}): Vad {
+  const threshold = opts.threshold ?? 0.12;
+  const minSpeech = opts.minSpeechMs ?? 150;
+  const endSilence = opts.endSilenceMs ?? 900;
+  let speechSince: number | null = null;
+  let heardSpeech = false;
+  let quietSince: number | null = null;
+  return {
+    push(level, now) {
+      if (level >= threshold) {
+        quietSince = null;
+        speechSince ??= now;
+        if (now - speechSince >= minSpeech) heardSpeech = true;
+        return heardSpeech ? "speech" : "silence";
+      }
+      speechSince = null;
+      if (!heardSpeech) return "silence";
+      quietSince ??= now;
+      if (now - quietSince >= endSilence) {
+        heardSpeech = false;
+        quietSince = null;
+        return "ended";
+      }
+      return "speech";
+    },
+    reset() {
+      speechSince = null;
+      heardSpeech = false;
+      quietSince = null;
+    },
+  };
+}
+
+/** The kinds of problem getting the microphone can have, said plainly. */
+export function microphoneProblem(err: unknown): string {
+  const name = (err as { name?: string } | null)?.name ?? "";
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return "The microphone is blocked. Allow it for Financiere in your system or browser settings, or type instead.";
+  if (name === "NotFoundError" || name === "OverconstrainedError")
+    return "No microphone was found. You can type here instead.";
+  if (name === "NotReadableError") return "The microphone is in use by another program. Close it, or type instead.";
+  return "The microphone could not be started. You can type here instead.";
+}
+
+/** An amount shown in rupees from its minor-unit text, or null when the text is not a whole number. */
+const rupees = (minor: string): string | null =>
+  /^-?\d+$/.test(minor)
+    ? `${minor.startsWith("-") ? "−" : ""}₹${(Math.abs(Number(minor)) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : null;
+
+const HIDDEN = new Set(["id", "accountId", "categoryId", "runId", "householdId", "userId", "via"]);
+const LABEL: Record<string, string> = {
+  amountMinor: "Amount",
+  postedOn: "Date",
+  payee: "Payee",
+  memo: "Note",
+  name: "Name",
+  kind: "Kind",
+  message: "Message",
+  month: "Month",
+};
+
+/** The fields of a prepared action as lines a person can read, with money in rupees and no internal ids. */
+export function describeInput(input: Record<string, unknown>): { label: string; value: string }[] {
+  const out: { label: string; value: string }[] = [];
+  for (const [k, v] of Object.entries(input)) {
+    if (HIDDEN.has(k) || v === null || v === undefined || v === "") continue;
+    const text = typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : null;
+    if (text === null) continue;
+    const shown = /Minor$/.test(k) ? (rupees(text) ?? text) : text;
+    out.push({ label: LABEL[k] ?? k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()), value: shown.slice(0, 200) });
+  }
+  return out;
+}
+
+/** True when running the action moves or changes money: these always wait for a tap on a card. */
+export const isMoneyAction = (action: string): boolean =>
+  /^(transaction|transfer|account|pot|goal|holding|budget|recurring|pending|policy|property|sinking_fund|business|invoice|receipt)\./.test(
+    action,
+  );

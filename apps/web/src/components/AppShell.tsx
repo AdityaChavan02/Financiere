@@ -45,6 +45,7 @@ import {
 // phones: four primary destinations + a "More" menu with the rest (a bottom bar holds at most five items)
 const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/plan"];
 const AssistantDock = lazy(() => import("@/pages/Assistant").then((m) => ({ default: m.AssistantPage })));
+import { VOICE_TOGGLE_EVENT, VoicePill } from "./VoicePill";
 import { WalkthroughCard } from "./WalkthroughCard";
 import { initWalk, walkVisit } from "@/lib/walkthrough-store";
 
@@ -184,7 +185,7 @@ export function AppShell() {
       const editing =
         target instanceof HTMLElement &&
         (target.isContentEditable || target.matches("input, textarea, select"));
-      if (editing && match.command !== "assistant" && match.command !== "search") return;
+      if (editing && match.command !== "assistant" && match.command !== "search" && match.command !== "voice") return;
       e.preventDefault();
       switch (match.command) {
         case "search":
@@ -207,6 +208,9 @@ export function AppShell() {
           break;
         case "sidebar":
           setCollapsed(!collapsed);
+          break;
+        case "voice":
+          window.dispatchEvent(new Event(VOICE_TOGGLE_EVENT));
           break;
         case "navigate":
           if (match.path) navigate(match.path);
@@ -586,6 +590,7 @@ export function AppShell() {
       <Suspense fallback={null}>
         <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} />
         <WalkthroughCard onGo={(path) => navigate(path)} />
+        <VoicePill />
       </Suspense>
     </div>
   );

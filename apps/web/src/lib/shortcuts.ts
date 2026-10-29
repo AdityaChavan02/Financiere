@@ -8,6 +8,7 @@ export type ShortcutCommand =
   | "import"
   | "scan"
   | "sidebar"
+  | "voice"
   | "navigate";
 
 export interface ShortcutDefinition {
@@ -72,6 +73,14 @@ export const SHORTCUTS: ShortcutDefinition[] = [
     keywords: "camera ocr receipt",
   },
   {
+    id: "voice",
+    label: "Ask by voice or typing",
+    detail: "Open the voice pill. On some Windows setups Ctrl+Space switches the input language: choose another key here if so",
+    defaultKeys: "Ctrl+Space",
+    command: "voice",
+    keywords: "microphone speak talk ask warren",
+  },
+  {
     id: "sidebar",
     label: "Collapse sidebar",
     detail: "Show or hide the main navigation",
@@ -132,7 +141,7 @@ export function shortcutForEvent(event: KeyboardEvent): string | null {
     event.altKey ? "Alt" : "",
     event.shiftKey ? "Shift" : "",
   ];
-  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  const key = event.key === " " ? "Space" : event.key.length === 1 ? event.key.toUpperCase() : event.key;
   if (["CONTROL", "META", "ALT", "SHIFT"].includes(key.toUpperCase())) return null;
   return [...parts.filter(Boolean), key].join("+");
 }

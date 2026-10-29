@@ -1,0 +1,173 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * The voice pill. A fake microphone feeds the browser a test tone, so the waveform and the release of the microphone
+ * can be checked for real. Run on its own on a fresh database:
+ *   pnpm --filter @financer/web exec playwright test voice-pill
+ */
+test.describe.configure({ mode: "serial" });
+test.use({
+  permissions: ["microphone"],
+  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+});
+
+const pill = (page: Page) => page.getByTestId("voice-pill");
+const open = async (page: Page) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /Welcome.*Asha/ })).toBeVisible();
+  await page.getByTestId("guide-offer").getByRole("button", { name: "Not now" }).click().catch(() => undefined);
+};
+
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.title.startsWith("a household")) return;
+  const res = await page.request.post("/api/auth/login", {
+    headers: { "X-Financer-CSRF": "1" },
+    data: { email: "asha.voice@example.com", password: "a-very-long-passphrase" },
+  });
+  expect(res.ok()).toBeTruthy();
+});
+
+test("a household registers, skips setup and has one account", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel(/Household name/).fill("Voice Home");
+  await page.getByLabel(/Your name/).fill("Asha Test");
+  await page.getByLabel(/^Email/).fill("asha.voice@example.com");
+  await page.getByLabel(/^Password/).fill("a-very-long-passphrase");
+  await page.getByRole("button", { name: "Create household" }).click();
+  const done = page.getByRole("button", { name: /Open my dashboard/ });
+  await page.getByRole("button", { name: "Skip", exact: true }).click({ timeout: 8000 }).catch(() => undefined);
+  for (let i = 0; i < 10 && !(await done.isVisible()); i++) {
+    await page.getByRole("button", { name: "Skip this step" }).click();
+    await page.waitForTimeout(150);
+  }
+  await done.click();
+  const made = await page.request.post("/api/accounts", {
+    headers: { "X-Financer-CSRF": "1" },
+    data: { name: "Cash wallet", kind: "cash", currency: "INR", openingBalanceMinor: "100000", openingDate: "2026-01-01" },
+  });
+  expect(made.status()).toBe(201);
+});
+
+test("the pill is on by default; Ctrl+Space opens it, Esc closes it, Enter sends", async ({ page }) => {
+  await open(page);
+  const closed = page.getByTestId("voice-pill-closed");
+  await expect(closed).toBeVisible();
+  await expect(closed).toContainText("Ctrl+Space");
+  await page.keyboard.press("Control+Space");
+  await expect(pill(page)).toBeVisible();
+  await expect(page.getByLabel("What would you like to do?")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(pill(page)).toHaveCount(0);
+  await expect(closed).toBeVisible();
+});
+
+test("the microphone shows a live waveform, says honestly that speech-to-text is not installed, and is released when closed", async ({ page }) => {
+  // count the tracks the page stops, to prove the microphone is really let go
+  await page.addInitScript(() => {
+    (window as unknown as { __stopped: number }).__stopped = 0;
+    const stop = MediaStreamTrack.prototype.stop;
+    MediaStreamTrack.prototype.stop = function () {
+      (window as unknown as { __stopped: number }).__stopped++;
+      return stop.call(this);
+    };
+  });
+  await open(page);
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.keyboard.press("Control+Space");
+  await page.getByRole("button", { name: "Start the microphone" }).click();
+  await expect(page.getByTestId("voice-wave")).toBeVisible();
+  await expect(page.getByTestId("voice-note")).toContainText("not installed yet");
+  // the waveform really moves: the fake microphone plays a tone, so the canvas is drawn on
+  await expect
+    .poll(async () => page.getByTestId("voice-wave").evaluate((c: HTMLCanvasElement) => c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 1 && v > 200) ?? false))
+    .toBe(true);
+  await page.waitForTimeout(500);
+  // nothing leaves the computer while listening: not one request of any kind
+  expect(requests, "requests made while the microphone was on").toEqual([]);
+  await page.getByRole("button", { name: "Close" }).click();
+  expect(await page.evaluate(() => (window as unknown as { __stopped: number }).__stopped)).toBeGreaterThan(0);
+});
+
+test("a blocked microphone is explained, and typing still works", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+  });
+  await open(page);
+  await page.keyboard.press("Control+Space");
+  await page.getByRole("button", { name: "Start the microphone" }).click();
+  await expect(page.getByTestId("voice-note")).toContainText("blocked");
+  await page.getByLabel("What would you like to do?").fill("how much is left to spend");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByTestId("voice-reply")).toBeVisible();
+});
+
+test("with no microphone at all the pill still works by typing", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
+  });
+  await open(page);
+  await page.keyboard.press("Control+Space");
+  await page.getByRole("button", { name: "Start the microphone" }).click();
+  await expect(page.getByTestId("voice-note")).toContainText("no microphone");
+  await page.getByLabel("What would you like to do?").fill("what is my net worth");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("voice-reply")).toContainText(/net worth/i);
+});
+
+test("a request that changes money shows a card; nothing happens until Accept, and Skip changes nothing", async ({ page }) => {
+  await open(page);
+  const count = async () => (await (await page.request.get("/api/transactions?limit=200")).json()).transactions.length as number;
+  const before = await count();
+  await page.keyboard.press("Control+Space");
+  await page.getByLabel("What would you like to do?").fill("Add 450 for coffee");
+  await page.keyboard.press("Enter");
+  const card = page.getByTestId("voice-proposal");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("changes your money");
+  await expect(card).toContainText("−₹450.00");
+  await expect(card).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}/); // no internal ids on the card
+  expect(await count()).toBe(before);
+
+  const scan = await new AxeBuilder({ page }).include('[data-testid="voice-pill"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(scan.violations.map((v) => `${v.id}: ${v.nodes[0]?.any[0]?.message ?? ""}`)).toEqual([]);
+
+  await card.getByRole("button", { name: "Skip" }).click();
+  await expect(card).toContainText("Nothing was changed");
+  expect(await count()).toBe(before);
+
+  // again, and this time accept it
+  await page.getByLabel("What would you like to do?").fill("Add 450 for coffee");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("voice-proposal")).toBeVisible();
+  await page.getByTestId("voice-proposal").getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByTestId("voice-proposal")).toContainText("Done.");
+  expect(await count()).toBe(before + 1);
+});
+
+test("it can be switched off in Settings, stays off after a reload, and can be switched on again", async ({ page }) => {
+  await page.goto("/settings#shortcuts");
+  await page.getByRole("button", { name: /Shortcuts/ }).first().click().catch(() => undefined);
+  const sw = page.getByRole("switch", { name: "Show the voice pill" });
+  await expect(sw).toBeChecked();
+  await sw.click();
+  await expect(page.getByTestId("voice-pill-closed")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Show the voice pill" })).not.toBeChecked();
+  await expect(page.getByTestId("voice-pill-closed")).toHaveCount(0);
+  await page.keyboard.press("Control+Space");
+  await expect(pill(page)).toHaveCount(0);
+  await page.getByRole("switch", { name: "Show the voice pill" }).click();
+  await expect(page.getByTestId("voice-pill-closed")).toBeVisible();
+});
+
+test("the key can be changed, because Ctrl+Space can clash with the Windows language switch", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("financer.shortcuts.v1", JSON.stringify({ voice: "Alt+V" })));
+  await open(page);
+  await expect(page.getByTestId("voice-pill-closed")).toContainText("Alt+V");
+  await page.keyboard.press("Control+Space");
+  await expect(pill(page)).toHaveCount(0);
+  await page.keyboard.press("Alt+v");
+  await expect(pill(page)).toBeVisible();
+});

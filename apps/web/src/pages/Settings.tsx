@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
+import { VoiceSettings } from "@/components/VoiceSettings";
 import { PageHeader } from "@/components/PageHeader";
 import { RememberThisComputer } from "@/components/RememberThisComputer";
 import { SecurityCards } from "@/components/SecuritySettings";
@@ -761,6 +762,7 @@ export function SettingsPage() {
           ) : null}
           {selectedSection === "shortcuts" ? (
             <section id="shortcuts" aria-labelledby="settings-section-title">
+              <VoiceSettings />
               <ShortcutsSettings />
             </section>
           ) : null}

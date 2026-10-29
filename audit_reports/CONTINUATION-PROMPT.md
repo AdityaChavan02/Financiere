@@ -163,3 +163,12 @@ decision you need from the owner. Do not claim something is done unless a test o
 ## 29/10/2026 - read this first
 
 Owner decisions are in `audit_reports/DECISIONS-2026-10-29.md` (voice pill on by default, tester licences 3 months, languages = top 10 plus every state language, cloud AI deferred, strict commercially-free licence rule). Done: R0, and R1 server side (intake, account details, backup). Next: R2 (setup screen rewrite using `POST /api/import/intake`). Third-party register: `docs/third-party/LICENCES.md`.
+
+
+## 29/10/2026, end of the R0 to R5, R12 pass
+
+State: `audit_reports/PROGRESS-2026-10-29.md` (what is done, what needs the owner OK, what is open). Atomic steps for review: `audit_reports/ATOMIC-STEPS-INVENTORY.md`. Done and tested: R0, R1, R2 (not the quotes), R3, R4, R5 (pill; speech-to-text model not downloaded), R6 rules/cards, R12. Not started: R6 model, R7, R9, R10, R11. Installer 0.2.5 built with `--no-publish` and a 3-month tester licence.
+
+How to test: core `pnpm --filter @financer/core test`; API `cd apps/api && npx vitest run` (needs the `financer-db-dev` container: `docker start financer-db-dev`; `TEST_DB=pglite` runs the desktop database); web unit `pnpm --filter @financer/web test`; browser `pnpm --filter @financer/web build` then `cd apps/web && npx playwright test <spec>` (each spec resets the database, so run them one by one: setup-statements, help-feedback, walkthroughs, voice-pill, licence-banner, app); Rust `cd apps/desktop/src-tauri && cargo test`.
+
+Known open item: `home` and `insights` take about 450 ms on 40,000 transactions against a 400 ms guard (`apps/api/test/scale.test.ts`).

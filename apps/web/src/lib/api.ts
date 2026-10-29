@@ -4,6 +4,9 @@
  *  - turns error responses into ApiError with the server's message and per-field details
  *  - on 401 anywhere (except the login screens) tells the app to show the sign-in page
  */
+import { walkEvent } from "./walkthrough-store";
+import { eventFor } from "./walkthroughs";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -53,6 +56,11 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
     throw new ApiError(0, "network", "Cannot reach the server. Check your connection and try again.");
   }
 
+  if (res.ok && method !== "GET") {
+    // a guide step ticks only for a change the server really made
+    const event = eventFor(method, url.pathname, opts.body);
+    if (event) walkEvent(event);
+  }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data = text ? (JSON.parse(text) as unknown) : undefined;
@@ -89,6 +97,8 @@ export async function upload<T>(path: string, file: File): Promise<T> {
     const e = (data as { error?: { code?: string; message?: string } } | undefined)?.error;
     throw new ApiError(res.status, e?.code ?? "error", e?.message ?? "Upload failed");
   }
+  const event = eventFor("POST", path);
+  if (event) walkEvent(event);
   return data as T;
 }
 
@@ -158,5 +168,7 @@ export async function uploadMany<T>(path: string, files: File[]): Promise<T> {
     const e = (data as { error?: { code?: string; message?: string } } | undefined)?.error;
     throw new ApiError(res.status, e?.code ?? "error", e?.message ?? "Upload failed");
   }
+  const event = eventFor("POST", path);
+  if (event) walkEvent(event);
   return data as T;
 }

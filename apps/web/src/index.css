@@ -445,3 +445,9 @@ input[type="password"]::-ms-clear {
     height: 100%;
   }
 }
+
+/* the guide card steps aside to the left while a dialog or side panel is open on the right, so it never covers its buttons */
+body:has([role="dialog"]) .guide-card {
+  right: auto;
+  left: 0.75rem;
+}

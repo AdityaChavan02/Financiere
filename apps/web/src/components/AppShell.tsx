@@ -45,6 +45,9 @@ import {
 // phones: four primary destinations + a "More" menu with the rest (a bottom bar holds at most five items)
 const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/plan"];
 const AssistantDock = lazy(() => import("@/pages/Assistant").then((m) => ({ default: m.AssistantPage })));
+import { WalkthroughCard } from "./WalkthroughCard";
+import { initWalk, walkVisit } from "@/lib/walkthrough-store";
+
 const HelpCenter = lazy(() => import("./HelpCenter").then((m) => ({ default: m.HelpCenter })));
 
 export function ThemeMenu() {
@@ -150,6 +153,13 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  // guides: this person's progress, and the pages they open
+  useEffect(() => {
+    if (me.data?.user.id) initWalk(me.data.user.id);
+  }, [me.data?.user.id]);
+  useEffect(() => {
+    walkVisit(location.pathname);
+  }, [location.pathname]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [foldedGroups, toggleGroup] = useFoldedGroups();
@@ -575,6 +585,7 @@ export function AppShell() {
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onLogout={logout} />
       <Suspense fallback={null}>
         <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} />
+        <WalkthroughCard onGo={(path) => navigate(path)} />
       </Suspense>
     </div>
   );

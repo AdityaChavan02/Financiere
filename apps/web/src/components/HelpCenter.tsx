@@ -12,6 +12,8 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FeedbackForm } from "@/components/FeedbackForm";
+import { startGuide, useWalk } from "@/lib/walkthrough-store";
+import { WALKTHROUGHS } from "@/lib/walkthroughs";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { AssistantPage } from "@/pages/Assistant";
@@ -246,6 +248,8 @@ export function HelpCenter({
   const [faqOpen, setFaqOpen] = useState(false);
   // the "write to us" form takes the middle panel when it is chosen
   const [writing, setWriting] = useState(false);
+  const [guides, setGuides] = useState(false);
+  const walk = useWalk();
   const topic = TOPICS.find((item) => item.id === selected) ?? TOPICS[0]!;
   const active = tourIndex === null ? topic : (TOPICS[tourIndex] ?? TOPICS[0]!);
 
@@ -273,6 +277,7 @@ export function HelpCenter({
               className="mb-2 w-full"
               onClick={() => {
                 setWriting(false);
+                setGuides(false);
                 moveTour(0);
               }}
             >
@@ -280,9 +285,23 @@ export function HelpCenter({
             </Button>
             <Button
               variant="secondary"
+              className="mb-2 w-full"
+              aria-pressed={guides}
+              onClick={() => {
+                setWriting(false);
+                setGuides(true);
+              }}
+            >
+              Guides
+            </Button>
+            <Button
+              variant="secondary"
               className="mb-3 w-full"
               aria-pressed={writing}
-              onClick={() => setWriting(true)}
+              onClick={() => {
+                setGuides(false);
+                setWriting(true);
+              }}
             >
               Write to us
             </Button>
@@ -294,6 +313,7 @@ export function HelpCenter({
                     aria-current={!writing && active.id === item.id ? "page" : undefined}
                     onClick={() => {
                       setWriting(false);
+                      setGuides(false);
                       setTourIndex(null);
                       setSelected(item.id);
                       setFaqOpen(false);
@@ -312,7 +332,46 @@ export function HelpCenter({
               ))}
             </ul>
           </nav>
-          {writing ? (
+          {guides ? (
+            <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label="Guides">
+              <p className="text-xs font-medium uppercase tracking-wide text-primary-text">Guides</p>
+              <h2 className="mt-2 text-xl font-semibold">Short guides, one small action at a time</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Each guide ticks a step off by itself when you really do it. You can stop whenever you like and start it
+                again here.
+              </p>
+              <ul className="mt-4 space-y-3">
+                {WALKTHROUGHS.map((w) => {
+                  const done = walk.done.includes(w.id);
+                  return (
+                    <li key={w.id} className="rounded-lg border border-border p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-medium">
+                            {w.title}
+                            {done ? <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs text-success">Done</span> : null}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {w.promise} About {w.minutes} minute{w.minutes === 1 ? "" : "s"}, {w.steps.length} step{w.steps.length === 1 ? "" : "s"}.
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant={done ? "secondary" : "primary"}
+                          onClick={() => {
+                            startGuide(w.id);
+                            onOpenChange(false);
+                          }}
+                        >
+                          {done ? "Do it again" : "Start"}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : writing ? (
             <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label="Write to us">
               <FeedbackForm />
             </section>

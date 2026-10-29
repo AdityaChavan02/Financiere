@@ -49,3 +49,8 @@ Every row marked **candidate** or **chosen** needs, on the day it is added: the 
 | onnxruntime-node 1.30.0 | Neural-network runtime | MIT | in product | Only the Windows x64 binaries are bundled |
 | sharp (libvips) | (not shipped) | Apache-2.0 for sharp, LGPL-3.0 for the bundled libvips | **excluded** | Never copied into the installer |
 | Moonshine tiny ONNX (onnx-community/moonshine-tiny-ONNX) | English speech to text, full-precision files | MIT (model card read 29/10/2026) | in product | 100% on the 40-phrase test; the int8 files scored 80% and are not used |
+| Kokoro-82M (hexgrad) | Voices, English and Hindi | Apache-2.0 (model card read 29/10/2026); trained on permissive data, CC-BY attribution for Koniwa and SIWIS sets | candidate | Only with our own text-to-sound code: its usual phonemizers use espeak-ng (GPL) |
+| IndicConformer 600M (ai4bharat) | Hindi and Marathi speech to text | MIT (model card read 29/10/2026) | candidate, blocked | Gated: owner must accept terms on Hugging Face |
+| Indic Parler-TTS, IndicF5 (ai4bharat) | Hindi and Marathi voices | Apache-2.0 / MIT tags | rejected for size | 0.9B and 0.4B parameters, gated |
+| MarathiNaad-TTS | Marathi voice | Apache-2.0 claimed, card inconsistent | **not used** | Provenance cannot be verified |
+| espeak-ng, phonemizer, Piper | Phonemes for voices | GPL-3.0 | **excluded** | Also excludes sherpa-onnx prebuilt and kokoro-js |

@@ -7,6 +7,7 @@ import "./index.css";
 import { App } from "./App";
 import { TooltipProvider } from "./components/ui/menu";
 import { ApiError } from "./lib/api";
+import { readyLanguage } from "./lib/i18n";
 import { restoreCache, startPersisting } from "./lib/persist";
 import { startEarly } from "./lib/prefetch";
 import { SimpleModeProvider } from "./lib/simple-mode";
@@ -29,7 +30,7 @@ function ThemedToaster() {
 }
 
 // last session's data back first, then the sign-in check, the screen's code and its data all start together
-await restoreCache(queryClient);
+await Promise.all([restoreCache(queryClient), readyLanguage()]);
 startPersisting(queryClient);
 startEarly(queryClient);
 

@@ -37,13 +37,14 @@ describe("commands from the assistant", () => {
     expect(h.setSimple).toHaveBeenCalledWith(true);
   });
 
-  it("changes the language only to one the screens are shown in", () => {
+  it("changes the language only to one the screens are shown in", async () => {
     const h = handlers();
     expect(runUiCommands([{ type: "language", code: "hi" }], h)).toBe(1);
-    expect(document.documentElement.lang).toBe("hi");
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe("hi"));
     expect(runUiCommands([{ type: "language", code: "xx" }], h)).toBe(0);
     expect(document.documentElement.lang).toBe("hi");
     runUiCommands([{ type: "language", code: "en" }], h);
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe("en"));
   });
 
   it("opens Help, on the part asked for, through an event the shell listens for", () => {

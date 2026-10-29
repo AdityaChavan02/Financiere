@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router";
 import { AppShell } from "./components/AppShell";
 import { Skeleton } from "./components/ui/card";
 import { ApiError, onUnauthorized } from "./lib/api";
+import { useLanguage } from "./lib/i18n";
 import { clearSavedCache } from "./lib/persist";
 import { useMe } from "./lib/queries";
 import { load } from "./lib/route-chunks";
@@ -90,8 +91,10 @@ function RequireOnboarding({ children }: { children: React.ReactNode }) {
 }
 
 export function App() {
+  // the screens are rebuilt when the language changes, so every word is drawn again in the new language
+  const language = useLanguage();
   return (
-    <Routes>
+    <Routes key={language}>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/setup" element={<SetupPage />} />
       <Route path="/join" element={<JoinPage />} />

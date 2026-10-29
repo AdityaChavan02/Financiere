@@ -46,10 +46,29 @@ export function currentLanguage(): string {
   }
 }
 
+// The wider catalogue: every complete sentence and label in the screens, per language, made by a translation model and
+// kept as one file per language that is loaded only when that language is chosen. English is the key and the fallback.
+const catalogues: Record<string, Record<string, string>> = {};
+const loaders = import.meta.glob("./locales-data/*.json", { import: "default" }) as Record<string, () => Promise<Record<string, string>>>;
+
+/** Loads a language's catalogue (once). A language without one still works through the core words in locales.ts. */
+export async function loadLanguage(code: string): Promise<void> {
+  if (code === "en" || catalogues[code]) return;
+  const load = loaders[`./locales-data/${code}.json`];
+  if (load) catalogues[code] = await load();
+}
+
 /** The screen text for a language: pure, so tests can check every language without a browser. */
 export function translate(code: string, text: string): string {
+  if (code === "en") return text;
   const i = (KEYS as readonly string[]).indexOf(text);
-  return i < 0 ? text : (TABLE[code]?.[i] ?? text);
+  if (i >= 0 && TABLE[code]?.[i]) return TABLE[code]?.[i] as string;
+  return catalogues[code]?.[text] ?? text;
+}
+
+/** The translator for code that is not a React component (and for components, since the screen is rebuilt when the language changes). */
+export function t(text: string): string {
+  return translate(currentLanguage(), text);
 }
 
 function apply(code: string): void {
@@ -60,6 +79,11 @@ function apply(code: string): void {
 
 export function setLanguage(code: string): void {
   if (!known(code)) return;
+  // the words are loaded first, so the screen is never shown half in English and half in the new language
+  void loadLanguage(code).then(() => commitLanguage(code));
+}
+
+function commitLanguage(code: string): void {
   try {
     localStorage.setItem(STORE, code);
   } catch {
@@ -85,3 +109,5 @@ export function useLanguage(): string {
 }
 
 apply(currentLanguage());
+/** Called once before the first screen is drawn, so a chosen language is there from the start. */
+export const readyLanguage = () => loadLanguage(currentLanguage());

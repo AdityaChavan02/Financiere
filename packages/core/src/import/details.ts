@@ -29,6 +29,28 @@ export type DetailField =
   | "nomination"
   | "bankContact";
 
+/** Every field a statement can give, as a list, so other code (validation, storage) uses the same names. */
+export const DETAIL_FIELDS = [
+  "accountNumber",
+  "customerId",
+  "holderName",
+  "jointHolders",
+  "branch",
+  "address",
+  "city",
+  "state",
+  "postcode",
+  "phone",
+  "email",
+  "ifsc",
+  "micr",
+  "accountOpenDate",
+  "accountStatus",
+  "odLimit",
+  "nomination",
+  "bankContact",
+] as const;
+
 export interface StatementDetails {
   fields: Partial<Record<DetailField, string>>;
   period?: { from?: IsoDate; to?: IsoDate };

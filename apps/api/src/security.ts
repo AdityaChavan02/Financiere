@@ -7,7 +7,14 @@
  *  - Field encryption: AES-256-GCM with a fresh random 96-bit nonce per value and a context string
  *    bound as AAD, so a ciphertext copied into another column or row fails to decrypt.
  */
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 
 // --- passwords ------------------------------------------------------------------------------
@@ -84,6 +91,14 @@ export class FieldCipher {
     decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(sealed.subarray(12, 28));
     return Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]);
+  }
+
+  /**
+   * A keyed fingerprint of `plain` (HMAC-SHA256 under this install's key), for finding out whether a sealed value is
+   * the same as another without opening every one. It reveals nothing without the key, and changes if the key changes.
+   */
+  fingerprint(plain: string, context: string): string {
+    return createHmac("sha256", this.key).update(`${context}|${plain}`).digest("hex");
   }
 
   decrypt(sealed: string, context: string): string {

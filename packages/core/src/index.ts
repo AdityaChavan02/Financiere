@@ -36,3 +36,4 @@ export * from "./transfers.js";
 export * from "./import/repair.js";
 export * from "./import/bank.js";
 export * from "./import/details.js";
+export * from "./import/accountMatch.js";

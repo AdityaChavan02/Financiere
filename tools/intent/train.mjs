@@ -17,6 +17,8 @@ import { MORE } from "./data/frames-more.mjs";
 import { EXTRA } from "./data/frames-extra.mjs";
 import { EXTRA2 } from "./data/frames-extra2.mjs";
 import { GOLD } from "./data/gold-en.mjs";
+import { GOLD2 } from "./data/gold2-en.mjs";
+import { EXTRA3 } from "./data/frames-extra3.mjs";
 import { expand, rng } from "./data/slots.mjs";
 import { makeHead } from "./head.mjs";
 import { features, makeWords } from "./words.mjs";
@@ -25,7 +27,7 @@ const [modelsDir, cache, clincPath, nonePath] = process.argv.slice(2).filter((a)
 const STRICT = process.argv.includes("--strict");
 const OUT = fileURLToPath(new URL("../../apps/api/src/agent/intent-head.json", import.meta.url));
 const merge = (...sets) => { const o = {}; for (const set of sets) for (const [k, v] of Object.entries(set)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3);
 const FAST = process.argv.includes("--fast"); // train once and take the exam with that model: for trying changes
 const PUBLIC_NONE_WEIGHT = 0.4; // public "not ours" sets are plentiful and generic: they must not crowd out real requests
 const CLINC_MAP = { spending_history: "spent_on", balance: "account_balance", bill_due: "upcoming_bills", bill_balance: "bills_summary", transfer: "transfer_money" };
@@ -33,7 +35,9 @@ const GATE = { precision: 0.95, noneActed: 0 };
 
 // ---- data
 const gold = Object.entries(GOLD).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
-const goldSet = new Set(gold.map((g) => g.text.toLowerCase()));
+const gold2 = Object.entries(GOLD2).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
+// nothing in either exam may be trained on, whatever the frames and slots produce
+const goldSet = new Set([...gold, ...gold2].map((g) => g.text.toLowerCase()));
 let train = expand(FRAMES, 3).filter((d) => !goldSet.has(d.text.toLowerCase()));
 // development split: every 10th sentence of an intent is held back to choose the confidence bar
 const seen = {}; const dev = []; const fit = [];
@@ -52,7 +56,7 @@ const allFit = [...fit, ...clincRows, ...extRows];
 const allTrain = [...train, ...clincRows, ...extRows];
 
 const embed = await embedder(modelsDir, cache);
-for (const set of [allTrain, gold]) for (const d of set) { d.v ??= await embed(d.text); d.f = features(d.text); }
+for (const set of [allTrain, gold, gold2]) for (const d of set) { d.v ??= await embed(d.text); d.f = features(d.text); }
 embed.flush();
 const classes = [...new Set(Object.keys(FRAMES))].sort();
 if (!classes.includes("none")) throw new Error("no none class");
@@ -92,6 +96,13 @@ const line = (name, s) => `  ${name.padEnd(30)} n=${String(s.n).padStart(4)}  ra
 
 console.log(`intents ${K}; frames ${Object.values(FRAMES).reduce((a, l) => a + l.length, 0)}; training sentences ${allTrain.length} (hand-written ${train.length}, CLINC ${clincRows.length}, MASSIVE/BANKING77 none ${extRows.length}); gold exam ${gold.length}`);
 
+// --export <file>: write the vectors and labels (for trying other kinds of head in Python)
+if (process.argv.includes("--export")) {
+  const out = process.argv[process.argv.indexOf("--export") + 1];
+  const pack = (rows, extra = {}) => rows.map((d) => ({ t: d.text, y: d.intent, w: d.w ?? 1, v: d.v.map((x) => Math.round(x * 1e4) / 1e4), ...extra }));
+  writeFileSync(out, JSON.stringify({ classes, fit: pack(allFit), dev: pack(dev), train: pack(allTrain), gold: pack(gold), gold2: pack(gold2) }));
+  console.log("exported to " + out); process.exit(0);
+}
 // 1. choose the bar on the development split
 const devModel = fitModel(allFit);
 let bar = 0.9;
@@ -104,6 +115,11 @@ const exam = score(final, gold, bar);
 console.log("\nGOLD EXAM (never trained on)");
 console.log(line(`all intents, bar ${bar}`, exam));
 for (const t of [0.5, 0.7, 0.9]) console.log(line(`bar ${t}`, score(final, gold, t)));
+// the second exam is reported in aggregate only: its individual mistakes are not read, so it stays a clean measure
+const exam2 = score(final, gold2, bar);
+console.log("\nGOLD 2 EXAM (fresh, aggregate only)");
+console.log(line(`all intents, bar ${bar}`, exam2));
+for (const t of [0.5, 0.7, 0.9]) console.log(line(`bar ${t}`, score(final, gold2, t)));
 const weak = Object.entries(exam.wrong).sort((a, b) => b[1].length - a[1].length).slice(0, 12);
 console.log("\nwrongest intents on the exam:\n" + weak.map(([k, v]) => `  ${v.length}  ${k}\n      ${v.slice(0, 2).join("\n      ")}`).join("\n"));
 
@@ -116,9 +132,10 @@ writeFileSync(OUT, JSON.stringify({
   b: Array.from(final.enc.b, r4), W: final.enc.W.map((w) => Array.from(w, r4)),
   words: { hash: 4096, scripts: SCRIPTS, vocab: [...final.vocab].sort(), b: Array.from(final.words.b, r3), W: sparse },
   trainedOn: { sentences: allTrain.length, intents: K, note: "hand-written by us; CLINC150 (CC-BY 3.0); MASSIVE and BANKING77 (CC-BY 4.0)" },
+  exam2: { n: exam2.n, raw: r4(exam2.raw), coverage: r4(exam2.coverage), precision: r4(exam2.precision), noneActed: exam2.noneActed },
   exam: { n: exam.n, raw: r4(exam.raw), coverage: r4(exam.coverage), precision: r4(exam.precision), noneActed: exam.noneActed },
 }));
 console.log(`\nwrote ${OUT}`);
-const ok = exam.precision >= GATE.precision && exam.noneActed <= GATE.noneActed;
+const ok = exam.precision >= GATE.precision && exam.noneActed <= GATE.noneActed && exam2.precision >= GATE.precision && exam2.noneActed <= GATE.noneActed;
 console.log(ok ? "GATE PASSED" : `GATE MISSED: needs precision >= ${GATE.precision} and none->action = ${GATE.noneActed}`);
 if (STRICT && !ok) process.exit(1);

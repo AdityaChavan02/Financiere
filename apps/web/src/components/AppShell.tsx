@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
 import { useT } from "@/lib/i18n";
+import { OPEN_HELP_EVENT } from "@/lib/ui-commands";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { clearSavedCache } from "@/lib/persist";
 import { fetchTransactions, qk, useAccounts, useMe, useUserPreferences } from "@/lib/queries";
@@ -157,6 +158,16 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [helpSection, setHelpSection] = useState<"guides" | "write" | undefined>(undefined);
+  // the assistant can open Help ("open help", "I want to send a suggestion")
+  useEffect(() => {
+    const on = (e: Event) => {
+      setHelpSection((e as CustomEvent<{ section?: "guides" | "write" }>).detail?.section);
+      setHelpOpen(true);
+    };
+    window.addEventListener(OPEN_HELP_EVENT, on);
+    return () => window.removeEventListener(OPEN_HELP_EVENT, on);
+  }, []);
   // guides: this person's progress, and the pages they open
   useEffect(() => {
     if (me.data?.user.id) initWalk(me.data.user.id);
@@ -592,7 +603,7 @@ export function AppShell() {
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onLogout={logout} />
       <Suspense fallback={null}>
-        <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} />
+        <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} section={helpSection} />
         <WalkthroughCard onGo={(path) => navigate(path)} />
         <VoicePill />
       </Suspense>

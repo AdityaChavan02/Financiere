@@ -12,12 +12,15 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { ApiError, api } from "@/lib/api";
 import { errorMessage, invalidateMoney, useUserPreferences } from "@/lib/queries";
+import { useSimpleMode } from "@/lib/simple-mode";
+import { useTheme } from "@/lib/theme";
+import { runUiCommands, type UiCommand } from "@/lib/ui-commands";
 import { cn } from "@/lib/utils";
 
 interface Proposal {
@@ -107,6 +110,9 @@ export function AssistantPage({
   onClose?: () => void;
 } = {}) {
   const qc = useQueryClient();
+  const goTo = useNavigate();
+  const theme = useTheme();
+  const simple = useSimpleMode();
   const preferences = useUserPreferences();
   const [params, setParams] = useSearchParams();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -136,9 +142,11 @@ export function AssistantPage({
         reply: string;
         proposals: Proposal[];
         actions: { action: string; status: string }[];
+        commands?: UiCommand[];
       }>("/api/agent/messages", { method: "POST", body: { message, conversationId } }),
     onSuccess: (r) => {
       setConversationId(r.conversationId);
+      runUiCommands(r.commands, { navigate: goTo, setTheme: theme.setChoice, setSimple: simple.setSimple });
       const looked = [...new Set(r.actions.filter((a) => a.status === "succeeded").map((a) => a.action))];
       setTurns((t) => [
         ...t,

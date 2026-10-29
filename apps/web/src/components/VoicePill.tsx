@@ -1,6 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Mic, MicOff, Send, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useNavigate } from "react-router";
+import { useSimpleMode } from "@/lib/simple-mode";
+import { useTheme } from "@/lib/theme";
+import { runUiCommands, type UiCommand } from "@/lib/ui-commands";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
@@ -50,6 +54,9 @@ export function VoicePill() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const vadRef = useRef<Vad | null>(null);
+  const goTo = useNavigate();
+  const theme = useTheme();
+  const simple = useSimpleMode();
   const [listening, setListening] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -279,7 +286,7 @@ export function VoicePill() {
     setProposals([]);
     setDecided({});
     try {
-      const r = await api<{ conversationId: string; reply: string; proposals: Proposal[] }>("/api/agent/messages", {
+      const r = await api<{ conversationId: string; reply: string; proposals: Proposal[]; commands?: UiCommand[] }>("/api/agent/messages", {
         method: "POST",
         body: { message, conversationId },
       });
@@ -287,6 +294,7 @@ export function VoicePill() {
       setReply(r.reply || "I did not have anything to add.");
       setProposals(r.proposals);
       setText("");
+      runUiCommands(r.commands, { navigate: goTo, setTheme: theme.setChoice, setSimple: simple.setSimple });
     } catch (err) {
       setReply(
         err instanceof ApiError && err.status === 429

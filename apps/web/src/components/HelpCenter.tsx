@@ -9,7 +9,7 @@ import {
   Sparkles,
   Wallet,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FeedbackForm } from "@/components/FeedbackForm";
 import { startGuide, useWalk } from "@/lib/walkthrough-store";
@@ -238,10 +238,13 @@ export function HelpCenter({
   open,
   onOpenChange,
   onNavigate,
+  section,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onNavigate: (path: string) => void;
+  /** Which part to show when opened from outside (the assistant): the guides, or the form to write to us. */
+  section?: "guides" | "write";
 }) {
   const [selected, setSelected] = useState<(typeof TOPICS)[number]["id"]>("start");
   const [tourIndex, setTourIndex] = useState<number | null>(null);
@@ -249,6 +252,11 @@ export function HelpCenter({
   // the "write to us" form takes the middle panel when it is chosen
   const [writing, setWriting] = useState(false);
   const [guides, setGuides] = useState(false);
+  useEffect(() => {
+    if (!open || !section) return;
+    setWriting(section === "write");
+    setGuides(section === "guides");
+  }, [open, section]);
   const walk = useWalk();
   const topic = TOPICS.find((item) => item.id === selected) ?? TOPICS[0]!;
   const active = tourIndex === null ? topic : (TOPICS[tourIndex] ?? TOPICS[0]!);

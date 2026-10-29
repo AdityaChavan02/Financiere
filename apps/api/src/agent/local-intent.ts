@@ -9,6 +9,7 @@
  * answer these" list, so nobody is left guessing what to type.
  */
 import { decide, INTENT_LABELS, type IntentModel } from "./intent-model.js";
+import { type Plan, planFor } from "./intent-map.js";
 import { addDays, DEFAULT_CURRENCY, endOfMonth, startOfMonth, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
 
@@ -109,6 +110,7 @@ type Intent =
   | { kind: "add"; amountMinor: bigint; term: string }
   | { kind: "feedback"; type: "suggestion" | "error" | "question" | "improvement"; body: string }
   | { kind: "unclear"; reply: string }
+  | { kind: "act"; plan: Plan }
   | { kind: "none" };
 
 export function detectIntent(raw: string): Intent {
@@ -164,7 +166,7 @@ export function detectIntent(raw: string): Intent {
 }
 
 // the questions the built-in answers can run themselves; every other intent is only named back to the person
-const READS: Record<string, Intent> = {
+export const READS: Record<string, Intent> = {
   net_worth: { kind: "networth" },
   left_to_spend: { kind: "overview" },
   upcoming_bills: { kind: "bills" },
@@ -182,8 +184,11 @@ const READS: Record<string, Intent> = {
 export async function modelIntent(model: IntentModel, text: string): Promise<Intent> {
   const d = decide(model, await model.rank(text));
   if (d.kind === "act") {
+    if (d.intent === "help_what_can_you_do") return { kind: "unclear", reply: HELP };
     const run = READS[d.intent];
     if (run) return run;
+    const plan = planFor(d.intent, text);
+    if (plan) return { kind: "act", plan };
     return {
       kind: "unclear",
       reply: `I understood that as ${INTENT_LABELS[d.intent] ?? d.intent}, but I cannot do that from here yet. ${HELP_SHORT}`,
@@ -206,8 +211,17 @@ export class LocalIntentClient implements LlmClient {
     const { text, index } = lastUser(messages);
     const seen = results(messages, index);
     let intent = detectIntent(text);
-    // the rules only read English; the decision model reads the rest, and gives a second opinion on sentences the rules missed
-    if (intent.kind === "none" && this.decisions) intent = await modelIntent(this.decisions, text);
+    // the rules only read English and read a word, not a request ("open the bills page" mentions bills): so the decision model
+    // decides first for screens, settings and help; the rules keep what needs details taken from the sentence; and the model
+    // answers whatever the rules did not understand
+    if (this.decisions && intent.kind !== "feedback") {
+      const m = await modelIntent(this.decisions, text);
+      const readKinds = ["overview", "bills", "networth", "budgets", "goals", "plan"];
+      if (m.kind === "act" && (m.plan.kind === "go" || m.plan.kind === "ui" || m.plan.kind === "help")) intent = m;
+      // a request to change something is not a question, however many question-words the rules found in it
+      else if (m.kind === "act" && m.plan.kind === "write" && readKinds.includes(intent.kind)) intent = m;
+      else if (intent.kind === "none") intent = m;
+    }
     const today = todayFrom(messages);
     const month = today.slice(0, 7);
 
@@ -228,6 +242,14 @@ export class LocalIntentClient implements LlmClient {
         content: "",
         toolCalls: [call("feedback.submit", { kind: intent.type, message: intent.body.slice(0, 2000), via: "warren" })],
       };
+    }
+
+    // a plan from the decision model: a command for the screen first (opening a page, a theme, a language), then the words
+    if (intent.kind === "act") {
+      const done = messages.slice(index + 1).some((m) => m.role === "tool");
+      if (intent.plan.command && !done)
+        return { content: "", toolCalls: [call("ui.command", intent.plan.command as unknown as Json)] };
+      return { content: intent.plan.reply, toolCalls: [] };
     }
 
     // first look: ask for the data

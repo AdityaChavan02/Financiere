@@ -3,6 +3,8 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import head from "../src/agent/intent-head.json" with { type: "json" };
 import { decide, intentModel, loadIntentModel, rankVector } from "../src/agent/intent-model.js";
+import { planFor, UiCommand, languageIn, simpleModeWanted } from "../src/agent/intent-map.js";
+import { READS } from "../src/agent/local-intent.js";
 import { Client, freshApp } from "./helpers.js";
 
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
@@ -16,6 +18,15 @@ const known: Record<string, string> = {
   "meri total sampatti kitni hai": "net_worth",
   "khane pe mahine ka 8000 se zyada nahi": "set_budget",
   "play some music": "none",
+  "open the bills page": "go_bills",
+  "take me to my insurance": "go_policies",
+  "make it dark": "dark_mode",
+  "switch to marathi": "language_change",
+  "show fewer options": "simple_mode",
+  "turn off the mic": "voice_off",
+  "what can you do": "help_what_can_you_do",
+  "set groceries budget to 9k": "set_budget",
+  "how are my funds doing": "investments_summary",
 };
 const stub = intentModel(async (t) => (known[t] ? vectorFor(known[t] as string) : new Array(384).fill(0)));
 
@@ -68,10 +79,10 @@ describe("the assistant with the decision model", () => {
     expect(r.proposals).toHaveLength(0);
   });
 
-  it("names back an intent it cannot run, and never prepares a change from it", async () => {
+  it("takes a change request to its page, names it, and never prepares the change by itself", async () => {
     const r = await ask("khane pe mahine ka 8000 se zyada nahi");
     expect(r.reply).toMatch(/setting a budget/);
-    expect(r.reply).toMatch(/cannot do that from here/);
+    expect(r.reply).toMatch(/nothing changes until you confirm/);
     expect(r.proposals).toHaveLength(0);
   });
 
@@ -96,4 +107,84 @@ describe.skipIf(!existsSync(`${MODELS}/Xenova/multilingual-e5-small/onnx/model_q
     expect((await top("मेरी कुल संपत्ति कितनी है"))?.intent).toBe("net_worth");
     expect((await top("what is the weather in pune"))?.intent).toBe("none");
   }, 120_000);
+});
+
+describe("what is done for every intent", () => {
+  it("has a plan, a formatted answer or a help reply for each of the model's intents, and none is silently dropped", () => {
+    const needsNothing = new Set(["none", "help_what_can_you_do"]);
+    const missing = classes.filter((c) => !needsNothing.has(c) && planFor(c, "x") === null && !(c in READS));
+    expect(missing).toEqual([]);
+  });
+
+  it("only ever asks the screen to do something from the fixed list", () => {
+    expect(UiCommand.safeParse({ type: "navigate", to: "/bills" }).success).toBe(true);
+    expect(UiCommand.safeParse({ type: "navigate", to: "https://evil.example" }).success).toBe(false);
+    expect(UiCommand.safeParse({ type: "navigate", to: "/api/auth/logout" }).success).toBe(false);
+    expect(UiCommand.safeParse({ type: "language", code: "xx" }).success).toBe(false);
+    expect(UiCommand.safeParse({ type: "eval", code: "alert(1)" }).success).toBe(false);
+  });
+
+  it("reads the language and the simple-mode direction out of the sentence", () => {
+    expect(languageIn("switch to marathi please")).toBe("mr");
+    expect(languageIn("मुझे हिन्दी चाहिए")).toBe("hi");
+    expect(languageIn("change the language")).toBeNull();
+    expect(simpleModeWanted("show fewer options")).toBe(true);
+    expect(simpleModeWanted("turn off simple mode")).toBe(false);
+    expect(simpleModeWanted("show me everything")).toBe(false);
+  });
+
+  it("never lets a change to money be a screen command: writes only open a page", () => {
+    for (const w of ["add_expense", "add_income", "delete_transaction", "transfer_money", "set_budget", "record_trade"]) {
+      const p = planFor(w, "x");
+      expect(p?.kind).toBe("write");
+      expect(p?.command?.type).toBe("navigate");
+    }
+  });
+});
+
+describe("the assistant carries out screen commands", () => {
+  let app: FastifyInstance;
+  let close: () => Promise<void>;
+  let c: Client;
+  type Turn = { reply: string; proposals: unknown[]; commands: { type: string; [k: string]: unknown }[] };
+  const ask = async (message: string) => c.json<Turn>(await c.req("POST", "/api/agent/messages", { message }));
+
+  beforeAll(async () => {
+    ({ app, close } = await freshApp({ LOGIN_RATE_LIMIT_PER_MINUTE: "1000" }, { intentModel: stub }));
+    c = new Client(app);
+    await c.req("POST", "/api/auth/register", { householdName: "Commands", name: "Owner", email: "cmd@example.com", password: "a long test password", currency: "INR" });
+  });
+  afterAll(async () => close());
+
+  it("opens a screen when asked to, even when the sentence mentions a word the old rules would read as a question", async () => {
+    const r = await ask("open the bills page");
+    expect(r.commands).toEqual([{ type: "navigate", to: "/bills" }]);
+    expect(r.reply).toMatch(/Opening your bills/);
+    expect(r.proposals).toHaveLength(0);
+  });
+
+  it("changes the theme, the language, voice and simple mode through the fixed commands", async () => {
+    expect((await ask("make it dark")).commands).toEqual([{ type: "theme", value: "dark" }]);
+    expect((await ask("switch to marathi")).commands).toEqual([{ type: "language", code: "mr" }]);
+    expect((await ask("turn off the mic")).commands).toEqual([{ type: "voice", enabled: false }]);
+    expect((await ask("show fewer options")).commands).toEqual([{ type: "simpleMode", enabled: true }]);
+  });
+
+  it("points a change to money at its page and prepares nothing by itself", async () => {
+    const r = await ask("set groceries budget to 9k");
+    expect(r.commands).toEqual([{ type: "navigate", to: "/plan" }]);
+    expect(r.reply).toMatch(/nothing changes until you confirm/);
+    expect(r.proposals).toHaveLength(0);
+  });
+
+  it("shows the help list for what can you do, with no command", async () => {
+    const r = await ask("what can you do");
+    expect(r.commands).toEqual([]);
+    expect(r.reply).toMatch(/I can answer questions like these/);
+  });
+
+  it("opens the screen that holds the answer for a question it cannot format in words", async () => {
+    const r = await ask("how are my funds doing");
+    expect(r.commands).toEqual([{ type: "navigate", to: "/investments" }]);
+  });
 });

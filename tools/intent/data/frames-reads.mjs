@@ -8,8 +8,7 @@ export const READS = {
     "i wanna see my {cat} expenses", "add up everything I spent on {cat} {per}", "how much have I been spending on {cat}", "break down my {cat} spending {per}", "what was my spend on {cat}",
     "how much is my {cat} expense", "total amount spent on {cat} {per}", "did I spend a lot on {cat} {per}", "how heavy was {cat} {per}", "what have I paid {name} {per}",
     "how much did I give {name} {per}", "total paid to {name}", "spend on {name} {per}", "how much has gone to {name} so far", "how much did I spend at {name} {per}",
-    "how much did i spend on {cat} last month", "spent on {cat} how much", "money spent on {cat} {per} please", "show total expenses for {cat}", "my {cat} outgo {per}",
-  ],
+    "how much did i spend on {cat} last month", "spent on {cat} how much", "money spent on {cat} {per} please", "show total expenses for {cat}", "my {cat} outgo {per}"],
   net_worth: [
     "what is my net worth", "how much am I worth", "show my total assets and debts", "what do I own in total", "net worth please", "tell me my net worth today", "what am I worth right now",
     "how rich am I", "assets minus liabilities", "total of everything I own minus what I owe", "give me the big number, everything combined", "show net worth", "what is my overall financial position",
@@ -17,8 +16,7 @@ export const READS = {
     "i want to know my net worth", "calculate my net worth", "what is the sum of all my accounts and investments less loans", "how much would I have if I sold everything and paid every debt",
     "overall worth", "what's my balance sheet", "how much am I worth in total", "tell me what I own and what I owe", "my wealth", "is my net worth going up", "net worth trend",
     "show me how my net worth has changed", "what is my total money including investments", "all assets and loans together", "what is my financial standing", "what's the total of my life savings",
-    "how much capital do I have", "total holdings minus debt", "give me my net worth number", "worth check", "net worth update",
-  ],
+    "how much capital do I have", "total holdings minus debt", "give me my net worth number", "worth check", "net worth update"],
   left_to_spend: [
     "how much can I still spend this month", "what's left to spend", "how much is left after bills", "can I afford to spend more this month", "am I okay on money this month",
     "how much room do I have this month", "safe to spend today", "remaining money for the month", "what can I spend without going over", "how much do I have left until salary",
@@ -27,8 +25,7 @@ export const READS = {
     "what's my free money", "is there anything left to spend", "how much is available to spend", "how much is left till the end of the month", "will I run out of money this month",
     "do I still have room to spend", "how much can I safely spend per day", "daily spending limit left", "what's my safe to spend number", "how much can I splurge",
     "how much buffer do I have this month", "can I afford a {m} purchase", "how much is still unspent this month", "remaining spend this month", "balance left for the month after fixed costs",
-    "how am I placed for the rest of the month", "how much allowance is left", "what do I have left after everything", "any money left", "left over this month",
-  ],
+    "how am I placed for the rest of the month", "how much allowance is left", "what do I have left after everything", "any money left", "left over this month"],
   upcoming_bills: [
     "which bills are due soon", "show me upcoming bills", "anything due this week", "what do I need to pay next", "bills coming up", "what payments are due in the next ten days",
     "do I have any bill to pay tomorrow", "list pending bills", "remind me what bills are due", "what's due before the {day}", "any EMI due this month", "which bills have I not paid yet",
@@ -36,8 +33,7 @@ export const READS = {
     "next bills to pay", "what do I owe this month", "bills due in the next 7 days", "do I have rent due", "when is my {bill} due", "when do I have to pay the {bill}",
     "what's the next payment", "any dues I should know about", "what bills are pending", "tell me about bills due soon", "i need to know my upcoming bills", "payments due this month",
     "any bill due on the {day}", "which bills are late", "what am I supposed to pay soon", "due dates please", "show bills due", "bills due before month end",
-    "is the {bill} due", "what have I forgotten to pay", "pending payments", "what's coming out of my account soon",
-  ],
+    "is the {bill} due", "what have I forgotten to pay", "pending payments", "what's coming out of my account soon"],
   bills_summary: [
     "summarise my bills", "how much do my bills cost every month", "total of all my monthly bills", "what do my subscriptions add up to", "how much goes out on bills in a month",
     "give me an overview of my recurring bills", "what's my total fixed monthly cost", "break down my bills by amount", "how heavy are my bills", "bills in total",
@@ -46,8 +42,7 @@ export const READS = {
     "all bills added up", "what do my recurring payments cost in total", "how much do I pay per year on bills", "yearly cost of my subscriptions", "which bill is the biggest",
     "which is my most expensive bill", "biggest recurring expense", "how much of my money is locked in bills", "summary of what I owe every month", "total EMI and bills per month",
     "bill totals", "show me the cost of all my bills", "what is my monthly outgo on fixed payments", "my regular payments in total", "monthly fixed expenses total",
-    "how much do I pay on subscriptions in total", "tell me my total bill amount", "what do bills take out each month", "all my dues in one number", "give me the bills total",
-  ],
+    "how much do I pay on subscriptions in total", "tell me my total bill amount", "what do bills take out each month", "all my dues in one number", "give me the bills total"],
   budget_status: [
     "how am I doing on my budget", "have I overspent anywhere", "which budgets are almost used up", "show my budget progress", "am I within budget on {cat}", "budget status please",
     "where am I over budget", "how much of my {cat} budget is used", "which category is going over the limit", "are my budgets okay", "how are the budgets looking", "tell me if I crossed any budget",
@@ -55,8 +50,7 @@ export const READS = {
     "any budget that I broke", "budget vs actual", "how is my spending against my budget", "show me budgets that are red", "am I over on {cat}", "is my {cat} budget finished",
     "how much have I used of my monthly budgets", "budget usage", "do I have budget left for {cat}", "what's my budget situation", "tell me where I'm overspending", "any category over budget",
     "progress of my monthly budget", "give me an update on my budgets", "how is {cat} against budget", "are we over budget this month", "budget remaining",
-    "which limits have I hit", "have I blown my budget", "am I close to my limits", "budget health", "how are my limits holding up",
-  ],
+    "which limits have I hit", "have I blown my budget", "am I close to my limits", "budget health", "how are my limits holding up"],
   goals_list: [
     "show my goals", "how are my savings goals going", "what am I saving for", "progress on my goals", "how close am I to my goal", "list all goals", "how much more do I need for my {goal}",
     "are my goals on track", "tell me about my savings targets", "which goal is furthest behind", "goal progress", "how is the {goal} doing", "how much have I saved for the {goal}",
@@ -64,8 +58,7 @@ export const READS = {
     "my savings goals please", "status of my goals", "goals overview", "how much is saved towards my goals", "which goals are complete", "how are my pots",
     "tell me how my {goal} goal is going", "what's the target for {goal}", "do I have enough for the {goal}", "how much do I still need to save", "goal tracker",
     "list my savings", "how much is in my {goal} fund", "what's my progress on {goal}", "are my goals fully funded", "which goal needs more money",
-    "how many goals do I have", "show goal balances", "give me an update on my savings plans", "where do my savings goals stand", "how is my saving going",
-  ],
+    "how many goals do I have", "show goal balances", "give me an update on my savings plans", "where do my savings goals stand", "how is my saving going"],
   account_balance: [
     "what is my balance in {acc}", "how much money is in {acc}", "show all my accounts", "balance of {acc}", "how much cash do I have", "what's in my bank", "list my accounts with balances",
     "how much is on {acc}", "check {acc} balance", "what is the current balance in all accounts", "how much do I have in the bank right now", "wallet balance", "balance please",
@@ -73,8 +66,7 @@ export const READS = {
     "how much is left in {acc}", "current balance", "check my balance", "what's my balance", "what is in {acc} right now", "do I have money in {acc}",
     "how much in savings", "how much in my current account", "total across all my bank accounts", "what's the balance on my credit card", "outstanding on {acc}",
     "balance enquiry", "i want to see my balances", "available funds", "cash in hand", "all account balances in one list", "balance in each account",
-    "how much is in my wallet", "tell me what is in {acc}", "which account has the most money", "money in the bank",
-  ],
+    "how much is in my wallet", "tell me what is in {acc}", "which account has the most money", "money in the bank"],
   plan_outlook: [
     "show my financial plan", "when can I retire", "what will my money look like in ten years", "how is my long term plan", "am I on track for financial independence", "what does my plan say",
     "project my savings for twenty years", "when will I be financially free", "how long will my money last", "will I have enough when I retire", "outlook for my future", "how does my plan look",
@@ -82,8 +74,7 @@ export const READS = {
     "how much will I have at 60", "when do I hit financial independence", "my retirement plan", "where will I be in 20 years", "financial freedom date", "projection of my wealth",
     "when can I stop working", "can I retire early", "long term outlook please", "what does the plan show for the next decade", "future value of my savings", "will my savings last",
     "how is my plan going", "plan summary", "what's the forecast", "are my long term goals realistic", "tell me about my financial independence number",
-    "how long until I can retire", "will my money run out", "plan overview", "my money in the future", "what will I have in 15 years",
-  ],
+    "how long until I can retire", "will my money run out", "plan overview", "my money in the future", "what will I have in 15 years"],
   insights: [
     "any insights for me", "what should I know about my spending", "show what stands out this month", "give me tips about my money", "anything unusual in my spending", "what changed from last month",
     "what are my top spending habits", "find savings opportunities for me", "is there something I should fix", "tell me something useful about my money", "highlights of the month",
@@ -92,8 +83,7 @@ export const READS = {
     "which expenses grew the most", "what is costing me more than before", "tell me where my money is going", "any surprises this month", "what are my biggest expenses",
     "what can I improve", "do you see anything I should worry about", "advice on my spending pattern", "key takeaways for this month", "money tips please",
     "what does my data say", "interesting facts about my spending", "is my spending normal", "anything I should look at", "what's new in my finances",
-    "where am I wasting money", "insight of the day", "analyse my spending",
-  ],
+    "where am I wasting money", "insight of the day", "analyse my spending"],
   investments_summary: [
     "how are my investments doing", "show my portfolio", "what is my investment gain", "value of my holdings", "how are my mutual funds performing", "am I making profit on stocks",
     "total returns on my investments", "what is my portfolio worth", "how much have my shares gained", "investment summary", "my SIP returns", "how is {sec} doing",
@@ -101,8 +91,7 @@ export const READS = {
     "show returns", "how much have I invested in total", "gains and losses on my portfolio", "what's my investment worth today", "how are my funds", "unrealised gains",
     "how is my equity doing", "profit and loss on investments", "which investment is doing best", "which holding is losing", "my investment returns this year", "how did my portfolio do",
     "what are my holdings", "tell me about my portfolio", "show my shares", "how much have my investments grown", "overall portfolio return",
-    "market value of my investments", "total invested vs current value", "how's my money in the market", "investment status", "xirr of my portfolio",
-  ],
+    "market value of my investments", "total invested vs current value", "how's my money in the market", "investment status", "xirr of my portfolio"],
   business_overview: [
     "how is my business doing", "show profit and loss", "who owes me money", "business receivables", "what are my business sales this month", "how much profit did the shop make",
     "outstanding payments from customers", "business income versus expenses", "which customers have not paid", "give me the business summary", "how much did the business earn",
@@ -110,8 +99,7 @@ export const READS = {
     "what are my business expenses", "how much do customers owe me", "business profit this quarter", "P&L please", "income statement for my business", "who still has to pay me",
     "show the business dashboard", "how are sales", "what's my turnover", "business cash position", "net profit of the business", "how much did we make",
     "overdue payments from clients", "money I am yet to receive", "my receivables", "business performance", "shop income and expenses", "how's the shop doing",
-    "which client owes the most", "business numbers", "profit and loss for the year", "my firm's earnings", "tell me about my business finances",
-  ],
+    "which client owes the most", "business numbers", "profit and loss for the year", "my firm's earnings", "tell me about my business finances"],
   find_transaction: [
     "find my payment to {name}", "show transactions with {name}", "when did I last pay {name}", "search for {name}", "find the {m} payment", "did I pay {name} this month",
     "look up all payments to {name}", "where did that {m} go", "show me everything from {name}", "search transactions for {cat}", "find the transaction from yesterday evening", "did I already pay {name}",
@@ -119,8 +107,7 @@ export const READS = {
     "search {name}", "all transactions for {name}", "pull up payments to {name}", "find that {m} entry", "was there a charge from {name}", "did {name} take money from me",
     "check if I paid {name}", "when was my last {cat} payment", "find transactions above {m}", "show big payments", "my biggest expenses", "show payments made {per}",
     "latest transactions", "recent payments", "find the {cat} entries", "what did I pay {name} last time", "i can't find my {name} payment",
-    "where is the {name} transaction", "show me what I paid {name}", "any payment to {name}", "lookup {name}", "track down the {m} transaction",
-  ],
+    "where is the {name} transaction", "show me what I paid {name}", "any payment to {name}", "lookup {name}", "track down the {m} transaction"],
   recurring_list: [
     "list my recurring payments", "show subscriptions", "what repeats every month", "which payments are automatic", "show my standing payments", "what do I pay regularly",
     "all my subscriptions", "monthly repeating expenses", "list repeating bills", "what subscriptions am I paying for", "show my recurring expenses", "which services am I subscribed to",
@@ -129,6 +116,5 @@ export const READS = {
     "show me everything that repeats", "which subscriptions can I cancel", "tell me my recurring transactions", "which bills repeat", "all repeating payments",
     "what's on autopay", "list my EMIs and subscriptions", "scheduled payments", "recurring list", "what are my memberships",
     "weekly or monthly payments I make", "show me payments that happen on a schedule", "my regular expenses", "which payments come every year", "annual subscriptions",
-    "see all repeating transactions",
-  ],
+    "see all repeating transactions"],
 };

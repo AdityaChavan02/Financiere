@@ -17,6 +17,7 @@ import type { ActionRegistry } from "../actions/registry.js";
 import { requireAuth } from "../app.js";
 import { retrieveAssistantMemories } from "../assistant-memory.js";
 import type { Embedder } from "../embeddings.js";
+import { UiCommand } from "./intent-map.js";
 import type { ChatMessage, LlmClient, ToolSpec } from "./llm.js";
 
 const MAX_STEPS = 6;
@@ -26,6 +27,8 @@ export interface AgentTurn {
   reply: string;
   proposals: { runId: string; action: string; description: string; riskClass: string; input: unknown }[];
   actions: { action: string; status: string }[];
+  /** What the screen should do for this reply (open a page, switch theme ...): validated, from a fixed list. */
+  commands: UiCommand[];
 }
 
 const toolName = (action: string) => action.replace(".", "__");
@@ -203,6 +206,7 @@ export async function runAgentTurn(
   const tools = toolsFor(registry, a.role);
   const proposals: AgentTurn["proposals"] = [];
   const actions: AgentTurn["actions"] = [];
+  const commands: UiCommand[] = [];
   let reply = "";
 
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -218,6 +222,13 @@ export async function runAgentTurn(
       let feedback: string;
       try {
         const args = call.function.arguments ? JSON.parse(call.function.arguments) : {};
+        // a command for the screen, not an action on the data: only the fixed list is accepted, whatever asked for it
+        if (name === "ui.command") {
+          const parsed = UiCommand.safeParse(args);
+          if (parsed.success) commands.push(parsed.data);
+          messages.push({ role: "tool", tool_call_id: call.id, content: parsed.success ? "Done on screen." : "Not a command the screen accepts." });
+          continue;
+        }
         result = await runAction(app, request, registry, name, args, { source: "agent", conversationId });
         if (result.status === "proposed" && result.proposal) {
           proposals.push({ runId: result.runId, ...result.proposal });
@@ -243,5 +254,5 @@ export async function runAgentTurn(
     reply,
   ]);
   await pool.query("UPDATE agent_conversations SET updated_at = now() WHERE id = $1", [conversationId]);
-  return { conversationId, reply, proposals, actions };
+  return { conversationId, reply, proposals, actions, commands };
 }

@@ -2,12 +2,13 @@ import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardBody } from "@/components/ui/card";
 
+import { trl } from "@/lib/i18n";
 export function DocumentsPage() {
   return (
     <>
       <PageHeader
-        title="Documents"
-        description="Everything you have stored, for the people you are allowed to see."
+        title={trl("Documents")}
+        description={trl("Everything you have stored, for the people you are allowed to see.")}
       />
       <Card>
         <CardBody className="pt-4">

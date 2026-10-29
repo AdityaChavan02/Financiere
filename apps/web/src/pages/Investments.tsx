@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { dateLabel, fmt, monthLabel } from "@/lib/money";
 import { errorMessage, invalidateMoney, useAccounts, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Summary {
   currency: string;
   asOf: string;
@@ -168,8 +169,8 @@ export function InvestmentsPage() {
   return (
     <>
       <PageHeader
-        title="Investments"
-        description="What you hold, what it cost, and how it has done."
+        title={trl("Investments")}
+        description={trl("What you hold, what it cost, and how it has done.")}
         actions={
           canWrite ? (
             <>
@@ -195,7 +196,7 @@ export function InvestmentsPage() {
           {s ? (
             <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Card className="p-4">
-                <p className="text-sm text-muted-foreground">Value of holdings</p>
+                <p className="text-sm text-muted-foreground">{trl("Value of holdings")}</p>
                 <p className="tnum mt-1 text-xl font-semibold">
                   {fmt(BigInt(s.totals.holdingsValueMinor), cur)}
                 </p>
@@ -204,7 +205,7 @@ export function InvestmentsPage() {
                 </p>
               </Card>
               <Card className="p-4">
-                <p className="text-sm text-muted-foreground">Unrealised gain</p>
+                <p className="text-sm text-muted-foreground">{trl("Unrealised gain")}</p>
                 <p
                   className={`tnum mt-1 text-xl font-semibold ${BigInt(s.totals.unrealisedMinor) < 0n ? "text-danger" : ""}`}
                 >
@@ -215,7 +216,7 @@ export function InvestmentsPage() {
                 </p>
               </Card>
               <Card className="p-4">
-                <p className="text-sm text-muted-foreground">Realised this year</p>
+                <p className="text-sm text-muted-foreground">{trl("Realised this year")}</p>
                 <p className="tnum mt-1 text-xl font-semibold">
                   {fmt(BigInt(s.totals.realisedThisYearMinor), cur)}
                 </p>
@@ -235,10 +236,10 @@ export function InvestmentsPage() {
           ) : null}
 
           <Tabs defaultValue="holdings">
-            <TabsList aria-label="Investment views">
-              <TabsTrigger value="holdings">Holdings</TabsTrigger>
-              <TabsTrigger value="sales">Sales and gains</TabsTrigger>
-              <TabsTrigger value="securities">Securities and prices</TabsTrigger>
+            <TabsList aria-label={trl("Investment views")}>
+              <TabsTrigger value="holdings">{trl("Holdings")}</TabsTrigger>
+              <TabsTrigger value="sales">{trl("Sales and gains")}</TabsTrigger>
+              <TabsTrigger value="securities">{trl("Securities and prices")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="holdings" className="mt-5 space-y-5 outline-none">
@@ -246,7 +247,7 @@ export function InvestmentsPage() {
                 <Card>
                   <EmptyState
                     icon={<LineChartIcon />}
-                    title="No holdings yet"
+                    title={trl("No holdings yet")}
                     description={
                       investAccounts.length === 0
                         ? "Add an investment account first (Accounts), then add a security and record your buys."
@@ -260,26 +261,26 @@ export function InvestmentsPage() {
                     <CardBody className="p-0">
                       <div className="overflow-x-auto">
                         <table className="w-full min-w-[720px] text-sm">
-                          <caption className="sr-only">Holdings</caption>
+                          <caption className="sr-only">{trl("Holdings")}</caption>
                           <thead>
                             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                               <th scope="col" className="px-4 py-3 font-medium">
-                                Holding
+                                {trl("Holding")}
                               </th>
                               <th scope="col" className="py-3 pr-3 text-right font-medium">
-                                Units
+                                {trl("Units")}
                               </th>
                               <th scope="col" className="py-3 pr-3 text-right font-medium">
-                                Avg cost
+                                {trl("Avg cost")}
                               </th>
                               <th scope="col" className="py-3 pr-3 text-right font-medium">
-                                Price
+                                {trl("Price")}
                               </th>
                               <th scope="col" className="py-3 pr-3 text-right font-medium">
-                                Value
+                                {trl("Value")}
                               </th>
                               <th scope="col" className="py-3 pr-4 text-right font-medium">
-                                Gain
+                                {trl("Gain")}
                               </th>
                             </tr>
                           </thead>
@@ -300,9 +301,9 @@ export function InvestmentsPage() {
                                 <td className="tnum py-2.5 pr-3 text-right">
                                   {h.price ? shortQty(h.price) : "—"}
                                   {h.priceSource === "trade" ? (
-                                    <span className="block text-xs text-muted-foreground">last trade</span>
+                                    <span className="block text-xs text-muted-foreground">{trl("last trade")}</span>
                                   ) : h.priceSource === "none" ? (
-                                    <span className="block text-xs text-warning">no price</span>
+                                    <span className="block text-xs text-warning">{trl("no price")}</span>
                                   ) : null}
                                 </td>
                                 <td className="tnum py-2.5 pr-3 text-right font-medium">
@@ -325,7 +326,7 @@ export function InvestmentsPage() {
                   <div className="grid gap-5 lg:grid-cols-2">
                     <Card>
                       <CardBody>
-                        <h2 className="text-sm font-semibold">Where it is</h2>
+                        <h2 className="text-sm font-semibold">{trl("Where it is")}</h2>
                         <ul className="mt-3 space-y-3">
                           {s.allocation.map((a) => (
                             <li key={a.assetClass}>
@@ -350,7 +351,7 @@ export function InvestmentsPage() {
                     <Card>
                       <CardBody>
                         <div className="flex items-center justify-between">
-                          <h2 className="text-sm font-semibold">Last 12 months</h2>
+                          <h2 className="text-sm font-semibold">{trl("Last 12 months")}</h2>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -373,33 +374,33 @@ export function InvestmentsPage() {
                 {(sales.data?.rows ?? []).length === 0 ? (
                   <EmptyState
                     icon={<Tag />}
-                    title="No sales this financial year"
+                    title={trl("No sales this financial year")}
                     description={`Sales since ${sales.data ? dateLabel(sales.data.from) : "April"} appear here with their gain and holding period.`}
                   />
                 ) : (
                   <CardBody className="p-0">
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[640px] text-sm">
-                        <caption className="sr-only">Sales this financial year</caption>
+                        <caption className="sr-only">{trl("Sales this financial year")}</caption>
                         <thead>
                           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                             <th scope="col" className="px-4 py-3 font-medium">
-                              Sold
+                              {trl("Sold")}
                             </th>
                             <th scope="col" className="py-3 pr-3 font-medium">
-                              Holding
+                              {trl("Holding")}
                             </th>
                             <th scope="col" className="py-3 pr-3 text-right font-medium">
-                              Proceeds
+                              {trl("Proceeds")}
                             </th>
                             <th scope="col" className="py-3 pr-3 text-right font-medium">
-                              Cost
+                              {trl("Cost")}
                             </th>
                             <th scope="col" className="py-3 pr-3 text-right font-medium">
-                              Gain
+                              {trl("Gain")}
                             </th>
                             <th scope="col" className="py-3 pr-4 font-medium">
-                              Term
+                              {trl("Term")}
                             </th>
                           </tr>
                         </thead>
@@ -441,9 +442,7 @@ export function InvestmentsPage() {
                 )}
               </Card>
               <p className="mt-3 text-xs text-muted-foreground">
-                Gains use first-in-first-out, the usual method for Indian capital gains. Terms are a guide (a
-                year for shares and funds, two for the rest). This is not tax advice: check the figures with
-                your accountant.
+                {trl("Gains use first-in-first-out, the usual method for Indian capital gains. Terms are a guide (a year for shares and funds, two for the rest). This is not tax advice: check the figures with your accountant.")}
               </p>
             </TabsContent>
 
@@ -452,8 +451,8 @@ export function InvestmentsPage() {
                 {(secs.data ?? []).length === 0 ? (
                   <EmptyState
                     icon={<Tag />}
-                    title="No securities yet"
-                    description="Add the shares, funds or gold you hold so trades have something to refer to."
+                    title={trl("No securities yet")}
+                    description={trl("Add the shares, funds or gold you hold so trades have something to refer to.")}
                   />
                 ) : (
                   <ul className="divide-y divide-border">
@@ -475,7 +474,7 @@ export function InvestmentsPage() {
                         {canWrite ? (
                           <span className="flex gap-1">
                             <Button size="sm" variant="secondary" onClick={() => setPricing(x)}>
-                              Add price
+                              {trl("Add price")}
                             </Button>
                             <Button
                               size="icon"
@@ -498,7 +497,7 @@ export function InvestmentsPage() {
       )}
 
       <Dialog open={trading} onOpenChange={setTrading}>
-        <DialogContent title="Record a trade" side="right">
+        <DialogContent title={trl("Record a trade")} side="right">
           <TradeForm
             accounts={investAccounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency }))}
             securities={(secs.data ?? []).filter((x) => !x.archived)}
@@ -511,8 +510,8 @@ export function InvestmentsPage() {
       </Dialog>
       <Dialog open={addingSecurity} onOpenChange={setAddingSecurity}>
         <DialogContent
-          title="Add a security"
-          description="A share, a fund, a gold ETF, a coin: anything you buy in units."
+          title={trl("Add a security")}
+          description={trl("A share, a fund, a gold ETF, a coin: anything you buy in units.")}
           side="right"
         >
           <SecurityForm
@@ -526,7 +525,7 @@ export function InvestmentsPage() {
       <Dialog open={!!pricing} onOpenChange={(o) => !o && setPricing(null)}>
         <DialogContent
           title={pricing ? `Price of ${pricing.ticker}` : ""}
-          description="Enter what one unit is worth on a day. Holdings are valued at the latest price."
+          description={trl("Enter what one unit is worth on a day. Holdings are valued at the latest price.")}
           side="right"
         >
           {pricing ? (
@@ -543,7 +542,7 @@ export function InvestmentsPage() {
       <Dialog open={!!splitting} onOpenChange={(o) => !o && setSplitting(null)}>
         <DialogContent
           title={splitting ? `Split or bonus: ${splitting.ticker}` : ""}
-          description="2 for 1 gives two units for each one held. A 1:1 bonus is 2 for 1."
+          description={trl("2 for 1 gives two units for each one held. A 1:1 bonus is 2 for 1.")}
           side="right"
         >
           {splitting ? (
@@ -574,7 +573,7 @@ function SeriesView({
   if (asTable) {
     return (
       <table className="mt-3 w-full text-sm">
-        <caption className="sr-only">Value of holdings at the end of each month</caption>
+        <caption className="sr-only">{trl("Value of holdings at the end of each month")}</caption>
         <tbody>
           {points.map((p) => (
             <tr key={p.month} className="border-b border-border/60 last:border-0">
@@ -589,7 +588,7 @@ function SeriesView({
     );
   }
   return (
-    <ul className="mt-3 space-y-1.5" aria-label="Value of holdings at the end of each month">
+    <ul className="mt-3 space-y-1.5" aria-label={trl("Value of holdings at the end of each month")}>
       {points.map((p) => (
         <li key={p.month} className="flex items-center gap-3 text-xs">
           <span className="w-16 shrink-0 text-muted-foreground">{monthLabel(p.month)}</span>
@@ -647,7 +646,7 @@ function TradeForm({
         save.mutate({ securityId, date, side, qty, price, feeMinor: (fee ?? 0n).toString() });
       }}
     >
-      <Field label="Account" required>
+      <Field label={trl("Account")} required>
         {(p) => (
           <Select
             {...p}
@@ -661,11 +660,11 @@ function TradeForm({
         )}
       </Field>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">What happened</legend>
+        <legend className="mb-1.5 text-sm font-medium">{trl("What happened")}</legend>
         <div
           className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1"
           role="radiogroup"
-          aria-label="Buy or sell"
+          aria-label={trl("Buy or sell")}
         >
           {(["buy", "sell"] as const).map((v) => (
             <button
@@ -682,7 +681,7 @@ function TradeForm({
         </div>
       </fieldset>
       <Field
-        label="Security"
+        label={trl("Security")}
         required
         help={
           usable.length === 0
@@ -699,23 +698,23 @@ function TradeForm({
               value: s.id,
               label: `${s.ticker}${s.name ? ` · ${s.name}` : ""}`,
             }))}
-            placeholder="Choose a security"
+            placeholder={trl("Choose a security")}
           />
         )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Units" required>
+        <Field label={trl("Units")} required>
           {(p) => <Input {...p} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />}
         </Field>
-        <Field label="Price per unit" required>
+        <Field label={trl("Price per unit")} required>
           {(p) => (
             <Input {...p} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
           )}
         </Field>
-        <Field label="Date" required>
+        <Field label={trl("Date")} required>
           {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
         </Field>
-        <Field label="Brokerage and charges" help="Optional.">
+        <Field label={trl("Brokerage and charges")} help="Optional.">
           {(p) => (
             <MoneyInput
               {...p}
@@ -733,10 +732,10 @@ function TradeForm({
       ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Record
+          {trl("Record")}
         </Button>
       </div>
     </form>
@@ -777,7 +776,7 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
         });
       }}
     >
-      <Field label="Ticker or short name" required error={error}>
+      <Field label={trl("Ticker or short name")} required error={error}>
         {(p) => (
           <Input
             {...p}
@@ -785,15 +784,15 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
             onChange={(e) => setTicker(e.target.value)}
             maxLength={30}
             autoFocus
-            placeholder="INFY, NIFTYBEES, HDFC Flexi Cap"
+            placeholder={trl("INFY, NIFTYBEES, HDFC Flexi Cap")}
           />
         )}
       </Field>
-      <Field label="Full name">
+      <Field label={trl("Full name")}>
         {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Kind">
+        <Field label={trl("Kind")}>
           {(p) => (
             <Select
               {...p}
@@ -803,7 +802,7 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
             />
           )}
         </Field>
-        <Field label="Exchange">
+        <Field label={trl("Exchange")}>
           {(p) => (
             <Input
               {...p}
@@ -814,7 +813,7 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
             />
           )}
         </Field>
-        <Field label="Currency">
+        <Field label={trl("Currency")}>
           {(p) => (
             <Input
               {...p}
@@ -827,10 +826,10 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Add
+          {trl("Add")}
         </Button>
       </div>
     </form>
@@ -872,15 +871,15 @@ function PriceForm({ sec, onDone }: { sec: Sec; onDone: () => void }) {
           />
         )}
       </Field>
-      <Field label="On" required>
+      <Field label={trl("On")} required>
         {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
       </Field>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Save price
+          {trl("Save price")}
         </Button>
       </div>
     </form>
@@ -915,7 +914,7 @@ function SplitForm({ sec, onDone }: { sec: Sec; onDone: () => void }) {
       }}
     >
       <div className="grid grid-cols-2 gap-4">
-        <Field label="New units">
+        <Field label={trl("New units")}>
           {(p) => (
             <Input
               {...p}
@@ -925,7 +924,7 @@ function SplitForm({ sec, onDone }: { sec: Sec; onDone: () => void }) {
             />
           )}
         </Field>
-        <Field label="For every old units" error={error}>
+        <Field label={trl("For every old units")} error={error}>
           {(p) => (
             <Input
               {...p}
@@ -936,18 +935,18 @@ function SplitForm({ sec, onDone }: { sec: Sec; onDone: () => void }) {
           )}
         </Field>
       </div>
-      <Field label="Effective date" required>
+      <Field label={trl("Effective date")} required>
         {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
       </Field>
       <p className="text-sm text-muted-foreground">
-        Prices before this date stay as entered; re-enter them if you want them on the new scale.
+        {trl("Prices before this date stay as entered; re-enter them if you want them on the new scale.")}
       </p>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Record split
+          {trl("Record split")}
         </Button>
       </div>
     </form>

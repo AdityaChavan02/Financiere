@@ -22,6 +22,7 @@ import {
 import type { Transaction } from "@/lib/types";
 import { useDebounced } from "@/lib/use-debounced";
 
+import { trl } from "@/lib/i18n";
 /**
  * Create or edit one transaction. The user picks "Money out" / "Money in" and types a positive
  * amount, so nobody has to remember minus signs; the API receives a signed integer in minor units.
@@ -177,7 +178,7 @@ export function TransactionForm({
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <Field label="Account" required error={errors.accountId}>
+      <Field label={trl("Account")} required error={errors.accountId}>
         {(p) => (
           <Select
             {...p}
@@ -185,17 +186,17 @@ export function TransactionForm({
             onValueChange={setAccountId}
             disabled={!!initial}
             options={activeAccounts.map((a) => ({ value: a.id, label: a.name }))}
-            placeholder="Choose an account"
+            placeholder={trl("Choose an account")}
           />
         )}
       </Field>
 
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Type</legend>
+        <legend className="mb-1.5 text-sm font-medium">{trl("Type")}</legend>
         <div
           className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1"
           role="radiogroup"
-          aria-label="Money out or in"
+          aria-label={trl("Money out or in")}
         >
           {(
             [
@@ -221,15 +222,15 @@ export function TransactionForm({
         </div>
       </fieldset>
 
-      <Field label="Amount" required error={errors.amount}>
+      <Field label={trl("Amount")} required error={errors.amount}>
         {(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Date" required error={errors.postedOn}>
+        <Field label={trl("Date")} required error={errors.postedOn}>
           {(p) => <Input {...p} type="date" value={postedOn} onChange={(e) => setPostedOn(e.target.value)} />}
         </Field>
-        <Field label="Category">
+        <Field label={trl("Category")}>
           {(p) => (
             <CategorySelect
               {...p}
@@ -237,26 +238,26 @@ export function TransactionForm({
               onValueChange={setCategoryId}
               kinds={direction === "in" ? ["income", "transfer"] : ["expense", "transfer"]}
               allowEmpty
-              emptyLabel="Uncategorised"
-              placeholder="Uncategorised"
+              emptyLabel={trl("Uncategorised")}
+              placeholder={trl("Uncategorised")}
             />
           )}
         </Field>
       </div>
 
-      <Field label="Payee or description">
+      <Field label={trl("Payee or description")}>
         {(p) => (
           <Input
             {...p}
             value={payee}
             onChange={(e) => setPayee(e.target.value)}
-            placeholder="Who was it with?"
+            placeholder={trl("Who was it with?")}
             maxLength={200}
           />
         )}
       </Field>
       {suggestions.data && (suggestions.data.categories.length > 0 || suggestions.data.tags.length > 0) ? (
-        <div className="-mt-2 space-y-1.5" role="group" aria-label="Suggestions">
+        <div className="-mt-2 space-y-1.5" role="group" aria-label={trl("Suggestions")}>
           {suggestions.data.categories
             .filter((c) => c.id !== categoryId)
             .slice(0, 3)
@@ -289,7 +290,7 @@ export function TransactionForm({
             ))}
         </div>
       ) : null}
-      <Field label="Note" help="Optional. Only you and your household see it.">
+      <Field label={trl("Note")} help="Optional. Only you and your household see it.">
         {(p) => <Input {...p} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={500} />}
       </Field>
 
@@ -306,7 +307,7 @@ export function TransactionForm({
 
       {more ? (
         <div className="space-y-4 rounded-lg border border-border p-4">
-          <Field label="Merchant">
+          <Field label={trl("Merchant")}>
             {(p) => (
               <Select
                 {...p}
@@ -314,15 +315,15 @@ export function TransactionForm({
                 onValueChange={setMerchantId}
                 options={(merchants.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
                 allowEmpty
-                emptyLabel="No merchant"
-                placeholder="No merchant"
+                emptyLabel={trl("No merchant")}
+                placeholder={trl("No merchant")}
               />
             )}
           </Field>
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">Tags</legend>
+            <legend className="mb-1.5 text-sm font-medium">{trl("Tags")}</legend>
             {(tags.data ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">No tags yet. Add some under Tags and merchants.</p>
+              <p className="text-sm text-muted-foreground">{trl("No tags yet. Add some under Tags and merchants.")}</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {(tags.data ?? []).map((t) => {
@@ -353,7 +354,7 @@ export function TransactionForm({
               </div>
             )}
           </fieldset>
-          <Field label="Notes">
+          <Field label={trl("Notes")}>
             {(p) => (
               <Textarea
                 {...p}
@@ -372,9 +373,9 @@ export function TransactionForm({
               className="mt-0.5"
             />
             <span>
-              <span className="font-medium">One-off</span>
+              <span className="font-medium">{trl("One-off")}</span>
               <span className="block text-muted-foreground">
-                Real money, but do not let it skew budgets and monthly averages (a laptop, a deposit).
+                {trl("Real money, but do not let it skew budgets and monthly averages (a laptop, a deposit).")}
               </span>
             </span>
           </label>
@@ -386,10 +387,9 @@ export function TransactionForm({
               className="mt-0.5"
             />
             <span>
-              <span className="font-medium">Not on my statement yet</span>
+              <span className="font-medium">{trl("Not on my statement yet")}</span>
               <span className="block text-muted-foreground">
-                A payment that has gone through but the bank has not posted. When the statement shows it, it
-                is matched to this one, not added twice.
+                {trl("A payment that has gone through but the bank has not posted. When the statement shows it, it is matched to this one, not added twice.")}
               </span>
             </span>
           </label>
@@ -402,9 +402,9 @@ export function TransactionForm({
                 className="mt-0.5"
               />
               <span>
-                <span className="font-medium">Leave out of reports</span>
+                <span className="font-medium">{trl("Leave out of reports")}</span>
                 <span className="block text-muted-foreground">
-                  Keeps the balance right but hides it from income, spending and budgets.
+                  {trl("Keeps the balance right but hides it from income, spending and budgets.")}
                 </span>
               </span>
             </label>
@@ -420,7 +420,7 @@ export function TransactionForm({
 
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
           {initial ? "Save changes" : "Add transaction"}

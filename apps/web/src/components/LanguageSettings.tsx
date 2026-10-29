@@ -1,5 +1,5 @@
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { LANGUAGES, setLanguage, useLanguage } from "@/lib/i18n";
+import { LANGUAGES, setLanguage, useLanguage, trl } from "@/lib/i18n";
 
 /** Pick the language the screens are shown in. Kept on this device; English is the fallback for anything not yet translated. */
 export function LanguageSettings() {
@@ -7,11 +7,11 @@ export function LanguageSettings() {
   return (
     <Card className="mb-4">
       <CardHeader
-        title="Language"
-        description="The menus and buttons are shown in the language you choose. Parts of the app not translated yet stay in English."
+        title={trl("Language")}
+        description={trl("The menus and buttons are shown in the language you choose. Parts of the app not translated yet stay in English.")}
       />
       <CardBody>
-        <div role="radiogroup" aria-label="Language" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div role="radiogroup" aria-label={trl("Language")} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {LANGUAGES.map((l) => (
             <button
               key={l.code}
@@ -33,8 +33,7 @@ export function LanguageSettings() {
           ))}
         </div>
         <p className="mt-3 text-sm text-muted-foreground">
-          Draft translations have not been checked by native speakers yet. If a word is wrong, tell us in Help, Write to us.
-          Meitei, Mizo, Kokborok, Khasi, Kashmiri, Dogri, Bodo, Santali and Maithili are being added.
+          {trl("Draft translations have not been checked by native speakers yet. If a word is wrong, tell us in Help, Write to us. Meitei, Mizo, Kokborok, Khasi, Kashmiri, Dogri, Bodo, Santali and Maithili are being added.")}
         </p>
       </CardBody>
     </Card>

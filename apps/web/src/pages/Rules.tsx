@@ -23,6 +23,7 @@ import {
   useTags,
 } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 // ------------------------------------------------------------------ shapes (mirror the engine)
 type Cond =
   | { field: "payee" | "memo" | "notes"; op: string; value?: string }
@@ -216,8 +217,8 @@ export function RulesPage() {
   return (
     <>
       <PageHeader
-        title="Rules"
-        description="Sort transactions automatically. Rules run in order; the first rule to set something wins."
+        title={trl("Rules")}
+        description={trl("Sort transactions automatically. Rules run in order; the first rule to set something wins.")}
         actions={
           canWrite ? (
             <>
@@ -232,9 +233,9 @@ export function RulesPage() {
         }
       />
       <Tabs defaultValue="rules">
-        <TabsList aria-label="Rules views">
-          <TabsTrigger value="rules">Your rules</TabsTrigger>
-          <TabsTrigger value="history">Run history</TabsTrigger>
+        <TabsList aria-label={trl("Rules views")}>
+          <TabsTrigger value="rules">{trl("Your rules")}</TabsTrigger>
+          <TabsTrigger value="history">{trl("Run history")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="rules" className="mt-5 outline-none">
@@ -244,8 +245,8 @@ export function RulesPage() {
             <Card>
               <EmptyState
                 icon={<Workflow />}
-                title="No rules yet"
-                description="A rule says: when the payee contains “swiggy” and the amount is under ₹1,000, file it under Food and tag it. Rules run on every new transaction and import."
+                title={trl("No rules yet")}
+                description={trl("A rule says: when the payee contains “swiggy” and the amount is under ₹1,000, file it under Food and tag it. Rules run on every new transaction and import.")}
                 action={
                   canWrite ? (
                     <Button variant="primary" onClick={() => setEditing("new")}>
@@ -264,7 +265,7 @@ export function RulesPage() {
                       <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                         <span className="tnum text-muted-foreground">{i + 1}.</span>
                         <span className="truncate">{r.name || summarise(r.conditions)}</span>
-                        {r.stopProcessing ? <Badge>Stops here</Badge> : null}
+                        {r.stopProcessing ? <Badge>{trl("Stops here")}</Badge> : null}
                         {r.effectiveDate ? <Badge>From {dateLabel(r.effectiveDate)}</Badge> : null}
                       </span>
                       <span className="block text-xs text-muted-foreground">
@@ -314,7 +315,7 @@ export function RulesPage() {
                           aria-label={`${r.name || "Rule"} is ${r.active ? "on" : "paused"}`}
                         />
                         <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
-                          Edit
+                          {trl("Edit")}
                         </Button>
                         <Button
                           size="icon"
@@ -332,8 +333,7 @@ export function RulesPage() {
             </Card>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Things you set by hand are never overwritten by a rule. Use “Run all rules” after editing; new
-            transactions and imports are handled automatically.
+            {trl("Things you set by hand are never overwritten by a rule. Use “Run all rules” after editing; new transactions and imports are handled automatically.")}
           </p>
         </TabsContent>
 
@@ -342,29 +342,29 @@ export function RulesPage() {
             {(runs.data ?? []).length === 0 ? (
               <EmptyState
                 icon={<History />}
-                title="No runs yet"
-                description="Each time a rule runs over existing transactions it is recorded here."
+                title={trl("No runs yet")}
+                description={trl("Each time a rule runs over existing transactions it is recorded here.")}
               />
             ) : (
               <CardBody className="p-0">
                 <table className="w-full min-w-[520px] text-sm">
-                  <caption className="sr-only">Rule runs</caption>
+                  <caption className="sr-only">{trl("Rule runs")}</caption>
                   <thead>
                     <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th scope="col" className="px-4 py-3 font-medium">
-                        When
+                        {trl("When")}
                       </th>
                       <th scope="col" className="py-3 pr-3 font-medium">
-                        Rule
+                        {trl("Rule")}
                       </th>
                       <th scope="col" className="py-3 pr-3 font-medium">
-                        Triggered by
+                        {trl("Triggered by")}
                       </th>
                       <th scope="col" className="py-3 pr-3 text-right font-medium">
-                        Matched
+                        {trl("Matched")}
                       </th>
                       <th scope="col" className="py-3 pr-4 text-right font-medium">
-                        Changed
+                        {trl("Changed")}
                       </th>
                     </tr>
                   </thead>
@@ -406,7 +406,7 @@ export function RulesPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!previewing} onOpenChange={(o) => !o && setPreviewing(null)}>
-        <DialogContent title="What this rule would do" side="right">
+        <DialogContent title={trl("What this rule would do")} side="right">
           {previewing ? (
             <div className="space-y-3 text-sm">
               <p>
@@ -414,10 +414,10 @@ export function RulesPage() {
                 <strong>{previewing.wouldChange}</strong> would change.
               </p>
               <p className="text-muted-foreground">
-                Nothing has been changed. Use the play button to apply it.
+                {trl("Nothing has been changed. Use the play button to apply it.")}
               </p>
               <DialogClose asChild>
-                <Button variant="secondary">Close</Button>
+                <Button variant="secondary">{trl("Close")}</Button>
               </DialogClose>
             </div>
           ) : null}
@@ -426,8 +426,8 @@ export function RulesPage() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete this rule?"
-        description="Transactions it already changed keep their values."
+        title={trl("Delete this rule?")}
+        description={trl("Transactions it already changed keep their values.")}
         confirmLabel="Delete rule"
         loading={del.isPending}
         onConfirm={() => deleting && del.mutate(deleting.id)}
@@ -513,17 +513,17 @@ function RuleForm({ initial, onDone }: { initial?: RuleItem; onDone: () => void 
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      <Field label="Name" help="Optional. A short label so you can find it later.">
+      <Field label={trl("Name")} help="Optional. A short label so you can find it later.">
         {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />}
       </Field>
 
       <fieldset className="space-y-3 rounded-lg border border-border p-4">
-        <legend className="px-1 text-sm font-medium">When a transaction matches</legend>
+        <legend className="px-1 text-sm font-medium">{trl("When a transaction matches")}</legend>
         <GroupEditor group={group} onChange={setGroup} depth={0} />
       </fieldset>
 
       <fieldset className="space-y-3 rounded-lg border border-border p-4">
-        <legend className="px-1 text-sm font-medium">Then</legend>
+        <legend className="px-1 text-sm font-medium">{trl("Then")}</legend>
         {actions.map((a, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: positional drafts
           <div key={i} className="flex items-start gap-2">
@@ -568,7 +568,7 @@ function RuleForm({ initial, onDone }: { initial?: RuleItem; onDone: () => void 
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Only for transactions from" help="Optional. Older transactions are left alone.">
+        <Field label={trl("Only for transactions from")} help="Optional. Older transactions are left alone.">
           {(p) => (
             <Input {...p} type="date" value={effective} onChange={(e) => setEffective(e.target.value)} />
           )}
@@ -591,10 +591,10 @@ function RuleForm({ initial, onDone }: { initial?: RuleItem; onDone: () => void 
       ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Save rule
+          {trl("Save rule")}
         </Button>
       </div>
     </form>
@@ -638,7 +638,7 @@ function ActionValue({
           aria-label={label}
           value={action.categoryId}
           onValueChange={(v) => onChange({ type: "set_category", categoryId: v })}
-          placeholder="Choose a category"
+          placeholder={trl("Choose a category")}
         />
       );
     case "set_merchant":
@@ -648,14 +648,14 @@ function ActionValue({
           value={action.merchantId}
           onValueChange={(v) => onChange({ type: "set_merchant", merchantId: v })}
           options={(merchants.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
-          placeholder="Choose a merchant"
+          placeholder={trl("Choose a merchant")}
         />
       );
     case "add_tags":
       return (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
           {(tags.data ?? []).length === 0 ? (
-            <span className="text-sm text-muted-foreground">Create tags first</span>
+            <span className="text-sm text-muted-foreground">{trl("Create tags first")}</span>
           ) : null}
           {(tags.data ?? []).map((t) => {
             const on = action.tagIds.includes(t.id);
@@ -685,19 +685,19 @@ function ActionValue({
           value={action.value}
           onChange={(e) => onChange({ type: "set_payee", value: e.target.value })}
           maxLength={200}
-          placeholder="New name"
+          placeholder={trl("New name")}
         />
       );
     case "set_kind":
       return (
         <p className="self-center text-sm text-muted-foreground">
-          Counts as real money but stays out of budget averages.
+          {trl("Counts as real money but stays out of budget averages.")}
         </p>
       );
     case "exclude":
       return (
         <p className="self-center text-sm text-muted-foreground">
-          Keeps the balance right, hides it from reports.
+          {trl("Keeps the balance right, hides it from reports.")}
         </p>
       );
   }
@@ -717,7 +717,7 @@ function GroupEditor({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span>Match</span>
+        <span>{trl("Match")}</span>
         <div className="w-28">
           <Select
             aria-label={depth === 0 ? "Match all or any of these" : "Match all or any in this group"}
@@ -729,7 +729,7 @@ function GroupEditor({
             ]}
           />
         </div>
-        <span>of these</span>
+        <span>{trl("of these")}</span>
       </div>
       {group.items.map((item, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: positional drafts; keyed by field so a changed field gets fresh selects
@@ -744,7 +744,7 @@ function GroupEditor({
                 className="mt-2"
                 onClick={() => onChange({ ...group, items: group.items.filter((_, k) => k !== i) })}
               >
-                Remove group
+                {trl("Remove group")}
               </Button>
             </div>
           ) : (
@@ -780,7 +780,7 @@ function GroupEditor({
               onChange({ ...group, items: [...group.items, { match: "any", items: [blankCond()] }] })
             }
           >
-            Add a group
+            {trl("Add a group")}
           </Button>
         ) : null}
       </div>
@@ -874,7 +874,7 @@ function ConditionRow({
         value={cond.value ?? ""}
         onValueChange={(v) => onChange({ ...cond, value: v } as Cond)}
         options={opts}
-        placeholder="Choose"
+        placeholder={trl("Choose")}
       />
     );
   }
@@ -891,7 +891,7 @@ function ConditionRow({
       </div>
       <div className="sm:col-span-3">
         {cond.field === "type" ? (
-          <p className="flex min-h-11 items-center text-sm text-muted-foreground sm:min-h-9">is</p>
+          <p className="flex min-h-11 items-center text-sm text-muted-foreground sm:min-h-9">{trl("is")}</p>
         ) : (
           <Select
             aria-label={`${prefix} comparison`}

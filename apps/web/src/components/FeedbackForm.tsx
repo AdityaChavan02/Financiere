@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/form";
 import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 
+import { trl } from "@/lib/i18n";
 /** The version shown in the form. The desktop build and the web build share the number printed in Settings. */
 const APP_VERSION = "0.2.5";
 const MAX = 2000;
@@ -105,11 +106,11 @@ export function FeedbackForm() {
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-primary-text">Write to us</p>
-        <h2 className="mt-2 text-xl font-semibold">Tell us what you think</h2>
+        <p className="text-xs font-medium uppercase tracking-wide text-primary-text">{trl("Write to us")}</p>
+        <h2 className="mt-2 text-xl font-semibold">{trl("Tell us what you think")}</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           A question, an idea, or something that did not work. There is no place to send it yet, so it is saved on this
-          computer and marked <b>Waiting to send</b>. Nothing leaves your computer, and nothing is sent unless you press
+          computer and marked <b>{trl("Waiting to send")}</b>. Nothing leaves your computer, and nothing is sent unless you press
           send once that is possible. You can also ask Warren: say “I want to suggest something”.
         </p>
       </div>
@@ -139,7 +140,7 @@ export function FeedbackForm() {
         </label>
         <div className="grid gap-1">
           <label htmlFor="feedback-message" className="text-sm font-medium">
-            Your message
+            {trl("Your message")}
           </label>
           <Textarea
             id="feedback-message"
@@ -170,7 +171,7 @@ export function FeedbackForm() {
             type="file"
             accept="image/png,image/jpeg"
             className="sr-only"
-            aria-label="Attach a screenshot"
+            aria-label={trl("Attach a screenshot")}
             onChange={(e) => pickShot(e.currentTarget.files?.[0])}
           />
           <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
@@ -180,12 +181,12 @@ export function FeedbackForm() {
             <span className="ml-2 text-xs text-muted-foreground">
               {shot.name} ·{" "}
               <button type="button" className="underline" onClick={() => setShot(null)}>
-                remove
+                {trl("remove")}
               </button>
             </span>
           ) : null}
           <p className="mt-1 text-xs text-muted-foreground">
-            A screenshot can show your balances. Look at it before you attach it; it stays on this computer, sealed.
+            {trl("A screenshot can show your balances. Look at it before you attach it; it stays on this computer, sealed.")}
           </p>
         </div>
         {problem ? (
@@ -195,7 +196,7 @@ export function FeedbackForm() {
         ) : null}
         {done ? (
           <p role="status" className="rounded-lg bg-success-soft p-3 text-sm text-success">
-            Saved on this computer. It is marked Waiting to send; nothing has left your computer.
+            {trl("Saved on this computer. It is marked Waiting to send; nothing has left your computer.")}
           </p>
         ) : null}
         <Button type="submit" variant="primary" disabled={save.isPending}>
@@ -203,17 +204,17 @@ export function FeedbackForm() {
         </Button>
       </form>
 
-      <section aria-label="Your messages">
+      <section aria-label={trl("Your messages")}>
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Your messages</h3>
+          <h3 className="text-sm font-semibold">{trl("Your messages")}</h3>
           {messages.length ? (
             <Button variant="ghost" size="sm" onClick={saveAsFile}>
-              Save all as a file
+              {trl("Save all as a file")}
             </Button>
           ) : null}
         </div>
         {messages.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">Nothing yet.</p>
+          <p className="mt-2 text-sm text-muted-foreground">{trl("Nothing yet.")}</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {messages.map((m) => (
@@ -221,8 +222,8 @@ export function FeedbackForm() {
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span>{dateLabel(m.createdAt.slice(0, 10))}</span>
                   <span>· {KINDS.find((k) => k[0] === m.kind)?.[1]}</span>
-                  {m.via === "warren" ? <span>· written with Warren</span> : null}
-                  {m.hasScreenshot ? <span>· picture attached</span> : null}
+                  {m.via === "warren" ? <span>{trl("· written with Warren")}</span> : null}
+                  {m.hasScreenshot ? <span>{trl("· picture attached")}</span> : null}
                   <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">
                     {m.status === "waiting" ? "Waiting to send" : "Sent"}
                   </span>
@@ -232,7 +233,7 @@ export function FeedbackForm() {
                       className="ml-auto underline underline-offset-2"
                       onClick={() => remove.mutate(m.id)}
                     >
-                      Take back
+                      {trl("Take back")}
                     </button>
                   ) : null}
                 </div>

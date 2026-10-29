@@ -4,7 +4,7 @@ import { Switch } from "@/components/ui/menu";
 import { useQuery } from "@tanstack/react-query";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { LANGUAGES } from "@/lib/i18n";
+import { LANGUAGES, trl } from "@/lib/i18n";
 import { setSpeechLanguage, setVoiceAutoSend, setVoiceEnabled, speechLanguage, VOICE_SETTINGS_EVENT, voiceAutoSend, voiceEnabled } from "@/lib/voice";
 
 const subscribe = (fn: () => void) => {
@@ -25,19 +25,17 @@ export function VoiceSettings() {
   return (
     <Card className="mb-4">
       <CardHeader
-        title="Voice and quick ask"
-        description="A small pill at the bottom of every screen: speak or type what you want and Warren prepares it for you to accept."
+        title={trl("Voice and quick ask")}
+        description={trl("A small pill at the bottom of every screen: speak or type what you want and Warren prepares it for you to accept.")}
       />
       <CardBody>
         <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
           <div>
             <p id="voice-pill-label" className="text-sm font-medium">
-              Show the voice pill
+              {trl("Show the voice pill")}
             </p>
             <p className="text-sm text-muted-foreground">
-              On by default. Nothing is recorded or sent anywhere: the microphone level is drawn on this computer and
-              thrown away. Anything that changes your money waits for your tap. Change the key under Ask by voice or
-              typing, in the shortcuts below.
+              {trl("On by default. Nothing is recorded or sent anywhere: the microphone level is drawn on this computer and thrown away. Anything that changes your money waits for your tap. Change the key under Ask by voice or typing, in the shortcuts below.")}
             </p>
           </div>
           <Switch aria-labelledby="voice-pill-label" checked={on} onCheckedChange={setVoiceEnabled} />
@@ -45,12 +43,10 @@ export function VoiceSettings() {
         <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
           <div>
             <p id="voice-auto-label" className="text-sm font-medium">
-              Send what I say when I stop speaking
+              {trl("Send what I say when I stop speaking")}
             </p>
             <p className="text-sm text-muted-foreground">
-              The words appear while you speak. With this on, a finished phrase goes to Warren by itself; anything that changes your
-              money still waits for you to accept it. Turn it off to check and press Enter yourself. Typed requests always wait for
-              Enter.
+              {trl("The words appear while you speak. With this on, a finished phrase goes to Warren by itself; anything that changes your money still waits for you to accept it. Turn it off to check and press Enter yourself. Typed requests always wait for Enter.")}
             </p>
           </div>
           <Switch aria-labelledby="voice-auto-label" checked={auto} onCheckedChange={setVoiceAutoSend} />
@@ -58,15 +54,15 @@ export function VoiceSettings() {
         <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
           <div>
             <p id="voice-language-label" className="text-sm font-medium">
-              I speak to the app in
+              {trl("I speak to the app in")}
             </p>
             <p className="text-sm text-muted-foreground">
-              The language your voice is understood in. "Same as the screen" follows the language of the menus. Languages this computer cannot yet hear fall back to English.
+              {trl("The language your voice is understood in. \"Same as the screen\" follows the language of the menus. Languages this computer cannot yet hear fall back to English.")}
             </p>
           </div>
           <Select
             aria-labelledby="voice-language-label"
-            aria-label="Language I speak"
+            aria-label={trl("Language I speak")}
             value={spoken}
             onValueChange={setSpeechLanguage}
             options={[{ value: "auto", label: "Same as the screen" }, ...heard.map((l) => ({ value: l.code, label: `${l.native} (${l.english})` }))]}

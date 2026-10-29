@@ -8,6 +8,7 @@ import { Field, Input } from "@/components/ui/form";
 import { api } from "@/lib/api";
 import { errorMessage, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Privacy {
   noticeVersion: string;
   consents: { kind: string; version: string; granted: boolean; at: string }[];
@@ -59,7 +60,7 @@ export function PrivacyCard() {
   if (receipt) {
     return (
       <Card id="privacy" className="scroll-mt-20 lg:col-span-2" data-section="erased">
-        <CardHeader title="Your household has been erased" />
+        <CardHeader title={trl("Your household has been erased")} />
         <CardBody className="space-y-2 text-sm">
           <p>
             Every record, file and sign-in was removed (
@@ -71,7 +72,7 @@ export function PrivacyCard() {
             still hold the data until you delete them. On the desktop app, its own safety copies were removed.
           </p>
           <Button asChild variant="secondary">
-            <a href="/login">Back to sign in</a>
+            <a href="/login">{trl("Back to sign in")}</a>
           </Button>
         </CardBody>
       </Card>
@@ -85,12 +86,12 @@ export function PrivacyCard() {
   return (
     <Card id="privacy" className="scroll-mt-20 lg:col-span-2" data-section="privacy">
       <CardHeader
-        title="Privacy and your data"
-        description="What you have agreed to, what the assistant may look at, and how to take your data or remove it."
+        title={trl("Privacy and your data")}
+        description={trl("What you have agreed to, what the assistant may look at, and how to take your data or remove it.")}
       />
       <CardBody className="space-y-6">
-        <section aria-label="Agreed notices">
-          <h3 className="text-sm font-semibold">Terms and privacy notice</h3>
+        <section aria-label={trl("Agreed notices")}>
+          <h3 className="text-sm font-semibold">{trl("Terms and privacy notice")}</h3>
           <p className="text-sm text-muted-foreground">
             {accepted.length > 0
               ? `Accepted: ${accepted.map((c) => c.kind).join(" and ")}, version ${accepted[0]?.version}.`
@@ -99,7 +100,7 @@ export function PrivacyCard() {
           </p>
         </section>
 
-        <section aria-label="Assistant and language model">
+        <section aria-label={trl("Assistant and language model")}>
           <h3 className="flex items-center gap-2 text-sm font-semibold">
             <ShieldCheck className="size-4 text-success" aria-hidden="true" /> Assistant and language model
           </h3>
@@ -129,20 +130,19 @@ export function PrivacyCard() {
                   disabled={!canChoose || consent.isPending}
                   onChange={(e) => consent.mutate(e.target.checked)}
                 />
-                <span>Let the assistant use the language model for this household</span>
+                <span>{trl("Let the assistant use the language model for this household")}</span>
               </label>
               {!canChoose ? (
-                <p className="text-xs text-muted-foreground">Only the owner or an admin can change this.</p>
+                <p className="text-xs text-muted-foreground">{trl("Only the owner or an admin can change this.")}</p>
               ) : null}
             </>
           ) : null}
         </section>
 
-        <section aria-label="Take your data">
-          <h3 className="text-sm font-semibold">Take your data with you</h3>
+        <section aria-label={trl("Take your data")}>
+          <h3 className="text-sm font-semibold">{trl("Take your data with you")}</h3>
           <p className="text-sm text-muted-foreground">
-            A full sealed backup, or transactions as a spreadsheet, are always free and never depend on
-            anything else.
+            {trl("A full sealed backup, or transactions as a spreadsheet, are always free and never depend on anything else.")}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button asChild variant="secondary">
@@ -154,8 +154,8 @@ export function PrivacyCard() {
         </section>
 
         {isOwner ? (
-          <section aria-label="Erase the household" className="rounded-lg border border-danger/40 p-4">
-            <h3 className="text-sm font-semibold text-danger-ink">Erase this household</h3>
+          <section aria-label={trl("Erase the household")} className="rounded-lg border border-danger/40 p-4">
+            <h3 className="text-sm font-semibold text-danger-ink">{trl("Erase this household")}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Removes every record, document and sign-in in {p.household.name}, for everyone in it. This
               cannot be undone. On the desktop app, its automatic safety copies in the data folder are removed
@@ -173,7 +173,7 @@ export function PrivacyCard() {
                   erase.mutate();
                 }}
               >
-                <Field label="Your password" required>
+                <Field label={trl("Your password")} required>
                   {(f) => (
                     <Input
                       {...f}
@@ -196,10 +196,10 @@ export function PrivacyCard() {
                       !password || confirm.trim().toLowerCase() !== `delete ${p.household.name}`.toLowerCase()
                     }
                   >
-                    Erase everything
+                    {trl("Erase everything")}
                   </Button>
                   <Button type="button" variant="ghost" onClick={() => setErasing(false)}>
-                    Cancel
+                    {trl("Cancel")}
                   </Button>
                 </div>
               </form>

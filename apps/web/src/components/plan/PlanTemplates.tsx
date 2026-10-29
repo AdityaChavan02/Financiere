@@ -26,6 +26,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 import { type AssetClass, CLASS_COLOUR, CLASS_INFO, CLASSES, type PlanData, usePlan } from "./PlanRoadmap";
 
+import { trl } from "@/lib/i18n";
 type Mix = Record<AssetClass, number>;
 
 export interface Answers {
@@ -177,7 +178,7 @@ export function PlanStrategy() {
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete "${deleting?.name ?? ""}"?`}
-        description="Your plan goes back to the life-stage plan if this is the one in use. Your records are not touched."
+        description={trl("Your plan goes back to the life-stage plan if this is the one in use. Your records are not touched.")}
         confirmLabel="Delete template"
         loading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
@@ -215,7 +216,7 @@ function TemplateChooser({
       >
         <span className="flex items-start justify-between gap-2">
           <span className="font-medium">{t.name}</span>
-          {t.id === activeId ? <Badge tone="success">In use</Badge> : null}
+          {t.id === activeId ? <Badge tone="success">{trl("In use")}</Badge> : null}
         </span>
         <span className="mt-0.5 block text-sm text-muted-foreground">{t.tagline}</span>
         {t.allocation ? (
@@ -233,7 +234,7 @@ function TemplateChooser({
       <ul className="space-y-2">{templates.filter((t) => t.builtIn).map(row)}</ul>
       {own.length > 0 ? (
         <div>
-          <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Yours</h3>
+          <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{trl("Yours")}</h3>
           <ul className="space-y-2">{own.map(row)}</ul>
         </div>
       ) : null}
@@ -286,11 +287,11 @@ function TemplateBody({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-semibold tracking-tight">{t.name}</h2>
               {preview ? (
-                <Badge tone="warning">Preview, not saved yet</Badge>
+                <Badge tone="warning">{trl("Preview, not saved yet")}</Badge>
               ) : inUse ? (
-                <Badge tone="success">In use</Badge>
+                <Badge tone="success">{trl("In use")}</Badge>
               ) : (
-                <Badge>Reading about it</Badge>
+                <Badge>{trl("Reading about it")}</Badge>
               )}
             </div>
             <p className="mt-1 text-base">{t.tagline}</p>
@@ -368,9 +369,9 @@ function TemplateBody({
 
         <Card>
           <CardHeader
-            title="What to expect"
+            title={trl("What to expect")}
             action={
-              <div role="radiogroup" aria-label="Look ahead" className="flex gap-1">
+              <div role="radiogroup" aria-label={trl("Look ahead")} className="flex gap-1">
                 {YEARS.map((y) => (
                   <button
                     key={y}
@@ -395,7 +396,7 @@ function TemplateBody({
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="tnum text-2xl font-semibold">
                 {growth === null || growth === undefined ? "–" : `${growth}%`}
-                <span className="text-sm font-normal text-muted-foreground"> a year</span>
+                <span className="text-sm font-normal text-muted-foreground"> {trl("a year")}</span>
               </span>
               {growth ? <Trend pct={growth} suffix=" growth on your assumptions" /> : null}
             </div>
@@ -430,8 +431,8 @@ function TemplateBody({
       {preview ? (
         <Card>
           <CardHeader
-            title="The rules it will check"
-            description="Measured against your real figures once saved."
+            title={trl("The rules it will check")}
+            description={trl("Measured against your real figures once saved.")}
           />
           <CardBody>
             <ul className="space-y-2 text-sm">
@@ -447,7 +448,7 @@ function TemplateBody({
       ) : (
         <Card>
           <CardHeader
-            title="Is your money following it?"
+            title={trl("Is your money following it?")}
             description={
               measurable > 0
                 ? `${metCount} of ${measurable} measures on track.`
@@ -474,17 +475,17 @@ function TemplateBody({
                     {g.status === "ok" ? (
                       <CircleCheck
                         className="mt-0.5 size-4 shrink-0 text-success-ink"
-                        aria-label="On track"
+                        aria-label={trl("On track")}
                       />
                     ) : g.status === "gap" ? (
                       <CircleAlert
                         className="mt-0.5 size-4 shrink-0 text-warning"
-                        aria-label="Needs attention"
+                        aria-label={trl("Needs attention")}
                       />
                     ) : (
                       <CircleHelp
                         className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                        aria-label="Not measured yet"
+                        aria-label={trl("Not measured yet")}
                       />
                     )}
                     <span>
@@ -503,11 +504,11 @@ function TemplateBody({
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader title="The mind-set behind it" />
+          <CardHeader title={trl("The mind-set behind it")} />
           <CardBody className="space-y-3 text-sm">
             <p>{t.psychology}</p>
             <div>
-              <h3 className="font-medium">What it asks of you</h3>
+              <h3 className="font-medium">{trl("What it asks of you")}</h3>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
                 {t.asks.map((x) => (
                   <li key={x}>{x}</li>
@@ -517,10 +518,10 @@ function TemplateBody({
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Who it suits" />
+          <CardHeader title={trl("Who it suits")} />
           <CardBody className="space-y-3 text-sm">
             <div>
-              <h3 className="font-medium text-success-ink">Best for</h3>
+              <h3 className="font-medium text-success-ink">{trl("Best for")}</h3>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {t.suits.map((x) => (
                   <li key={x}>{x}</li>
@@ -528,7 +529,7 @@ function TemplateBody({
               </ul>
             </div>
             <div>
-              <h3 className="font-medium text-warning">Think twice if</h3>
+              <h3 className="font-medium text-warning">{trl("Think twice if")}</h3>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {t.notFor.map((x) => (
                   <li key={x}>{x}</li>
@@ -729,13 +730,13 @@ function Wizard({
         if (valid) save.mutate();
       }}
     >
-      <Field label="Name it" required>
+      <Field label={trl("Name it")} required>
         {(f) => (
           <Input
             {...f}
             value={a.name}
             maxLength={60}
-            placeholder="For example: Slow and steady"
+            placeholder={trl("For example: Slow and steady")}
             onChange={(e) => set({ name: e.target.value })}
           />
         )}
@@ -769,7 +770,7 @@ function Wizard({
         ]}
       />
       <Field
-        label="When will you start needing this money?"
+        label={trl("When will you start needing this money?")}
         help="In years. Money needed soon is never put at risk."
       >
         {(f) => (
@@ -793,7 +794,7 @@ function Wizard({
         ]}
       />
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Emergency fund (months)">
+        <Field label={trl("Emergency fund (months)")}>
           {(f) => (
             <Input
               {...f}
@@ -805,7 +806,7 @@ function Wizard({
             />
           )}
         </Field>
-        <Field label="Save (% of income)">
+        <Field label={trl("Save (% of income)")}>
           {(f) => (
             <Input
               {...f}
@@ -819,7 +820,7 @@ function Wizard({
         </Field>
       </div>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Anything you would never hold?</legend>
+        <legend className="mb-1.5 text-sm font-medium">{trl("Anything you would never hold?")}</legend>
         {(
           [
             ["equity", "Shares and equity funds"],
@@ -839,7 +840,7 @@ function Wizard({
           </label>
         ))}
       </fieldset>
-      <Field label="In your own words (optional)" help="Shown on your template, so you remember why.">
+      <Field label={trl("In your own words (optional)")} help="Shown on your template, so you remember why.">
         {(f) => (
           <Textarea
             {...f}
@@ -854,7 +855,7 @@ function Wizard({
           {editId ? "Save changes" : "Create and use"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => onDone(null)}>
-          Cancel
+          {trl("Cancel")}
         </Button>
       </div>
     </form>
@@ -874,7 +875,7 @@ function WizardPreview({ answers }: { answers: Answers }) {
   if (!valid)
     return (
       <Card className="p-8 text-center text-sm text-muted-foreground">
-        Give your template a name and the page fills in as you answer.
+        {trl("Give your template a name and the page fills in as you answer.")}
       </Card>
     );
   if (!q.data) return <Skeleton className="h-96" />;

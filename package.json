@@ -16,7 +16,9 @@
     "test": "pnpm -r test",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "gate:licences": "node tools/licences/scan.mjs --out docs/third-party/SCAN-latest.md",
+    "gate:intent": "node tools/intent/exam-guard.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",

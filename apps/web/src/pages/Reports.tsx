@@ -11,6 +11,7 @@ import { api, download } from "@/lib/api";
 import { fmt, monthLabel } from "@/lib/money";
 import { errorMessage, useDashboard } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 export function ReportsPage() {
   const [months, setMonths] = useState("12");
   const data = useDashboard(Number(months));
@@ -57,8 +58,8 @@ export function ReportsPage() {
   return (
     <>
       <PageHeader
-        title="Reports"
-        description="Trends over time, and everything you can take out."
+        title={trl("Reports")}
+        description={trl("Trends over time, and everything you can take out.")}
         actions={
           <>
             <Button variant="secondary" onClick={() => window.print()}>
@@ -66,7 +67,7 @@ export function ReportsPage() {
             </Button>
             <div className="w-44">
               <Select
-                aria-label="Period"
+                aria-label={trl("Period")}
                 value={months}
                 onValueChange={setMonths}
                 options={[
@@ -85,30 +86,30 @@ export function ReportsPage() {
         <Skeleton className="h-80" />
       ) : (
         <>
-          <section aria-label="Totals" className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <section aria-label={trl("Totals")} className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Income</p>
+              <p className="text-sm text-muted-foreground">{trl("Income")}</p>
               <p className="tnum mt-1 text-2xl font-semibold text-success">{fmt(totals.inc, d.currency)}</p>
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Spending</p>
+              <p className="text-sm text-muted-foreground">{trl("Spending")}</p>
               <p className="tnum mt-1 text-2xl font-semibold">{fmt(totals.exp, d.currency)}</p>
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Kept</p>
+              <p className="text-sm text-muted-foreground">{trl("Kept")}</p>
               <p
                 className={`tnum mt-1 text-2xl font-semibold ${totals.kept < 0n ? "text-danger" : "text-success"}`}
               >
                 {fmt(totals.kept, d.currency, "always")}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Income less spending, with investing counted as kept.
+                {trl("Income less spending, with investing counted as kept.")}
               </p>
             </Card>
           </section>
           <Card>
             <CardHeader
-              title="Money in and out"
+              title={trl("Money in and out")}
               description={`${monthLabel(d.cashflow[0]?.month ?? "")} to ${monthLabel(d.cashflow[d.cashflow.length - 1]?.month ?? "")}`}
             />
             <CardBody>
@@ -122,27 +123,27 @@ export function ReportsPage() {
         <Card className="mt-6" data-section="financial-year">
           <CardHeader
             title={`Financial year ${fy.data.label}`}
-            description="Month by month, from the start of your financial year (set in Settings)."
+            description={trl("Month by month, from the start of your financial year (set in Settings).")}
           />
           <CardBody className="overflow-x-auto">
             <table className="w-full min-w-[34rem] text-sm">
-              <caption className="sr-only">Income, spending, investing and what was kept, by month</caption>
+              <caption className="sr-only">{trl("Income, spending, investing and what was kept, by month")}</caption>
               <thead>
                 <tr className="text-left text-muted-foreground">
                   <th scope="col" className="py-2 pr-3 font-medium">
-                    Month
+                    {trl("Month")}
                   </th>
                   <th scope="col" className="py-2 pr-3 text-right font-medium">
-                    Income
+                    {trl("Income")}
                   </th>
                   <th scope="col" className="py-2 pr-3 text-right font-medium">
-                    Spent
+                    {trl("Spent")}
                   </th>
                   <th scope="col" className="py-2 pr-3 text-right font-medium">
-                    Invested
+                    {trl("Invested")}
                   </th>
                   <th scope="col" className="py-2 text-right font-medium">
-                    Kept
+                    {trl("Kept")}
                   </th>
                 </tr>
               </thead>
@@ -154,7 +155,7 @@ export function ReportsPage() {
                     </th>
                     {m.future ? (
                       <td colSpan={4} className="py-2 text-right text-muted-foreground">
-                        not yet
+                        {trl("not yet")}
                       </td>
                     ) : (
                       <>
@@ -172,7 +173,7 @@ export function ReportsPage() {
                 ))}
                 <tr className="border-t-2 border-border font-medium">
                   <th scope="row" className="py-2 pr-3 text-left">
-                    Year
+                    {trl("Year")}
                   </th>
                   <td className="tnum py-2 pr-3 text-right">
                     {fmt(fy.data.totals.incomeMinor, fy.data.currency)}
@@ -219,8 +220,8 @@ export function ReportsPage() {
 
       <Card className="mt-6">
         <CardHeader
-          title="Export your data"
-          description="Your data is yours. Take it any time, in a standard format."
+          title={trl("Export your data")}
+          description={trl("Your data is yours. Take it any time, in a standard format.")}
         />
         <CardBody className="flex flex-wrap gap-2">
           {(

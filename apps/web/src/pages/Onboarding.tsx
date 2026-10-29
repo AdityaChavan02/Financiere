@@ -41,6 +41,7 @@ import { QUOTES } from "@/lib/quotes";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 const BANKS = [
   "State Bank of India",
   "HDFC Bank",
@@ -444,13 +445,13 @@ export function OnboardingPage() {
           <a href="/" className="text-lg font-semibold tracking-tight">
             Financiere
             <span className="ml-2 text-sm font-normal text-muted-foreground">
-              Your personal money companion
+              {trl("Your personal money companion")}
             </span>
           </a>
           <div className="flex items-center gap-3">
             <span className="rounded-full border border-border bg-card/80 px-3 py-1.5 text-sm text-muted-foreground">
               About 1–3 min{" "}
-              <span className="sr-only">for setup; reviewing a long statement can take longer</span>
+              <span className="sr-only">{trl("for setup; reviewing a long statement can take longer")}</span>
             </span>
             <button
               type="button"
@@ -479,7 +480,7 @@ export function OnboardingPage() {
             aria-valuenow={progressPct}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Setup progress"
+            aria-label={trl("Setup progress")}
           >
             <div
               className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
@@ -502,50 +503,46 @@ export function OnboardingPage() {
                 <span className="mb-5 inline-flex size-11 items-center justify-center rounded-full bg-primary-soft text-primary-text">
                   <Sparkles aria-hidden="true" />
                 </span>
-                <p className="text-sm font-medium text-primary-text">A calm start, at your pace</p>
+                <p className="text-sm font-medium text-primary-text">{trl("A calm start, at your pace")}</p>
                 <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
                   Let’s make your money easier to understand, {firstName}.
                 </h1>
                 <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
-                  We’ll help you bring your accounts together, make sense of your spending and choose what
-                  you’d like to work toward. You’re in control—skip anything and come back later.
+                  {trl("We’ll help you bring your accounts together, make sense of your spending and choose what you’d like to work toward. You’re in control—skip anything and come back later.")}
                 </p>
                 <div className="mt-7 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-muted/70 p-4">
                     <Landmark className="mb-3 size-5 text-primary-text" aria-hidden="true" />
-                    <p className="font-medium">Your accounts, together</p>
+                    <p className="font-medium">{trl("Your accounts, together")}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Start with a statement from a bank you choose.
+                      {trl("Start with a statement from a bank you choose.")}
                     </p>
                   </div>
                   <div className="rounded-xl bg-muted/70 p-4">
                     <Heart className="mb-3 size-5 text-primary-text" aria-hidden="true" />
-                    <p className="font-medium">A plan that is yours</p>
+                    <p className="font-medium">{trl("A plan that is yours")}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Pick a goal—or leave it blank for now.
+                      {trl("Pick a goal—or leave it blank for now.")}
                     </p>
                   </div>
                 </div>
                 <p className="mt-auto pt-6 text-sm text-muted-foreground">
-                  Your data stays in this self-hosted Financiere installation. Setup choices are saved in this
-                  browser for this user; display mode follows your existing device-level appearance
-                  preference.
+                  {trl("Your data stays in this self-hosted Financiere installation. Setup choices are saved in this browser for this user; display mode follows your existing device-level appearance preference.")}
                 </p>
               </>
             ) : null}
 
             {step === 1 ? (
               <>
-                <p className="text-sm font-medium text-primary-text">Step 2 · Accounts</p>
+                <p className="text-sm font-medium text-primary-text">{trl("Step 2 · Accounts")}</p>
                 <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
-                  Which banks do you use?
+                  {trl("Which banks do you use?")}
                 </h1>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Choose one or more. We’ll use this list to help you match each statement. You can change it
-                  later.
+                  {trl("Choose one or more. We’ll use this list to help you match each statement. You can change it later.")}
                 </p>
                 <fieldset className="mt-6 min-h-0 flex-1">
-                  <legend className="mb-3 text-sm font-medium">Banks in India</legend>
+                  <legend className="mb-3 text-sm font-medium">{trl("Banks in India")}</legend>
                   <div className="grid max-h-64 items-start gap-2 overflow-y-auto pr-2 sm:grid-cols-2">
                     {BANKS.map((bank) => {
                       const checked = setup.banks.includes(bank);
@@ -585,7 +582,7 @@ export function OnboardingPage() {
                             <fieldset className="mt-2 border-t border-border/70 pt-2">
                               <legend className="sr-only">Account types at {bank}</legend>
                               <p className="mb-2 text-xs text-muted-foreground">
-                                Account types — select all that apply
+                                {trl("Account types — select all that apply")}
                               </p>
                               <div className="flex flex-wrap gap-x-4 gap-y-2">
                                 {ACCOUNT_TYPES.map((type) => (
@@ -655,24 +652,22 @@ export function OnboardingPage() {
                   onDismiss={(filename) => setRejected((r) => r.filter((x) => x.filename !== filename))}
                 />
                 <p className="mt-auto pt-5 text-xs text-muted-foreground">
-                  Your files are read by this local Financiere server and are not sent to an AI model. Account
-                  numbers, customer IDs and other details the bank prints are stored encrypted and shown masked.
+                  {trl("Your files are read by this local Financiere server and are not sent to an AI model. Account numbers, customer IDs and other details the bank prints are stored encrypted and shown masked.")}
                 </p>
               </>
             ) : null}
 
             {step === 3 ? (
               <>
-                <p className="text-sm font-medium text-primary-text">Step 4 · About you</p>
+                <p className="text-sm font-medium text-primary-text">{trl("Step 4 · About you")}</p>
                 <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
-                  What matters to you?
+                  {trl("What matters to you?")}
                 </h1>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Everything here is optional and can be changed later. Nothing is created or hidden based on your
-                  answers.
+                  {trl("Everything here is optional and can be changed later. Nothing is created or hidden based on your answers.")}
                 </p>
                 <fieldset className="mt-5 grid gap-2 sm:grid-cols-2">
-                  <legend className="mb-2 text-sm font-medium">Areas to track</legend>
+                  <legend className="mb-2 text-sm font-medium">{trl("Areas to track")}</legend>
                   {TRACK_AREAS.map(([value, label]) => (
                     <label
                       key={value}
@@ -695,7 +690,7 @@ export function OnboardingPage() {
                   ))}
                 </fieldset>
                 <label className="mt-5 block text-sm font-medium" htmlFor="goal">
-                  A goal for the next six months
+                  {trl("A goal for the next six months")}
                 </label>
                 <select
                   id="goal"
@@ -703,28 +698,28 @@ export function OnboardingPage() {
                   value={setup.goal}
                   onChange={(e) => update({ goal: e.target.value })}
                 >
-                  <option value="">I’ll decide later</option>
-                  <option value="emergency">Build an emergency fund</option>
-                  <option value="debt">Pay down debt</option>
-                  <option value="home">Save for a home</option>
-                  <option value="travel">Plan a trip</option>
-                  <option value="invest">Grow long-term savings</option>
-                  <option value="custom">Another goal</option>
+                  <option value="">{trl("I’ll decide later")}</option>
+                  <option value="emergency">{trl("Build an emergency fund")}</option>
+                  <option value="debt">{trl("Pay down debt")}</option>
+                  <option value="home">{trl("Save for a home")}</option>
+                  <option value="travel">{trl("Plan a trip")}</option>
+                  <option value="invest">{trl("Grow long-term savings")}</option>
+                  <option value="custom">{trl("Another goal")}</option>
                 </select>
                 {setup.goal === "custom" ? (
                   <label className="mt-3 block">
-                    <span className="text-sm font-medium">Your goal</span>
+                    <span className="text-sm font-medium">{trl("Your goal")}</span>
                     <input
                       className="mt-2 min-h-11 w-full rounded-lg border border-input bg-background px-3"
                       maxLength={100}
-                      placeholder="Write a few words"
+                      placeholder={trl("Write a few words")}
                       value={setup.customGoal ?? ""}
                       onChange={(e) => update({ customGoal: e.target.value })}
                     />
                   </label>
                 ) : null}
                 <fieldset className="mt-5">
-                  <legend className="text-sm font-medium">How would you like your money updates to sound?</legend>
+                  <legend className="text-sm font-medium">{trl("How would you like your money updates to sound?")}</legend>
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     {[
                       ["gentle", "Gentle and encouraging"],
@@ -758,9 +753,7 @@ export function OnboardingPage() {
                   Keep the product simple and show advanced sections only when I need them
                 </label>
                 <p className="mt-auto pt-5 text-xs leading-relaxed text-muted-foreground">
-                  This only sets a communication preference. Financiere does not infer a psychological profile from
-                  your answers or transactions. Light or dark mode is the button at the top right; colour themes are
-                  in Settings → Appearance.
+                  {trl("This only sets a communication preference. Financiere does not infer a psychological profile from your answers or transactions. Light or dark mode is the button at the top right; colour themes are in Settings → Appearance.")}
                 </p>
               </>
             ) : null}
@@ -770,13 +763,12 @@ export function OnboardingPage() {
                 <span className="mx-auto grid size-20 place-items-center rounded-full bg-success-soft text-success">
                   <Check className="size-10 onboarding-check" strokeWidth={2.5} aria-hidden="true" />
                 </span>
-                <p className="mt-7 text-sm font-medium text-primary-text">A thoughtful first step</p>
+                <p className="mt-7 text-sm font-medium text-primary-text">{trl("A thoughtful first step")}</p>
                 <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
                   You’re ready to begin, {firstName}.
                 </h1>
                 <p className="mx-auto mt-4 max-w-md leading-relaxed text-muted-foreground">
-                  Your financial picture will become clearer as you add verified account data. We’ll keep
-                  empty areas quiet until there’s enough information to make them useful.
+                  {trl("Your financial picture will become clearer as you add verified account data. We’ll keep empty areas quiet until there’s enough information to make them useful.")}
                 </p>
                 <div className="mx-auto mt-7 max-w-sm space-y-3 rounded-xl bg-muted/60 p-4 text-left text-sm">
                   <p className="flex items-center gap-2">
@@ -823,7 +815,7 @@ export function OnboardingPage() {
                   onClick={skip}
                   className="px-3 py-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
-                  Skip this step
+                  {trl("Skip this step")}
                 </button>
               ) : (
                 <span />
@@ -850,12 +842,12 @@ export function OnboardingPage() {
 
           <aside
             className="flex min-h-0 flex-col rounded-2xl border border-border/80 bg-card/70 p-4 backdrop-blur sm:p-5 lg:h-full lg:overflow-y-auto"
-            aria-label="A preview of your setup"
+            aria-label={trl("A preview of your setup")}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Your profile taking shape</span>
+              <span className="text-sm font-medium">{trl("Your profile taking shape")}</span>
               <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs text-primary-text">
-                Setup preview
+                {trl("Setup preview")}
               </span>
             </div>
             <div className="mt-5 flex-1 rounded-xl border border-border bg-background p-5">
@@ -871,7 +863,7 @@ export function OnboardingPage() {
                 </span>
               </div>
               <div className="mt-6 border-b border-border pb-4">
-                <p className="text-xs text-muted-foreground">Banks and account types</p>
+                <p className="text-xs text-muted-foreground">{trl("Banks and account types")}</p>
                 {setup.banks.length ? (
                   <div className="mt-2 space-y-1.5">
                     {setup.banks.map((bank) => (
@@ -886,7 +878,7 @@ export function OnboardingPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-1 text-sm font-medium">No banks selected yet</p>
+                  <p className="mt-1 text-sm font-medium">{trl("No banks selected yet")}</p>
                 )}
               </div>
               <div className="mt-4 space-y-3 border-b border-border pb-4">
@@ -895,7 +887,7 @@ export function OnboardingPage() {
                     <span className="text-xs">◎</span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-muted-foreground">What you’ll track</p>
+                    <p className="text-xs text-muted-foreground">{trl("What you’ll track")}</p>
                     <p className="mt-1 text-sm">
                       {setup.trackedAreas.length
                         ? TRACK_AREAS.filter(([value]) => setup.trackedAreas.includes(value))
@@ -910,7 +902,7 @@ export function OnboardingPage() {
                     <Heart className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-muted-foreground">Your next goal</p>
+                    <p className="text-xs text-muted-foreground">{trl("Your next goal")}</p>
                     <p className="mt-1 text-sm">
                       {setup.goal === "custom"
                         ? setup.customGoal || "Another goal"
@@ -969,7 +961,7 @@ export function OnboardingPage() {
                 </div>
               ) : (
                 <div className="mt-4 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-                  No statement added yet. Your profile can be created now, and you can import an account later.
+                  {trl("No statement added yet. Your profile can be created now, and you can import an account later.")}
                 </div>
               )}
             </div>
@@ -1009,22 +1001,22 @@ function LaunchIntro({ onDone }: { onDone: () => void }) {
   return (
     <div
       role="dialog"
-      aria-label="Welcome to Financiere"
+      aria-label={trl("Welcome to Financiere")}
       className={cn(
         "fixed inset-0 z-50 grid place-items-center bg-background transition-opacity duration-700 motion-reduce:transition-none",
         out ? "opacity-0" : "opacity-100",
       )}
     >
       <div className="text-center">
-        <p className="text-4xl font-semibold tracking-tight">Financiere</p>
-        <p className="mt-2 text-sm text-muted-foreground">Your money, made clear.</p>
+        <p className="text-4xl font-semibold tracking-tight">{trl("Financiere")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{trl("Your money, made clear.")}</p>
       </div>
       <button
         type="button"
         onClick={onDone}
         className="absolute bottom-8 right-8 rounded-md px-3 py-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
-        Skip
+        {trl("Skip")}
       </button>
     </div>
   );

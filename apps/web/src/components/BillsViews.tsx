@@ -10,6 +10,7 @@ import { MoneyText } from "./money";
 import { Button } from "./ui/button";
 import { Card, CardBody, CardHeader, Skeleton } from "./ui/card";
 
+import { trl } from "@/lib/i18n";
 interface CalItem {
   id: string;
   name: string;
@@ -71,13 +72,13 @@ export function BillsCalendar() {
     <Card>
       <CardHeader
         title={label}
-        description="Bills and subscriptions by the day they fall due."
+        description={trl("Bills and subscriptions by the day they fall due.")}
         action={
           <div className="flex items-center gap-1">
             <Button
               variant="secondary"
               size="icon"
-              aria-label="Previous month"
+              aria-label={trl("Previous month")}
               onClick={() => setMonth(shift(month, -1))}
             >
               <ChevronLeft />
@@ -85,7 +86,7 @@ export function BillsCalendar() {
             <Button
               variant="secondary"
               size="icon"
-              aria-label="Next month"
+              aria-label={trl("Next month")}
               onClick={() => setMonth(shift(month, 1))}
             >
               <ChevronRight />
@@ -137,7 +138,7 @@ export function BillsCalendar() {
                                 )}
                               >
                                 {d}
-                                {iso === today ? <span className="sr-only"> (today)</span> : null}
+                                {iso === today ? <span className="sr-only"> {trl("(today)")}</span> : null}
                               </span>
                               <ul className="space-y-0.5">
                                 {items.slice(0, 3).map((it) => (
@@ -210,21 +211,21 @@ export function IncomePlan({ series }: { series: SeriesLite[] }) {
 
   return (
     <div className="space-y-4">
-      <section aria-label="Monthly income plan" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label={trl("Monthly income plan")} className="grid gap-3 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Expected each month</p>
+          <p className="text-sm text-muted-foreground">{trl("Expected each month")}</p>
           <p className="tnum mt-1 text-2xl font-semibold text-success">
             <MoneyText minor={inTotal} currency={currency} tone="plain" className="font-semibold" />
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Already committed</p>
+          <p className="text-sm text-muted-foreground">{trl("Already committed")}</p>
           <p className="tnum mt-1 text-2xl font-semibold">
             <MoneyText minor={outTotal} currency={currency} tone="plain" className="font-semibold" />
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-sm text-muted-foreground">Left to plan</p>
+          <p className="text-sm text-muted-foreground">{trl("Left to plan")}</p>
           <p className={cn("tnum mt-1 text-2xl font-semibold", free < 0n && "text-danger")}>
             <MoneyText minor={free} currency={currency} tone="plain" className="font-semibold" />
           </p>
@@ -238,7 +239,7 @@ export function IncomePlan({ series }: { series: SeriesLite[] }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <PlanList
-          title="Money coming in"
+          title={trl("Money coming in")}
           empty="No income is tracked yet. Add your salary as a recurring income."
           rows={income}
           total={inTotal}
@@ -246,7 +247,7 @@ export function IncomePlan({ series }: { series: SeriesLite[] }) {
           share={share}
         />
         <PlanList
-          title="Money already spoken for"
+          title={trl("Money already spoken for")}
           empty="No bills, subscriptions or instalments yet."
           rows={committed}
           total={outTotal}
@@ -280,7 +281,7 @@ function PlanList({
 }) {
   return (
     <Card>
-      <CardHeader title={title} description="Each converted to a monthly amount." />
+      <CardHeader title={title} description={trl("Each converted to a monthly amount.")} />
       <CardBody>
         {rows.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">{empty}</p>

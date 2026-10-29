@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useAccounts } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Brief {
   id: string;
   accountId: string;
@@ -54,7 +55,7 @@ export function RefundReview({ canWrite }: { canWrite: boolean }) {
 
   return (
     <section
-      aria-label="Possible refunds"
+      aria-label={trl("Possible refunds")}
       data-section="refund-review"
       className="mb-4 rounded-lg border border-border bg-primary-soft p-4 text-sm"
     >
@@ -63,8 +64,7 @@ export function RefundReview({ canWrite }: { canWrite: boolean }) {
         {list.length} {list.length === 1 ? "credit looks" : "credits look"} like a refund
       </h2>
       <p className="mt-0.5 text-muted-foreground">
-        Say yes and each refund is counted against the purchase it undoes, in that month, instead of as
-        income.
+        {trl("Say yes and each refund is counted against the purchase it undoes, in that month, instead of as income.")}
       </p>
       <ul className="mt-3 divide-y divide-border rounded-md bg-card">
         {shown.map((l) => (

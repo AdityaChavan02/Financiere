@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { errorMessage, invalidateMoney, qk, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 type Values = Record<string, string | number | boolean | number[] | string[]>;
 interface Payload {
   settings: Values;
@@ -589,7 +590,7 @@ export function HouseholdRules() {
   return (
     <Card id="rules" className="scroll-mt-20 lg:col-span-2" data-section="household-rules">
       <CardHeader
-        title="Household rules"
+        title={trl("Household rules")}
         description={
           canEdit
             ? "The numbers behind alerts, insights, plans and totals. Change what suits your household; every value has a default."
@@ -622,7 +623,7 @@ export function HouseholdRules() {
                 save.mutate({ set: clean });
               }}
             >
-              Save changes
+              {trl("Save changes")}
             </Button>
             {Object.keys(dirty).length > 0 ? (
               <span className="text-sm text-muted-foreground">

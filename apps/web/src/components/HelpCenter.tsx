@@ -18,6 +18,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { AssistantPage } from "@/pages/Assistant";
 
+import { trl } from "@/lib/i18n";
 const TOPICS = [
   {
     id: "start",
@@ -162,20 +163,20 @@ function ProductPreview({ id, label }: { id: string; label: string }) {
                 </div>
                 <span className="text-xs text-danger">− ₹840</span>
                 <div className="col-span-2 mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>Suggested: Groceries · review before saving</span>
-                  <span className="rounded-full bg-warning/15 px-2 py-0.5">Needs review</span>
+                  <span>{trl("Suggested: Groceries · review before saving")}</span>
+                  <span className="rounded-full bg-warning/15 px-2 py-0.5">{trl("Needs review")}</span>
                 </div>
               </div>
               <div className="rounded-lg border border-border p-2">
                 <div className="flex justify-between text-xs">
-                  <span>Monthly total</span>
+                  <span>{trl("Monthly total")}</span>
                   <span>₹12,450</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                   <div className="h-full w-2/3 rounded-full bg-primary" />
                 </div>
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  Totals update from imported transactions
+                  {trl("Totals update from imported transactions")}
                 </p>
               </div>
             </div>
@@ -183,11 +184,11 @@ function ProductPreview({ id, label }: { id: string; label: string }) {
             <div className="mt-3 rounded-lg border border-border p-3">
               <div className="flex items-center gap-2">
                 <Landmark className="size-4 text-primary-text" />
-                <span className="text-xs font-medium">Emergency fund</span>
+                <span className="text-xs font-medium">{trl("Emergency fund")}</span>
               </div>
               <div className="mt-3 flex items-baseline justify-between">
                 <span className="text-lg font-semibold">₹42,000</span>
-                <span className="text-[10px] text-muted-foreground">of ₹1,00,000</span>
+                <span className="text-[10px] text-muted-foreground">{trl("of ₹1,00,000")}</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                 <div className="h-full w-[42%] rounded-full bg-primary" />
@@ -198,33 +199,33 @@ function ProductPreview({ id, label }: { id: string; label: string }) {
             </div>
           ) : assistant ? (
             <div className="mt-3 space-y-2 rounded-lg border border-border p-3">
-              <p className="text-[10px] text-muted-foreground">You · “How much did I spend on food?”</p>
+              <p className="text-[10px] text-muted-foreground">{trl("You · “How much did I spend on food?”")}</p>
               <div className="rounded-md bg-primary-soft/70 p-2 text-xs">
                 Your imported transactions show <b>₹8,240</b> in Food this month. I’ve included 18 categorized
                 transactions; 3 uncategorized rows are not included.
               </div>
               <p className="text-[10px] text-muted-foreground">
-                An answer grounded in your ledger, with its coverage explained.
+                {trl("An answer grounded in your ledger, with its coverage explained.")}
               </p>
             </div>
           ) : (
             <div className="mt-3 grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-border p-2">
-                <p className="text-[10px] text-muted-foreground">Accounts</p>
-                <p className="mt-1 text-sm font-semibold">2 accounts</p>
+                <p className="text-[10px] text-muted-foreground">{trl("Accounts")}</p>
+                <p className="mt-1 text-sm font-semibold">{trl("2 accounts")}</p>
                 <div className="mt-2 flex items-center gap-1 text-[10px] text-success">
                   <ArrowDownLeft className="size-3" /> Income
                 </div>
               </div>
               <div className="rounded-lg border border-border p-2">
-                <p className="text-[10px] text-muted-foreground">This month</p>
+                <p className="text-[10px] text-muted-foreground">{trl("This month")}</p>
                 <p className="mt-1 text-sm font-semibold">₹36,200</p>
                 <div className="mt-2 flex items-center gap-1 text-[10px] text-danger">
                   <ArrowUpRight className="size-3" /> Spending
                 </div>
               </div>
               <div className="col-span-2 rounded-lg border border-dashed border-border p-2 text-[10px] text-muted-foreground">
-                Every number is derived from saved account and transaction records.
+                {trl("Every number is derived from saved account and transaction records.")}
               </div>
             </div>
           )}
@@ -271,13 +272,13 @@ export function HelpCenter({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Help and guided tour"
-        description="Explore a topic, take an interactive product tour, or ask Warren."
+        title={trl("Help and guided tour")}
+        description={trl("Explore a topic, take an interactive product tour, or ask Warren.")}
         className="h-[92dvh] w-[calc(100vw-1rem)] max-h-[92dvh] max-w-[96rem] overflow-hidden p-0 sm:w-[calc(100vw-2rem)]"
       >
         <div className="grid min-h-[68dvh] gap-4 lg:h-[74dvh] lg:min-h-0 lg:grid-cols-[13rem_minmax(16rem,1fr)_minmax(20rem,0.9fr)]">
           <nav
-            aria-label="Help topics"
+            aria-label={trl("Help topics")}
             className="min-w-0 border-b border-border pb-3 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pr-3"
           >
             <Button
@@ -289,7 +290,7 @@ export function HelpCenter({
                 moveTour(0);
               }}
             >
-              Start guided tour
+              {trl("Start guided tour")}
             </Button>
             <Button
               variant="secondary"
@@ -300,7 +301,7 @@ export function HelpCenter({
                 setGuides(true);
               }}
             >
-              Guides
+              {trl("Guides")}
             </Button>
             <Button
               variant="secondary"
@@ -311,7 +312,7 @@ export function HelpCenter({
                 setWriting(true);
               }}
             >
-              Write to us
+              {trl("Write to us")}
             </Button>
             <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
               {TOPICS.map((item, index) => (
@@ -341,12 +342,11 @@ export function HelpCenter({
             </ul>
           </nav>
           {guides ? (
-            <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label="Guides">
-              <p className="text-xs font-medium uppercase tracking-wide text-primary-text">Guides</p>
-              <h2 className="mt-2 text-xl font-semibold">Short guides, one small action at a time</h2>
+            <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label={trl("Guides")}>
+              <p className="text-xs font-medium uppercase tracking-wide text-primary-text">{trl("Guides")}</p>
+              <h2 className="mt-2 text-xl font-semibold">{trl("Short guides, one small action at a time")}</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Each guide ticks a step off by itself when you really do it. You can stop whenever you like and start it
-                again here.
+                {trl("Each guide ticks a step off by itself when you really do it. You can stop whenever you like and start it again here.")}
               </p>
               <ul className="mt-4 space-y-3">
                 {WALKTHROUGHS.map((w) => {
@@ -357,7 +357,7 @@ export function HelpCenter({
                         <div>
                           <p className="text-sm font-medium">
                             {w.title}
-                            {done ? <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs text-success">Done</span> : null}
+                            {done ? <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs text-success">{trl("Done")}</span> : null}
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {w.promise} About {w.minutes} minute{w.minutes === 1 ? "" : "s"}, {w.steps.length} step{w.steps.length === 1 ? "" : "s"}.
@@ -380,7 +380,7 @@ export function HelpCenter({
               </ul>
             </section>
           ) : writing ? (
-            <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label="Write to us">
+            <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label={trl("Write to us")}>
               <FeedbackForm />
             </section>
           ) : (
@@ -398,7 +398,7 @@ export function HelpCenter({
               <div className="mt-4">
                 <ProductPreview id={active.id} label={active.label} />
                 <p className="mt-2 text-[11px] text-muted-foreground">
-                  Illustrative demo · example values only. Your records are not changed by the tour.
+                  {trl("Illustrative demo · example values only. Your records are not changed by the tour.")}
                 </p>
               </div>
             ) : null}
@@ -424,12 +424,12 @@ export function HelpCenter({
                   onOpenChange(false);
                 }}
               >
-                Open this area
+                {trl("Open this area")}
               </Button>
               {tourIndex !== null ? (
                 <>
                   <Button variant="ghost" disabled={tourIndex === 0} onClick={() => moveTour(tourIndex - 1)}>
-                    Previous
+                    {trl("Previous")}
                   </Button>
                   {tourIndex < TOPICS.length - 1 ? (
                     <Button variant="primary" onClick={() => moveTour(tourIndex + 1)}>
@@ -443,21 +443,20 @@ export function HelpCenter({
                         onOpenChange(false);
                       }}
                     >
-                      Finish tour
+                      {trl("Finish tour")}
                     </Button>
                   )}
                 </>
               ) : null}
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              The tour is a guided, animated walkthrough with examples and FAQs—not a recording. Demo figures
-              are illustrative; the tour never edits your data.
+              {trl("The tour is a guided, animated walkthrough with examples and FAQs—not a recording. Demo figures are illustrative; the tour never edits your data.")}
             </p>
           </section>
           )}
           <section
             className="flex min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-xl border border-border lg:min-h-0"
-            aria-label="Ask Warren for help"
+            aria-label={trl("Ask Warren for help")}
           >
             <AssistantPage compact />
           </section>

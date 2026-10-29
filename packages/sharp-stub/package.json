@@ -1,0 +1,10 @@
+{
+  "name": "sharp",
+  "version": "0.0.0-stub",
+  "description": "An empty stand-in for sharp. transformers.js imports sharp even when no image is read; the real package carries an LGPL image library (libvips) that this product does not ship. Using it for an image throws.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js" }
+}

@@ -16,6 +16,7 @@ import { useLedger, useLedgerWrites } from "@/lib/ledger";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Cost {
   id: string;
   label: string;
@@ -155,8 +156,8 @@ export function PropertiesPage() {
   return (
     <>
       <PageHeader
-        title="Properties"
-        description="What the family owns, who pays what for it, and the papers that go with it."
+        title={trl("Properties")}
+        description={trl("What the family owns, who pays what for it, and the papers that go with it.")}
         actions={
           canWrite ? (
             <Button variant="primary" onClick={() => setEditing("new")}>
@@ -171,8 +172,8 @@ export function PropertiesPage() {
         <Card>
           <EmptyState
             icon={<Building2 />}
-            title="No properties yet"
-            description="Add a home, land or a vehicle. Note what it costs to keep and who pays, and attach its documents."
+            title={trl("No properties yet")}
+            description={trl("Add a home, land or a vehicle. Note what it costs to keep and who pays, and attach its documents.")}
             action={
               canWrite ? (
                 <Button variant="primary" onClick={() => setEditing("new")}>
@@ -183,7 +184,7 @@ export function PropertiesPage() {
           />
         </Card>
       ) : (
-        <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" aria-label="Properties">
+        <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" aria-label={trl("Properties")}>
           {items.map((p) => (
             <li key={p.id} className="min-w-0">
               <Card data-entity="property" className="h-fit overflow-hidden">
@@ -198,7 +199,7 @@ export function PropertiesPage() {
                     </div>
                     {p.valueMinor ? (
                       <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Current value</p>
+                        <p className="text-xs text-muted-foreground">{trl("Current value")}</p>
                         <MoneyText
                           minor={p.valueMinor}
                           currency={p.currency}
@@ -214,7 +215,7 @@ export function PropertiesPage() {
                   </div>
 
                   {p.history.length > 1 ? (
-                    <section aria-label="Value history" className="rounded-lg bg-muted/60 px-3 py-2">
+                    <section aria-label={trl("Value history")} className="rounded-lg bg-muted/60 px-3 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1.5">
                           <TrendingUp className="size-3.5" aria-hidden="true" /> Value history
@@ -239,7 +240,7 @@ export function PropertiesPage() {
                             className="cursor-pointer text-primary-text underline underline-offset-2"
                             onClick={() => setValueFor(p)}
                           >
-                            Record a new value
+                            {trl("Record a new value")}
                           </button>
                         ) : null}
                       </p>
@@ -251,7 +252,7 @@ export function PropertiesPage() {
                         className="cursor-pointer text-primary-text underline underline-offset-2"
                         onClick={() => setValueFor(p)}
                       >
-                        Record a new value
+                        {trl("Record a new value")}
                       </button>{" "}
                       each year to see how it is growing.
                     </p>
@@ -260,7 +261,7 @@ export function PropertiesPage() {
                   {p.loan && p.equityMinor !== null ? (
                     <dl className="mt-3 grid grid-cols-3 gap-2 rounded-md bg-muted p-3 text-sm">
                       <div>
-                        <dt className="text-xs text-muted-foreground">Worth</dt>
+                        <dt className="text-xs text-muted-foreground">{trl("Worth")}</dt>
                         <dd>
                           <MoneyText minor={p.valueMinor ?? "0"} currency={p.currency} tone="plain" />
                         </dd>
@@ -272,7 +273,7 @@ export function PropertiesPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-muted-foreground">You own</dt>
+                        <dt className="text-xs text-muted-foreground">{trl("You own")}</dt>
                         <dd className="font-semibold">
                           <MoneyText minor={p.equityMinor} currency={p.currency} tone="plain" />
                         </dd>
@@ -282,7 +283,7 @@ export function PropertiesPage() {
 
                   <div className="mt-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-medium">Who pays what</h3>
+                      <h3 className="text-sm font-medium">{trl("Who pays what")}</h3>
                       {canWrite ? (
                         <Button size="sm" variant="ghost" onClick={() => setCostFor(p)}>
                           <Plus aria-hidden="true" /> Add
@@ -291,7 +292,7 @@ export function PropertiesPage() {
                     </div>
                     {p.costs.length === 0 ? (
                       <p className="py-2 text-sm text-muted-foreground">
-                        Nothing noted. Add tax, maintenance, a loan instalment or rent received.
+                        {trl("Nothing noted. Add tax, maintenance, a loan instalment or rent received.")}
                       </p>
                     ) : (
                       <ul className="mt-1 divide-y divide-border">
@@ -427,7 +428,7 @@ export function PropertiesPage() {
       <Dialog open={docsFor !== null} onOpenChange={(o) => !o && setDocsFor(null)}>
         <DialogContent
           title={`Documents: ${docsFor?.name ?? ""}`}
-          description="Deeds, tax receipts, agreements."
+          description={trl("Deeds, tax receipts, agreements.")}
           side="right"
         >
           {docsFor ? <DocumentsPanel propertyId={docsFor.id} defaultType="agreement" /> : null}
@@ -437,7 +438,7 @@ export function PropertiesPage() {
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Remove ${deleting?.name ?? "this property"}?`}
-        description="Its cost notes go with it. Documents stay in your Documents list."
+        description={trl("Its cost notes go with it. Documents stay in your Documents list.")}
         confirmLabel="Remove property"
         loading={w.remove.isPending}
         onConfirm={() => deleting && w.remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}

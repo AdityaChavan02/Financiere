@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 
+import { trl } from "@/lib/i18n";
 interface LicenseStatus {
   state: "none" | "valid" | "expiring" | "grace" | "expired";
   daysLeft: number | null;
@@ -56,7 +57,7 @@ export function LicenseBanner() {
       <p className="min-w-0 flex-1">{message}</p>
       <button
         type="button"
-        aria-label="Hide this reminder for today"
+        aria-label={trl("Hide this reminder for today")}
         className="rounded p-1 hover:bg-black/5"
         onClick={() => {
           try {

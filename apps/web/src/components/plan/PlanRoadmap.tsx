@@ -32,6 +32,7 @@ import { api } from "@/lib/api";
 import { fmt, fmtCompact } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 export type AssetClass = "cash" | "debt" | "gold" | "silver" | "equity" | "property";
 export const CLASSES: AssetClass[] = ["cash", "debt", "gold", "silver", "equity", "property"];
 type Profile = "conservative" | "balanced" | "growth";
@@ -226,20 +227,20 @@ export function PlanRoadmap() {
           Following <strong className="text-foreground">{d.template.name}</strong>
           {d.template.fixedMix ? ", which sets the mix below" : ""}.{" "}
           <Link className="text-primary-text underline underline-offset-2" to="/plan">
-            Change the strategy
+            {trl("Change the strategy")}
           </Link>
         </p>
       ) : null}
 
       {/* the span */}
-      <section aria-label="How far ahead to look">
+      <section aria-label={trl("How far ahead to look")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold tracking-tight">Look ahead</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{trl("Look ahead")}</h2>
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
             <SlidersHorizontal aria-hidden="true" /> Change the assumptions
           </Button>
         </div>
-        <div role="radiogroup" aria-label="Time span" className="mt-2 flex flex-wrap gap-1.5">
+        <div role="radiogroup" aria-label={trl("Time span")} className="mt-2 flex flex-wrap gap-1.5">
           {d.horizons.map((h) => (
             <button
               key={h.id}
@@ -269,18 +270,18 @@ export function PlanRoadmap() {
             }}
           >
             <label className="sr-only" htmlFor="custom-span">
-              Custom span in years
+              {trl("Custom span in years")}
             </label>
             <Input
               id="custom-span"
               inputMode="decimal"
-              placeholder="Years"
+              placeholder={trl("Years")}
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
               className="h-9 w-24 min-h-9 rounded-full"
             />
             <Button type="submit" size="sm" variant="secondary" disabled={!custom.trim()}>
-              Custom
+              {trl("Custom")}
             </Button>
           </form>
         </div>
@@ -293,15 +294,14 @@ export function PlanRoadmap() {
         <Card>
           <CardBody>
             <p className="text-sm">
-              The plan is built from what comes in and goes out. Add a few transactions, or import a
-              statement, and this page fills in.
+              {trl("The plan is built from what comes in and goes out. Add a few transactions, or import a statement, and this page fills in.")}
             </p>
             <div className="mt-3 flex gap-2">
               <Button asChild variant="primary" size="sm">
-                <Link to="/import">Import a statement</Link>
+                <Link to="/import">{trl("Import a statement")}</Link>
               </Button>
               <Button asChild variant="secondary" size="sm">
-                <Link to="/transactions?new=1">Add a transaction</Link>
+                <Link to="/transactions?new=1">{trl("Add a transaction")}</Link>
               </Button>
             </div>
           </CardBody>
@@ -328,7 +328,7 @@ export function PlanRoadmap() {
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-sm text-muted-foreground">Of that, you put in</p>
+          <p className="text-sm text-muted-foreground">{trl("Of that, you put in")}</p>
           <p className="tnum mt-1 text-2xl font-semibold">
             <MoneyText
               minor={p.atHorizon.contributedMinor}
@@ -343,7 +343,7 @@ export function PlanRoadmap() {
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-sm text-muted-foreground">You keep each month</p>
+          <p className="text-sm text-muted-foreground">{trl("You keep each month")}</p>
           <p className="tnum mt-1 text-2xl font-semibold">
             <MoneyText
               minor={p.today.monthlySurplusMinor}
@@ -368,7 +368,7 @@ export function PlanRoadmap() {
           )}
         >
           <CardBody>
-            <h3 className="text-sm font-semibold">Already due inside this period</h3>
+            <h3 className="text-sm font-semibold">{trl("Already due inside this period")}</h3>
             <p className="mt-1 text-sm">
               <MoneyText minor={p.dueInHorizon.dueMinor} currency={cur} tone="plain" /> falls due from your{" "}
               {`pots and funds`}. At your current surplus you could set aside{" "}
@@ -395,12 +395,12 @@ export function PlanRoadmap() {
       {/* independence */}
       <Card data-section="independence">
         <CardHeader
-          title="Financial independence"
-          description="The size of pot that could pay for your household's spending without you working, at the withdrawal rate you chose."
+          title={trl("Financial independence")}
+          description={trl("The size of pot that could pay for your household's spending without you working, at the withdrawal rate you chose.")}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Needed today" value={p.independence.numberTodayMinor} cur={cur} />
+            <Stat label={trl("Needed today")} value={p.independence.numberTodayMinor} cur={cur} />
             <Stat
               label={`Needed in ${p.horizonLabel}`}
               value={p.independence.numberAtHorizonMinor}
@@ -408,7 +408,7 @@ export function PlanRoadmap() {
               hint="Spending grows with inflation"
             />
             <div>
-              <p className="text-xs text-muted-foreground">At your current pace</p>
+              <p className="text-xs text-muted-foreground">{trl("At your current pace")}</p>
               <p className="mt-0.5 text-lg font-semibold">
                 {p.independence.yearsAtCurrentPace === null
                   ? "More than 75 years"
@@ -465,8 +465,8 @@ export function PlanRoadmap() {
       {/* family protection */}
       <Card data-section="protection">
         <CardHeader
-          title="Protecting the people who depend on you"
-          description="Wealth is only safe if one bad year cannot undo it, and it reaches the right people."
+          title={trl("Protecting the people who depend on you")}
+          description={trl("Wealth is only safe if one bad year cannot undo it, and it reaches the right people.")}
           action={<ShieldCheck className="size-5 text-muted-foreground" aria-hidden="true" />}
         />
         <CardBody>
@@ -524,12 +524,12 @@ export function PlanRoadmap() {
       <Card data-section="allocation">
         <CardHeader
           title={`A model mix for ${p.horizonLabel}`}
-          description="Longer spans can hold more that grows and swings; shorter ones need to be there when you need them."
+          description={trl("Longer spans can hold more that grows and swings; shorter ones need to be there when you need them.")}
         />
         <CardBody className="space-y-4">
           <div className="space-y-2">
-            <MixBar title="Model" values={p.allocation.target} />
-            <MixBar title="You hold" values={p.allocation.current} muted />
+            <MixBar title={trl("Model")} values={p.allocation.target} />
+            <MixBar title={trl("You hold")} values={p.allocation.current} muted />
           </div>
           {d.basedOn.realEstateMinor && BigInt(d.basedOn.realEstateMinor) > 0n ? (
             <p
@@ -542,7 +542,7 @@ export function PlanRoadmap() {
               the model above does not suggest buying more.
             </p>
           ) : null}
-          <ul className="grid gap-3 sm:grid-cols-2" aria-label="Asset classes">
+          <ul className="grid gap-3 sm:grid-cols-2" aria-label={trl("Asset classes")}>
             {CLASSES.filter((c) => p.allocation.target[c] > 0 || p.allocation.current[c] > 0).map((c) => {
               const delta = BigInt(p.allocation.deltaMinor[c]);
               return (
@@ -573,8 +573,7 @@ export function PlanRoadmap() {
             })}
           </ul>
           <p className="text-xs text-muted-foreground">
-            Your home is not counted as an investment. Holdings come from Investments and Holdings; classes
-            are approximate (an investment account is read as shares and funds).
+            {trl("Your home is not counted as an investment. Holdings come from Investments and Holdings; classes are approximate (an investment account is read as shares and funds).")}
           </p>
         </CardBody>
       </Card>
@@ -582,13 +581,13 @@ export function PlanRoadmap() {
       {/* next steps */}
       <Card data-section="next-steps">
         <CardHeader
-          title="What to do next, in order"
-          description="The heaviest first. Each opens the place to act."
+          title={trl("What to do next, in order")}
+          description={trl("The heaviest first. Each opens the place to act.")}
         />
         <CardBody>
           {p.steps.length === 0 ? (
             <p className="py-4 text-center text-sm text-muted-foreground">
-              Nothing urgent. Keep saving, and check back as your numbers change.
+              {trl("Nothing urgent. Keep saving, and check back as your numbers change.")}
             </p>
           ) : (
             <ol className="space-y-3">
@@ -629,11 +628,11 @@ export function PlanRoadmap() {
       {needsEffort.length > 0 ? (
         <Card data-section="needs-effort">
           <CardHeader
-            title="Where your goals need more effort"
-            description="Smaller targets that are behind, most effort first."
+            title={trl("Where your goals need more effort")}
+            description={trl("Smaller targets that are behind, most effort first.")}
             action={
               <Button asChild variant="ghost" size="sm">
-                <Link to="/plan?tab=goals">All goals</Link>
+                <Link to="/plan?tab=goals">{trl("All goals")}</Link>
               </Button>
             }
           />
@@ -697,7 +696,7 @@ function MixBar({
     <div className="grid grid-cols-[5.5rem_1fr] items-center gap-3">
       <span className="text-xs font-medium text-muted-foreground">{title}</span>
       {total === 0 ? (
-        <span className="text-xs text-muted-foreground">Nothing invested yet.</span>
+        <span className="text-xs text-muted-foreground">{trl("Nothing invested yet.")}</span>
       ) : (
         <div
           className={cn("flex h-5 overflow-hidden rounded-md", muted && "opacity-90")}
@@ -753,16 +752,16 @@ function ProjectionChart({
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  When
+                  {trl("When")}
                 </th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">
-                  Projected
+                  {trl("Projected")}
                 </th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">
-                  In today's money
+                  {trl("In today's money")}
                 </th>
                 <th scope="col" className="py-2 text-right font-medium">
-                  Independence number
+                  {trl("Independence number")}
                 </th>
               </tr>
             </thead>
@@ -910,14 +909,14 @@ function AssumptionsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Assumptions behind the plan"
+        title={trl("Assumptions behind the plan")}
         description={`Every number here is an estimate you control. Defaults are cautious, round and written down so you can judge them. Span: ${spanLabel(months)}.`}
         side="right"
       >
         <div className="space-y-5">
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">How you like to invest</legend>
-            <div role="radiogroup" aria-label="Risk profile" className="grid grid-cols-3 gap-2">
+            <legend className="mb-1.5 text-sm font-medium">{trl("How you like to invest")}</legend>
+            <div role="radiogroup" aria-label={trl("Risk profile")} className="grid grid-cols-3 gap-2">
               {(["conservative", "balanced", "growth"] as const).map((r) => (
                 <button
                   key={r}
@@ -937,8 +936,7 @@ function AssumptionsDialog({
               ))}
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Conservative holds less in shares than balanced; growth holds more. It changes the model mix
-              only, and not when a strategy template has set its own mix.
+              {trl("Conservative holds less in shares than balanced; growth holds more. It changes the model mix only, and not when a strategy template has set its own mix.")}
             </p>
           </fieldset>
 
@@ -982,9 +980,9 @@ function AssumptionsDialog({
           </div>
 
           <fieldset>
-            <legend className="mb-1 text-sm font-medium">Expected growth a year, by kind of holding</legend>
+            <legend className="mb-1 text-sm font-medium">{trl("Expected growth a year, by kind of holding")}</legend>
             <p className="mb-2 text-xs text-muted-foreground">
-              Long-run averages, before tax. Real years vary, and shares can fall for long stretches.
+              {trl("Long-run averages, before tax. Real years vary, and shares can fall for long stretches.")}
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {CLASSES.map((c) =>
@@ -1001,10 +999,10 @@ function AssumptionsDialog({
             </Button>
             <span className="flex gap-2">
               <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button variant="secondary">{trl("Cancel")}</Button>
               </DialogClose>
               <Button variant="primary" loading={save.isPending} onClick={() => save.mutate(draft)}>
-                Save and recalculate
+                {trl("Save and recalculate")}
               </Button>
             </span>
           </div>

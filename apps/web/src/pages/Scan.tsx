@@ -47,6 +47,7 @@ import { errorMessage, useMe } from "@/lib/queries";
 import { type Applied, applyDraft, buildDraft, type Draft, type Suggest } from "@/lib/scan/drafts";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 type Phase = "idle" | "reading" | "review" | "saving" | "done";
 
 const KIND_CHOICES: DocKind[] = [
@@ -242,8 +243,8 @@ export function ScanPage() {
   return (
     <>
       <PageHeader
-        title="Import by scanning"
-        description="A bill, receipt, policy, rent agreement, salary slip or statement. It is read on this device, sorted, and entered only after you check it."
+        title={trl("Import by scanning")}
+        description={trl("A bill, receipt, policy, rent agreement, salary slip or statement. It is read on this device, sorted, and entered only after you check it.")}
         actions={
           phase !== "idle" && phase !== "done" ? (
             <Button variant="ghost" onClick={reset}>
@@ -280,7 +281,7 @@ export function ScanPage() {
                 accept="image/*"
                 capture="environment"
                 className="sr-only"
-                aria-label="Take a photo of a document"
+                aria-label={trl("Take a photo of a document")}
                 onChange={(e) => void start(Array.from(e.target.files ?? []))}
               />
               <input
@@ -289,7 +290,7 @@ export function ScanPage() {
                 accept="image/*,application/pdf"
                 multiple
                 className="sr-only"
-                aria-label="Choose photos or PDF files"
+                aria-label={trl("Choose photos or PDF files")}
                 onChange={(e) => void start(Array.from(e.target.files ?? []))}
               />
               <button
@@ -302,7 +303,7 @@ export function ScanPage() {
                 onClick={() => fileRef.current?.click()}
                 className="hidden w-full cursor-pointer rounded-lg border-2 border-dashed border-border p-8 text-center text-sm text-muted-foreground hover:bg-accent sm:block"
               >
-                Or drop photos and PDFs here. Several pages of one document can go together.
+                {trl("Or drop photos and PDFs here. Several pages of one document can go together.")}
               </button>
               <ul className="grid gap-1.5 text-sm text-muted-foreground sm:grid-cols-2">
                 {[
@@ -324,15 +325,14 @@ export function ScanPage() {
                   <ClipboardPaste className="size-4" aria-hidden="true" /> Paste the text instead
                 </summary>
                 <p className="mt-2 text-muted-foreground">
-                  If you already have the words of a document (copied from an email or a PDF), paste them
-                  here.
+                  {trl("If you already have the words of a document (copied from an email or a PDF), paste them here.")}
                 </p>
                 <Textarea
                   className="mt-2"
                   rows={6}
                   value={paste}
                   onChange={(e) => setPaste(e.target.value)}
-                  aria-label="Text of the document"
+                  aria-label={trl("Text of the document")}
                 />
                 <Button
                   className="mt-2"
@@ -340,13 +340,13 @@ export function ScanPage() {
                   disabled={paste.trim().length < 20}
                   onClick={() => void readPasted()}
                 >
-                  Read this text
+                  {trl("Read this text")}
                 </Button>
               </details>
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Private by design" />
+            <CardHeader title={trl("Private by design")} />
             <CardBody className="space-y-3 text-sm">
               <p className="flex gap-2">
                 <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> The photo is read on this
@@ -354,21 +354,19 @@ export function ScanPage() {
                 to keep it.
               </p>
               <p className="text-muted-foreground">
-                Only the few details you confirm (a payee, an amount, a date) are saved to your records.
+                {trl("Only the few details you confirm (a payee, an amount, a date) are saved to your records.")}
               </p>
               <div>
-                <h3 className="font-medium">Reading quality</h3>
+                <h3 className="font-medium">{trl("Reading quality")}</h3>
                 {manifest.isPending ? (
                   <Skeleton className="mt-2 h-20" />
                 ) : installed.length === 0 ? (
                   <p className="mt-1 text-muted-foreground">
-                    The reading models are not installed on this server, so photos cannot be read yet. PDFs
-                    that contain text, and pasted text, work now. Whoever runs this install can add the models
-                    (see the README).
+                    {trl("The reading models are not installed on this server, so photos cannot be read yet. PDFs that contain text, and pasted text, work now. Whoever runs this install can add the models (see the README).")}
                   </p>
                 ) : (
                   <fieldset className="mt-1 space-y-1.5">
-                    <legend className="sr-only">Reading quality</legend>
+                    <legend className="sr-only">{trl("Reading quality")}</legend>
                     {(["auto", ...installed] as TierPreference[]).map((t) => (
                       <label key={t} className="flex min-h-10 cursor-pointer items-start gap-2">
                         <input
@@ -409,14 +407,13 @@ export function ScanPage() {
             aria-live="polite"
           >
             <ScanLine className="size-10 animate-pulse text-primary-text" aria-hidden="true" />
-            <h2 className="text-lg font-semibold">Reading on this device</h2>
+            <h2 className="text-lg font-semibold">{trl("Reading on this device")}</h2>
             <p className="text-sm text-muted-foreground">
               {engineNote || progress?.note || "Working"}
               {progress && progress.pages > 1 ? ` (page ${progress.page} of ${progress.pages})` : ""}
             </p>
             <p className="max-w-md text-xs text-muted-foreground">
-              The first reading downloads the reader from this server and keeps it on your device. After that
-              it works without a connection.
+              {trl("The first reading downloads the reader from this server and keeps it on your device. After that it works without a connection.")}
             </p>
           </CardBody>
         </Card>
@@ -426,8 +423,8 @@ export function ScanPage() {
         <div className="space-y-4">
           <Card className="p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">This looks like</span>
-              <div role="radiogroup" aria-label="Kind of document" className="flex flex-wrap gap-1.5">
+              <span className="text-sm text-muted-foreground">{trl("This looks like")}</span>
+              <div role="radiogroup" aria-label={trl("Kind of document")} className="flex flex-wrap gap-1.5">
                 {KIND_CHOICES.map((k) => (
                   <button
                     key={k}
@@ -459,7 +456,7 @@ export function ScanPage() {
 
           {tally ? <TallyNote status={tally.status} message={tally.message} /> : null}
           {understood.warnings.length > 0 ? (
-            <ul className="space-y-1.5" aria-label="Things to check">
+            <ul className="space-y-1.5" aria-label={trl("Things to check")}>
               {understood.warnings.map((w) => (
                 <li
                   key={w}
@@ -473,7 +470,7 @@ export function ScanPage() {
           ) : null}
 
           <SidePanel
-            title="Check and save"
+            title={trl("Check and save")}
             description={`${DOC_KIND_LABEL[kind]}. Change anything that is wrong.`}
           >
             <DraftForm draft={draft} onChange={setDraft} currency={currency} suggest={suggest} />
@@ -493,18 +490,17 @@ export function ScanPage() {
                     Keep the {files[0]?.type === "application/pdf" ? "file" : "photo"} with the record
                   </span>
                   <span className="block text-muted-foreground">
-                    Stored encrypted with your records. Off by default: nothing leaves this device unless you
-                    tick it.
+                    {trl("Stored encrypted with your records. Off by default: nothing leaves this device unless you tick it.")}
                   </span>
                 </span>
               </label>
             ) : null}
             <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
               <Button variant="primary" loading={phase === "saving"} onClick={() => void save()}>
-                Confirm and save
+                {trl("Confirm and save")}
               </Button>
               <Button variant="ghost" onClick={reset}>
-                Cancel
+                {trl("Cancel")}
               </Button>
             </div>
           </SidePanel>
@@ -513,13 +509,13 @@ export function ScanPage() {
             {previewUrl ? (
               <Card className="overflow-hidden">
                 <CardHeader
-                  title="Your photo"
-                  description="Boxes mark what was read. Amber ones were hard to read."
+                  title={trl("Your photo")}
+                  description={trl("Boxes mark what was read. Amber ones were hard to read.")}
                 />
                 <div className="relative mx-4 mb-4 overflow-hidden rounded-md border border-border bg-muted">
                   <img
                     src={previewUrl}
-                    alt="The document you scanned"
+                    alt={trl("The document you scanned")}
                     className="block max-h-[70vh] w-full object-contain"
                   />
                   {outcome &&
@@ -552,9 +548,9 @@ export function ScanPage() {
               </Card>
             ) : null}
             <Card>
-              <CardHeader title="What was read" description="Tap a line to find it on the photo." />
+              <CardHeader title={trl("What was read")} description={trl("Tap a line to find it on the photo.")} />
               <CardBody>
-                <ol className="max-h-[60vh] space-y-0.5 overflow-y-auto text-sm" aria-label="Lines read">
+                <ol className="max-h-[60vh] space-y-0.5 overflow-y-auto text-sm" aria-label={trl("Lines read")}>
                   {(outcome?.doc.lines ?? []).slice(0, 200).map((l) => (
                     <li key={l.index}>
                       <button
@@ -566,7 +562,7 @@ export function ScanPage() {
                         )}
                       >
                         <span className="min-w-0 break-words">{l.text}</span>
-                        {l.confidence < 0.7 ? <Badge tone="warning">unsure</Badge> : null}
+                        {l.confidence < 0.7 ? <Badge tone="warning">{trl("unsure")}</Badge> : null}
                       </button>
                     </li>
                   ))}
@@ -581,7 +577,7 @@ export function ScanPage() {
         <Card>
           <CardBody className="flex flex-col items-center gap-3 py-12 text-center" role="status">
             <CheckCircle2 className="size-10 text-success" aria-hidden="true" />
-            <h2 className="text-xl font-semibold">Saved</h2>
+            <h2 className="text-xl font-semibold">{trl("Saved")}</h2>
             <p className="max-w-lg text-muted-foreground">{applied.summary}</p>
             <div className="mt-2 flex flex-wrap justify-center gap-2">
               {applied.links.map((l) => (
@@ -590,7 +586,7 @@ export function ScanPage() {
                 </Button>
               ))}
               <Button variant="primary" onClick={reset}>
-                Scan another
+                {trl("Scan another")}
               </Button>
             </div>
           </CardBody>

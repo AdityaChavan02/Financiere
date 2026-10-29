@@ -11,6 +11,7 @@ import { api, download, upload } from "@/lib/api";
 import { dateLabel, fmt } from "@/lib/money";
 import { errorMessage, invalidateMoney, useAccounts } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Summary {
   format: string;
   counts: {
@@ -161,8 +162,8 @@ export function ImportOther() {
     <>
       <Card className="mt-6">
         <CardHeader
-          title="Other kinds of file"
-          description="Choose up to 10 QIF, OFX, Mint, YNAB, Actual, PDF or supported list files per batch. Each file is reviewed before it is imported."
+          title={trl("Other kinds of file")}
+          description={trl("Choose up to 10 QIF, OFX, Mint, YNAB, Actual, PDF or supported list files per batch. Each file is reviewed before it is imported.")}
         />
         <CardBody className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -173,7 +174,7 @@ export function ImportOther() {
               ref={input}
               type="file"
               className="sr-only"
-              aria-label="Choose a file to import"
+              aria-label={trl("Choose a file to import")}
               accept=".qif,.ofx,.qfx,.csv,.xlsx,.pdf"
               multiple
               onChange={(e) => {
@@ -259,7 +260,7 @@ export function ImportOther() {
         }}
       >
         <DialogContent
-          title="Review before importing"
+          title={trl("Review before importing")}
           description={session ? `${session.filename} · ${FORMAT_LABEL[s?.format ?? ""] ?? s?.format}` : ""}
           side="right"
           className="max-w-xl"
@@ -269,7 +270,7 @@ export function ImportOther() {
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 {s.counts.transactions > 0 ? (
                   <div className="rounded-lg bg-muted p-3">
-                    <dt className="text-xs text-muted-foreground">Transactions</dt>
+                    <dt className="text-xs text-muted-foreground">{trl("Transactions")}</dt>
                     <dd className="tnum text-base font-semibold">{s.counts.transactions}</dd>
                     <dd className="text-xs text-muted-foreground">
                       {s.dateFrom ? `${dateLabel(s.dateFrom)} to ${dateLabel(s.dateTo ?? s.dateFrom)}` : ""}
@@ -278,7 +279,7 @@ export function ImportOther() {
                 ) : null}
                 {s.counts.transactions > 0 ? (
                   <div className="rounded-lg bg-muted p-3">
-                    <dt className="text-xs text-muted-foreground">In / out</dt>
+                    <dt className="text-xs text-muted-foreground">{trl("In / out")}</dt>
                     <dd className="tnum text-base font-semibold">
                       {fmt(BigInt(s.inMinor), s.currency)} / {fmt(BigInt(s.outMinor), s.currency)}
                     </dd>
@@ -286,13 +287,13 @@ export function ImportOther() {
                 ) : null}
                 {s.counts.trades > 0 ? (
                   <div className="rounded-lg bg-muted p-3">
-                    <dt className="text-xs text-muted-foreground">Trades</dt>
+                    <dt className="text-xs text-muted-foreground">{trl("Trades")}</dt>
                     <dd className="tnum text-base font-semibold">{s.counts.trades}</dd>
                   </div>
                 ) : null}
                 {s.counts.accounts + s.counts.categories + s.counts.merchants + s.counts.rules > 0 ? (
                   <div className="rounded-lg bg-muted p-3">
-                    <dt className="text-xs text-muted-foreground">Records</dt>
+                    <dt className="text-xs text-muted-foreground">{trl("Records")}</dt>
                     <dd className="text-sm">
                       {[
                         s.counts.accounts ? `${s.counts.accounts} accounts` : "",
@@ -312,15 +313,15 @@ export function ImportOther() {
                   <summary className="cursor-pointer font-medium">
                     Every row this file adds ({s.counts.transactions})
                   </summary>
-                  <div tabIndex={0} role="region" aria-label="Every row in this file" className="mt-2 max-h-80 overflow-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <div tabIndex={0} role="region" aria-label={trl("Every row in this file")} className="mt-2 max-h-80 overflow-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <table className="w-full min-w-[480px] text-sm">
-                      <caption className="sr-only">Rows to be imported</caption>
+                      <caption className="sr-only">{trl("Rows to be imported")}</caption>
                       <thead className="sticky top-0 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
                         <tr>
-                          <th scope="col" className="px-3 py-2 font-medium">Date</th>
-                          <th scope="col" className="px-3 py-2 font-medium">Payee or description</th>
-                          <th scope="col" className="px-3 py-2 font-medium">Account</th>
-                          <th scope="col" className="px-3 py-2 text-right font-medium">Amount</th>
+                          <th scope="col" className="px-3 py-2 font-medium">{trl("Date")}</th>
+                          <th scope="col" className="px-3 py-2 font-medium">{trl("Payee or description")}</th>
+                          <th scope="col" className="px-3 py-2 font-medium">{trl("Account")}</th>
+                          <th scope="col" className="px-3 py-2 text-right font-medium">{trl("Amount")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -345,7 +346,7 @@ export function ImportOther() {
 
               {s.accountNames.some((a) => a.transactions + a.trades > 0) ? (
                 <fieldset className="space-y-3">
-                  <legend className="mb-1 text-sm font-medium">Which account is each one?</legend>
+                  <legend className="mb-1 text-sm font-medium">{trl("Which account is each one?")}</legend>
                   {s.accountNames
                     .filter((a) => a.transactions + a.trades > 0)
                     .map((a) => (
@@ -368,7 +369,7 @@ export function ImportOther() {
                                 : []),
                               ...acctOptions,
                             ]}
-                            placeholder="Choose an account"
+                            placeholder={trl("Choose an account")}
                           />
                         )}
                       </Field>
@@ -408,7 +409,7 @@ export function ImportOther() {
               ) : null}
               <div className="flex justify-end gap-2">
                 <DialogClose asChild>
-                  <Button variant="secondary">Cancel</Button>
+                  <Button variant="secondary">{trl("Cancel")}</Button>
                 </DialogClose>
                 <Button
                   variant="primary"
@@ -416,7 +417,7 @@ export function ImportOther() {
                   disabled={s.rowsTruncated}
                   onClick={() => void commit()}
                 >
-                  Import
+                  {trl("Import")}
                 </Button>
               </div>
             </div>

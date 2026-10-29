@@ -14,6 +14,7 @@ import { useLedger, useLedgerWrites } from "@/lib/ledger";
 import { dateLabel } from "@/lib/money";
 import { useMe, usePeople } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Policy {
   id: string;
   name: string;
@@ -132,7 +133,7 @@ export function PoliciesPage() {
             </div>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-xs text-muted-foreground">Cover</dt>
+                <dt className="text-xs text-muted-foreground">{trl("Cover")}</dt>
                 <dd>
                   {p.coverMinor ? (
                     <MoneyText
@@ -147,7 +148,7 @@ export function PoliciesPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Premium</dt>
+                <dt className="text-xs text-muted-foreground">{trl("Premium")}</dt>
                 <dd>
                   {p.premiumMinor ? (
                     <>
@@ -165,7 +166,7 @@ export function PoliciesPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Next due</dt>
+                <dt className="text-xs text-muted-foreground">{trl("Next due")}</dt>
                 <dd>
                   {p.nextDueOn ? (
                     <>
@@ -182,7 +183,7 @@ export function PoliciesPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Ends</dt>
+                <dt className="text-xs text-muted-foreground">{trl("Ends")}</dt>
                 <dd>{p.endsOn ? dateLabel(p.endsOn) : "Not set"}</dd>
               </div>
             </dl>
@@ -190,7 +191,7 @@ export function PoliciesPage() {
               <p className="text-xs text-muted-foreground">
                 The premium is tracked as a bill: paying it closes the bill and moves the date on.{" "}
                 <Link className="text-primary-text underline underline-offset-2" to="/bills">
-                  See it in Bills
+                  {trl("See it in Bills")}
                 </Link>
               </p>
             ) : null}
@@ -225,8 +226,8 @@ export function PoliciesPage() {
   return (
     <>
       <PageHeader
-        title="Policies"
-        description="Insurance cover, what it costs, and when the next premium is due."
+        title={trl("Policies")}
+        description={trl("Insurance cover, what it costs, and when the next premium is due.")}
         actions={
           canWrite ? (
             <Button variant="primary" onClick={() => setEditing("new")}>
@@ -241,8 +242,8 @@ export function PoliciesPage() {
         <Card>
           <EmptyState
             icon={<ShieldCheck />}
-            title="No policies yet"
-            description="Add health, life, vehicle or home insurance. You will be reminded before each premium is due."
+            title={trl("No policies yet")}
+            description={trl("Add health, life, vehicle or home insurance. You will be reminded before each premium is due.")}
             action={
               canWrite ? (
                 <Button variant="primary" onClick={() => setEditing("new")}>
@@ -254,9 +255,9 @@ export function PoliciesPage() {
         </Card>
       ) : (
         <>
-          <section aria-label="Totals" className="mb-4 grid gap-3 sm:grid-cols-2">
+          <section aria-label={trl("Totals")} className="mb-4 grid gap-3 sm:grid-cols-2">
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Total cover</p>
+              <p className="text-sm text-muted-foreground">{trl("Total cover")}</p>
               <p className="mt-1 text-2xl font-semibold">
                 <MoneyText
                   minor={list.data?.totals.coverMinor ?? "0"}
@@ -267,7 +268,7 @@ export function PoliciesPage() {
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Premiums in a year</p>
+              <p className="text-sm text-muted-foreground">{trl("Premiums in a year")}</p>
               <p className="mt-1 text-2xl font-semibold">
                 <MoneyText
                   minor={list.data?.totals.annualPremiumMinor ?? "0"}
@@ -279,24 +280,24 @@ export function PoliciesPage() {
             </Card>
           </section>
           <Tabs defaultValue="active">
-            <TabsList aria-label="Policy status">
+            <TabsList aria-label={trl("Policy status")}>
               <TabsTrigger value="active">Active ({active.length})</TabsTrigger>
               <TabsTrigger value="other">Lapsed, matured or closed ({other.length})</TabsTrigger>
             </TabsList>
             <TabsContent value="active" className="mt-3 outline-none">
-              <ul className="grid gap-4 lg:grid-cols-2" aria-label="Active policies">
+              <ul className="grid gap-4 lg:grid-cols-2" aria-label={trl("Active policies")}>
                 {active.map(card)}
               </ul>
               {active.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">No active policies.</p>
+                <p className="py-6 text-center text-sm text-muted-foreground">{trl("No active policies.")}</p>
               ) : null}
             </TabsContent>
             <TabsContent value="other" className="mt-3 outline-none">
-              <ul className="grid gap-4 lg:grid-cols-2" aria-label="Other policies">
+              <ul className="grid gap-4 lg:grid-cols-2" aria-label={trl("Other policies")}>
                 {other.map(card)}
               </ul>
               {other.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">Nothing here.</p>
+                <p className="py-6 text-center text-sm text-muted-foreground">{trl("Nothing here.")}</p>
               ) : null}
             </TabsContent>
           </Tabs>
@@ -324,7 +325,7 @@ export function PoliciesPage() {
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Remove ${deleting?.name ?? "this policy"}?`}
-        description="If it simply ended, change its status instead so you keep the record."
+        description={trl("If it simply ended, change its status instead so you keep the record.")}
         confirmLabel="Remove policy"
         loading={w.remove.isPending}
         onConfirm={() => deleting && w.remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}

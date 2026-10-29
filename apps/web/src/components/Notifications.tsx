@@ -29,6 +29,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "./ui/menu";
 
+import { trl } from "@/lib/i18n";
 export interface FeedItem {
   key: string;
   kind:
@@ -139,7 +140,7 @@ export function Notifications() {
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Tooltip content="Notifications and reminders">
+      <Tooltip content={trl("Notifications and reminders")}>
         <Popover.Trigger asChild>
           <Button
             variant="ghost"
@@ -164,7 +165,7 @@ export function Notifications() {
         <Popover.Content
           align="end"
           sideOffset={8}
-          aria-label="Notifications and reminders"
+          aria-label={trl("Notifications and reminders")}
           className="z-50 w-[min(26rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-card text-card-foreground shadow-pop animate-pop-in"
         >
           <Tabs value={tab} onValueChange={setTab}>
@@ -174,7 +175,7 @@ export function Notifications() {
                   Alerts
                   {unread > 0 ? <span className="ml-1.5 text-xs text-muted-foreground">{unread}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="reminders">Reminders</TabsTrigger>
+                <TabsTrigger value="reminders">{trl("Reminders")}</TabsTrigger>
               </TabsList>
               {tab === "alerts" && unread > 0 ? (
                 <button
@@ -182,24 +183,24 @@ export function Notifications() {
                   className="cursor-pointer rounded px-2 py-1 text-xs font-medium text-primary-text hover:bg-accent"
                   onClick={() => readAll.mutate()}
                 >
-                  Mark all read
+                  {trl("Mark all read")}
                 </button>
               ) : null}
             </div>
 
             <TabsContent value="alerts" className="max-h-[min(28rem,70vh)] overflow-y-auto outline-none">
               {feed.isLoading ? (
-                <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
+                <p className="p-6 text-center text-sm text-muted-foreground">{trl("Loading…")}</p>
               ) : items.length === 0 ? (
                 <div className="p-8 text-center">
                   <Check className="mx-auto size-6 text-success" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-medium">You are all caught up</p>
+                  <p className="mt-2 text-sm font-medium">{trl("You are all caught up")}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Bills, trials, expiring documents and goals show up here when they need you.
+                    {trl("Bills, trials, expiring documents and goals show up here when they need you.")}
                   </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-border" aria-label="Alerts">
+                <ul className="divide-y divide-border" aria-label={trl("Alerts")}>
                   {items.map((item) => {
                     const Icon = ICONS[item.kind];
                     return (
@@ -229,7 +230,7 @@ export function Notifications() {
                           <span className="block text-sm text-muted-foreground">{item.body}</span>
                         </button>
                         <span className="flex shrink-0 flex-col gap-0.5">
-                          <Tooltip content="Remind me tomorrow">
+                          <Tooltip content={trl("Remind me tomorrow")}>
                             <Button
                               variant="ghost"
                               size="icon"
@@ -240,7 +241,7 @@ export function Notifications() {
                               <Clock />
                             </Button>
                           </Tooltip>
-                          <Tooltip content="Dismiss">
+                          <Tooltip content={trl("Dismiss")}>
                             <Button
                               variant="ghost"
                               size="icon"
@@ -261,10 +262,10 @@ export function Notifications() {
 
             <TabsContent value="reminders" className="max-h-[min(28rem,70vh)] overflow-y-auto outline-none">
               <ReminderForm onAdded={refresh} />
-              <ul className="divide-y divide-border border-t border-border" aria-label="Reminders">
+              <ul className="divide-y divide-border border-t border-border" aria-label={trl("Reminders")}>
                 {(reminders.data?.reminders ?? []).length === 0 && !reminders.isLoading ? (
                   <li className="p-6 text-center text-sm text-muted-foreground">
-                    Nothing to remember yet. Add a date above and it will appear in your alerts that day.
+                    {trl("Nothing to remember yet. Add a date above and it will appear in your alerts that day.")}
                   </li>
                 ) : null}
                 {(reminders.data?.reminders ?? []).map((r) => (
@@ -303,18 +304,18 @@ function ReminderForm({ onAdded }: { onAdded: () => void }) {
       }}
     >
       <label className="sr-only" htmlFor="reminder-title">
-        What should we remind you about?
+        {trl("What should we remind you about?")}
       </label>
       <Input
         id="reminder-title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Remind me to…"
+        placeholder={trl("Remind me to…")}
         maxLength={140}
       />
       <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="reminder-date">
-          Date
+          {trl("Date")}
         </label>
         <Input
           id="reminder-date"
@@ -324,7 +325,7 @@ function ReminderForm({ onAdded }: { onAdded: () => void }) {
           className="w-auto flex-1"
         />
         <label className="sr-only" htmlFor="reminder-repeat">
-          Repeat
+          {trl("Repeat")}
         </label>
         <select
           id="reminder-repeat"
@@ -332,10 +333,10 @@ function ReminderForm({ onAdded }: { onAdded: () => void }) {
           onChange={(e) => setRepeat(e.target.value as Reminder["repeat"])}
           className="min-h-11 rounded-md border border-input bg-card px-2 text-base sm:min-h-9 sm:text-sm"
         >
-          <option value="none">Once</option>
-          <option value="weekly">Every week</option>
-          <option value="monthly">Every month</option>
-          <option value="yearly">Every year</option>
+          <option value="none">{trl("Once")}</option>
+          <option value="weekly">{trl("Every week")}</option>
+          <option value="monthly">{trl("Every month")}</option>
+          <option value="yearly">{trl("Every year")}</option>
         </select>
       </div>
       <div className="flex items-center justify-between gap-2">
@@ -344,7 +345,7 @@ function ReminderForm({ onAdded }: { onAdded: () => void }) {
           Share with the household
         </label>
         <Button type="submit" variant="primary" size="sm" loading={add.isPending} disabled={!title.trim()}>
-          Add
+          {trl("Add")}
         </Button>
       </div>
     </form>
@@ -375,7 +376,7 @@ function ReminderRow({ r, onChanged }: { r: Reminder; onChanged: () => void }) {
         </p>
       </div>
       {!r.doneAt ? (
-        <Tooltip content="Mark done">
+        <Tooltip content={trl("Mark done")}>
           <Button
             variant="ghost"
             size="icon"
@@ -388,7 +389,7 @@ function ReminderRow({ r, onChanged }: { r: Reminder; onChanged: () => void }) {
         </Tooltip>
       ) : null}
       {r.mine ? (
-        <Tooltip content="Delete">
+        <Tooltip content={trl("Delete")}>
           <Button
             variant="ghost"
             size="icon"

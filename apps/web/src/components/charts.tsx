@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { fmt, fmtCompact, monthLabel } from "@/lib/money";
 import { Button } from "./ui/button";
 
+import { trl } from "@/lib/i18n";
 export interface CashflowDatum {
   month: string;
   incomeMinor: string;
@@ -40,16 +41,16 @@ export function CashflowChart({ data, currency }: { data: CashflowDatum[]; curre
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th scope="col" className="py-2 pr-4 font-medium">
-                  Month
+                  {trl("Month")}
                 </th>
                 <th scope="col" className="py-2 pr-4 text-right font-medium">
-                  Income
+                  {trl("Income")}
                 </th>
                 <th scope="col" className="py-2 pr-4 text-right font-medium">
-                  Spending
+                  {trl("Spending")}
                 </th>
                 <th scope="col" className="py-2 text-right font-medium">
-                  Net
+                  {trl("Net")}
                 </th>
               </tr>
             </thead>

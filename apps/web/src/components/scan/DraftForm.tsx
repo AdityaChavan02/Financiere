@@ -9,6 +9,7 @@ import { useAccounts } from "@/lib/queries";
 import type { Draft, Suggest } from "@/lib/scan/drafts";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 const FREQ = [
   { value: "monthly", label: "Every month" },
   { value: "quarterly", label: "Every three months" },
@@ -55,8 +56,8 @@ export function DraftForm({
           value={"accountId" in draft ? draft.accountId : ""}
           onValueChange={(x) => set({ accountId: x })}
           allowEmpty={!required}
-          emptyLabel="Not tied to an account"
-          placeholder="Choose an account"
+          emptyLabel={trl("Not tied to an account")}
+          placeholder={trl("Choose an account")}
           options={list.map((a) => ({ value: a.id, label: a.last4 ? `${a.name} ····${a.last4}` : a.name }))}
         />
       )}
@@ -71,7 +72,7 @@ export function DraftForm({
           <div
             className="rounded-md border border-border bg-primary-soft p-3 text-sm"
             role="group"
-            aria-label="This may already be recorded"
+            aria-label={trl("This may already be recorded")}
           >
             <p className="flex items-center gap-2 font-medium">
               <Link2 className="size-4" aria-hidden="true" /> This looks like a payment you already have
@@ -82,7 +83,7 @@ export function DraftForm({
               <MoneyText minor={d.existing.amountMinor} currency={currency} noSign tone="plain" /> (
               {d.existing.reason}).
             </p>
-            <div role="radiogroup" aria-label="What to do" className="mt-2 grid gap-1.5">
+            <div role="radiogroup" aria-label={trl("What to do")} className="mt-2 grid gap-1.5">
               {(
                 [
                   ["attach", "Add this receipt to that payment (nothing is counted twice)"],
@@ -112,7 +113,7 @@ export function DraftForm({
           )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Amount" required>
+          <Field label={trl("Amount")} required>
             {(p) => (
               <MoneyInput
                 {...p}
@@ -122,7 +123,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Date" required>
+          <Field label={trl("Date")} required>
             {(p) => (
               <Input {...p} type="date" value={d.date} onChange={(e) => set({ date: e.target.value })} />
             )}
@@ -132,7 +133,7 @@ export function DraftForm({
           ? accountField(d.direction === "in" ? "Into account" : "From account")
           : null}
         <Field
-          label="Category"
+          label={trl("Category")}
           help={
             suggest?.category
               ? suggest.category.source === "rule"
@@ -148,11 +149,11 @@ export function DraftForm({
               onValueChange={(x) => set({ categoryId: x })}
               kinds={d.direction === "in" ? ["income", "expense"] : ["expense", "transfer"]}
               allowEmpty
-              emptyLabel="Decide later"
+              emptyLabel={trl("Decide later")}
             />
           )}
         </Field>
-        <Field label="Notes" help="The items and tax read from the document. Edit freely.">
+        <Field label={trl("Notes")} help="The items and tax read from the document. Edit freely.">
           {(p) => (
             <Textarea
               {...p}
@@ -172,9 +173,9 @@ export function DraftForm({
               className="mt-0.5"
             />
             <span>
-              <span className="font-medium">Not on my statement yet</span>
+              <span className="font-medium">{trl("Not on my statement yet")}</span>
               <span className="block text-muted-foreground">
-                It is matched to the statement row when that arrives, not added twice.
+                {trl("It is matched to the statement row when that arrives, not added twice.")}
               </span>
             </span>
           </label>
@@ -191,7 +192,7 @@ export function DraftForm({
           <div
             className="rounded-md border border-border bg-primary-soft p-3 text-sm"
             role="group"
-            aria-label="Already tracked"
+            aria-label={trl("Already tracked")}
           >
             <p className="flex items-center gap-2 font-medium">
               <Link2 className="size-4" aria-hidden="true" /> You already track {d.existing.name}
@@ -206,17 +207,17 @@ export function DraftForm({
                 onCheckedChange={(c) => set({ updateAmount: c === true })}
                 className="mt-0.5"
               />
-              <span>Update its expected amount to this bill's amount. Otherwise nothing is added.</span>
+              <span>{trl("Update its expected amount to this bill's amount. Otherwise nothing is added.")}</span>
             </label>
           </div>
         ) : null}
-        <Field label="Bill" required>
+        <Field label={trl("Bill")} required>
           {(p) => (
             <Input {...p} value={d.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
           )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Amount due" required>
+          <Field label={trl("Amount due")} required>
             {(p) => (
               <MoneyInput
                 {...p}
@@ -226,13 +227,13 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Due on" required>
+          <Field label={trl("Due on")} required>
             {(p) => (
               <Input {...p} type="date" value={d.dueOn} onChange={(e) => set({ dueOn: e.target.value })} />
             )}
           </Field>
         </div>
-        <Field label="How often">
+        <Field label={trl("How often")}>
           {(p) => (
             <Select
               {...p}
@@ -260,25 +261,25 @@ export function DraftForm({
             You already have {d.existing.name} with this number. Saving updates it.
           </p>
         ) : null}
-        <Field label="Policy name" required>
+        <Field label={trl("Policy name")} required>
           {(p) => <Input {...p} value={d.name} onChange={(e) => set({ name: e.target.value })} />}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Insurer">
+          <Field label={trl("Insurer")}>
             {(p) => <Input {...p} value={d.insurer} onChange={(e) => set({ insurer: e.target.value })} />}
           </Field>
-          <Field label="Policy number">
+          <Field label={trl("Policy number")}>
             {(p) => <Input {...p} value={d.policyNo} onChange={(e) => set({ policyNo: e.target.value })} />}
           </Field>
-          <Field label="Kind">
+          <Field label={trl("Kind")}>
             {(p) => (
               <Select {...p} value={d.kind} onValueChange={(x) => set({ kind: x })} options={POLICY_KINDS} />
             )}
           </Field>
-          <Field label="Nominee">
+          <Field label={trl("Nominee")}>
             {(p) => <Input {...p} value={d.nominee} onChange={(e) => set({ nominee: e.target.value })} />}
           </Field>
-          <Field label="Cover">
+          <Field label={trl("Cover")}>
             {(p) => (
               <MoneyInput
                 {...p}
@@ -288,7 +289,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Premium">
+          <Field label={trl("Premium")}>
             {(p) => (
               <MoneyInput
                 {...p}
@@ -298,7 +299,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Paid">
+          <Field label={trl("Paid")}>
             {(p) => (
               <Select
                 {...p}
@@ -308,7 +309,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Next premium due">
+          <Field label={trl("Next premium due")}>
             {(p) => (
               <Input
                 {...p}
@@ -318,7 +319,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Starts">
+          <Field label={trl("Starts")}>
             {(p) => (
               <Input
                 {...p}
@@ -328,7 +329,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Ends">
+          <Field label={trl("Ends")}>
             {(p) => (
               <Input {...p} type="date" value={d.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
             )}
@@ -342,7 +343,7 @@ export function DraftForm({
     const d = draft;
     return (
       <div className="space-y-4">
-        <Field label="You are the">
+        <Field label={trl("You are the")}>
           {(p) => (
             <Select
               {...p}
@@ -355,12 +356,12 @@ export function DraftForm({
             />
           )}
         </Field>
-        <Field label="Property" required>
+        <Field label={trl("Property")} required>
           {(p) => (
             <Input {...p} value={d.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
           )}
         </Field>
-        <Field label="Address">
+        <Field label={trl("Address")}>
           {(p) => (
             <Input
               {...p}
@@ -376,7 +377,7 @@ export function DraftForm({
           )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Monthly rent" required>
+          <Field label={trl("Monthly rent")} required>
             {(p) => (
               <MoneyInput
                 {...p}
@@ -386,7 +387,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Security deposit">
+          <Field label={trl("Security deposit")}>
             {(p) => (
               <MoneyInput
                 {...p}
@@ -396,7 +397,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Maintenance a month">
+          <Field label={trl("Maintenance a month")}>
             {(p) => (
               <MoneyInput
                 {...p}
@@ -406,7 +407,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Rent due on day">
+          <Field label={trl("Rent due on day")}>
             {(p) => (
               <Input
                 {...p}
@@ -416,7 +417,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Starts">
+          <Field label={trl("Starts")}>
             {(p) => (
               <Input
                 {...p}
@@ -426,7 +427,7 @@ export function DraftForm({
               />
             )}
           </Field>
-          <Field label="Ends">
+          <Field label={trl("Ends")}>
             {(p) => (
               <Input {...p} type="date" value={d.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
             )}
@@ -474,7 +475,7 @@ export function DraftForm({
 
   return (
     <div className="space-y-4">
-      <Field label="Name this document" required>
+      <Field label={trl("Name this document")} required>
         {(p) => (
           <Input
             {...p}

@@ -11,6 +11,7 @@ import { load } from "./lib/route-chunks";
 import { JoinPage, LoginPage, ResetPage, SetupPage } from "./pages/Auth";
 import { OnboardingPage } from "./pages/Onboarding";
 
+import { trl } from "@/lib/i18n";
 // Pages load on demand so the first screen is small; the loaders live in lib/route-chunks so they can also run early.
 const DashboardPage = lazy(load.dashboard);
 const TransactionsPage = lazy(load.transactions);
@@ -40,7 +41,7 @@ const SettingsPage = lazy(load.settings);
 
 function PageFallback() {
   return (
-    <div className="space-y-4" role="status" aria-label="Loading">
+    <div className="space-y-4" role="status" aria-label={trl("Loading")}>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-40 w-full" />
       <Skeleton className="h-40 w-full" />
@@ -63,7 +64,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (me.isPending) {
     return (
-      <div className="grid min-h-dvh place-items-center" role="status" aria-label="Loading">
+      <div className="grid min-h-dvh place-items-center" role="status" aria-label={trl("Loading")}>
         <Skeleton className="h-10 w-40" />
       </div>
     );

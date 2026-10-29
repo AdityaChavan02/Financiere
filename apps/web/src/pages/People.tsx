@@ -12,6 +12,7 @@ import { dateLabel } from "@/lib/money";
 import { useFamilyMutation, useMe, usePeople } from "@/lib/queries";
 import type { Person } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 export const RELATIONSHIPS: [string, string][] = [
   ["self", "Myself"],
   ["spouse", "Spouse"],
@@ -86,8 +87,8 @@ export function PeoplePage() {
   return (
     <>
       <PageHeader
-        title="Family"
-        description="Everyone in your household, their documents and what they own."
+        title={trl("Family")}
+        description={trl("Everyone in your household, their documents and what they own.")}
         actions={
           <>
             {isAdmin ? (
@@ -108,8 +109,8 @@ export function PeoplePage() {
         <Card>
           <EmptyState
             icon={<Users />}
-            title="Add your family"
-            description="Add yourself, your spouse, children and parents. Each person gets their own documents and private details, visible only to them and their parents."
+            title={trl("Add your family")}
+            description={trl("Add yourself, your spouse, children and parents. Each person gets their own documents and private details, visible only to them and their parents.")}
             action={
               <Button variant="primary" onClick={() => setAdding(true)}>
                 <Plus aria-hidden="true" /> Add the first person
@@ -121,7 +122,7 @@ export function PeoplePage() {
         <>
           <Card>
             <CardBody className="pt-4">
-              <h2 className="sr-only">Family tree</h2>
+              <h2 className="sr-only">{trl("Family tree")}</h2>
               <ul className="space-y-1">
                 {tree.map((n) => (
                   <TreeNode key={n.person.id} node={n} byId={byId} depth={0} />
@@ -138,7 +139,7 @@ export function PeoplePage() {
       )}
 
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent title="Add a person" side="right">
+        <DialogContent title={trl("Add a person")} side="right">
           <AddPersonForm people={list.filter((p) => p.active)} onDone={() => setAdding(false)} />
         </DialogContent>
       </Dialog>
@@ -185,7 +186,7 @@ function TreeNode({ node, byId, depth }: { node: Node; byId: Map<string, Person>
               to={`/people/${spouse.id}`}
               className="flex min-h-12 items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm hover:bg-accent"
             >
-              <span className="sr-only">Spouse: </span>
+              <span className="sr-only">{trl("Spouse:")} </span>
               {spouse.name}
             </Link>
           </>
@@ -242,12 +243,12 @@ function AddPersonForm({ people, onDone }: { people: Person[]; onDone: () => voi
         );
       }}
     >
-      <Field label="Name" required error={error}>
+      <Field label={trl("Name")} required error={error}>
         {(p) => (
           <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
         )}
       </Field>
-      <Field label="Relationship to you">
+      <Field label={trl("Relationship to you")}>
         {(p) => (
           <Select
             {...p}
@@ -257,11 +258,11 @@ function AddPersonForm({ people, onDone }: { people: Person[]; onDone: () => voi
           />
         )}
       </Field>
-      <Field label="Date of birth" help="Leave empty if unknown.">
+      <Field label={trl("Date of birth")} help="Leave empty if unknown.">
         {(p) => <Input {...p} type="date" value={dob} onChange={(e) => setDob(e.target.value)} />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Father">
+        <Field label={trl("Father")}>
           {(p) => (
             <Select
               {...p}
@@ -269,12 +270,12 @@ function AddPersonForm({ people, onDone }: { people: Person[]; onDone: () => voi
               onValueChange={setFatherId}
               options={options}
               allowEmpty
-              emptyLabel="Not in the family"
-              placeholder="Not in the family"
+              emptyLabel={trl("Not in the family")}
+              placeholder={trl("Not in the family")}
             />
           )}
         </Field>
-        <Field label="Mother">
+        <Field label={trl("Mother")}>
           {(p) => (
             <Select
               {...p}
@@ -282,18 +283,18 @@ function AddPersonForm({ people, onDone }: { people: Person[]; onDone: () => voi
               onValueChange={setMotherId}
               options={options}
               allowEmpty
-              emptyLabel="Not in the family"
-              placeholder="Not in the family"
+              emptyLabel={trl("Not in the family")}
+              placeholder={trl("Not in the family")}
             />
           )}
         </Field>
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Add person
+          {trl("Add person")}
         </Button>
       </div>
     </form>

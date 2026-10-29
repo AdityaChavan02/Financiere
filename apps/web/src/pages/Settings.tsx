@@ -32,6 +32,7 @@ import { POT_NAMES, useTerms } from "@/lib/terms";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 function BackupCard() {
   const [passphrase, setPassphrase] = useState("");
   const [files, setFiles] = useState(true);
@@ -40,8 +41,8 @@ function BackupCard() {
   return (
     <Card className="lg:col-span-2">
       <CardHeader
-        title="Backup"
-        description="One sealed file with everything: accounts, transactions, goals, books, family details and documents. You choose the passphrase; without it the file is unreadable, and nobody (including us) can recover it."
+        title={trl("Backup")}
+        description={trl("One sealed file with everything: accounts, transactions, goals, books, family details and documents. You choose the passphrase; without it the file is unreadable, and nobody (including us) can recover it.")}
       />
       <CardBody>
         <form
@@ -73,7 +74,7 @@ function BackupCard() {
           }}
         >
           <div className="sm:col-span-6">
-            <Field label="Passphrase" required help="Write it down: it cannot be reset." error={error}>
+            <Field label={trl("Passphrase")} required help="Write it down: it cannot be reset." error={error}>
               {(p) => (
                 <Input
                   {...p}
@@ -101,7 +102,7 @@ function BackupCard() {
           </div>
         </form>
         <p className="mt-3 text-xs text-muted-foreground">
-          To restore, install a fresh copy of the app, and on the first screen choose “Restore from a backup”.
+          {trl("To restore, install a fresh copy of the app, and on the first screen choose “Restore from a backup”.")}
         </p>
       </CardBody>
     </Card>
@@ -116,13 +117,13 @@ function WordsCard() {
   return (
     <Card id="words" className="scroll-mt-20">
       <CardHeader
-        title="Your words"
-        description="Call the smaller targets inside a goal whatever feels right to you."
+        title={trl("Your words")}
+        description={trl("Call the smaller targets inside a goal whatever feels right to you.")}
       />
       <CardBody className="space-y-3">
         <div
           role="radiogroup"
-          aria-label="What to call a smaller target inside a goal"
+          aria-label={trl("What to call a smaller target inside a goal")}
           className="flex flex-wrap gap-2"
         >
           {POT_NAMES.map((n) => (
@@ -144,19 +145,19 @@ function WordsCard() {
           ))}
         </div>
         <div className="flex max-w-sm items-end gap-2">
-          <Field label="Or your own word" className="flex-1">
+          <Field label={trl("Or your own word")} className="flex-1">
             {(p) => (
               <Input
                 {...p}
                 value={draft}
                 maxLength={20}
-                placeholder="for example Treasure"
+                placeholder={trl("for example Treasure")}
                 onChange={(e) => setDraft(e.target.value)}
               />
             )}
           </Field>
           <Button variant="secondary" disabled={!draft.trim()} onClick={() => setPot(draft)}>
-            Use it
+            {trl("Use it")}
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -186,8 +187,8 @@ function AssistantPreferencesCard() {
   return (
     <Card>
       <CardHeader
-        title="Meet your assistant"
-        description="Warren is the default name. Tune how your assistant communicates; these preferences are stored in your private user profile."
+        title={trl("Meet your assistant")}
+        description={trl("Warren is the default name. Tune how your assistant communicates; these preferences are stored in your private user profile.")}
       />
       <CardBody>
         <form
@@ -211,7 +212,7 @@ function AssistantPreferencesCard() {
           }}
         >
           <Field
-            label="Assistant name"
+            label={trl("Assistant name")}
             required
             help="This changes how the assistant is named in the chat and its replies."
           >
@@ -219,7 +220,7 @@ function AssistantPreferencesCard() {
               <Input {...p} maxLength={40} value={name} onChange={(event) => setName(event.target.value)} />
             )}
           </Field>
-          <Field label="Communication style">
+          <Field label={trl("Communication style")}>
             {(p) => (
               <select
                 {...p}
@@ -227,14 +228,14 @@ function AssistantPreferencesCard() {
                 value={tone}
                 onChange={(event) => setTone(event.target.value as typeof tone)}
               >
-                <option value="gentle">Gentle and encouraging</option>
-                <option value="balanced">Balanced and clear</option>
-                <option value="direct">Direct and numbers-first</option>
+                <option value="gentle">{trl("Gentle and encouraging")}</option>
+                <option value="balanced">{trl("Balanced and clear")}</option>
+                <option value="direct">{trl("Direct and numbers-first")}</option>
               </select>
             )}
           </Field>
           <Field
-            label="Personality and what to consider"
+            label={trl("Personality and what to consider")}
             help="For example: explain assumptions, be concise, and keep my emergency-fund goal in view. Up to 500 characters."
           >
             {(p) => (
@@ -243,14 +244,12 @@ function AssistantPreferencesCard() {
                 maxLength={500}
                 value={personality}
                 onChange={(event) => setPersonality(event.target.value)}
-                placeholder="How should Warren work with you?"
+                placeholder={trl("How should Warren work with you?")}
               />
             )}
           </Field>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            These settings guide tone and presentation only. They cannot override account permissions, privacy
-            boundaries, or confirmation requirements. The assistant does not retrain its model on your
-            financial records.
+            {trl("These settings guide tone and presentation only. They cannot override account permissions, privacy boundaries, or confirmation requirements. The assistant does not retrain its model on your financial records.")}
           </p>
           {error ? (
             <p role="alert" className="text-sm text-danger">
@@ -327,8 +326,8 @@ function AssistantMemoryCard() {
   return (
     <Card>
       <CardHeader
-        title="Warren’s memories"
-        description="Save a small number of things you want Warren to remember. Memories are encrypted at rest, scoped to your user, and editable or deletable here. They guide responses; they do not retrain the model."
+        title={trl("Warren’s memories")}
+        description={trl("Save a small number of things you want Warren to remember. Memories are encrypted at rest, scoped to your user, and editable or deletable here. They guide responses; they do not retrain the model.")}
       />
       <CardBody className="space-y-5">
         <form
@@ -350,10 +349,10 @@ function AssistantMemoryCard() {
                 value={kind}
                 onChange={(event) => setKind(event.target.value as AssistantMemory["kind"])}
               >
-                <option value="preference">How I prefer help</option>
-                <option value="goal">A goal I’m working toward</option>
-                <option value="correction">A correction or categorisation preference</option>
-                <option value="context">Other useful context</option>
+                <option value="preference">{trl("How I prefer help")}</option>
+                <option value="goal">{trl("A goal I’m working toward")}</option>
+                <option value="correction">{trl("A correction or categorisation preference")}</option>
+                <option value="context">{trl("Other useful context")}</option>
               </select>
             )}
           </Field>
@@ -363,7 +362,7 @@ function AssistantMemoryCard() {
             required
             value={content}
             onChange={(event) => setContent(event.target.value)}
-            placeholder="Example: When comparing a purchase, remind me to protect my emergency fund first."
+            placeholder={trl("Example: When comparing a purchase, remind me to protect my emergency fund first.")}
           />
           <div className="flex items-center gap-2">
             <Button type="submit" variant="primary" disabled={saving}>
@@ -378,7 +377,7 @@ function AssistantMemoryCard() {
                   setContent("");
                 }}
               >
-                Cancel
+                {trl("Cancel")}
               </Button>
             ) : null}
             <span className="ml-auto text-xs text-muted-foreground">
@@ -392,7 +391,7 @@ function AssistantMemoryCard() {
           </p>
         ) : null}
         {memories.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading memories…</p>
+          <p className="text-sm text-muted-foreground">{trl("Loading memories…")}</p>
         ) : memories.data?.memories.length ? (
           <ul className="space-y-2">
             {memories.data.memories.map((memory) => (
@@ -407,7 +406,7 @@ function AssistantMemoryCard() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Edit memory"
+                  aria-label={trl("Edit memory")}
                   onClick={() => {
                     setEditing(memory.id);
                     setKind(memory.kind);
@@ -420,7 +419,7 @@ function AssistantMemoryCard() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Delete memory"
+                  aria-label={trl("Delete memory")}
                   onClick={() => void remove(memory.id)}
                 >
                   <Trash2 aria-hidden="true" />
@@ -430,13 +429,11 @@ function AssistantMemoryCard() {
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            No saved memories yet. Warren won’t invent memories from conversations.
+            {trl("No saved memories yet. Warren won’t invent memories from conversations.")}
           </p>
         )}
         <p className="text-xs leading-relaxed text-muted-foreground">
-          When you allow model use and a local embedding model is configured, matching memories can be
-          retrieved for a chat. Revoking model consent deletes their derived vectors. Otherwise, private
-          keyword matching is used locally.
+          {trl("When you allow model use and a local embedding model is configured, matching memories can be retrieved for a chat. Revoking model consent deletes their derived vectors. Otherwise, private keyword matching is used locally.")}
         </p>
       </CardBody>
     </Card>
@@ -516,8 +513,8 @@ export function SettingsPage() {
     return (
       <Card>
         <CardHeader
-          title="Keyboard shortcuts"
-          description="Search, record a new key combination, or clear one. Changes stay on this device."
+          title={trl("Keyboard shortcuts")}
+          description={trl("Search, record a new key combination, or clear one. Changes stay on this device.")}
           action={
             <Button
               variant="secondary"
@@ -540,10 +537,10 @@ export function SettingsPage() {
               aria-hidden="true"
             />
             <Input
-              aria-label="Search shortcuts"
+              aria-label={trl("Search shortcuts")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search shortcuts or pages"
+              placeholder={trl("Search shortcuts or pages")}
               className="pl-9"
             />
           </div>
@@ -552,7 +549,7 @@ export function SettingsPage() {
               {message}
             </p>
           ) : null}
-          <ul className="divide-y divide-border" aria-label="Available shortcuts">
+          <ul className="divide-y divide-border" aria-label={trl("Available shortcuts")}>
             {filtered.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
                 <span className="min-w-0 flex-1">
@@ -587,7 +584,7 @@ export function SettingsPage() {
                         setMessage(`Shortcut cleared: ${item.label}`);
                       }}
                     >
-                      Clear
+                      {trl("Clear")}
                     </Button>
                   ) : null}
                 </span>
@@ -605,14 +602,14 @@ export function SettingsPage() {
   }
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title={trl("Settings")} />
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav
-          aria-label="Settings sections"
+          aria-label={trl("Settings sections")}
           className="h-fit min-w-0 max-w-full pb-2 lg:sticky lg:top-20 lg:min-h-[calc(100dvh-7rem)] lg:border-r lg:border-[var(--settings-divider)] lg:pr-3"
         >
           <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            On this page
+            {trl("On this page")}
           </p>
           <ul className="flex min-w-0 max-w-full gap-1 overflow-x-auto lg:flex-col">
             {SETTINGS_SECTIONS.filter(([id]) => id !== "backup" || me.data?.user.role === "owner").map(
@@ -646,19 +643,19 @@ export function SettingsPage() {
           {selectedSection === "profile" ? (
             <section id="profile" aria-labelledby="settings-section-title">
               <Card>
-                <CardHeader title="Profile" />
+                <CardHeader title={trl("Profile")} />
                 <CardBody>
                   <dl className="space-y-3 text-sm">
                     <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Name</dt>
+                      <dt className="text-muted-foreground">{trl("Name")}</dt>
                       <dd className="font-medium">{me.data?.user.name}</dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Email</dt>
+                      <dt className="text-muted-foreground">{trl("Email")}</dt>
                       <dd className="font-medium">{me.data?.user.email}</dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Role</dt>
+                      <dt className="text-muted-foreground">{trl("Role")}</dt>
                       <dd>
                         <Badge tone="primary" className="capitalize">
                           {me.data?.user.role}
@@ -666,7 +663,7 @@ export function SettingsPage() {
                       </dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Household currency</dt>
+                      <dt className="text-muted-foreground">{trl("Household currency")}</dt>
                       <dd className="font-medium">{me.data?.household.currency}</dd>
                     </div>
                   </dl>
@@ -704,11 +701,11 @@ export function SettingsPage() {
               <LanguageSettings />
               <Card>
                 <CardHeader
-                  title="Appearance"
-                  description="Light, dark or match your device, then pick a colour theme. Applies on this device."
+                  title={trl("Appearance")}
+                  description={trl("Light, dark or match your device, then pick a colour theme. Applies on this device.")}
                 />
                 <CardBody className="space-y-5">
-                  <div role="radiogroup" aria-label="Light or dark" className="grid gap-2 sm:grid-cols-3">
+                  <div role="radiogroup" aria-label={trl("Light or dark")} className="grid gap-2 sm:grid-cols-3">
                     {options.map((o) => (
                       <button
                         key={o.value}
@@ -732,11 +729,10 @@ export function SettingsPage() {
                   <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
                     <div>
                       <p id="simple-mode-label" className="text-sm font-medium">
-                        Simple mode
+                        {trl("Simple mode")}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        Hides investments, business books, rules and tags so the menu holds only the everyday
-                        screens. Nothing is deleted; turn it off any time.
+                        {trl("Hides investments, business books, rules and tags so the menu holds only the everyday screens. Nothing is deleted; turn it off any time.")}
                       </p>
                     </div>
                     <Switch
@@ -782,8 +778,8 @@ export function SettingsPage() {
             <section id="export" aria-labelledby="settings-section-title">
               <Card>
                 <CardHeader
-                  title="Export your data"
-                  description="Everything is stored on your own server. Take any part of it, in formats other tools understand."
+                  title={trl("Export your data")}
+                  description={trl("Everything is stored on your own server. Take any part of it, in formats other tools understand.")}
                 />
                 <CardBody className="flex flex-wrap gap-2">
                   {(

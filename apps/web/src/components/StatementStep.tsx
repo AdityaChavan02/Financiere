@@ -7,6 +7,7 @@ import { dateLabel } from "@/lib/money";
 import type { AccountPlan, FileState, StatementView } from "@/lib/statement-set";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 /** Above this many files the person is told it will take a little while. Nothing is ever refused. */
 export const MANY_FILES = 10;
 export const MAX_FILE_MB = 50;
@@ -64,13 +65,12 @@ export function StatementStep(props: {
 
   return (
     <>
-      <p className="text-sm font-medium text-primary-text">Step 3 · Statements</p>
+      <p className="text-sm font-medium text-primary-text">{trl("Step 3 · Statements")}</p>
       <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
-        Add your statements, as many as you like.
+        {trl("Add your statements, as many as you like.")}
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-        Choose Excel or CSV files from any of your accounts. We find the columns, the bank, the account and the dates
-        ourselves, and check that every balance adds up. Nothing is imported until you finish setup.
+        {trl("Choose Excel or CSV files from any of your accounts. We find the columns, the bank, the account and the dates ourselves, and check that every balance adds up. Nothing is imported until you finish setup.")}
       </p>
       <input
         ref={inputRef}
@@ -78,7 +78,7 @@ export function StatementStep(props: {
         type="file"
         multiple
         accept=".xls,.xlsx,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        aria-label="Choose bank statements"
+        aria-label={trl("Choose bank statements")}
         data-testid="statement-input"
         onChange={(e) => {
           pick(e.currentTarget.files);
@@ -124,7 +124,7 @@ export function StatementStep(props: {
       ) : null}
 
       {props.rejected.length ? (
-        <ul className="mt-3 space-y-2" aria-label="Files that could not be used">
+        <ul className="mt-3 space-y-2" aria-label={trl("Files that could not be used")}>
           {props.rejected.map((r) => (
             <li key={r.filename} className="flex items-start gap-2 rounded-lg bg-danger/10 p-3 text-xs text-danger">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -172,12 +172,12 @@ export function StatementStep(props: {
                 <p>{p.reason}</p>
                 <div className="mt-2 flex flex-wrap gap-2 text-foreground">
                   <select
-                    aria-label="Bank for these statements"
+                    aria-label={trl("Bank for these statements")}
                     className="min-h-9 rounded-md border border-input bg-background px-2 text-sm"
                     value={p.bank}
                     onChange={(e) => props.onIdentify(p.views.map((v) => v.entry.id), e.target.value, p.accountType)}
                   >
-                    <option value="">Choose bank</option>
+                    <option value="">{trl("Choose bank")}</option>
                     {[...new Set([...props.banks, p.bank])].filter(Boolean).map((b) => (
                       <option key={b} value={b}>
                         {b}
@@ -185,12 +185,12 @@ export function StatementStep(props: {
                     ))}
                   </select>
                   <select
-                    aria-label="Account type for these statements"
+                    aria-label={trl("Account type for these statements")}
                     className="min-h-9 rounded-md border border-input bg-background px-2 text-sm"
                     value={p.accountType}
                     onChange={(e) => props.onIdentify(p.views.map((v) => v.entry.id), p.bank, e.target.value)}
                   >
-                    <option value="">Choose type</option>
+                    <option value="">{trl("Choose type")}</option>
                     {props.types.map((t) => (
                       <option key={t} value={t}>
                         {t}
@@ -209,7 +209,7 @@ export function StatementStep(props: {
                   value={props.targets[p.key] ?? p.existingAccountId ?? ""}
                   onChange={(e) => props.onTarget(p.key, e.target.value)}
                 >
-                  <option value="">A new account</option>
+                  <option value="">{trl("A new account")}</option>
                   {props.existing.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name} · {a.institution || a.kind}
@@ -229,7 +229,7 @@ export function StatementStep(props: {
                 </label>
               ) : (
                 <p className="self-center text-xs text-muted-foreground">
-                  The existing account keeps its own opening balance.
+                  {trl("The existing account keeps its own opening balance.")}
                 </p>
               )}
             </div>
@@ -259,7 +259,7 @@ export function StatementStep(props: {
                       className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
                       onClick={() => props.onLeave(v.entry.id, true)}
                     >
-                      Remove
+                      {trl("Remove")}
                     </button>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -269,7 +269,7 @@ export function StatementStep(props: {
                   </p>
                   {v.entry.truncated ? (
                     <p className="mt-1 text-xs text-warning">
-                      Only the first 20,000 rows were read. Split the file to bring in the rest.
+                      {trl("Only the first 20,000 rows were read. Split the file to bring in the rest.")}
                     </p>
                   ) : null}
                   {v.state === "needs-look" ? (

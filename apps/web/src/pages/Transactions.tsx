@@ -24,6 +24,7 @@ import { dateLabel } from "@/lib/money";
 import { errorMessage, fetchTransactions, useAccounts, useCategories, useMoneyMutation } from "@/lib/queries";
 import type { Transaction } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 export function TransactionsPage() {
   const [params, setParams] = useSearchParams();
   const accounts = useAccounts();
@@ -136,7 +137,7 @@ export function TransactionsPage() {
   return (
     <>
       <PageHeader
-        title="Transactions"
+        title={trl("Transactions")}
         description={rows.length > 0 ? `${rows.length}${list.hasNextPage ? "+" : ""} shown` : undefined}
         actions={
           <>
@@ -180,7 +181,7 @@ export function TransactionsPage() {
             {pending.data?.pendingCount === 1 ? "is" : "are"} waiting for a yes or no.
           </p>
           <Button size="sm" variant="primary" onClick={() => setReviewing(true)}>
-            Review them
+            {trl("Review them")}
           </Button>
         </div>
       ) : null}
@@ -190,7 +191,7 @@ export function TransactionsPage() {
       <Card className="mb-4 p-3">
         <form
           role="search"
-          aria-label="Filter transactions"
+          aria-label={trl("Filter transactions")}
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
           onSubmit={(e) => e.preventDefault()}
         >
@@ -200,41 +201,41 @@ export function TransactionsPage() {
               aria-hidden="true"
             />
             <Input
-              aria-label="Search payee or note"
+              aria-label={trl("Search payee or note")}
               type="search"
-              placeholder="Search payee or note"
+              placeholder={trl("Search payee or note")}
               className="pl-9"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
             />
           </div>
           <Select
-            aria-label="Account"
+            aria-label={trl("Account")}
             value={accountId}
             onValueChange={(v) => setFilter("account", v)}
             options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
             allowEmpty
-            emptyLabel="All accounts"
-            placeholder="All accounts"
+            emptyLabel={trl("All accounts")}
+            placeholder={trl("All accounts")}
           />
           <CategorySelect
-            aria-label="Category"
+            aria-label={trl("Category")}
             value={categoryId}
             onValueChange={(v) => setFilter("category", v)}
             extra={[{ value: "none", label: "Needs a category" }]}
             allowEmpty
-            emptyLabel="All categories"
-            placeholder="All categories"
+            emptyLabel={trl("All categories")}
+            placeholder={trl("All categories")}
           />
           <div className="grid grid-cols-2 gap-2 sm:col-span-2">
             <Input
-              aria-label="From date"
+              aria-label={trl("From date")}
               type="date"
               value={from}
               onChange={(e) => setFilter("from", e.target.value)}
             />
             <Input
-              aria-label="To date"
+              aria-label={trl("To date")}
               type="date"
               value={to}
               onChange={(e) => setFilter("to", e.target.value)}
@@ -247,13 +248,13 @@ export function TransactionsPage() {
       {selected.size > 0 ? (
         <div
           role="region"
-          aria-label="Bulk actions"
+          aria-label={trl("Bulk actions")}
           className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-primary-soft px-4 py-2.5"
         >
           <span className="text-sm font-medium">{selected.size} selected</span>
           <div className="w-56">
             <CategorySelect
-              aria-label="Set category for selected"
+              aria-label={trl("Set category for selected")}
               value=""
               onValueChange={(v) =>
                 recategorize.mutate(
@@ -262,18 +263,18 @@ export function TransactionsPage() {
                 )
               }
               kinds={["income", "expense"]}
-              placeholder="Set category…"
+              placeholder={trl("Set category…")}
             />
           </div>
           <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
-            Clear selection
+            {trl("Clear selection")}
           </Button>
         </div>
       ) : null}
 
       <Card>
         {list.isPending ? (
-          <div className="space-y-2 p-4" role="status" aria-label="Loading transactions">
+          <div className="space-y-2 p-4" role="status" aria-label={trl("Loading transactions")}>
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <Skeleton key={i} className="h-12" />
             ))}
@@ -281,9 +282,9 @@ export function TransactionsPage() {
         ) : list.isError ? (
           <EmptyState
             icon={<Receipt />}
-            title="Could not load transactions"
+            title={trl("Could not load transactions")}
             description={errorMessage(list.error)}
-            action={<Button onClick={() => list.refetch()}>Try again</Button>}
+            action={<Button onClick={() => list.refetch()}>{trl("Try again")}</Button>}
           />
         ) : rows.length === 0 ? (
           <EmptyState
@@ -307,30 +308,30 @@ export function TransactionsPage() {
         ) : (
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-sm">
-              <caption className="sr-only">Transactions, newest first</caption>
+              <caption className="sr-only">{trl("Transactions, newest first")}</caption>
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th scope="col" className="w-12 py-3 pl-4">
                     <Checkbox
                       checked={allSelected}
                       onCheckedChange={toggleAll}
-                      aria-label="Select all shown transactions"
+                      aria-label={trl("Select all shown transactions")}
                     />
                   </th>
                   <th scope="col" className="py-3 pr-3 font-medium">
-                    Date
+                    {trl("Date")}
                   </th>
                   <th scope="col" className="py-3 pr-3 font-medium">
-                    Payee
+                    {trl("Payee")}
                   </th>
                   <th scope="col" className="hidden py-3 pr-3 font-medium md:table-cell">
-                    Account
+                    {trl("Account")}
                   </th>
                   <th scope="col" className="py-3 pr-3 font-medium">
-                    Category
+                    {trl("Category")}
                   </th>
                   <th scope="col" className="py-3 pr-4 text-right font-medium">
-                    Amount
+                    {trl("Amount")}
                   </th>
                 </tr>
               </thead>
@@ -390,14 +391,14 @@ export function TransactionsPage() {
                             </span>
                             {cat.name}
                             {t.categorizedBy === "rule" ? (
-                              <span className="sr-only">(set by a rule)</span>
+                              <span className="sr-only">{trl("(set by a rule)")}</span>
                             ) : null}
                             {t.categorizedBy === "model" ? (
                               <span
                                 className="rounded-sm bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-warning"
-                                title="Chosen from the categories you already use for similar lines. Check it, and correct it if it is wrong."
+                                title={trl("Chosen from the categories you already use for similar lines. Check it, and correct it if it is wrong.")}
                               >
-                                Guess
+                                {trl("Guess")}
                               </span>
                             ) : null}
                           </span>
@@ -409,7 +410,7 @@ export function TransactionsPage() {
                               recategorize.mutate({ ids: [t.id], categoryId: categoryId || null })
                             }
                             kinds={[BigInt(t.amountMinor) > 0n ? "income" : "expense"]}
-                            placeholder="Needs a category"
+                            placeholder={trl("Needs a category")}
                             disabled={recategorize.isPending}
                             className="!min-h-8 !w-auto !gap-1 !rounded-full !border-0 !bg-warning-soft !px-2.5 !text-xs !text-warning hover:!border-0"
                           />
@@ -427,7 +428,7 @@ export function TransactionsPage() {
         )}
         {/* phones: a plain list, amount always visible, no sideways scrolling */}
         {rows.length > 0 ? (
-          <ul className="divide-y divide-border md:hidden" aria-label="Transactions, newest first">
+          <ul className="divide-y divide-border md:hidden" aria-label={trl("Transactions, newest first")}>
             {rows.map((t) => {
               const cat = t.categoryId ? catById.get(t.categoryId) : undefined;
               return (
@@ -450,7 +451,7 @@ export function TransactionsPage() {
                       {dateLabel(t.postedOn)}
                     </span>
                     {t.isTransfer ? (
-                      <span className="block truncate text-xs text-muted-foreground">Transfer</span>
+                      <span className="block truncate text-xs text-muted-foreground">{trl("Transfer")}</span>
                     ) : cat ? (
                       <span className="block truncate text-xs text-muted-foreground">{cat.name}</span>
                     ) : (
@@ -461,7 +462,7 @@ export function TransactionsPage() {
                           recategorize.mutate({ ids: [t.id], categoryId: categoryId || null })
                         }
                         kinds={[BigInt(t.amountMinor) > 0n ? "income" : "expense"]}
-                        placeholder="Needs a category · choose"
+                        placeholder={trl("Needs a category · choose")}
                         disabled={recategorize.isPending}
                         className="!min-h-8 !w-auto !justify-start !border-0 !bg-transparent !p-0 !text-xs !text-warning hover:!border-0"
                       />
@@ -481,7 +482,7 @@ export function TransactionsPage() {
               onClick={() => list.fetchNextPage()}
               loading={list.isFetchingNextPage}
             >
-              Load more
+              {trl("Load more")}
             </Button>
           </div>
         ) : null}
@@ -496,8 +497,8 @@ export function TransactionsPage() {
         }}
       >
         <DialogContent
-          title="Add a transaction"
-          description="Record money you spent or received."
+          title={trl("Add a transaction")}
+          description={trl("Record money you spent or received.")}
           side="right"
         >
           <TransactionForm defaultAccountId={accountId || undefined} onDone={() => setCreating(false)} />
@@ -506,7 +507,7 @@ export function TransactionsPage() {
 
       {/* edit */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent title="Edit transaction" side="right">
+        <DialogContent title={trl("Edit transaction")} side="right">
           {editing ? (
             <>
               <TransactionForm initial={editing} onDone={() => setEditing(null)} />
@@ -527,7 +528,7 @@ export function TransactionsPage() {
       <ConfirmDialog
         open={!!confirmDelete}
         onOpenChange={(o) => !o && setConfirmDelete(null)}
-        title="Delete this transaction?"
+        title={trl("Delete this transaction?")}
         description={
           confirmDelete?.isTransfer
             ? "This is part of a transfer, so both sides will be deleted. You can undo it from the message that appears, for a short while."
@@ -569,7 +570,7 @@ function TxFlags({ t, currency }: { t: Transaction; currency: string }) {
   if (t.state !== "pending" && refunded === 0n && refundOf === 0n) return null;
   return (
     <span className="mt-0.5 flex flex-wrap gap-1">
-      {t.state === "pending" ? <Badge tone="warning">Pending</Badge> : null}
+      {t.state === "pending" ? <Badge tone="warning">{trl("Pending")}</Badge> : null}
       {refunded > 0n ? (
         <Badge tone="success">
           Refunded <MoneyText minor={refunded} currency={currency} noSign tone="plain" />

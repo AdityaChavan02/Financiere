@@ -3,6 +3,7 @@ import { useTheme } from "@/lib/theme";
 import { THEMES } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 /**
  * Colour themes. Each card previews the theme in the mode you are using now; picking one re-colours the whole
  * product immediately. Every theme is contrast-checked, so a choice here can never make text hard to read.
@@ -11,7 +12,7 @@ export function ThemePicker() {
   const { themeId, setThemeId, resolved } = useTheme();
   const dark = resolved === "dark";
   return (
-    <div role="radiogroup" aria-label="Colour theme" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <div role="radiogroup" aria-label={trl("Colour theme")} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {THEMES.map((t) => {
         const p = dark ? t.dark : t.light;
         const on = t.id === themeId;
@@ -56,7 +57,7 @@ export function ThemePicker() {
                 <span className="block truncate text-xs text-muted-foreground">{t.blurb}</span>
               </span>
               {on ? (
-                <Check className="mt-0.5 size-4 shrink-0 text-primary-text" aria-label="Selected" />
+                <Check className="mt-0.5 size-4 shrink-0 text-primary-text" aria-label={trl("Selected")} />
               ) : null}
             </span>
           </button>

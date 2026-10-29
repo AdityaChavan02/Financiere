@@ -11,6 +11,7 @@ import {
   widgetSize,
 } from "@/lib/dashboard-layout";
 
+import { trl } from "@/lib/i18n";
 const SIZES: { value: WidgetSize; label: string }[] = [
   { value: "s", label: "Small" },
   { value: "m", label: "Medium" },
@@ -115,8 +116,8 @@ export function CustomiseDashboard({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Customise your dashboard"
-        description="Choose what to show, how wide it is and the order. It is saved for you and follows you to every device."
+        title={trl("Customise your dashboard")}
+        description={trl("Choose what to show, how wide it is and the order. It is saved for you and follows you to every device.")}
         side="right"
         className="sm:max-w-xl"
       >
@@ -141,7 +142,7 @@ export function CustomiseDashboard({
               <RotateCcw aria-hidden="true" /> Back to the default
             </Button>
             <Button variant="primary" onClick={() => onOpenChange(false)}>
-              Done
+              {trl("Done")}
             </Button>
           </div>
         </div>

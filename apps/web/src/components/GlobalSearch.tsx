@@ -29,6 +29,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 import { MoneyText } from "./money";
 
+import { trl } from "@/lib/i18n";
 interface Hit {
   type: string;
   id: string;
@@ -231,14 +232,14 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
         ref={inputRef}
         type="search"
         role="combobox"
-        aria-label="Search everything"
+        aria-label={trl("Search everything")}
         aria-expanded={showPanel}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showPanel && rows[active] ? `${listId}-${active}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Search transactions, accounts, bills…"
+        placeholder={trl("Search transactions, accounts, bills…")}
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -255,7 +256,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
 
       {showPanel ? (
         <div className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-card p-1.5 shadow-pop animate-pop-in">
-          <div id={listId} role="listbox" aria-label="Search results">
+          <div id={listId} role="listbox" aria-label={trl("Search results")}>
             {rows.map((hit, i) => {
               const meta = TYPE[hit.type] ?? TYPE.page;
               const Icon = meta?.icon ?? Search;

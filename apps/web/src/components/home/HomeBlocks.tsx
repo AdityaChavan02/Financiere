@@ -10,6 +10,7 @@ import { dateLabel } from "@/lib/money";
 import { homeQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 export interface Home {
   currency: string;
   asOf: string;
@@ -106,7 +107,7 @@ export function LeftToSpend({ home }: { home: Home }) {
     >
       <div>
         <h2 id="left-to-spend-title" className="text-sm font-medium text-muted-foreground">
-          Left to spend this month
+          {trl("Left to spend this month")}
         </h2>
         <p
           className={cn(
@@ -151,7 +152,7 @@ export function LeftToSpend({ home }: { home: Home }) {
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Bills to pay</dt>
+            <dt className="text-xs text-muted-foreground">{trl("Bills to pay")}</dt>
             <dd>
               <MoneyText minor={o.stillToPayMinor} currency={home.currency} tone="plain" />
             </dd>
@@ -197,11 +198,11 @@ export function ComingUp({ home }: { home: Home }) {
   return (
     <Card data-section="coming-up">
       <CardHeader
-        title="Coming up"
-        description="Bills, subscriptions and expected income."
+        title={trl("Coming up")}
+        description={trl("Bills, subscriptions and expected income.")}
         action={
           <Button asChild variant="ghost" size="sm">
-            <Link to="/bills">All bills</Link>
+            <Link to="/bills">{trl("All bills")}</Link>
           </Button>
         }
       />
@@ -215,34 +216,34 @@ export function ComingUp({ home }: { home: Home }) {
             {o.overdueCount} overdue,{" "}
             <MoneyText minor={o.overdueMinor} currency={home.currency} tone="plain" className="text-danger" />
             <Link to="/bills" className="ml-auto underline underline-offset-2">
-              Review
+              {trl("Review")}
             </Link>
           </p>
         ) : null}
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-          <TabsList aria-label="How far ahead">
-            <TabsTrigger value="d7">7 days</TabsTrigger>
-            <TabsTrigger value="d30">30 days</TabsTrigger>
-            <TabsTrigger value="d60">60 days</TabsTrigger>
-            <TabsTrigger value="d90">90 days</TabsTrigger>
+          <TabsList aria-label={trl("How far ahead")}>
+            <TabsTrigger value="d7">{trl("7 days")}</TabsTrigger>
+            <TabsTrigger value="d30">{trl("30 days")}</TabsTrigger>
+            <TabsTrigger value="d60">{trl("60 days")}</TabsTrigger>
+            <TabsTrigger value="d90">{trl("90 days")}</TabsTrigger>
           </TabsList>
           <TabsContent value={tab} className="mt-3 outline-none">
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-md bg-muted px-3 py-2">
-                <dt className="text-xs text-muted-foreground">To pay</dt>
+                <dt className="text-xs text-muted-foreground">{trl("To pay")}</dt>
                 <dd className="text-base font-semibold">
                   <MoneyText minor={w.payMinor} currency={home.currency} tone="plain" />
                 </dd>
               </div>
               <div className="rounded-md bg-muted px-3 py-2">
-                <dt className="text-xs text-muted-foreground">Expected in</dt>
+                <dt className="text-xs text-muted-foreground">{trl("Expected in")}</dt>
                 <dd className="text-base font-semibold">
                   <MoneyText minor={w.receiveMinor} currency={home.currency} tone="plain" />
                 </dd>
               </div>
               {w.projectedMinor !== undefined ? (
                 <div className="col-span-2 rounded-md bg-muted px-3 py-2 sm:col-span-1">
-                  <dt className="text-xs text-muted-foreground">Left in accounts after</dt>
+                  <dt className="text-xs text-muted-foreground">{trl("Left in accounts after")}</dt>
                   <dd className="text-base font-semibold">
                     <MoneyText minor={w.projectedMinor} currency={home.currency} tone="plain" />
                   </dd>
@@ -299,7 +300,7 @@ export function Insights({ home }: { home: Home }) {
   if (home.insights.length === 0) return null;
   return (
     <Card data-section="insights">
-      <CardHeader title="Insights" description="What stands out this month, and why we say so." />
+      <CardHeader title={trl("Insights")} description={trl("What stands out this month, and why we say so.")} />
       <CardBody>
         <ul className="divide-y divide-border">
           {home.insights.map((i) => {
@@ -363,13 +364,13 @@ export function GettingStarted({ home }: { home: Home }) {
   return (
     <Card data-section="getting-started" className="mb-4">
       <CardHeader
-        title="Getting started"
+        title={trl("Getting started")}
         description={`${doneCount} of ${home.setup.steps.length} done. Each step takes about a minute.`}
         action={
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Hide the getting started list"
+            aria-label={trl("Hide the getting started list")}
             onClick={() => {
               setHidden(true);
               try {
@@ -404,9 +405,9 @@ export function GettingStarted({ home }: { home: Home }) {
                   {s.done ? <Check className="size-3" aria-hidden="true" /> : null}
                 </span>
                 <span className={cn(s.done && "line-through")}>{s.title}</span>
-                {s.done ? <span className="sr-only">(done)</span> : null}
+                {s.done ? <span className="sr-only">{trl("(done)")}</span> : null}
                 {s.optional && !s.done ? (
-                  <span className="ml-auto text-xs text-muted-foreground">optional</span>
+                  <span className="ml-auto text-xs text-muted-foreground">{trl("optional")}</span>
                 ) : null}
               </Link>
             </li>
@@ -424,18 +425,18 @@ export function PendingBlock({ home }: { home: Home }) {
   return (
     <Card data-section="pending">
       <CardHeader
-        title="Pending"
-        description="Money that is owed, and money you owe."
+        title={trl("Pending")}
+        description={trl("Money that is owed, and money you owe.")}
         action={
           <Button asChild variant="ghost" size="sm">
-            <Link to="/bills?tab=pending">Open</Link>
+            <Link to="/bills?tab=pending">{trl("Open")}</Link>
           </Button>
         }
       />
       <CardBody>
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-md bg-success-soft px-3 py-2">
-            <dt className="text-xs text-muted-foreground">To receive</dt>
+            <dt className="text-xs text-muted-foreground">{trl("To receive")}</dt>
             <dd className="text-base font-semibold text-success">
               <MoneyText
                 minor={p.receivableMinor}
@@ -446,7 +447,7 @@ export function PendingBlock({ home }: { home: Home }) {
             </dd>
           </div>
           <div className="rounded-md bg-muted px-3 py-2">
-            <dt className="text-xs text-muted-foreground">To pay</dt>
+            <dt className="text-xs text-muted-foreground">{trl("To pay")}</dt>
             <dd className="text-base font-semibold">
               <MoneyText minor={p.payableMinor} currency={home.currency} tone="plain" />
             </dd>
@@ -468,11 +469,11 @@ export function SinkingBlock({ home }: { home: Home }) {
   return (
     <Card data-section="sinking-funds">
       <CardHeader
-        title="Sinking funds"
-        description="Set aside for costs you know are coming."
+        title={trl("Sinking funds")}
+        description={trl("Set aside for costs you know are coming.")}
         action={
           <Button asChild variant="ghost" size="sm">
-            <Link to="/plan?tab=funds">Open</Link>
+            <Link to="/plan?tab=funds">{trl("Open")}</Link>
           </Button>
         }
       />

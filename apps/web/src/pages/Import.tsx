@@ -35,6 +35,7 @@ import { dateLabel } from "@/lib/money";
 import { errorMessage, invalidateMoney, useAccounts, useContinuity, useImportBatches } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 type Step = "upload" | "map" | "review" | "done";
 
 interface Parsed {
@@ -236,23 +237,23 @@ export function ImportPage() {
   return (
     <>
       <PageHeader
-        title="Import"
-        description="Bring in bank data, scan a paper document, or save a file for reference. Nothing is added until you review it."
+        title={trl("Import")}
+        description={trl("Bring in bank data, scan a paper document, or save a file for reference. Nothing is added until you review it.")}
       />
 
-      <section aria-label="Choose how to import" className="mb-6 grid gap-3 sm:grid-cols-3">
+      <section aria-label={trl("Choose how to import")} className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-primary bg-primary-soft p-4" aria-current="step">
           <FileSpreadsheet className="size-5 text-primary-text" aria-hidden="true" />
-          <h2 className="mt-2 text-sm font-semibold">Import financial data</h2>
+          <h2 className="mt-2 text-sm font-semibold">{trl("Import financial data")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Bank statements, spreadsheets and supported finance exports.
+            {trl("Bank statements, spreadsheets and supported finance exports.")}
           </p>
         </div>
         <Link to="/scan" className="rounded-lg border border-border p-4 transition-colors hover:bg-accent">
           <Camera className="size-5 text-primary-text" aria-hidden="true" />
-          <h2 className="mt-2 text-sm font-semibold">Scan or take a photo</h2>
+          <h2 className="mt-2 text-sm font-semibold">{trl("Scan or take a photo")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Use OCR for receipts, bills, policies and statements.
+            {trl("Use OCR for receipts, bills, policies and statements.")}
           </p>
         </Link>
         <Link
@@ -260,16 +261,16 @@ export function ImportPage() {
           className="rounded-lg border border-border p-4 transition-colors hover:bg-accent"
         >
           <FileUp className="size-5 text-primary-text" aria-hidden="true" />
-          <h2 className="mt-2 text-sm font-semibold">Save a document</h2>
+          <h2 className="mt-2 text-sm font-semibold">{trl("Save a document")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Keep PDFs, office files and images with your records.
+            {trl("Keep PDFs, office files and images with your records.")}
           </p>
         </Link>
       </section>
 
       <DuplicateReview canWrite />
 
-      <ol className="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label="Progress">
+      <ol className="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label={trl("Progress")}>
         {STEPS.map((s, i) => (
           <li
             key={s.id}
@@ -308,9 +309,9 @@ export function ImportPage() {
 
       {step === "upload" ? (
         <Card>
-          <CardHeader title="Which account is this for?" />
+          <CardHeader title={trl("Which account is this for?")} />
           <CardBody className="space-y-5">
-            <Field label="Account" required>
+            <Field label={trl("Account")} required>
               {(p) => (
                 <Select
                   {...p}
@@ -319,7 +320,7 @@ export function ImportPage() {
                   options={(accounts.data ?? [])
                     .filter((a) => !a.archived)
                     .map((a) => ({ value: a.id, label: a.name }))}
-                  placeholder="Choose an account"
+                  placeholder={trl("Choose an account")}
                 />
               )}
             </Field>
@@ -327,7 +328,7 @@ export function ImportPage() {
               <p className="text-sm text-muted-foreground">
                 You need an account first.{" "}
                 <Link className="text-primary-text underline" to="/accounts?new=1">
-                  Add one
+                  {trl("Add one")}
                 </Link>
                 .
               </p>
@@ -350,9 +351,9 @@ export function ImportPage() {
               )}
             >
               <Upload className="size-8 text-muted-foreground" aria-hidden="true" />
-              <p className="font-medium">Drop your statement here</p>
+              <p className="font-medium">{trl("Drop your statement here")}</p>
               <p className="text-sm text-muted-foreground">
-                or choose up to 10 files. CSV and Excel (.xls/.xlsx), 25 MB per file.
+                {trl("or choose up to 10 files. CSV and Excel (.xls/.xlsx), 25 MB per file.")}
               </p>
               <input
                 ref={fileInput}
@@ -361,7 +362,7 @@ export function ImportPage() {
                 accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
                 id="statement-file"
-                aria-label="Statement file"
+                aria-label={trl("Statement file")}
                 onChange={(e) => {
                   const selected = Array.from(e.target.files ?? []);
                   if (selected.length) selectFiles(selected);
@@ -384,15 +385,15 @@ export function ImportPage() {
       {step === "map" && parsed ? (
         <Card>
           <CardHeader
-            title="Match the columns"
+            title={trl("Match the columns")}
             description={`${parsed.filename} · ${parsed.rows.length} rows read${parsed.truncated ? " (first 20,000)" : ""}`}
           />
           <CardBody className="space-y-5">
             <p className="text-sm text-muted-foreground">
-              We guessed these from the header row. Fix any that look wrong.
+              {trl("We guessed these from the header row. Fix any that look wrong.")}
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Header row" help="The row that names the columns.">
+              <Field label={trl("Header row")} help="The row that names the columns.">
                 {(p) => (
                   <Select
                     {...p}
@@ -416,7 +417,7 @@ export function ImportPage() {
                   />
                 )}
               </Field>
-              <Field label="Date format" help="For dates like 03/04/2026.">
+              <Field label={trl("Date format")} help="For dates like 03/04/2026.">
                 {(p) => (
                   <Select
                     {...p}
@@ -437,30 +438,30 @@ export function ImportPage() {
                   {dateWarning}
                 </p>
               ) : null}
-              <Field label="Date" required>
+              <Field label={trl("Date")} required>
                 {(p) => (
                   <Select
                     {...p}
                     value={mapping.date?.toString() ?? ""}
                     onValueChange={setCol("date")}
                     options={columnOptions}
-                    placeholder="Choose column"
+                    placeholder={trl("Choose column")}
                   />
                 )}
               </Field>
-              <Field label="Description" required>
+              <Field label={trl("Description")} required>
                 {(p) => (
                   <Select
                     {...p}
                     value={mapping.description?.toString() ?? ""}
                     onValueChange={setCol("description")}
                     options={columnOptions}
-                    placeholder="Choose column"
+                    placeholder={trl("Choose column")}
                   />
                 )}
               </Field>
               {!usesSplit ? (
-                <Field label="Amount (one column, +/-)" help="Use this when money in and out share a column.">
+                <Field label={trl("Amount (one column, +/-)")} help="Use this when money in and out share a column.">
                   {(p) => (
                     <Select
                       {...p}
@@ -468,15 +469,15 @@ export function ImportPage() {
                       onValueChange={setCol("amount")}
                       options={columnOptions}
                       allowEmpty
-                      emptyLabel="Not used"
-                      placeholder="Not used"
+                      emptyLabel={trl("Not used")}
+                      placeholder={trl("Not used")}
                     />
                   )}
                 </Field>
               ) : null}
               {!usesSplit && mapping.amount !== undefined ? (
                 <Field
-                  label="Dr / Cr column (optional)"
+                  label={trl("Dr / Cr column (optional)")}
                   help="Use this when the amounts have no minus sign and another column says Dr or Cr (or Debit or Credit)."
                 >
                   {(p) => (
@@ -486,13 +487,13 @@ export function ImportPage() {
                       onValueChange={setCol("flag")}
                       options={columnOptions}
                       allowEmpty
-                      emptyLabel="Not used"
-                      placeholder="Not used"
+                      emptyLabel={trl("Not used")}
+                      placeholder={trl("Not used")}
                     />
                   )}
                 </Field>
               ) : null}
-              <Field label="Money out (withdrawal / debit)">
+              <Field label={trl("Money out (withdrawal / debit)")}>
                 {(p) => (
                   <Select
                     {...p}
@@ -500,12 +501,12 @@ export function ImportPage() {
                     onValueChange={setCol("debit")}
                     options={columnOptions}
                     allowEmpty
-                    emptyLabel="Not used"
-                    placeholder="Not used"
+                    emptyLabel={trl("Not used")}
+                    placeholder={trl("Not used")}
                   />
                 )}
               </Field>
-              <Field label="Money in (deposit / credit)">
+              <Field label={trl("Money in (deposit / credit)")}>
                 {(p) => (
                   <Select
                     {...p}
@@ -513,12 +514,12 @@ export function ImportPage() {
                     onValueChange={setCol("credit")}
                     options={columnOptions}
                     allowEmpty
-                    emptyLabel="Not used"
-                    placeholder="Not used"
+                    emptyLabel={trl("Not used")}
+                    placeholder={trl("Not used")}
                   />
                 )}
               </Field>
-              <Field label="Reference (optional)">
+              <Field label={trl("Reference (optional)")}>
                 {(p) => (
                   <Select
                     {...p}
@@ -526,12 +527,12 @@ export function ImportPage() {
                     onValueChange={setCol("reference")}
                     options={columnOptions}
                     allowEmpty
-                    emptyLabel="Not used"
-                    placeholder="Not used"
+                    emptyLabel={trl("Not used")}
+                    placeholder={trl("Not used")}
                   />
                 )}
               </Field>
-              <Field label="Balance (optional)" help="Lets us double-check every row adds up.">
+              <Field label={trl("Balance (optional)")} help="Lets us double-check every row adds up.">
                 {(p) => (
                   <Select
                     {...p}
@@ -539,18 +540,18 @@ export function ImportPage() {
                     onValueChange={setCol("balance")}
                     options={columnOptions}
                     allowEmpty
-                    emptyLabel="Not used"
-                    placeholder="Not used"
+                    emptyLabel={trl("Not used")}
+                    placeholder={trl("Not used")}
                   />
                 )}
               </Field>
             </div>
             <div className="flex justify-between gap-2 pt-2">
               <Button variant="secondary" onClick={reset}>
-                Start over
+                {trl("Start over")}
               </Button>
               <Button variant="primary" disabled={!normalized} onClick={() => setStep("review")}>
-                Review rows
+                {trl("Review rows")}
               </Button>
             </div>
           </CardBody>
@@ -560,7 +561,7 @@ export function ImportPage() {
       {step === "review" && normalized && parsed && account ? (
         <Card>
           <CardHeader
-            title="Check before importing"
+            title={trl("Check before importing")}
             description={`${normalized.rows.length} transactions will be added to ${account.name}.`}
           />
           <CardBody className="space-y-5">
@@ -596,8 +597,7 @@ export function ImportPage() {
             ) : null}
             {parsed?.truncated ? (
               <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
-                This file is longer than 20,000 rows, so only the first 20,000 were read. Nothing is imported from
-                a partial file: split it by date range and import each part.
+                {trl("This file is longer than 20,000 rows, so only the first 20,000 were read. Nothing is imported from a partial file: split it by date range and import each part.")}
               </p>
             ) : null}
             {normalized.proof.status === "broken" ? (
@@ -607,23 +607,23 @@ export function ImportPage() {
                 </p>
                 {repairSearch?.status === "options" ? (
                   <div className="space-y-2 text-foreground">
-                    <p className="font-medium">Ways to make it add up. Choose one, or go back to the column match:</p>
+                    <p className="font-medium">{trl("Ways to make it add up. Choose one, or go back to the column match:")}</p>
                     <ul className="space-y-2">
                       {repairSearch.options.map((option, i) => (
                         <li key={`${option.op.kind}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
                           <span className="min-w-0 text-muted-foreground">{option.message}</span>
                           <Button size="sm" variant="secondary" onClick={() => setRepairs((r) => [...r, option])}>
-                            Use this
+                            {trl("Use this")}
                           </Button>
                         </li>
                       ))}
                     </ul>
                     <p className="text-xs text-muted-foreground">
-                      The file itself is not changed. Each choice is shown below and kept on the import record.
+                      {trl("The file itself is not changed. Each choice is shown below and kept on the import record.")}
                     </p>
                   </div>
                 ) : (
-                  <p>Go back to the column match, correct it, and review again.</p>
+                  <p>{trl("Go back to the column match, correct it, and review again.")}</p>
                 )}
               </div>
             ) : null}
@@ -635,7 +635,7 @@ export function ImportPage() {
                     <li key={`${repair.op.kind}-${i}`} className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
                       <span>{repair.message}</span>
                       <Button size="sm" variant="ghost" onClick={() => setRepairs((r) => r.filter((_, j) => j !== i))}>
-                        Undo
+                        {trl("Undo")}
                       </Button>
                     </li>
                   ))}
@@ -650,23 +650,23 @@ export function ImportPage() {
               <p className="text-xs text-muted-foreground">
                 {fixes.length} row choice{fixes.length === 1 ? "" : "s"} applied.{" "}
                 <button type="button" className="underline" onClick={() => setFixes([])}>
-                  Undo them all
+                  {trl("Undo them all")}
                 </button>
               </p>
             ) : null}
             <div className="overflow-x-auto rounded-md border border-border">
               <table className="w-full min-w-[520px] text-sm">
-                <caption className="sr-only">Preview of the first transactions</caption>
+                <caption className="sr-only">{trl("Preview of the first transactions")}</caption>
                 <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-medium">
-                      Date
+                      {trl("Date")}
                     </th>
                     <th scope="col" className="px-3 py-2 font-medium">
-                      Description
+                      {trl("Description")}
                     </th>
                     <th scope="col" className="px-3 py-2 text-right font-medium">
-                      Amount
+                      {trl("Amount")}
                     </th>
                   </tr>
                 </thead>
@@ -689,11 +689,11 @@ export function ImportPage() {
               <p className="text-sm text-muted-foreground">…and {normalized.rows.length - 15} more.</p>
             ) : null}
             <p className="text-sm text-muted-foreground">
-              Importing the same file again is safe: rows already in your books are skipped.
+              {trl("Importing the same file again is safe: rows already in your books are skipped.")}
             </p>
             <div className="flex justify-between gap-2 pt-2">
               <Button variant="secondary" onClick={() => setStep("map")}>
-                Back
+                {trl("Back")}
               </Button>
               <Button
                 variant="primary"
@@ -717,7 +717,7 @@ export function ImportPage() {
         <Card>
           <CardBody className="flex flex-col items-center gap-3 py-10 text-center" role="status">
             <CheckCircle2 className="size-10 text-success" aria-hidden="true" />
-            <h2 className="text-xl font-semibold">Import complete</h2>
+            <h2 className="text-xl font-semibold">{trl("Import complete")}</h2>
             <p className="text-muted-foreground">
               {result.imported} added{result.skipped > 0 ? `, ${result.skipped} already in your books` : ""}.
             </p>
@@ -741,14 +741,14 @@ export function ImportPage() {
             ) : null}
             <div className="mt-2 flex flex-wrap justify-center gap-2">
               <Button asChild variant="primary">
-                <Link to={`/transactions?account=${accountId}`}>See transactions</Link>
+                <Link to={`/transactions?account=${accountId}`}>{trl("See transactions")}</Link>
               </Button>
               <Button variant="secondary" onClick={reset}>
-                Import another batch
+                {trl("Import another batch")}
               </Button>
               {queueIndex < fileQueue.length - 1 ? (
                 <Button variant="primary" onClick={continueBatch}>
-                  Review next file
+                  {trl("Review next file")}
                 </Button>
               ) : null}
               <Button variant="ghost" onClick={() => void undo(result.batchId).then(reset)}>
@@ -761,14 +761,14 @@ export function ImportPage() {
 
       {accountId && continuity.data && step === "upload" ? (
         <Card className="mt-6">
-          <CardHeader title="How this account’s statements join up" />
+          <CardHeader title={trl("How this account’s statements join up")} />
           <CardBody className="space-y-2 text-sm">
             {continuity.data.coveredFrom && continuity.data.coveredTo ? (
               <p>
                 Statements cover {dateLabel(continuity.data.coveredFrom)} to {dateLabel(continuity.data.coveredTo)}.
               </p>
             ) : (
-              <p className="text-muted-foreground">No statement for this account has a readable period yet.</p>
+              <p className="text-muted-foreground">{trl("No statement for this account has a readable period yet.")}</p>
             )}
             {continuity.data.unverifiedCount > 0 ? (
               <p className="text-muted-foreground">
@@ -787,7 +787,7 @@ export function ImportPage() {
                   ))}
               </ul>
             ) : continuity.data.links.length > 0 ? (
-              <p className="text-success">Every statement joins to the next, and the balances carry over.</p>
+              <p className="text-success">{trl("Every statement joins to the next, and the balances carry over.")}</p>
             ) : null}
             {continuity.data.unplaced.length > 0 ? (
               <p className="text-muted-foreground">
@@ -801,7 +801,7 @@ export function ImportPage() {
       ) : null}
       {(batches.data ?? []).length > 0 && step === "upload" ? (
         <Card className="mt-6">
-          <CardHeader title="Recent imports" />
+          <CardHeader title={trl("Recent imports")} />
           <CardBody>
             <ul className="divide-y divide-border">
               {(batches.data ?? []).slice(0, 8).map((b) => (

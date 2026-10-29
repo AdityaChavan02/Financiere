@@ -19,6 +19,7 @@ import { errorMessage, useCategories, useMoneyMutation } from "@/lib/queries";
 import type { Category } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 const PALETTE = [
   "#16a34a",
   "#0d9488",
@@ -39,8 +40,8 @@ export function CategoriesPage() {
   return (
     <>
       <PageHeader
-        title="Categories"
-        description="Group your money as finely as you like. Each category sits inside a bigger one, as deep as you need."
+        title={trl("Categories")}
+        description={trl("Group your money as finely as you like. Each category sits inside a bigger one, as deep as you need.")}
         actions={
           <Button asChild variant="secondary">
             <Link to="/rules">
@@ -200,8 +201,8 @@ function CategoryTree() {
             aria-hidden="true"
           />
           <Input
-            aria-label="Search categories"
-            placeholder="Search categories, for example petrol or school"
+            aria-label={trl("Search categories")}
+            placeholder={trl("Search categories, for example petrol or school")}
             className="pl-9"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -211,10 +212,10 @@ function CategoryTree() {
           variant="secondary"
           onClick={() => setOpen(new Set(tree.flat.filter((n) => n.children.length).map((n) => n.id)))}
         >
-          Expand all
+          {trl("Expand all")}
         </Button>
         <Button variant="secondary" onClick={() => setOpen(new Set())}>
-          Collapse all
+          {trl("Collapse all")}
         </Button>
         {missing > 0 ? (
           <Button variant="secondary" loading={addCatalogue.isPending} onClick={() => addCatalogue.mutate()}>
@@ -279,22 +280,22 @@ function CategoryTree() {
         >
           <div className="space-y-4">
             {deleting && deleting.transactionCount > 0 ? (
-              <Field label="Move transactions to">
+              <Field label={trl("Move transactions to")}>
                 {(p) => (
                   <CategorySelect
                     {...p}
                     value={moveTo}
                     onValueChange={setMoveTo}
                     allowEmpty
-                    emptyLabel="Leave uncategorised"
-                    placeholder="Leave uncategorised"
+                    emptyLabel={trl("Leave uncategorised")}
+                    placeholder={trl("Leave uncategorised")}
                   />
                 )}
               </Field>
             ) : null}
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button variant="secondary">{trl("Cancel")}</Button>
               </DialogClose>
               <Button
                 variant="danger"
@@ -304,7 +305,7 @@ function CategoryTree() {
                   remove.mutate({ id: deleting.id, moveTo }, { onSuccess: () => setDeleting(null) })
                 }
               >
-                Delete category
+                {trl("Delete category")}
               </Button>
             </div>
           </div>
@@ -351,24 +352,24 @@ function CategoryForm({
         );
       }}
     >
-      <Field label="Name" required error={error}>
+      <Field label={trl("Name")} required error={error}>
         {(p) => (
           <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
         )}
       </Field>
-      <Field label="Sits inside" help="Leave empty for a top-level category.">
+      <Field label={trl("Sits inside")} help="Leave empty for a top-level category.">
         {(p) => (
           <CategorySelect
             {...p}
             value={parentId}
             onValueChange={setParentId}
             allowEmpty
-            emptyLabel="Top level"
-            placeholder="Top level"
+            emptyLabel={trl("Top level")}
+            placeholder={trl("Top level")}
           />
         )}
       </Field>
-      <Field label="Type">
+      <Field label={trl("Type")}>
         {(p) => (
           <Select
             {...p}
@@ -383,11 +384,11 @@ function CategoryForm({
         )}
       </Field>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Icon</legend>
+        <legend className="mb-1.5 text-sm font-medium">{trl("Icon")}</legend>
         <p className="mb-2 text-sm text-muted-foreground">
           {icon ? "Your choice." : "Chosen for you from the name. Pick one to use your own."}
         </p>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Icon">
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={trl("Icon")}>
           <button
             type="button"
             role="radio"
@@ -423,8 +424,8 @@ function CategoryForm({
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Colour</legend>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
+        <legend className="mb-1.5 text-sm font-medium">{trl("Colour")}</legend>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={trl("Colour")}>
           {PALETTE.map((c) => (
             <button
               key={c}
@@ -441,10 +442,10 @@ function CategoryForm({
       </fieldset>
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Save
+          {trl("Save")}
         </Button>
       </div>
     </form>

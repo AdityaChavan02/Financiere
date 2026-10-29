@@ -25,6 +25,7 @@ import { dateLabel, fmt } from "@/lib/money";
 import { errorMessage, useAccounts, useMe } from "@/lib/queries";
 import type { Account } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 interface Goal {
   id: string;
   name: string;
@@ -102,8 +103,8 @@ export function GoalsPage() {
   return (
     <>
       <PageHeader
-        title="Goals"
-        description="Money you are setting aside for something, and whether you are on pace."
+        title={trl("Goals")}
+        description={trl("Money you are setting aside for something, and whether you are on pace.")}
         actions={
           canWrite ? (
             <Button variant="primary" onClick={() => setEditing("new")}>
@@ -114,7 +115,7 @@ export function GoalsPage() {
       />
 
       {data.isPending ? (
-        <div className="grid gap-4 sm:grid-cols-2" role="status" aria-label="Loading goals">
+        <div className="grid gap-4 sm:grid-cols-2" role="status" aria-label={trl("Loading goals")}>
           <Skeleton className="h-48" />
           <Skeleton className="h-48" />
         </div>
@@ -122,8 +123,8 @@ export function GoalsPage() {
         <Card>
           <EmptyState
             icon={<Target />}
-            title="No goals yet"
-            description="Pick something you are saving for, choose which account holds the money, and the app tracks how close you are."
+            title={trl("No goals yet")}
+            description={trl("Pick something you are saving for, choose which account holds the money, and the app tracks how close you are.")}
             action={
               canWrite ? (
                 <Button variant="primary" onClick={() => setEditing("new")}>
@@ -138,15 +139,15 @@ export function GoalsPage() {
           {s ? (
             <div className="mb-5 grid grid-cols-3 gap-3">
               <Card className="p-4">
-                <p className="text-sm text-muted-foreground">Set aside</p>
+                <p className="text-sm text-muted-foreground">{trl("Set aside")}</p>
                 <p className="tnum mt-1 text-xl font-semibold">{fmt(BigInt(s.setAsideMinor), s.currency)}</p>
               </Card>
               <Card className="p-4">
-                <p className="text-sm text-muted-foreground">Active goals</p>
+                <p className="text-sm text-muted-foreground">{trl("Active goals")}</p>
                 <p className="tnum mt-1 text-xl font-semibold">{s.activeCount}</p>
               </Card>
               <Card className="p-4">
-                <p className="text-sm text-muted-foreground">Behind pace</p>
+                <p className="text-sm text-muted-foreground">{trl("Behind pace")}</p>
                 <p className="tnum mt-1 text-xl font-semibold">{s.behindCount}</p>
               </Card>
             </div>
@@ -166,8 +167,8 @@ export function GoalsPage() {
             ))}
           </ul>
           {done.length > 0 ? (
-            <section aria-label="Finished goals" className="mt-8">
-              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Completed and archived</h2>
+            <section aria-label={trl("Finished goals")} className="mt-8">
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">{trl("Completed and archived")}</h2>
               <ul className="grid gap-4 md:grid-cols-2">
                 {done.map((g) => (
                   <GoalCard
@@ -203,7 +204,7 @@ export function GoalsPage() {
       <Dialog open={!!pledging} onOpenChange={(o) => !o && setPledging(null)}>
         <DialogContent
           title={pledging ? `Pledge to ${pledging.name}` : ""}
-          description="Say what you plan to move. It settles by itself when the deposit appears."
+          description={trl("Say what you plan to move. It settles by itself when the deposit appears.")}
           side="right"
         >
           {pledging ? (
@@ -220,7 +221,7 @@ export function GoalsPage() {
       <Dialog open={!!spending} onOpenChange={(o) => !o && setSpending(null)}>
         <DialogContent
           title={spending ? `Spend from ${spending.name}` : ""}
-          description="Use some of the saved money. It still counts towards the goal as already used."
+          description={trl("Use some of the saved money. It still counts towards the goal as already used.")}
           side="right"
         >
           {spending ? (
@@ -238,7 +239,7 @@ export function GoalsPage() {
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete ${deleting?.name ?? ""}?`}
-        description="The goal is removed. Your accounts and transactions are not touched."
+        description={trl("The goal is removed. Your accounts and transactions are not touched.")}
         confirmLabel="Delete goal"
         loading={del.isPending}
         onConfirm={() => deleting && del.mutate(deleting.id)}
@@ -294,11 +295,11 @@ function GoalCard({
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {g.state === "paused" ? (
-              <Badge>Paused</Badge>
+              <Badge>{trl("Paused")}</Badge>
             ) : g.state === "archived" ? (
-              <Badge>Archived</Badge>
+              <Badge>{trl("Archived")}</Badge>
             ) : g.state === "completed" ? (
-              <Badge tone="success">Completed</Badge>
+              <Badge tone="success">{trl("Completed")}</Badge>
             ) : (
               <Badge tone={st.tone}>{st.text}</Badge>
             )}
@@ -310,12 +311,12 @@ function GoalCard({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
-                  <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onEdit}>{trl("Edit")}</DropdownMenuItem>
                   {g.state === "active" ? (
-                    <DropdownMenuItem onSelect={onPledge}>Pledge an amount</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={onPledge}>{trl("Pledge an amount")}</DropdownMenuItem>
                   ) : null}
                   {g.state === "active" && g.kind === "one_off" ? (
-                    <DropdownMenuItem onSelect={onSpend}>Spend from this goal</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={onSpend}>{trl("Spend from this goal")}</DropdownMenuItem>
                   ) : null}
                   <DropdownMenuSeparator />
                   {g.state === "active" ? (
@@ -329,19 +330,19 @@ function GoalCard({
                     </DropdownMenuItem>
                   ) : null}
                   {(g.state === "active" || g.state === "paused") && g.kind === "one_off" ? (
-                    <DropdownMenuItem onSelect={() => onAction("complete")}>Mark completed</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onAction("complete")}>{trl("Mark completed")}</DropdownMenuItem>
                   ) : null}
                   {g.state === "completed" ? (
-                    <DropdownMenuItem onSelect={() => onAction("reopen")}>Reopen</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onAction("reopen")}>{trl("Reopen")}</DropdownMenuItem>
                   ) : null}
                   {g.state === "archived" ? (
-                    <DropdownMenuItem onSelect={() => onAction("unarchive")}>Restore</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onAction("unarchive")}>{trl("Restore")}</DropdownMenuItem>
                   ) : (
-                    <DropdownMenuItem onSelect={() => onAction("archive")}>Archive</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onAction("archive")}>{trl("Archive")}</DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem danger onSelect={onDelete}>
-                    Delete
+                    {trl("Delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -365,21 +366,21 @@ function GoalCard({
 
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-xs text-muted-foreground">Set aside</dt>
+            <dt className="text-xs text-muted-foreground">{trl("Set aside")}</dt>
             <dd className="tnum font-medium">{fmt(BigInt(g.backingMinor), g.currency)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Still to go</dt>
+            <dt className="text-xs text-muted-foreground">{trl("Still to go")}</dt>
             <dd className="tnum font-medium">{fmt(BigInt(g.remainingMinor), g.currency)}</dd>
           </div>
           {!released && g.kind === "one_off" && need !== null ? (
             <>
               <div>
-                <dt className="text-xs text-muted-foreground">Needed each month</dt>
+                <dt className="text-xs text-muted-foreground">{trl("Needed each month")}</dt>
                 <dd className="tnum font-medium">{fmt(need, g.currency)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Your pace</dt>
+                <dt className="text-xs text-muted-foreground">{trl("Your pace")}</dt>
                 <dd className="tnum font-medium">{fmt(pace, g.currency)} a month</dd>
               </div>
             </>
@@ -480,7 +481,7 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
         });
       }}
     >
-      <Field label="Name" required>
+      <Field label={trl("Name")} required>
         {(p) => (
           <Input
             {...p}
@@ -488,11 +489,11 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
             onChange={(e) => setName(e.target.value)}
             maxLength={100}
             autoFocus
-            placeholder="Emergency fund, Goa trip, new laptop"
+            placeholder={trl("Emergency fund, Goa trip, new laptop")}
           />
         )}
       </Field>
-      <Field label="What kind of goal">
+      <Field label={trl("What kind of goal")}>
         {(p) => (
           <Select
             {...p}
@@ -505,7 +506,7 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
           />
         )}
       </Field>
-      <Field label="Target">
+      <Field label={trl("Target")}>
         {(p) => (
           <Select
             {...p}
@@ -519,7 +520,7 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
         )}
       </Field>
       {mode === "fixed" ? (
-        <Field label="Amount" required>
+        <Field label={trl("Amount")} required>
           {(p) => (
             <MoneyInput
               {...p}
@@ -531,7 +532,7 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
         </Field>
       ) : (
         <Field
-          label="Months of spending"
+          label={trl("Months of spending")}
           help="Uses the typical month over the last six, so it moves with your life."
         >
           {(p) => (
@@ -545,15 +546,15 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
         </Field>
       )}
       {kind === "one_off" ? (
-        <Field label="Target date" help="Optional. With a date you see how much to set aside each month.">
+        <Field label={trl("Target date")} help="Optional. With a date you see how much to set aside each month.">
           {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
         </Field>
       ) : null}
 
       <fieldset className="space-y-3">
-        <legend className="mb-1 text-sm font-medium">Where the money is kept</legend>
+        <legend className="mb-1 text-sm font-medium">{trl("Where the money is kept")}</legend>
         {fundable.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Add a bank, cash or investment account first.</p>
+          <p className="text-sm text-muted-foreground">{trl("Add a bank, cash or investment account first.")}</p>
         ) : (
           fundable.map((a) => {
             const v = links[a.id] ?? { on: false, whole: true, amount: null };
@@ -607,7 +608,7 @@ function GoalForm({ initial, onDone }: { initial?: Goal; onDone: () => void }) {
       ) : null}
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
           {initial ? "Save changes" : "Create goal"}
@@ -640,7 +641,7 @@ function PledgeForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
         save.mutate({ accountId, amountMinor: amount.toString(), kind: "transfer" });
       }}
     >
-      <Field label="Into which account">
+      <Field label={trl("Into which account")}>
         {(p) => (
           <Select
             {...p}
@@ -650,12 +651,12 @@ function PledgeForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
           />
         )}
       </Field>
-      <Field label="Amount" required error={error}>
+      <Field label={trl("Amount")} required error={error}>
         {(p) => <MoneyInput {...p} valueMinor={amount} currency={goal.currency} onChange={setAmount} />}
       </Field>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
           <Banknote aria-hidden="true" /> Pledge
@@ -689,7 +690,7 @@ function SpendForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
       }}
     >
       {goal.accounts.length > 1 ? (
-        <Field label="Paid from">
+        <Field label={trl("Paid from")}>
           {(p) => (
             <Select
               {...p}
@@ -700,18 +701,18 @@ function SpendForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
           )}
         </Field>
       ) : null}
-      <Field label="Amount used" required error={error}>
+      <Field label={trl("Amount used")} required error={error}>
         {(p) => <MoneyInput {...p} valueMinor={amount} currency={goal.currency} onChange={setAmount} />}
       </Field>
       <p className="text-sm text-muted-foreground">
-        Also record the real payment as a transaction. This only moves the amount from "set aside" to "used".
+        {trl("Also record the real payment as a transaction. This only moves the amount from \"set aside\" to \"used\".")}
       </p>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Record
+          {trl("Record")}
         </Button>
       </div>
     </form>

@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { errorMessage, invalidateMoney, useMerchants, useTags } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 const PALETTE = [
   "#e99537",
   "#4da568",
@@ -38,13 +39,13 @@ export function OrganisePage() {
   return (
     <>
       <PageHeader
-        title="Tags and merchants"
-        description="Label transactions your own way, and group payees into the places you shop."
+        title={trl("Tags and merchants")}
+        description={trl("Label transactions your own way, and group payees into the places you shop.")}
       />
       <Tabs defaultValue="tags">
-        <TabsList aria-label="Tags or merchants">
-          <TabsTrigger value="tags">Tags</TabsTrigger>
-          <TabsTrigger value="merchants">Merchants</TabsTrigger>
+        <TabsList aria-label={trl("Tags or merchants")}>
+          <TabsTrigger value="tags">{trl("Tags")}</TabsTrigger>
+          <TabsTrigger value="merchants">{trl("Merchants")}</TabsTrigger>
         </TabsList>
         <TabsContent value="tags" className="mt-5 outline-none">
           <Manager kind="tag" />
@@ -202,7 +203,7 @@ function Manager({ kind }: { kind: "tag" | "merchant" }) {
               );
             }}
           >
-            <Field label="Name" required error={error}>
+            <Field label={trl("Name")} required error={error}>
               {(p) => (
                 <Input
                   {...p}
@@ -214,7 +215,7 @@ function Manager({ kind }: { kind: "tag" | "merchant" }) {
               )}
             </Field>
             {kind === "merchant" ? (
-              <Field label="Website" help="Optional.">
+              <Field label={trl("Website")} help="Optional.">
                 {(p) => (
                   <Input
                     {...p}
@@ -227,7 +228,7 @@ function Manager({ kind }: { kind: "tag" | "merchant" }) {
               </Field>
             ) : null}
             <fieldset>
-              <legend className="mb-1.5 text-sm font-medium">Colour</legend>
+              <legend className="mb-1.5 text-sm font-medium">{trl("Colour")}</legend>
               <div className="flex flex-wrap gap-2">
                 {PALETTE.map((c) => (
                   <button
@@ -244,10 +245,10 @@ function Manager({ kind }: { kind: "tag" | "merchant" }) {
             </fieldset>
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button variant="secondary">{trl("Cancel")}</Button>
               </DialogClose>
               <Button type="submit" variant="primary" loading={save.isPending}>
-                Save
+                {trl("Save")}
               </Button>
             </div>
           </form>
@@ -275,13 +276,13 @@ function Manager({ kind }: { kind: "tag" | "merchant" }) {
         {kind === "tag" && deleting ? (
           <div className="mt-3">
             <Select
-              aria-label="Move its transactions to"
+              aria-label={trl("Move its transactions to")}
               value={moveTo}
               onValueChange={setMoveTo}
               options={items.filter((i) => i.id !== deleting.id).map((i) => ({ value: i.id, label: i.name }))}
               allowEmpty
-              emptyLabel="Just remove the tag"
-              placeholder="Just remove the tag"
+              emptyLabel={trl("Just remove the tag")}
+              placeholder={trl("Just remove the tag")}
             />
           </div>
         ) : null}

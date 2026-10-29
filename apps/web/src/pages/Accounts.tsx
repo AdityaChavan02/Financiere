@@ -45,6 +45,7 @@ import { dateLabel } from "@/lib/money";
 import { errorMessage, useAccounts, useMe, useMoneyMutation, usePeople } from "@/lib/queries";
 import type { Account } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 const KINDS: { value: Account["kind"]; label: string; icon: typeof Landmark }[] = [
   { value: "bank", label: "Bank account", icon: Landmark },
   { value: "cash", label: "Cash", icon: Banknote },
@@ -80,8 +81,8 @@ export function AccountsPage() {
   return (
     <>
       <PageHeader
-        title="Accounts"
-        description="Everywhere your money lives."
+        title={trl("Accounts")}
+        description={trl("Everywhere your money lives.")}
         actions={
           <>
             {active.length >= 2 ? (
@@ -97,7 +98,7 @@ export function AccountsPage() {
       />
 
       {accounts.isPending ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading accounts">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label={trl("Loading accounts")}>
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-32" />
           ))}
@@ -106,8 +107,8 @@ export function AccountsPage() {
         <Card>
           <EmptyState
             icon={<Landmark />}
-            title="No accounts yet"
-            description="Add a bank account, a card or cash to start tracking."
+            title={trl("No accounts yet")}
+            description={trl("Add a bank account, a card or cash to start tracking.")}
             action={
               <Button variant="primary" onClick={() => setParams({ new: "1" })}>
                 <Plus aria-hidden="true" /> Add your first account
@@ -131,8 +132,8 @@ export function AccountsPage() {
             ))}
           </ul>
           {archived.length > 0 ? (
-            <section aria-label="Archived accounts" className="mt-8">
-              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Archived</h2>
+            <section aria-label={trl("Archived accounts")} className="mt-8">
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">{trl("Archived")}</h2>
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {archived.map((a) => (
                   <AccountCard
@@ -170,7 +171,7 @@ export function AccountsPage() {
       <Dialog open={!!statements} onOpenChange={(o) => !o && setStatements(null)}>
         <DialogContent
           title={statements ? `Statements for ${statements.name}` : ""}
-          description="Keep the bank's statements with the account they belong to."
+          description={trl("Keep the bank's statements with the account they belong to.")}
           side="right"
         >
           {statements ? <AccountDetailsPanel accountId={statements.id} canReveal={me.data?.user.role !== "viewer"} /> : null}
@@ -180,7 +181,7 @@ export function AccountsPage() {
       <Dialog open={!!sharing} onOpenChange={(o) => !o && setSharing(null)}>
         <DialogContent
           title={sharing ? `Who can see ${sharing.name}` : ""}
-          description="Private accounts are hidden, with everything in them, from everyone you do not choose."
+          description={trl("Private accounts are hidden, with everything in them, from everyone you do not choose.")}
         >
           {sharing ? <AccountSharingBody account={sharing} onDone={() => setSharing(null)} /> : null}
         </DialogContent>
@@ -196,19 +197,19 @@ export function AccountsPage() {
       </Dialog>
 
       <Dialog open={creating} onOpenChange={(o) => !o && setParams({}, { replace: true })}>
-        <DialogContent title="Add an account" description="You can change any of this later." side="right">
+        <DialogContent title={trl("Add an account")} description={trl("You can change any of this later.")} side="right">
           <AccountForm onDone={() => setParams({}, { replace: true })} />
         </DialogContent>
       </Dialog>
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent title="Edit account" side="right">
+        <DialogContent title={trl("Edit account")} side="right">
           {editing ? <AccountForm initial={editing} onDone={() => setEditing(null)} /> : null}
         </DialogContent>
       </Dialog>
       <Dialog open={transfer} onOpenChange={setTransfer}>
         <DialogContent
-          title="Transfer between accounts"
-          description="Moves money without counting it as income or spending."
+          title={trl("Transfer between accounts")}
+          description={trl("Moves money without counting it as income or spending.")}
           side="right"
         >
           <TransferForm accounts={active} onDone={() => setTransfer(false)} />
@@ -283,7 +284,7 @@ function AccountCard({
           </p>
         ) : null}
         {valued ? (
-          <p className="mt-1 text-xs text-muted-foreground">Value you entered, not a running total</p>
+          <p className="mt-1 text-xs text-muted-foreground">{trl("Value you entered, not a running total")}</p>
         ) : (
           <p className="mt-1 text-xs text-muted-foreground">
             {a.transactionCount} transaction{a.transactionCount === 1 ? "" : "s"}
@@ -293,32 +294,32 @@ function AccountCard({
         <div className="mt-4 flex flex-wrap gap-2 pt-1">
           {valued ? (
             <Button size="sm" variant="secondary" className="flex-1" onClick={onValue}>
-              Update value
+              {trl("Update value")}
             </Button>
           ) : (
             <Button asChild size="sm" variant="secondary" className="flex-1">
-              <Link to={`/transactions?account=${a.id}`}>View activity</Link>
+              <Link to={`/transactions?account=${a.id}`}>{trl("View activity")}</Link>
             </Button>
           )}
           {a.kind === "loan" ? (
             <Button size="sm" variant="secondary" onClick={onPlan}>
-              Plan
+              {trl("Plan")}
             </Button>
           ) : null}
           {!valued ? (
             <Button size="sm" variant="ghost" onClick={onValue}>
-              Reconcile
+              {trl("Reconcile")}
             </Button>
           ) : null}
           <Button size="sm" variant="ghost" onClick={onShare} aria-label={`Who can see ${a.name}`}>
-            Sharing
+            {trl("Sharing")}
           </Button>
           <Button size="sm" variant="ghost" onClick={onStatements} aria-label={`Statements for ${a.name}`}>
-            Statements
+            {trl("Statements")}
           </Button>
           {a.visibility === "private" && a.ownerUserId !== null && !a.canEdit ? null : (
             <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${a.name}`}>
-              Edit
+              {trl("Edit")}
             </Button>
           )}
         </div>
@@ -401,7 +402,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field
-        label="Name"
+        label={trl("Name")}
         required
         error={errors.name}
         help="For example: HDFC Savings, Wallet, ICICI Amazon card."
@@ -410,7 +411,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
           <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={80} />
         )}
       </Field>
-      <Field label="Type" required>
+      <Field label={trl("Type")} required>
         {(p) => (
           <Select
             {...p}
@@ -428,7 +429,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
       <SubtypeSelect kind={kind} value={subtype} onChange={setSubtype} />
       <TypeFields kind={kind} facts={facts} setFacts={setFacts} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Bank or provider">
+        <Field label={trl("Bank or provider")}>
           {(p) => (
             <Input
               {...p}
@@ -438,7 +439,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
             />
           )}
         </Field>
-        <Field label="Last 4 digits" error={errors.last4}>
+        <Field label={trl("Last 4 digits")} error={errors.last4}>
           {(p) => (
             <Input
               {...p}
@@ -452,7 +453,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
-          label="Currency"
+          label={trl("Currency")}
           required
           error={errors.currency}
           help={
@@ -470,7 +471,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
           )}
         </Field>
         <Field
-          label="Balance on the start date"
+          label={trl("Balance on the start date")}
           error={errors.opening ?? errors.openingBalanceMinor}
           help={
             LIABILITY_KINDS.has(kind) ? "Enter what you owe as a positive number and tick “owed”." : undefined
@@ -496,7 +497,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
         This balance is owed or overdrawn (negative)
       </label>
       {(people.data ?? []).length > 0 ? (
-        <Field label="Belongs to" help="Optional. Shows this account on that person’s page.">
+        <Field label={trl("Belongs to")} help="Optional. Shows this account on that person’s page.">
           {(p) => (
             <Select
               {...p}
@@ -506,14 +507,14 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
                 .filter((x) => x.active)
                 .map((x) => ({ value: x.id, label: x.name }))}
               allowEmpty
-              emptyLabel="Shared / not set"
-              placeholder="Shared / not set"
+              emptyLabel={trl("Shared / not set")}
+              placeholder={trl("Shared / not set")}
             />
           )}
         </Field>
       ) : null}
       <Field
-        label="Start date"
+        label={trl("Start date")}
         required
         error={errors.openingDate}
         help="The balance above is as of this day."
@@ -549,7 +550,7 @@ function AccountForm({ initial, onDone }: { initial?: Account; onDone: () => voi
       ) : null}
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
           {initial ? "Save changes" : "Add account"}
@@ -587,16 +588,16 @@ function TransferForm({ accounts, onDone }: { accounts: Account[]; onDone: () =>
         );
       }}
     >
-      <Field label="From" required>
+      <Field label={trl("From")} required>
         {(p) => <Select {...p} value={from} onValueChange={setFrom} options={options} />}
       </Field>
-      <Field label="To" required>
+      <Field label={trl("To")} required>
         {(p) => <Select {...p} value={to} onValueChange={setTo} options={options} />}
       </Field>
-      <Field label="Amount" required>
+      <Field label={trl("Amount")} required>
         {(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}
       </Field>
-      <Field label="Date" required>
+      <Field label={trl("Date")} required>
         {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
       </Field>
       {error ? (
@@ -606,10 +607,10 @@ function TransferForm({ accounts, onDone }: { accounts: Account[]; onDone: () =>
       ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Record transfer
+          {trl("Record transfer")}
         </Button>
       </div>
     </form>

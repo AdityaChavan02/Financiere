@@ -17,6 +17,7 @@ import { api } from "@/lib/api";
 import { errorMessage, useMe } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 interface Insight {
   id: string;
   kind: string;
@@ -97,8 +98,8 @@ export function InsightsPage() {
   return (
     <>
       <PageHeader
-        title="Insights"
-        description="What stands out in your money right now. Each one shows what it rests on, so you can judge it."
+        title={trl("Insights")}
+        description={trl("What stands out in your money right now. Each one shows what it rests on, so you can judge it.")}
         actions={
           <Button asChild variant="secondary">
             <Link to="/assistant">
@@ -114,8 +115,8 @@ export function InsightsPage() {
         <Card>
           <EmptyState
             icon={<Lightbulb />}
-            title="Nothing stands out yet"
-            description="Insights appear as your records build up: spending that jumps, payments made twice, prices that rise, and how your saving is moving."
+            title={trl("Nothing stands out yet")}
+            description={trl("Insights appear as your records build up: spending that jumps, payments made twice, prices that rise, and how your saving is moving.")}
           />
         </Card>
       ) : (
@@ -127,7 +128,7 @@ export function InsightsPage() {
               </h2>
               {kinds[g.kind] ? (
                 <details className="mt-1 text-sm text-muted-foreground">
-                  <summary className="cursor-pointer">How this is worked out</summary>
+                  <summary className="cursor-pointer">{trl("How this is worked out")}</summary>
                   <p className="mt-1">{kinds[g.kind]?.formula}</p>
                   <p className="mt-1">Needs: {kinds[g.kind]?.minData}</p>
                 </details>
@@ -153,7 +154,7 @@ export function InsightsPage() {
                             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{i.detail}</p>
                             <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
                               <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-                                What we noticed
+                                {trl("What we noticed")}
                               </p>
                               <p className="mt-1 text-sm leading-relaxed">{i.evidence}</p>
                             </div>
@@ -176,7 +177,7 @@ export function InsightsPage() {
                                 onClick={() => hide.mutate({ id: i.id, days: 7 })}
                                 disabled={hide.isPending}
                               >
-                                Not now
+                                {trl("Not now")}
                               </Button>
                               <Button
                                 variant="ghost"
@@ -185,7 +186,7 @@ export function InsightsPage() {
                                 disabled={hide.isPending}
                                 aria-label={`This is wrong or not useful: hide ${i.title}`}
                               >
-                                Hide
+                                {trl("Hide")}
                               </Button>
                             </span>
                           </div>
@@ -202,8 +203,8 @@ export function InsightsPage() {
 
       <Card className="mt-6" data-section="semantic">
         <CardHeader
-          title="Search by meaning"
-          description="Finds transactions that mean the same thing, not only ones that share words: a search for “kirana” can find a grocery order."
+          title={trl("Search by meaning")}
+          description={trl("Finds transactions that mean the same thing, not only ones that share words: a search for “kirana” can find a grocery order.")}
         />
         <CardBody>
           {!index.data ? (

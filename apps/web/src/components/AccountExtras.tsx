@@ -21,6 +21,7 @@ import { dateLabel, fmt, minorToInputText, parseAmountText } from "@/lib/money";
 import { errorMessage, invalidateMoney } from "@/lib/queries";
 import type { Account } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 // ------------------------------------------------------------------ kind-specific facts in a form
 export type Facts = Record<string, string>;
 
@@ -149,7 +150,7 @@ export function SubtypeSelect({
   const options = SUBTYPES[kind];
   if (!options) return null;
   return (
-    <Field label="More precisely">
+    <Field label={trl("More precisely")}>
       {(p) => (
         <Select
           {...p}
@@ -157,8 +158,8 @@ export function SubtypeSelect({
           onValueChange={onChange}
           options={options.map((o) => ({ value: o.value, label: o.label }))}
           allowEmpty
-          emptyLabel="Not specified"
-          placeholder="Not specified"
+          emptyLabel={trl("Not specified")}
+          placeholder={trl("Not specified")}
         />
       )}
     </Field>
@@ -179,23 +180,23 @@ export function TypeFields({
   if (kind === "loan") {
     return (
       <fieldset className="space-y-4 rounded-lg border border-border p-4">
-        <legend className="px-1 text-sm font-medium">Loan terms</legend>
+        <legend className="px-1 text-sm font-medium">{trl("Loan terms")}</legend>
         <p className="text-sm text-muted-foreground">
-          Fill these in to see the monthly payment and payoff date.
+          {trl("Fill these in to see the monthly payment and payoff date.")}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Interest rate (% a year)">
+          <Field label={trl("Interest rate (% a year)")}>
             {(p) => <Input {...p} inputMode="decimal" value={facts.rate ?? ""} onChange={set("rate")} />}
           </Field>
-          <Field label="Term (months)">
+          <Field label={trl("Term (months)")}>
             {(p) => <Input {...p} inputMode="numeric" value={facts.term ?? ""} onChange={set("term")} />}
           </Field>
-          <Field label="Original loan amount">
+          <Field label={trl("Original loan amount")}>
             {(p) => (
               <Input {...p} inputMode="decimal" value={facts.principal ?? ""} onChange={set("principal")} />
             )}
           </Field>
-          <Field label="First instalment month starts after">
+          <Field label={trl("First instalment month starts after")}>
             {(p) => <Input {...p} type="date" value={facts.start ?? ""} onChange={set("start")} />}
           </Field>
         </div>
@@ -205,20 +206,20 @@ export function TypeFields({
   if (kind === "credit_card") {
     return (
       <fieldset className="space-y-4 rounded-lg border border-border p-4">
-        <legend className="px-1 text-sm font-medium">Card details</legend>
+        <legend className="px-1 text-sm font-medium">{trl("Card details")}</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Credit limit">
+          <Field label={trl("Credit limit")}>
             {(p) => <Input {...p} inputMode="decimal" value={facts.limit ?? ""} onChange={set("limit")} />}
           </Field>
-          <Field label="APR (% a year)">
+          <Field label={trl("APR (% a year)")}>
             {(p) => <Input {...p} inputMode="decimal" value={facts.apr ?? ""} onChange={set("apr")} />}
           </Field>
-          <Field label="Minimum payment">
+          <Field label={trl("Minimum payment")}>
             {(p) => (
               <Input {...p} inputMode="decimal" value={facts.minimum ?? ""} onChange={set("minimum")} />
             )}
           </Field>
-          <Field label="Payment due day (1 to 28)">
+          <Field label={trl("Payment due day (1 to 28)")}>
             {(p) => <Input {...p} inputMode="numeric" value={facts.dueDay ?? ""} onChange={set("dueDay")} />}
           </Field>
         </div>
@@ -228,12 +229,12 @@ export function TypeFields({
   if (kind === "property") {
     return (
       <fieldset className="space-y-4 rounded-lg border border-border p-4">
-        <legend className="px-1 text-sm font-medium">Property details</legend>
+        <legend className="px-1 text-sm font-medium">{trl("Property details")}</legend>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Area">
+          <Field label={trl("Area")}>
             {(p) => <Input {...p} inputMode="numeric" value={facts.area ?? ""} onChange={set("area")} />}
           </Field>
-          <Field label="Unit">
+          <Field label={trl("Unit")}>
             {(p) => (
               <Select
                 {...p}
@@ -247,7 +248,7 @@ export function TypeFields({
               />
             )}
           </Field>
-          <Field label="Year built">
+          <Field label={trl("Year built")}>
             {(p) => <Input {...p} inputMode="numeric" value={facts.year ?? ""} onChange={set("year")} />}
           </Field>
         </div>
@@ -257,18 +258,18 @@ export function TypeFields({
   if (kind === "vehicle") {
     return (
       <fieldset className="space-y-4 rounded-lg border border-border p-4">
-        <legend className="px-1 text-sm font-medium">Vehicle details</legend>
+        <legend className="px-1 text-sm font-medium">{trl("Vehicle details")}</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Make">
+          <Field label={trl("Make")}>
             {(p) => <Input {...p} value={facts.make ?? ""} onChange={set("make")} maxLength={60} />}
           </Field>
-          <Field label="Model">
+          <Field label={trl("Model")}>
             {(p) => <Input {...p} value={facts.model ?? ""} onChange={set("model")} maxLength={60} />}
           </Field>
-          <Field label="Year">
+          <Field label={trl("Year")}>
             {(p) => <Input {...p} inputMode="numeric" value={facts.year ?? ""} onChange={set("year")} />}
           </Field>
-          <Field label="Registration number">
+          <Field label={trl("Registration number")}>
             {(p) => (
               <Input {...p} value={facts.registration ?? ""} onChange={set("registration")} maxLength={20} />
             )}
@@ -279,7 +280,7 @@ export function TypeFields({
   }
   if (kind === "investment" || kind === "crypto") {
     return (
-      <Field label="Tax treatment">
+      <Field label={trl("Tax treatment")}>
         {(p) => (
           <Select
             {...p}
@@ -365,15 +366,15 @@ export function ValueDialogBody({ account, onDone }: { account: Account; onDone:
         >
           {(p) => <MoneyInput {...p} valueMinor={amount} currency={account.currency} onChange={setAmount} />}
         </Field>
-        <Field label="Date" required>
+        <Field label={trl("Date")} required>
           {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
         </Field>
-        <Field label="Note" help="Optional, such as the source of the figure.">
+        <Field label={trl("Note")} help="Optional, such as the source of the figure.">
           {(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />}
         </Field>
         <div className="flex justify-end gap-2">
           <DialogClose asChild>
-            <Button variant="secondary">Cancel</Button>
+            <Button variant="secondary">{trl("Cancel")}</Button>
           </DialogClose>
           <Button type="submit" variant="primary" loading={save.isPending}>
             {hasRegister ? "Reconcile" : "Save value"}
@@ -384,7 +385,7 @@ export function ValueDialogBody({ account, onDone }: { account: Account; onDone:
       {(history.data ?? []).length > 0 ? (
         <section aria-labelledby="val-h">
           <h3 id="val-h" className="mb-2 text-sm font-semibold">
-            History
+            {trl("History")}
           </h3>
           <ul className="divide-y divide-border rounded-lg border border-border text-sm">
             {(history.data ?? []).slice(0, 12).map((v) => (
@@ -442,7 +443,7 @@ export function LoanPlanBody({ account }: { account: Account }) {
   if (!p?.complete || !p.instalments) {
     return (
       <p className="text-sm text-muted-foreground">
-        Add the interest rate, term and original amount to this loan (Edit) to see its repayment plan.
+        {trl("Add the interest rate, term and original amount to this loan (Edit) to see its repayment plan.")}
       </p>
     );
   }
@@ -468,11 +469,11 @@ export function LoanPlanBody({ account }: { account: Account }) {
           payments.
           {BigInt(p.outstandingMinor) > BigInt(p.plannedBalanceMinor) ? (
             <Badge tone="warning" className="ml-2">
-              Behind plan
+              {trl("Behind plan")}
             </Badge>
           ) : (
             <Badge tone="success" className="ml-2">
-              On or ahead of plan
+              {trl("On or ahead of plan")}
             </Badge>
           )}
         </p>
@@ -483,26 +484,26 @@ export function LoanPlanBody({ account }: { account: Account }) {
         // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll container needs focus for keyboard users
         tabIndex={0}
         role="region"
-        aria-label="Repayment schedule"
+        aria-label={trl("Repayment schedule")}
       >
         <table className="w-full text-sm">
-          <caption className="sr-only">Repayment schedule</caption>
+          <caption className="sr-only">{trl("Repayment schedule")}</caption>
           <thead className="sticky top-0 bg-card">
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th scope="col" className="px-3 py-2 font-medium">
                 #
               </th>
               <th scope="col" className="py-2 pr-3 font-medium">
-                Date
+                {trl("Date")}
               </th>
               <th scope="col" className="py-2 pr-3 text-right font-medium">
-                Payment
+                {trl("Payment")}
               </th>
               <th scope="col" className="py-2 pr-3 text-right font-medium">
-                Interest
+                {trl("Interest")}
               </th>
               <th scope="col" className="py-2 pr-3 text-right font-medium">
-                Balance
+                {trl("Balance")}
               </th>
             </tr>
           </thead>
@@ -579,7 +580,7 @@ export function ExchangeRatesCard({ canWrite }: { canWrite: boolean }) {
   return (
     <Card className="mt-8">
       <CardHeader
-        title="Exchange rates"
+        title={trl("Exchange rates")}
         description={`Used to add up accounts held in other currencies in ${d.baseCurrency}. A rate is never guessed: without one, that account is left out of net worth.`}
       />
       <CardBody className="space-y-4">
@@ -625,7 +626,7 @@ export function ExchangeRatesCard({ canWrite }: { canWrite: boolean }) {
             }}
           >
             <div className="sm:col-span-3">
-              <Field label="Currency">
+              <Field label={trl("Currency")}>
                 {(p) => (
                   <Input
                     {...p}
@@ -650,20 +651,20 @@ export function ExchangeRatesCard({ canWrite }: { canWrite: boolean }) {
               </Field>
             </div>
             <div className="sm:col-span-3">
-              <Field label="As of">
+              <Field label={trl("As of")}>
                 {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
               </Field>
             </div>
             <div className="flex items-end sm:col-span-2">
               <Button type="submit" variant="primary" className="w-full" loading={save.isPending}>
-                Save
+                {trl("Save")}
               </Button>
             </div>
           </form>
         ) : null}
         {d.provider !== "off" && canWrite ? (
           <Button variant="secondary" size="sm" loading={auto.isPending} onClick={() => auto.mutate()}>
-            Update from the rate service
+            {trl("Update from the rate service")}
           </Button>
         ) : null}
       </CardBody>

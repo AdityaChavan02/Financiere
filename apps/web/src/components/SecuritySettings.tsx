@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Overview {
   email: string;
   passwordSet: boolean;
@@ -121,7 +122,7 @@ function PasswordForm({ hasPassword, onDone }: { hasPassword: boolean; onDone: (
       }}
     >
       {hasPassword ? (
-        <Field label="Current password" required>
+        <Field label={trl("Current password")} required>
           {(p) => (
             <Input
               {...p}
@@ -133,7 +134,7 @@ function PasswordForm({ hasPassword, onDone }: { hasPassword: boolean; onDone: (
           )}
         </Field>
       ) : null}
-      <Field label="New password" required help="At least 12 characters." error={error}>
+      <Field label={trl("New password")} required help="At least 12 characters." error={error}>
         {(p) => (
           <Input
             {...p}
@@ -146,10 +147,10 @@ function PasswordForm({ hasPassword, onDone }: { hasPassword: boolean; onDone: (
       </Field>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={busy}>
-          Change password
+          {trl("Change password")}
         </Button>
       </div>
     </form>
@@ -161,8 +162,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Keep these somewhere safe, such as a password manager or a printed page. Each one works once, if you
-        lose your phone. They are not shown again.
+        {trl("Keep these somewhere safe, such as a password manager or a printed page. Each one works once, if you lose your phone. They are not shown again.")}
       </p>
       <ul className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted p-3 font-mono text-sm">
         {codes.map((c) => (
@@ -179,7 +179,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           <Copy aria-hidden="true" /> Copy
         </Button>
         <Button variant="primary" onClick={onDone}>
-          I have saved them
+          {trl("I have saved them")}
         </Button>
       </div>
     </div>
@@ -237,17 +237,16 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
     >
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
         <li>
-          Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Authy,
-          1Password, ...).
+          {trl("Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Authy, 1Password, ...).")}
         </li>
-        <li>Scan this picture, or type the key below.</li>
-        <li>Enter the 6 digits it shows.</li>
+        <li>{trl("Scan this picture, or type the key below.")}</li>
+        <li>{trl("Enter the 6 digits it shows.")}</li>
       </ol>
       <div className="flex flex-col items-center gap-3">
         {qr ? (
           <img
             src={qr}
-            alt="QR code for your authenticator app"
+            alt={trl("QR code for your authenticator app")}
             width={192}
             height={192}
             className="rounded-lg bg-white p-2"
@@ -255,9 +254,9 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
         ) : (
           <div className="size-48 animate-pulse rounded-lg bg-muted" aria-hidden="true" />
         )}
-        {secret ? <CopyBox value={secret} label="setup key" /> : null}
+        {secret ? <CopyBox value={secret} label={trl("setup key")} /> : null}
       </div>
-      <Field label="6-digit code" required error={error}>
+      <Field label={trl("6-digit code")} required error={error}>
         {(p) => (
           <Input
             {...p}
@@ -271,10 +270,10 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
       </Field>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={busy} disabled={code.length !== 6}>
-          Turn on
+          {trl("Turn on")}
         </Button>
       </div>
     </form>
@@ -306,7 +305,7 @@ function TotpOff({ hasPassword, onDone }: { hasPassword: boolean; onDone: () => 
       }}
     >
       {hasPassword ? (
-        <Field label="Password" required>
+        <Field label={trl("Password")} required>
           {(p) => (
             <Input
               {...p}
@@ -318,17 +317,17 @@ function TotpOff({ hasPassword, onDone }: { hasPassword: boolean; onDone: () => 
           )}
         </Field>
       ) : null}
-      <Field label="Code from your app, or a recovery code" required error={error}>
+      <Field label={trl("Code from your app, or a recovery code")} required error={error}>
         {(p) => (
           <Input {...p} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
         )}
       </Field>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="danger" loading={busy}>
-          Turn off
+          {trl("Turn off")}
         </Button>
       </div>
     </form>
@@ -362,8 +361,8 @@ function NewRecoveryCodes({ onDone }: { onDone: () => void }) {
         }
       }}
     >
-      <p className="text-sm text-muted-foreground">This replaces your old recovery codes with 8 new ones.</p>
-      <Field label="Code from your authenticator app" required error={error}>
+      <p className="text-sm text-muted-foreground">{trl("This replaces your old recovery codes with 8 new ones.")}</p>
+      <Field label={trl("Code from your authenticator app")} required error={error}>
         {(p) => (
           <Input
             {...p}
@@ -377,7 +376,7 @@ function NewRecoveryCodes({ onDone }: { onDone: () => void }) {
       </Field>
       <div className="flex justify-end">
         <Button type="submit" variant="primary" loading={busy} disabled={code.length !== 6}>
-          Get new codes
+          {trl("Get new codes")}
         </Button>
       </div>
     </form>
@@ -398,10 +397,10 @@ function NewKey({ onDone }: { onDone: () => void }) {
         <p className="text-sm text-muted-foreground">
           Copy this key now. It is not shown again. Use it as <code>Authorization: Bearer ...</code>.
         </p>
-        <CopyBox value={created} label="API key" />
+        <CopyBox value={created} label={trl("API key")} />
         <div className="flex justify-end">
           <Button variant="primary" onClick={onDone}>
-            Done
+            {trl("Done")}
           </Button>
         </div>
       </div>
@@ -429,10 +428,10 @@ function NewKey({ onDone }: { onDone: () => void }) {
         }
       }}
     >
-      <Field label="Name" required error={error} help="For example: spreadsheet, home dashboard.">
+      <Field label={trl("Name")} required error={error} help="For example: spreadsheet, home dashboard.">
         {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />}
       </Field>
-      <Field label="What it may do">
+      <Field label={trl("What it may do")}>
         {(p) => (
           <Select
             {...p}
@@ -445,7 +444,7 @@ function NewKey({ onDone }: { onDone: () => void }) {
           />
         )}
       </Field>
-      <Field label="Expires">
+      <Field label={trl("Expires")}>
         {(p) => (
           <Select
             {...p}
@@ -462,10 +461,10 @@ function NewKey({ onDone }: { onDone: () => void }) {
       </Field>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={busy}>
-          Create key
+          {trl("Create key")}
         </Button>
       </div>
     </form>
@@ -547,11 +546,11 @@ export function SecurityCards() {
   return (
     <>
       <Card>
-        <CardHeader title="Sign-in" description="How you prove it is you." />
+        <CardHeader title={trl("Sign-in")} description={trl("How you prove it is you.")} />
         <CardBody className="space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">Password</p>
+              <p className="text-sm font-medium">{trl("Password")}</p>
               <p className="text-xs text-muted-foreground">
                 {o?.passwordSet ? "Set" : "Not set. You sign in with a passkey or single sign-on."}
               </p>
@@ -570,7 +569,7 @@ export function SecurityCards() {
                     <ShieldCheck className="size-3" aria-hidden="true" /> On
                   </Badge>
                 ) : (
-                  <Badge>Off</Badge>
+                  <Badge>{trl("Off")}</Badge>
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -583,15 +582,15 @@ export function SecurityCards() {
               {o?.totpEnabled ? (
                 <>
                   <Button variant="ghost" size="sm" onClick={() => setDlg("codes")}>
-                    New codes
+                    {trl("New codes")}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => setDlg("totp-off")}>
-                    Turn off
+                    {trl("Turn off")}
                   </Button>
                 </>
               ) : (
                 <Button variant="primary" size="sm" onClick={() => setDlg("totp-on")}>
-                  Turn on
+                  {trl("Turn on")}
                 </Button>
               )}
             </div>
@@ -600,9 +599,9 @@ export function SecurityCards() {
           <div>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Passkeys</p>
+                <p className="text-sm font-medium">{trl("Passkeys")}</p>
                 <p className="text-xs text-muted-foreground">
-                  Sign in with your fingerprint, face or device PIN. Nothing to type.
+                  {trl("Sign in with your fingerprint, face or device PIN. Nothing to type.")}
                 </p>
               </div>
               <Button
@@ -616,7 +615,7 @@ export function SecurityCards() {
               </Button>
             </div>
             {!passkeySupported ? (
-              <p className="mt-2 text-xs text-muted-foreground">This browser does not support passkeys.</p>
+              <p className="mt-2 text-xs text-muted-foreground">{trl("This browser does not support passkeys.")}</p>
             ) : null}
             {o && o.passkeys.length > 0 ? (
               <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
@@ -635,7 +634,7 @@ export function SecurityCards() {
                       aria-label={`Remove passkey ${p.name}`}
                       onClick={() => removePasskey.mutate(p.id)}
                     >
-                      Remove
+                      {trl("Remove")}
                     </Button>
                   </li>
                 ))}
@@ -645,7 +644,7 @@ export function SecurityCards() {
 
           {o && o.ssoIdentities.length > 0 ? (
             <div>
-              <p className="text-sm font-medium">Single sign-on</p>
+              <p className="text-sm font-medium">{trl("Single sign-on")}</p>
               <p className="text-xs text-muted-foreground">
                 Linked: {o.ssoIdentities.map((s) => s.email || s.issuer).join(", ")}
               </p>
@@ -656,8 +655,8 @@ export function SecurityCards() {
 
       <Card>
         <CardHeader
-          title="Signed-in devices"
-          description="Where you are signed in right now."
+          title={trl("Signed-in devices")}
+          description={trl("Where you are signed in right now.")}
           action={
             (sessions.data?.sessions.length ?? 0) > 1 ? (
               <Button
@@ -666,7 +665,7 @@ export function SecurityCards() {
                 loading={revokeOthers.isPending}
                 onClick={() => revokeOthers.mutate()}
               >
-                Sign out the others
+                {trl("Sign out the others")}
               </Button>
             ) : undefined
           }
@@ -684,7 +683,7 @@ export function SecurityCards() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
                       {deviceLabel(s.userAgent)}{" "}
-                      {s.current ? <Badge tone="primary">This device</Badge> : null}
+                      {s.current ? <Badge tone="primary">{trl("This device")}</Badge> : null}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {s.ip} · active {dateLabel(s.lastSeenAt.slice(0, 10))}
@@ -698,7 +697,7 @@ export function SecurityCards() {
                     aria-label={`Sign out ${deviceLabel(s.userAgent)}`}
                     onClick={() => revokeSession.mutate(s.id)}
                   >
-                    Sign out
+                    {trl("Sign out")}
                   </Button>
                 )}
               </li>
@@ -709,8 +708,8 @@ export function SecurityCards() {
 
       <Card className="lg:col-span-2">
         <CardHeader
-          title="API keys"
-          description="Let a script or another app read (or change) your data, as you. Treat a key like a password."
+          title={trl("API keys")}
+          description={trl("Let a script or another app read (or change) your data, as you. Treat a key like a password.")}
           action={
             <Button size="sm" variant="secondary" onClick={() => setDlg("key")}>
               <KeyRound aria-hidden="true" /> New key
@@ -719,7 +718,7 @@ export function SecurityCards() {
         />
         <CardBody>
           {(keys.data?.keys ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No keys yet.</p>
+            <p className="text-sm text-muted-foreground">{trl("No keys yet.")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {(keys.data?.keys ?? []).map((k) => (
@@ -730,7 +729,7 @@ export function SecurityCards() {
                       <Badge tone={k.scope === "write" ? "warning" : "neutral"}>
                         {k.scope === "write" ? "Read and change" : "Read only"}
                       </Badge>{" "}
-                      {k.revokedAt ? <Badge>Revoked</Badge> : null}
+                      {k.revokedAt ? <Badge>{trl("Revoked")}</Badge> : null}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       Created {dateLabel(k.createdAt.slice(0, 10))}
@@ -747,7 +746,7 @@ export function SecurityCards() {
                       aria-label={`Revoke ${k.name}`}
                       onClick={() => revokeKey.mutate(k.id)}
                     >
-                      Revoke
+                      {trl("Revoke")}
                     </Button>
                   )}
                 </li>

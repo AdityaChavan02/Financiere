@@ -6,6 +6,7 @@ import { useIsDesktop, useSideSlot } from "@/lib/side-slot";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
+import { trl } from "@/lib/i18n";
 /**
  * Dialog and Sheet (side drawer) on Radix: focus is trapped and restored, Escape closes,
  * the page behind is inert, and the title/description are announced by screen readers.
@@ -115,7 +116,7 @@ export function DialogContent({
             ) : null}
           </div>
           <DialogPrimitive.Close asChild>
-            <Button variant="ghost" size="icon" aria-label="Close">
+            <Button variant="ghost" size="icon" aria-label={trl("Close")}>
               <X />
             </Button>
           </DialogPrimitive.Close>
@@ -182,7 +183,7 @@ function InlinePanel({
           ) : null}
         </div>
         <DialogPrimitive.Close asChild>
-          <Button variant="ghost" size="icon" aria-label="Close" data-panel-close>
+          <Button variant="ghost" size="icon" aria-label={trl("Close")} data-panel-close>
             <X />
           </Button>
         </DialogPrimitive.Close>
@@ -219,7 +220,7 @@ export function ConfirmDialog({
         {children}
         <div className="mt-4 flex justify-end gap-2">
           <DialogClose asChild>
-            <Button variant="secondary">Cancel</Button>
+            <Button variant="secondary">{trl("Cancel")}</Button>
           </DialogClose>
           <Button variant="danger" onClick={onConfirm} loading={loading}>
             {confirmLabel}

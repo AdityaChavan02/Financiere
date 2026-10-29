@@ -28,6 +28,7 @@ import { api } from "@/lib/api";
 import { dateLabel, fmt } from "@/lib/money";
 import { errorMessage, invalidateMoney, useAccounts, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 type State = "upcoming" | "due" | "overdue" | "paid" | "skipped" | "missed";
 interface BillItem {
   id: string;
@@ -171,8 +172,8 @@ export function BillsPage() {
   return (
     <>
       <PageHeader
-        title="Bills and subscriptions"
-        description="What repeats, when it is due, and whether it has been paid."
+        title={trl("Bills and subscriptions")}
+        description={trl("What repeats, when it is due, and whether it has been paid.")}
         actions={
           canWrite ? (
             <>
@@ -190,7 +191,7 @@ export function BillsPage() {
       {sum ? (
         <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Card className="p-4">
-            <p className="text-sm text-muted-foreground">Overdue</p>
+            <p className="text-sm text-muted-foreground">{trl("Overdue")}</p>
             <p className={`tnum mt-1 text-xl font-semibold ${sum.overdueCount > 0 ? "text-danger" : ""}`}>
               {sum.overdueCount === 0 ? "Nothing" : fmt(BigInt(sum.overdueMinor), sum.currency)}
             </p>
@@ -201,7 +202,7 @@ export function BillsPage() {
             ) : null}
           </Card>
           <Card className="p-4">
-            <p className="text-sm text-muted-foreground">Due in the next 7 days</p>
+            <p className="text-sm text-muted-foreground">{trl("Due in the next 7 days")}</p>
             <p className="tnum mt-1 text-xl font-semibold">
               {sum.dueSoonCount === 0 ? "Nothing" : fmt(BigInt(sum.dueSoonMinor), sum.currency)}
             </p>
@@ -212,7 +213,7 @@ export function BillsPage() {
             ) : null}
           </Card>
           <Card className="p-4">
-            <p className="text-sm text-muted-foreground">Fixed costs per month</p>
+            <p className="text-sm text-muted-foreground">{trl("Fixed costs per month")}</p>
             <p className="tnum mt-1 text-xl font-semibold">
               {fmt(BigInt(sum.monthlyCommitmentMinor), sum.currency)}
             </p>
@@ -223,8 +224,8 @@ export function BillsPage() {
       {suggestedSeries.length > 0 ? (
         <Card className="mb-5">
           <CardHeader
-            title="Found in your history"
-            description="These look like they repeat. Add the ones that are right."
+            title={trl("Found in your history")}
+            description={trl("These look like they repeat. Add the ones that are right.")}
           />
           <CardBody>
             <ul className="divide-y divide-border">
@@ -244,14 +245,14 @@ export function BillsPage() {
                         variant="primary"
                         onClick={() => act.mutate({ url: `/api/recurring/${s.id}/accept` })}
                       >
-                        Track it
+                        {trl("Track it")}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => act.mutate({ url: `/api/recurring/${s.id}/dismiss` })}
                       >
-                        Not this
+                        {trl("Not this")}
                       </Button>
                     </span>
                   ) : null}
@@ -263,12 +264,12 @@ export function BillsPage() {
       ) : null}
 
       <Tabs value={tab} onValueChange={(v) => setParams(v === "due" ? {} : { tab: v }, { replace: true })}>
-        <TabsList aria-label="Bills views">
-          <TabsTrigger value="due">Due dates</TabsTrigger>
-          <TabsTrigger value="calendar">Calendar</TabsTrigger>
-          <TabsTrigger value="plan">Income plan</TabsTrigger>
-          <TabsTrigger value="pending">Owed to and by you</TabsTrigger>
-          <TabsTrigger value="all">All recurring</TabsTrigger>
+        <TabsList aria-label={trl("Bills views")}>
+          <TabsTrigger value="due">{trl("Due dates")}</TabsTrigger>
+          <TabsTrigger value="calendar">{trl("Calendar")}</TabsTrigger>
+          <TabsTrigger value="plan">{trl("Income plan")}</TabsTrigger>
+          <TabsTrigger value="pending">{trl("Owed to and by you")}</TabsTrigger>
+          <TabsTrigger value="all">{trl("All recurring")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="due" className="mt-5 space-y-6 outline-none">
@@ -278,8 +279,8 @@ export function BillsPage() {
             <Card>
               <EmptyState
                 icon={<CalendarClock />}
-                title="Nothing is being tracked yet"
-                description="Add a bill or subscription, or let the app look for repeating payments in your history."
+                title={trl("Nothing is being tracked yet")}
+                description={trl("Add a bill or subscription, or let the app look for repeating payments in your history.")}
                 action={
                   canWrite ? (
                     <Button variant="primary" onClick={() => setCreating(true)}>
@@ -292,25 +293,25 @@ export function BillsPage() {
           ) : (
             <>
               <Group
-                title="Overdue"
+                title={trl("Overdue")}
                 items={overdue}
                 canWrite={canWrite}
                 act={(url, body) => act.mutate({ url, body })}
               />
               <Group
-                title="Due this week"
+                title={trl("Due this week")}
                 items={soon}
                 canWrite={canWrite}
                 act={(url, body) => act.mutate({ url, body })}
               />
               <Group
-                title="Coming up"
+                title={trl("Coming up")}
                 items={later}
                 canWrite={canWrite}
                 act={(url, body) => act.mutate({ url, body })}
               />
               <Group
-                title="Recently closed"
+                title={trl("Recently closed")}
                 items={closed}
                 canWrite={canWrite}
                 act={(url, body) => act.mutate({ url, body })}
@@ -336,8 +337,8 @@ export function BillsPage() {
             {(all.data ?? []).filter((s) => s.status !== "suggested").length === 0 ? (
               <EmptyState
                 icon={<Repeat />}
-                title="No recurring payments"
-                description="They appear here once you add them."
+                title={trl("No recurring payments")}
+                description={trl("They appear here once you add them.")}
               />
             ) : (
               <ul className="divide-y divide-border">
@@ -378,26 +379,26 @@ export function BillsPage() {
                                 <DropdownMenuItem
                                   onSelect={() => act.mutate({ url: `/api/recurring/${s.id}/pause` })}
                                 >
-                                  Pause
+                                  {trl("Pause")}
                                 </DropdownMenuItem>
                               ) : null}
                               {s.status === "paused" ? (
                                 <DropdownMenuItem
                                   onSelect={() => act.mutate({ url: `/api/recurring/${s.id}/resume` })}
                                 >
-                                  Resume
+                                  {trl("Resume")}
                                 </DropdownMenuItem>
                               ) : null}
                               {s.status === "active" || s.status === "paused" ? (
                                 <DropdownMenuItem
                                   onSelect={() => act.mutate({ url: `/api/recurring/${s.id}/cancel` })}
                                 >
-                                  Mark as cancelled
+                                  {trl("Mark as cancelled")}
                                 </DropdownMenuItem>
                               ) : null}
                               <DropdownMenuSeparator />
                               <DropdownMenuItem danger onSelect={() => setDeleting(s)}>
-                                Delete
+                                {trl("Delete")}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -412,7 +413,7 @@ export function BillsPage() {
       </Tabs>
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent title="Add a bill or subscription" side="right">
+        <DialogContent title={trl("Add a bill or subscription")} side="right">
           <SeriesForm
             onDone={() => {
               setCreating(false);
@@ -425,7 +426,7 @@ export function BillsPage() {
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete ${deleting?.name ?? ""}?`}
-        description="Its due dates and matches are removed. Your transactions are not touched."
+        description={trl("Its due dates and matches are removed. Your transactions are not touched.")}
         confirmLabel="Delete"
         loading={del.isPending}
         onConfirm={() => deleting && del.mutate(deleting.id)}
@@ -460,7 +461,7 @@ function Group({
                   <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <span className="truncate">{i.name}</span>
                     <Badge tone={st.tone}>{st.text}</Badge>
-                    {i.autopay ? <Badge>Autopay</Badge> : null}
+                    {i.autopay ? <Badge>{trl("Autopay")}</Badge> : null}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {dateLabel(i.dueOn)}
@@ -468,7 +469,7 @@ function Group({
                   </span>
                   {i.suggestion && canWrite ? (
                     <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">A transaction looks like this payment.</span>
+                      <span className="text-muted-foreground">{trl("A transaction looks like this payment.")}</span>
                       <Button
                         size="sm"
                         variant="secondary"
@@ -483,7 +484,7 @@ function Group({
                         variant="ghost"
                         onClick={() => act(`/api/recurring/allocations/${i.suggestion?.allocationId}/reject`)}
                       >
-                        No
+                        {trl("No")}
                       </Button>
                     </span>
                   ) : null}
@@ -522,7 +523,7 @@ function Group({
                         {!closed ? (
                           <>
                             <DropdownMenuItem onSelect={() => act(`/api/recurring/occurrences/${i.id}/pay`)}>
-                              Mark as paid
+                              {trl("Mark as paid")}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onSelect={() => {
@@ -532,15 +533,15 @@ function Group({
                                 });
                               }}
                             >
-                              Remind me in 3 days
+                              {trl("Remind me in 3 days")}
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => act(`/api/recurring/occurrences/${i.id}/skip`)}>
-                              Skip this one
+                              {trl("Skip this one")}
                             </DropdownMenuItem>
                           </>
                         ) : (
                           <DropdownMenuItem onSelect={() => act(`/api/recurring/occurrences/${i.id}/reopen`)}>
-                            Reopen
+                            {trl("Reopen")}
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
@@ -608,7 +609,7 @@ function SeriesForm({ onDone }: { onDone: () => void }) {
         save.mutate(body);
       }}
     >
-      <Field label="Name" required error={error}>
+      <Field label={trl("Name")} required error={error}>
         {(p) => (
           <Input
             {...p}
@@ -616,12 +617,12 @@ function SeriesForm({ onDone }: { onDone: () => void }) {
             onChange={(e) => setName(e.target.value)}
             maxLength={100}
             autoFocus
-            placeholder="Netflix, Electricity, Rent"
+            placeholder={trl("Netflix, Electricity, Rent")}
           />
         )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Type">
+        <Field label={trl("Type")}>
           {(p) => (
             <Select
               {...p}
@@ -636,11 +637,11 @@ function SeriesForm({ onDone }: { onDone: () => void }) {
             />
           )}
         </Field>
-        <Field label="Usual amount" required>
+        <Field label={trl("Usual amount")} required>
           {(p) => <MoneyInput {...p} valueMinor={amount} currency={home} onChange={setAmount} />}
         </Field>
       </div>
-      <Field label="How often">
+      <Field label={trl("How often")}>
         {(p) => (
           <Select
             {...p}
@@ -651,7 +652,7 @@ function SeriesForm({ onDone }: { onDone: () => void }) {
         )}
       </Field>
       {needsDay ? (
-        <Field label="Day of the month" help="Use 31 for the last day.">
+        <Field label={trl("Day of the month")} help="Use 31 for the last day.">
           {(p) => (
             <Input
               {...p}
@@ -663,7 +664,7 @@ function SeriesForm({ onDone }: { onDone: () => void }) {
         </Field>
       ) : null}
       {needsWeekday ? (
-        <Field label="Day of the week">
+        <Field label={trl("Day of the week")}>
           {(p) => (
             <Select
               {...p}
@@ -679,7 +680,7 @@ function SeriesForm({ onDone }: { onDone: () => void }) {
           {(p) => <Input {...p} type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} />}
         </Field>
       ) : null}
-      <Field label="Paid from" help="Optional. Helps match the right transaction.">
+      <Field label={trl("Paid from")} help="Optional. Helps match the right transaction.">
         {(p) => (
           <Select
             {...p}
@@ -689,20 +690,20 @@ function SeriesForm({ onDone }: { onDone: () => void }) {
               .filter((a) => !a.archived)
               .map((a) => ({ value: a.id, label: a.name }))}
             allowEmpty
-            emptyLabel="Any account"
-            placeholder="Any account"
+            emptyLabel={trl("Any account")}
+            placeholder={trl("Any account")}
           />
         )}
       </Field>
-      <Field label="How it appears in your statement" help="Optional, such as NETFLIX. Defaults to the name.">
+      <Field label={trl("How it appears in your statement")} help="Optional, such as NETFLIX. Defaults to the name.">
         {(p) => <Input {...p} value={payee} onChange={(e) => setPayee(e.target.value)} maxLength={200} />}
       </Field>
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Add
+          {trl("Add")}
         </Button>
       </div>
     </form>

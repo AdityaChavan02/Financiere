@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useIsDesktop, useSideSlot } from "@/lib/side-slot";
 import { Button } from "./button";
 
+import { trl } from "@/lib/i18n";
 /**
  * A panel that belongs to a page (not a pop-up): on a wide screen it sits in the right-hand column under the
  * top bar and the page narrows beside it; on a phone it is shown inline where you place it.
@@ -73,7 +74,7 @@ export function SidePanel({
             </Button>
           ) : null}
           {onClose ? (
-            <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
+            <Button variant="ghost" size="icon" aria-label={trl("Close")} onClick={onClose}>
               <X />
             </Button>
           ) : null}

@@ -49,7 +49,7 @@ function note(file, text) {
 }
 
 for (const file of files(join(root, "src"))) {
-  const src = readFileSync(file, "utf8");
+  const src = readFileSync(file, "utf8").replace(/\r\n/g, "\n"); // offsets are taken on LF text; CRLF is put back when writing
   const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let uses = false;
   const visit = (node, skip) => {
@@ -68,7 +68,7 @@ for (const file of files(join(root, "src"))) {
         const lead = /^\s/.test(raw) ? (raw.match(/^\s*/)[0].includes("\n") ? "" : " ") : "";
         const tail = /\s$/.test(raw) ? (raw.match(/\s*$/)[0].includes("\n") ? "" : " ") : "";
         note(file, trimmed);
-        edits.push({ file, start: node.getStart(sf, true) - (node.getFullStart() === node.getStart(sf, true) ? 0 : 0), end: node.end, from: node.pos, text: raw, repl: `${raw.match(/^\s*/)[0]}{t(${JSON.stringify(trimmed)})}${raw.match(/\s*$/)[0]}`.replace(/\{t\(("(?:[^"\\]|\\.)*")\)\}/, (m) => m), lead, tail });
+        edits.push({ file, start: node.getStart(sf, true) - (node.getFullStart() === node.getStart(sf, true) ? 0 : 0), end: node.end, from: node.pos, text: raw, repl: `${raw.match(/^\s*/)[0]}{trl(${JSON.stringify(trimmed)})}${raw.match(/\s*$/)[0]}`.replace(/\{t\(("(?:[^"\\]|\\.)*")\)\}/, (m) => m), lead, tail });
         uses = true;
       }
     }
@@ -76,7 +76,7 @@ for (const file of files(join(root, "src"))) {
       const text = node.initializer.text;
       if (worth(text)) {
         note(file, text.trim());
-        edits.push({ file, start: node.initializer.getStart(sf), end: node.initializer.end, repl: `{t(${JSON.stringify(text)})}` });
+        edits.push({ file, start: node.initializer.getStart(sf), end: node.initializer.end, repl: `{trl(${JSON.stringify(text)})}` });
         uses = true;
       }
     }
@@ -101,31 +101,28 @@ if (process.argv.includes("--wrap")) {
   for (const e of edits) (byFile.get(e.file) ?? byFile.set(e.file, []).get(e.file)).push(e);
   let changed = 0;
   for (const [file, list] of byFile) {
-    let src = readFileSync(file, "utf8");
-    const crlf = src.includes("\r\n");
-    if (crlf) src = src.replace(/\r\n/g, "\n");
-    // the offsets were taken on the original text: if it had CRLF, recompute by re-parsing is not needed because we normalised above
-    // only when the file has no CRLF; otherwise skip the file to be safe
-    if (crlf) { console.log("skipped (CRLF line endings):", relative(root, file)); continue; }
+    const original = readFileSync(file, "utf8");
+    const crlf = original.includes("\r\n");
+    let src = original.replace(/\r\n/g, "\n"); // the same LF text the offsets were taken on
     list.sort((a, b) => b.start - a.start);
     for (const e of list) {
       if (e.text !== undefined) {
         // JSX text: keep the original surrounding whitespace, wrap the words
         const raw = src.slice(e.from, e.end);
         const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw);
-        src = src.slice(0, e.from) + `${m[1]}{t(${JSON.stringify(m[2].replace(/\s+/g, " "))})}${m[3]}` + src.slice(e.end);
+        src = src.slice(0, e.from) + `${m[1]}{trl(${JSON.stringify(m[2].replace(/\s+/g, " "))})}${m[3]}` + src.slice(e.end);
       } else src = src.slice(0, e.start) + e.repl + src.slice(e.end);
     }
-    if (!/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*"@\/lib\/i18n"/.test(src)) {
+    if (!/import\s*\{[^}]*\btx\b[^}]*\}\s*from\s*"@\/lib\/i18n"/.test(src)) {
       const m = /import\s*\{([^}]*)\}\s*from\s*"@\/lib\/i18n";/.exec(src);
-      if (m) src = src.replace(m[0], `import {${m[1].trimEnd()}${m[1].trim() ? ", " : " "}t } from "@/lib/i18n";`);
+      if (m) src = src.replace(m[0], `import {${m[1].trimEnd()}${m[1].trim() ? ", " : " "}trl } from "@/lib/i18n";`);
       else {
         const lastImport = [...src.matchAll(/^import[\s\S]*?;\s*$/gm)].pop();
         const at = lastImport ? lastImport.index + lastImport[0].length : 0;
-        src = `${src.slice(0, at)}\nimport { t } from "@/lib/i18n";${src.slice(at)}`;
+        src = `${src.slice(0, at)}\nimport { trl } from "@/lib/i18n";${src.slice(at)}`;
       }
     }
-    writeFileSync(file, src);
+    writeFileSync(file, crlf ? src.replace(/\n/g, "\r\n") : src);
     changed++;
   }
   console.log(`rewrote ${changed} files`);

@@ -16,6 +16,7 @@ import { errorMessage, useFamilyMutation, useMe, usePeople, usePerson } from "@/
 import type { Person, PersonDetails } from "@/lib/types";
 import { ageLabel, RELATIONSHIPS } from "./People";
 
+import { trl } from "@/lib/i18n";
 function mask(v: string): string {
   return v.length <= 4 ? "••••" : `${"•".repeat(Math.max(4, v.length - 4))}${v.slice(-4)}`;
 }
@@ -33,11 +34,11 @@ export function PersonPage() {
     return (
       <EmptyState
         icon={<Lock />}
-        title="Person not found"
-        description="They may have been removed, or you may not have access."
+        title={trl("Person not found")}
+        description={trl("They may have been removed, or you may not have access.")}
         action={
           <Button asChild>
-            <Link to="/people">Back to family</Link>
+            <Link to="/people">{trl("Back to family")}</Link>
           </Button>
         }
       />
@@ -61,7 +62,7 @@ export function PersonPage() {
         actions={
           <>
             <Button asChild variant="ghost">
-              <Link to="/people">All family</Link>
+              <Link to="/people">{trl("All family")}</Link>
             </Button>
             {p.canSeeDetails ? (
               <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -75,7 +76,7 @@ export function PersonPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader
-            title="Identity and contact"
+            title={trl("Identity and contact")}
             description={p.canSeeDetails ? "Encrypted on your server." : undefined}
           />
           <CardBody>
@@ -83,29 +84,29 @@ export function PersonPage() {
               <dl className="divide-y divide-border">
                 <Row label="PAN" value={details.pan} secret />
                 <Row
-                  label="Aadhaar (last 4)"
+                  label={trl("Aadhaar (last 4)")}
                   value={details.aadhaarLast4 ? `XXXX XXXX ${details.aadhaarLast4}` : ""}
                 />
                 <Row
-                  label="Passport"
+                  label={trl("Passport")}
                   value={details.passportNo}
                   secret
                   extra={p.passportExpiry ? `Expires ${dateLabel(p.passportExpiry)}` : undefined}
                   tone={warn(p.passportExpiry)}
                 />
                 <Row
-                  label="Driving licence"
+                  label={trl("Driving licence")}
                   value={details.licenceNo}
                   secret
                   extra={p.licenceExpiry ? `Expires ${dateLabel(p.licenceExpiry)}` : undefined}
                   tone={warn(p.licenceExpiry)}
                 />
-                <Row label="Phone" value={details.phone} />
-                <Row label="Address" value={details.address} />
+                <Row label={trl("Phone")} value={details.phone} />
+                <Row label={trl("Address")} value={details.address} />
                 {Object.entries(details.otherIds).map(([k, v]) => (
                   <Row key={k} label={k} value={v} secret />
                 ))}
-                {details.notes ? <Row label="Notes" value={details.notes} /> : null}
+                {details.notes ? <Row label={trl("Notes")} value={details.notes} /> : null}
               </dl>
             ) : (
               <p className="flex items-start gap-2 text-sm text-muted-foreground">
@@ -119,12 +120,12 @@ export function PersonPage() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Family" />
+            <CardHeader title={trl("Family")} />
             <CardBody>
               <dl className="divide-y divide-border text-sm">
-                <LinkRow label="Father" person={nameOf(p.fatherId)} id={p.fatherId} />
-                <LinkRow label="Mother" person={nameOf(p.motherId)} id={p.motherId} />
-                <LinkRow label="Spouse" person={nameOf(p.spouseId)} id={p.spouseId} />
+                <LinkRow label={trl("Father")} person={nameOf(p.fatherId)} id={p.fatherId} />
+                <LinkRow label={trl("Mother")} person={nameOf(p.motherId)} id={p.motherId} />
+                <LinkRow label={trl("Spouse")} person={nameOf(p.spouseId)} id={p.spouseId} />
               </dl>
               {isAdmin ? (
                 <FamilyLinksEditor person={p} others={(people.data ?? []).filter((x) => x.id !== p.id)} />
@@ -133,11 +134,11 @@ export function PersonPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Accounts" description="Accounts that belong to this person." />
+            <CardHeader title={trl("Accounts")} description={trl("Accounts that belong to this person.")} />
             <CardBody>
               {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  None yet. Choose this person as the owner when you add or edit an account.
+                  {trl("None yet. Choose this person as the owner when you add or edit an account.")}
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
@@ -159,7 +160,7 @@ export function PersonPage() {
         </div>
 
         <Card className="lg:col-span-2">
-          <CardHeader title="Documents" />
+          <CardHeader title={trl("Documents")} />
           <CardBody>
             {p.canSeeDetails ? (
               <DocumentsPanel personId={p.id} />
@@ -249,7 +250,7 @@ function LinkRow({ label, person, id }: { label: string; person?: string; id: st
             {person}
           </Link>
         ) : (
-          <span className="font-normal text-muted-foreground">Not set</span>
+          <span className="font-normal text-muted-foreground">{trl("Not set")}</span>
         )}
       </dd>
     </div>
@@ -270,12 +271,12 @@ function FamilyLinksEditor({ person, others }: { person: Person; others: Person[
   return (
     <div className="mt-3">
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        Change family links
+        {trl("Change family links")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          title="Family links"
-          description="These also decide who can see this person’s private details."
+          title={trl("Family links")}
+          description={trl("These also decide who can see this person’s private details.")}
           side="right"
         >
           <form
@@ -293,7 +294,7 @@ function FamilyLinksEditor({ person, others }: { person: Person; others: Person[
               );
             }}
           >
-            <Field label="Relationship to you">
+            <Field label={trl("Relationship to you")}>
               {(p) => (
                 <Select
                   {...p}
@@ -303,7 +304,7 @@ function FamilyLinksEditor({ person, others }: { person: Person; others: Person[
                 />
               )}
             </Field>
-            <Field label="Father">
+            <Field label={trl("Father")}>
               {(p) => (
                 <Select
                   {...p}
@@ -311,12 +312,12 @@ function FamilyLinksEditor({ person, others }: { person: Person; others: Person[
                   onValueChange={setFatherId}
                   options={opts}
                   allowEmpty
-                  emptyLabel="Not set"
-                  placeholder="Not set"
+                  emptyLabel={trl("Not set")}
+                  placeholder={trl("Not set")}
                 />
               )}
             </Field>
-            <Field label="Mother">
+            <Field label={trl("Mother")}>
               {(p) => (
                 <Select
                   {...p}
@@ -324,12 +325,12 @@ function FamilyLinksEditor({ person, others }: { person: Person; others: Person[
                   onValueChange={setMotherId}
                   options={opts}
                   allowEmpty
-                  emptyLabel="Not set"
-                  placeholder="Not set"
+                  emptyLabel={trl("Not set")}
+                  placeholder={trl("Not set")}
                 />
               )}
             </Field>
-            <Field label="Spouse">
+            <Field label={trl("Spouse")}>
               {(p) => (
                 <Select
                   {...p}
@@ -337,17 +338,17 @@ function FamilyLinksEditor({ person, others }: { person: Person; others: Person[
                   onValueChange={setSpouseId}
                   options={opts}
                   allowEmpty
-                  emptyLabel="Not set"
-                  placeholder="Not set"
+                  emptyLabel={trl("Not set")}
+                  placeholder={trl("Not set")}
                 />
               )}
             </Field>
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button variant="secondary">{trl("Cancel")}</Button>
               </DialogClose>
               <Button type="submit" variant="primary" loading={save.isPending}>
-                Save
+                {trl("Save")}
               </Button>
             </div>
           </form>
@@ -427,19 +428,19 @@ function EditPersonForm({
         );
       }}
     >
-      <Field label="Name" required>
+      <Field label={trl("Name")} required>
         {(p) => <Input {...p} value={v.name} onChange={set("name")} maxLength={80} />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Date of birth">
+        <Field label={trl("Date of birth")}>
           {(p) => <Input {...p} type="date" value={v.dob} onChange={set("dob")} />}
         </Field>
-        <Field label="Blood group">
+        <Field label={trl("Blood group")}>
           {(p) => <Input {...p} value={v.bloodGroup} onChange={set("bloodGroup")} maxLength={5} />}
         </Field>
       </div>
       <fieldset className="space-y-4 rounded-lg border border-border p-4">
-        <legend className="px-1 text-sm font-medium">Private details (encrypted)</legend>
+        <legend className="px-1 text-sm font-medium">{trl("Private details (encrypted)")}</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="PAN" help="Like ABCDE1234F">
             {(p) => (
@@ -452,7 +453,7 @@ function EditPersonForm({
               />
             )}
           </Field>
-          <Field label="Aadhaar, last 4 digits">
+          <Field label={trl("Aadhaar, last 4 digits")}>
             {(p) => (
               <Input
                 {...p}
@@ -464,7 +465,7 @@ function EditPersonForm({
               />
             )}
           </Field>
-          <Field label="Passport number">
+          <Field label={trl("Passport number")}>
             {(p) => (
               <Input
                 {...p}
@@ -475,10 +476,10 @@ function EditPersonForm({
               />
             )}
           </Field>
-          <Field label="Passport expiry">
+          <Field label={trl("Passport expiry")}>
             {(p) => <Input {...p} type="date" value={v.passportExpiry} onChange={set("passportExpiry")} />}
           </Field>
-          <Field label="Licence number">
+          <Field label={trl("Licence number")}>
             {(p) => (
               <Input
                 {...p}
@@ -489,21 +490,21 @@ function EditPersonForm({
               />
             )}
           </Field>
-          <Field label="Licence expiry">
+          <Field label={trl("Licence expiry")}>
             {(p) => <Input {...p} type="date" value={v.licenceExpiry} onChange={set("licenceExpiry")} />}
           </Field>
-          <Field label="Phone">
+          <Field label={trl("Phone")}>
             {(p) => <Input {...p} type="tel" value={v.phone} onChange={set("phone")} maxLength={20} />}
           </Field>
         </div>
-        <Field label="Address">
+        <Field label={trl("Address")}>
           {(p) => <Textarea {...p} rows={2} value={v.address} onChange={set("address")} maxLength={500} />}
         </Field>
-        <Field label="Other IDs" help="One per line, like “Voter ID: ABC1234567”.">
+        <Field label={trl("Other IDs")} help="One per line, like “Voter ID: ABC1234567”.">
           {(p) => <Textarea {...p} rows={3} value={other} onChange={(e) => setOther(e.target.value)} />}
         </Field>
       </fieldset>
-      <Field label="Notes">
+      <Field label={trl("Notes")}>
         {(p) => <Textarea {...p} rows={2} value={v.notes} onChange={set("notes")} maxLength={2000} />}
       </Field>
       {error ? (
@@ -513,10 +514,10 @@ function EditPersonForm({
       ) : null}
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Save changes
+          {trl("Save changes")}
         </Button>
       </div>
     </form>

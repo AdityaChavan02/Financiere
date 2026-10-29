@@ -12,6 +12,7 @@ import { useMe } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { EntityFormDialog, type FieldDef } from "./EntityForm";
 
+import { trl } from "@/lib/i18n";
 // ------------------------------------------------------------------ sinking funds
 interface Fund {
   id: string;
@@ -60,9 +61,9 @@ export function SinkingFunds() {
     <div>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Sinking funds</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{trl("Sinking funds")}</h2>
           <p className="text-sm text-muted-foreground">
-            Put a little aside each month for a cost you know is coming, so it never lands all at once.
+            {trl("Put a little aside each month for a cost you know is coming, so it never lands all at once.")}
           </p>
         </div>
         {canWrite ? (
@@ -77,12 +78,12 @@ export function SinkingFunds() {
         <Card>
           <EmptyState
             icon={<PiggyBank />}
-            title="No sinking funds yet"
-            description="School fees, insurance renewal, a wedding. Name it, say how much and when, and we show what to set aside each month."
+            title={trl("No sinking funds yet")}
+            description={trl("School fees, insurance renewal, a wedding. Name it, say how much and when, and we show what to set aside each month.")}
           />
         </Card>
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2" aria-label="Sinking funds">
+        <ul className="grid gap-4 lg:grid-cols-2" aria-label={trl("Sinking funds")}>
           {funds.map((f) => (
             <li key={f.id}>
               <Card data-entity="sinking-fund">
@@ -135,10 +136,10 @@ export function SinkingFunds() {
                     <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-2">
                       <span className="flex gap-2">
                         <Button size="sm" variant="secondary" onClick={() => setMove({ fund: f, sign: 1 })}>
-                          Add money
+                          {trl("Add money")}
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setMove({ fund: f, sign: -1 })}>
-                          Take out
+                          {trl("Take out")}
                         </Button>
                       </span>
                       <Button
@@ -161,7 +162,7 @@ export function SinkingFunds() {
       <EntityFormDialog
         open={creating}
         onOpenChange={setCreating}
-        title="New sinking fund"
+        title={trl("New sinking fund")}
         fields={FUND_FIELDS}
         initial={{}}
         currency={currency}
@@ -192,7 +193,7 @@ export function SinkingFunds() {
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete ${deleting?.name ?? "this fund"}?`}
-        description="Its record of savings is removed. The money itself is wherever you keep it."
+        description={trl("Its record of savings is removed. The money itself is wherever you keep it.")}
         confirmLabel="Delete fund"
         loading={w.remove.isPending}
         onConfirm={() => deleting && w.remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
@@ -270,7 +271,7 @@ export function PendingMoney() {
       />
       <CardBody>
         {items.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">Nothing outstanding.</p>
+          <p className="py-4 text-center text-sm text-muted-foreground">{trl("Nothing outstanding.")}</p>
         ) : (
           <ul className="divide-y divide-border">
             {items.map((i) => (
@@ -324,9 +325,9 @@ export function PendingMoney() {
     <div>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Owed to you, and by you</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{trl("Owed to you, and by you")}</h2>
           <p className="text-sm text-muted-foreground">
-            Loans to friends, deposits, a bill you have not paid yet. Mark it as paid, in parts if needed.
+            {trl("Loans to friends, deposits, a bill you have not paid yet. Mark it as paid, in parts if needed.")}
           </p>
         </div>
         {canWrite ? (
@@ -341,8 +342,8 @@ export function PendingMoney() {
         <Card>
           <EmptyState
             icon={<HandCoins />}
-            title="Nothing pending"
-            description="When someone owes you money, or you owe a person, note it here so it is not forgotten."
+            title={trl("Nothing pending")}
+            description={trl("When someone owes you money, or you owe a person, note it here so it is not forgotten.")}
           />
         </Card>
       ) : (
@@ -370,7 +371,7 @@ export function PendingMoney() {
       <EntityFormDialog
         open={creating}
         onOpenChange={setCreating}
-        title="Add pending money"
+        title={trl("Add pending money")}
         fields={PENDING_FIELDS}
         initial={{ direction: "receivable" }}
         currency={currency}
@@ -408,7 +409,7 @@ export function PendingMoney() {
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete ${deleting?.counterparty ?? "this"}?`}
-        description="Its payments are removed with it. Settle it instead if the money has changed hands."
+        description={trl("Its payments are removed with it. Settle it instead if the money has changed hands.")}
         confirmLabel="Delete"
         loading={w.remove.isPending}
         onConfirm={() => deleting && w.remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}

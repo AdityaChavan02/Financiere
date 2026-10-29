@@ -46,6 +46,7 @@ import { errorMessage, useMe } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 // ------------------------------------------------------------------ document shape
 interface DocNode {
   id: string;
@@ -118,9 +119,9 @@ function StickyNodeView({ id, data, selected }: NodeProps<BoardNode>) {
       <NodeResizer isVisible={selected} minWidth={140} minHeight={100} />
       <Handles />
       <textarea
-        aria-label="Sticky note text"
+        aria-label={trl("Sticky note text")}
         className="nodrag nowheel size-full resize-none bg-transparent text-sm leading-snug outline-none placeholder:text-black/50"
-        placeholder="Write an idea"
+        placeholder={trl("Write an idea")}
         value={data.text ?? ""}
         maxLength={1000}
         onChange={(e) => edit({ text: e.target.value })}
@@ -135,10 +136,10 @@ function TextNodeView({ id, data, selected }: NodeProps<BoardNode>) {
     <div className={cn("min-w-32 rounded-md px-1", selected && "ring-2 ring-ring")}>
       <Handles />
       <textarea
-        aria-label="Text"
+        aria-label={trl("Text")}
         rows={1}
         className="nodrag nowheel w-full resize-none bg-transparent text-lg font-semibold leading-snug text-foreground outline-none placeholder:text-muted-foreground"
-        placeholder="Heading"
+        placeholder={trl("Heading")}
         value={data.text ?? ""}
         maxLength={400}
         onChange={(e) => edit({ text: e.target.value })}
@@ -187,10 +188,10 @@ function ShapeNodeView({ id, data, selected }: NodeProps<BoardNode>) {
 function ShapeText({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
   return (
     <textarea
-      aria-label="Shape text"
+      aria-label={trl("Shape text")}
       rows={2}
       className="nodrag nowheel w-full resize-none bg-transparent text-center text-sm leading-snug text-foreground outline-none placeholder:text-muted-foreground"
-      placeholder="Step"
+      placeholder={trl("Step")}
       value={value ?? ""}
       maxLength={200}
       onChange={(e) => onChange(e.target.value)}
@@ -398,8 +399,8 @@ function Canvas({ board, canEdit }: { board: BoardFull; canEdit: boolean }) {
 
   return (
     <div className="space-y-3">
-      <div role="toolbar" aria-label="Board tools" className="flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1" role="group" aria-label="Add a sticky note">
+      <div role="toolbar" aria-label={trl("Board tools")} className="flex flex-wrap items-center gap-2">
+        <span className="flex items-center gap-1" role="group" aria-label={trl("Add a sticky note")}>
           {Object.entries(NOTE_COLORS).map(([key, c]) => (
             <button
               key={key}
@@ -441,7 +442,7 @@ function Canvas({ board, canEdit }: { board: BoardFull; canEdit: boolean }) {
             <Button
               size="sm"
               variant="ghost"
-              aria-label="Delete selected"
+              aria-label={trl("Delete selected")}
               onClick={() => {
                 const gone = new Set(selectedNodes.map((n) => n.id));
                 setNodes((ns) => ns.filter((n) => !gone.has(n.id)));
@@ -476,13 +477,13 @@ function Canvas({ board, canEdit }: { board: BoardFull; canEdit: boolean }) {
       {oneEdge && canEdit ? (
         <div className="flex max-w-md items-center gap-2">
           <label htmlFor="edge-label" className="shrink-0 text-sm text-muted-foreground">
-            Label this line
+            {trl("Label this line")}
           </label>
           <Input
             id="edge-label"
             value={typeof oneEdge.label === "string" ? oneEdge.label : ""}
             maxLength={200}
-            placeholder="for example: yes"
+            placeholder={trl("for example: yes")}
             onChange={(e) =>
               setEdges((es) => es.map((x) => (x.id === oneEdge.id ? { ...x, label: e.target.value } : x)))
             }
@@ -491,7 +492,7 @@ function Canvas({ board, canEdit }: { board: BoardFull; canEdit: boolean }) {
       ) : null}
 
       <Card className="overflow-hidden" data-section="board-canvas">
-        <div role="region" className="h-[calc(100dvh-20rem)] min-h-[26rem] w-full" aria-label="Board canvas">
+        <div role="region" className="h-[calc(100dvh-20rem)] min-h-[26rem] w-full" aria-label={trl("Board canvas")}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -519,7 +520,7 @@ function Canvas({ board, canEdit }: { board: BoardFull; canEdit: boolean }) {
       </Card>
 
       <details className="rounded-lg border border-border bg-card p-3 text-sm">
-        <summary className="cursor-pointer font-medium">Read this board as a list</summary>
+        <summary className="cursor-pointer font-medium">{trl("Read this board as a list")}</summary>
         <BoardAsList nodes={nodes} edges={edges} />
       </details>
 
@@ -540,7 +541,7 @@ function nodeText(n: BoardNode): string {
 }
 
 function BoardAsList({ nodes, edges }: { nodes: BoardNode[]; edges: Edge[] }) {
-  if (nodes.length === 0) return <p className="mt-2 text-muted-foreground">The board is empty.</p>;
+  if (nodes.length === 0) return <p className="mt-2 text-muted-foreground">{trl("The board is empty.")}</p>;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   return (
     <div className="mt-2 space-y-3">
@@ -556,7 +557,7 @@ function BoardAsList({ nodes, edges }: { nodes: BoardNode[]; edges: Edge[] }) {
       </ul>
       {edges.length > 0 ? (
         <>
-          <p className="font-medium">Connections</p>
+          <p className="font-medium">{trl("Connections")}</p>
           <ul className="list-disc space-y-1 pl-5">
             {edges.map((e) => {
               const a = byId.get(e.source);
@@ -607,8 +608,8 @@ function EntityPicker({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Add something from your data"
-        description="Search an account, bill, goal, person, document or payee. It appears as a card that opens the real thing."
+        title={trl("Add something from your data")}
+        description={trl("Search an account, bill, goal, person, document or payee. It appears as a card that opens the real thing.")}
       >
         <div className="relative">
           <Search
@@ -617,14 +618,14 @@ function EntityPicker({
           />
           <Input
             autoFocus
-            aria-label="Search your data"
+            aria-label={trl("Search your data")}
             className="pl-9"
-            placeholder="Search by name"
+            placeholder={trl("Search by name")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
-        <ul className="mt-3 max-h-72 divide-y divide-border overflow-y-auto" aria-label="Results">
+        <ul className="mt-3 max-h-72 divide-y divide-border overflow-y-auto" aria-label={trl("Results")}>
           {(results.data?.results ?? []).map((h) => (
             <li key={`${h.type}:${h.id}`}>
               <button
@@ -656,7 +657,7 @@ function EntityPicker({
           ))}
         </ul>
         {q.trim().length >= 2 && results.data && results.data.results.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">Nothing matches that.</p>
+          <p className="py-4 text-center text-sm text-muted-foreground">{trl("Nothing matches that.")}</p>
         ) : null}
       </DialogContent>
     </Dialog>
@@ -709,8 +710,8 @@ export function BoardPage() {
   return (
     <>
       <PageHeader
-        title="Board"
-        description="Think on a canvas: sticky notes, flowcharts and cards that open your real accounts, bills and goals."
+        title={trl("Board")}
+        description={trl("Think on a canvas: sticky notes, flowcharts and cards that open your real accounts, bills and goals.")}
       />
       {list.isPending ? (
         <Skeleton className="h-96" />
@@ -718,8 +719,8 @@ export function BoardPage() {
         <Card>
           <EmptyState
             icon={<StickyNote />}
-            title="Start your first board"
-            description="Use a board to plan a purchase, map how money should flow, or collect ideas before they become budgets and goals."
+            title={trl("Start your first board")}
+            description={trl("Use a board to plan a purchase, map how money should flow, or collect ideas before they become budgets and goals.")}
             action={
               canEdit ? (
                 <Button
@@ -736,7 +737,7 @@ export function BoardPage() {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <div role="tablist" aria-label="Boards" className="flex max-w-full flex-wrap gap-1">
+            <div role="tablist" aria-label={trl("Boards")} className="flex max-w-full flex-wrap gap-1">
               {boards.map((b) => (
                 <button
                   key={b.id}
@@ -764,13 +765,13 @@ export function BoardPage() {
                 }}
               >
                 <label className="sr-only" htmlFor="new-board">
-                  New board name
+                  {trl("New board name")}
                 </label>
                 <Input
                   id="new-board"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="New board name"
+                  placeholder={trl("New board name")}
                   className="w-44"
                   maxLength={120}
                 />
@@ -781,7 +782,7 @@ export function BoardPage() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Delete this board"
+                  aria-label={trl("Delete this board")}
                   onClick={() => setDeleting(true)}
                 >
                   <Trash2 />
@@ -801,8 +802,8 @@ export function BoardPage() {
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title="Delete this board?"
-        description="Everything on it is removed. This cannot be undone."
+        title={trl("Delete this board?")}
+        description={trl("Everything on it is removed. This cannot be undone.")}
         confirmLabel="Delete board"
         loading={remove.isPending}
         onConfirm={() => current && remove.mutate(current)}

@@ -10,6 +10,7 @@ import { errorMessage, invalidateMoney, useMe } from "@/lib/queries";
 import type { Account } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 interface Sharing {
   visibility: "household" | "private";
   owner: { userId: string; name: string } | null;
@@ -113,7 +114,7 @@ export function AccountSharingBody({ account, onDone }: { account: Account; onDo
         </p>
       ) : null}
       <fieldset className="space-y-2" disabled={!canManage}>
-        <legend className="sr-only">Who can see this account</legend>
+        <legend className="sr-only">{trl("Who can see this account")}</legend>
         {choice(
           "household",
           "Everyone in the household",
@@ -130,10 +131,10 @@ export function AccountSharingBody({ account, onDone }: { account: Account; onDo
 
       {visibility === "private" ? (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Share with</h3>
+          <h3 className="text-sm font-medium">{trl("Share with")}</h3>
           {others.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Invite people to the household first, from Settings.
+              {trl("Invite people to the household first, from Settings.")}
             </p>
           ) : (
             <ul className="divide-y divide-border rounded-lg border border-border">
@@ -161,15 +162,15 @@ export function AccountSharingBody({ account, onDone }: { account: Account; onDo
       ) : null}
 
       {!canManage && sharing.data ? (
-        <p className="text-sm text-muted-foreground">Only the account's owner can change who sees it.</p>
+        <p className="text-sm text-muted-foreground">{trl("Only the account's owner can change who sees it.")}</p>
       ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Close</Button>
+          <Button variant="secondary">{trl("Close")}</Button>
         </DialogClose>
         {canManage ? (
           <Button variant="primary" loading={busy} onClick={() => void save()}>
-            Save
+            {trl("Save")}
           </Button>
         ) : null}
       </div>

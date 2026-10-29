@@ -8,6 +8,7 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 const controlBase =
   "w-full rounded-md border border-input bg-card px-3 text-base sm:text-sm text-foreground placeholder:text-muted-foreground " +
   "min-h-11 sm:min-h-9 transition-colors hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-60 " +
@@ -69,7 +70,7 @@ export function Field({
             *
           </span>
         ) : null}
-        {required ? <span className="sr-only"> (required)</span> : null}
+        {required ? <span className="sr-only"> {trl("(required)")}</span> : null}
       </Label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {help ? (

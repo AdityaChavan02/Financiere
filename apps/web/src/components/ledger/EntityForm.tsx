@@ -6,6 +6,7 @@ import { Field, Input, Textarea } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { errorMessage, useAccounts, usePeople } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 export interface FieldDef {
   key: string;
   label: string;
@@ -165,7 +166,7 @@ function Inner({
       ) : null}
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={busy}>
           {submitLabel}
@@ -235,7 +236,7 @@ function Inner({
                   value={String(v ?? "")}
                   onValueChange={(x) => set(f.key, x)}
                   allowEmpty
-                  emptyLabel="Nobody in particular"
+                  emptyLabel={trl("Nobody in particular")}
                   options={(people.data ?? []).map((x) => ({ value: x.id, label: x.name }))}
                 />
               );

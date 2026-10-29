@@ -14,6 +14,7 @@ import { useProductName } from "@/lib/brand";
 import { useDesktopStatus } from "@/lib/desktop";
 import { qk, useAuthStatus, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 function AuthFrame({
   title,
   subtitle,
@@ -190,10 +191,10 @@ export function LoginPage() {
 
   if (challenge) {
     return (
-      <AuthFrame title="One more step" subtitle="Enter the 6 digits from your authenticator app.">
+      <AuthFrame title={trl("One more step")} subtitle="Enter the 6 digits from your authenticator app.">
         <form onSubmit={submitCode} className="space-y-4" noValidate>
           <Field
-            label="Code"
+            label={trl("Code")}
             required
             error={error}
             help="Lost your phone? Use one of your recovery codes instead."
@@ -217,7 +218,7 @@ export function LoginPage() {
             loading={busy}
             disabled={code.trim().length < 6}
           >
-            Verify
+            {trl("Verify")}
           </Button>
           <button
             type="button"
@@ -228,7 +229,7 @@ export function LoginPage() {
               setError(undefined);
             }}
           >
-            Back
+            {trl("Back")}
           </button>
         </form>
       </AuthFrame>
@@ -236,14 +237,14 @@ export function LoginPage() {
   }
 
   return (
-    <AuthFrame title="Welcome back" subtitle="Sign in to see where your money stands.">
+    <AuthFrame title={trl("Welcome back")} subtitle="Sign in to see where your money stands.">
       {ssoProblem ? (
         <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {ssoProblem}
         </p>
       ) : null}
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Email" required>
+        <Field label={trl("Email")} required>
           {(p) => (
             <Input
               {...p}
@@ -256,7 +257,7 @@ export function LoginPage() {
             />
           )}
         </Field>
-        <Field label="Password" required error={error}>
+        <Field label={trl("Password")} required error={error}>
           {(p) => (
             <PasswordInput
               {...p}
@@ -278,7 +279,7 @@ export function LoginPage() {
           </label>
         ) : null}
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
-          Sign in
+          {trl("Sign in")}
         </Button>
       </form>
       {passkeys || sso.data?.enabled ? (
@@ -307,7 +308,7 @@ export function LoginPage() {
         <p className="mt-5 border-t border-border pt-5 text-center text-sm text-muted-foreground">
           New here?{" "}
           <Link to="/setup" className="font-medium text-primary-text underline">
-            Create your own account
+            {trl("Create your own account")}
           </Link>
         </p>
       ) : null}
@@ -348,11 +349,11 @@ export function JoinPage() {
   if (!token || (inv.data && !inv.data.valid)) {
     return (
       <AuthFrame
-        title="This invitation is no longer valid"
+        title={trl("This invitation is no longer valid")}
         subtitle="Ask the person who invited you for a new link."
       >
         <Button asChild variant="secondary" className="w-full">
-          <a href="/login">Go to sign in</a>
+          <a href="/login">{trl("Go to sign in")}</a>
         </Button>
       </AuthFrame>
     );
@@ -384,7 +385,7 @@ export function JoinPage() {
       subtitle={inv.data?.email ? `You were invited as ${inv.data.email}.` : "Choose your name and password."}
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Your name" required>
+        <Field label={trl("Your name")} required>
           {(p) => (
             <Input
               {...p}
@@ -395,7 +396,7 @@ export function JoinPage() {
             />
           )}
         </Field>
-        <Field label="Choose a password" required help="At least 12 characters." error={error}>
+        <Field label={trl("Choose a password")} required help="At least 12 characters." error={error}>
           {(p) => (
             <PasswordInput
               {...p}
@@ -406,7 +407,7 @@ export function JoinPage() {
           )}
         </Field>
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
-          Join
+          {trl("Join")}
         </Button>
       </form>
     </AuthFrame>
@@ -439,11 +440,11 @@ export function ResetPage() {
 
   return (
     <AuthFrame
-      title="Choose a new password"
+      title={trl("Choose a new password")}
       subtitle="You will be signed out everywhere, then sign in with it."
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="New password" required help="At least 12 characters." error={error}>
+        <Field label={trl("New password")} required help="At least 12 characters." error={error}>
           {(p) => (
             <PasswordInput
               {...p}
@@ -455,7 +456,7 @@ export function ResetPage() {
           )}
         </Field>
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!token}>
-          Set password
+          {trl("Set password")}
         </Button>
       </form>
     </AuthFrame>
@@ -527,17 +528,17 @@ export function SetupPage() {
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field
-          label="Household name"
+          label={trl("Household name")}
           help="For example: your family's name, or your business name."
           error={errors.householdName}
           required
         >
           {(p) => <Input {...p} value={values.householdName} onChange={set("householdName")} autoFocus />}
         </Field>
-        <Field label="Your name" error={errors.name} required>
+        <Field label={trl("Your name")} error={errors.name} required>
           {(p) => <Input {...p} autoComplete="name" value={values.name} onChange={set("name")} />}
         </Field>
-        <Field label="Currency" help="Your main currency. You can add accounts in others later.">
+        <Field label={trl("Currency")} help="Your main currency. You can add accounts in others later.">
           {(p) => (
             <Select
               {...p}
@@ -547,7 +548,7 @@ export function SetupPage() {
             />
           )}
         </Field>
-        <Field label="Email" error={errors.email} required>
+        <Field label={trl("Email")} error={errors.email} required>
           {(p) => (
             <Input
               {...p}
@@ -560,7 +561,7 @@ export function SetupPage() {
           )}
         </Field>
         <Field
-          label="Password"
+          label={trl("Password")}
           help="At least 12 characters. A few random words works well."
           error={errors.password}
           required
@@ -584,8 +585,7 @@ export function SetupPage() {
               aria-describedby={errors.acceptNotice ? "notice-error" : undefined}
             />
             <span>
-              I accept the terms and the privacy notice. My records stay private to my household, and I can
-              export or erase them at any time.
+              {trl("I accept the terms and the privacy notice. My records stay private to my household, and I can export or erase them at any time.")}
             </span>
           </label>
           {errors.acceptNotice ? (
@@ -600,7 +600,7 @@ export function SetupPage() {
           </p>
         ) : null}
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
-          Create household
+          {trl("Create household")}
         </Button>
       </form>
       <RestorePanel />
@@ -654,15 +654,14 @@ function RestorePanel() {
           className="min-h-11 cursor-pointer text-sm font-medium text-primary-text underline-offset-4 hover:underline"
           onClick={() => setOpen(true)}
         >
-          Restore from a backup instead
+          {trl("Restore from a backup instead")}
         </button>
       ) : (
         <form onSubmit={restore} className="space-y-4" noValidate>
           <p className="text-sm text-muted-foreground">
-            Choose the backup file and its passphrase. Your accounts, people and documents come back exactly
-            as they were, and you sign in with your old email and password.
+            {trl("Choose the backup file and its passphrase. Your accounts, people and documents come back exactly as they were, and you sign in with your old email and password.")}
           </p>
-          <Field label="Backup file" required>
+          <Field label={trl("Backup file")} required>
             {(p) => (
               <input
                 {...p}
@@ -673,7 +672,7 @@ function RestorePanel() {
               />
             )}
           </Field>
-          <Field label="Passphrase" required error={error}>
+          <Field label={trl("Passphrase")} required error={error}>
             {(p) => (
               <Input
                 {...p}
@@ -686,10 +685,10 @@ function RestorePanel() {
           </Field>
           <div className="flex gap-2">
             <Button type="submit" variant="primary" loading={busy}>
-              Restore
+              {trl("Restore")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-              Cancel
+              {trl("Cancel")}
             </Button>
           </div>
         </form>

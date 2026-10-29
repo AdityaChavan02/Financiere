@@ -10,6 +10,7 @@ import { fmt } from "@/lib/money";
 import { errorMessage, invalidateMoney, useCategories } from "@/lib/queries";
 import type { Attachment, SplitPart, Transaction } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 /**
  * The two "more to this payment" panels shown when editing a transaction: how it is divided across
  * categories, and the receipts attached to it. Both talk to their own endpoints, so they work
@@ -115,7 +116,7 @@ function SplitPanel({ tx, currency }: { tx: Transaction; currency: string }) {
           </ul>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">
-            One receipt, several categories. The account balance does not change.
+            {trl("One receipt, several categories. The account balance does not change.")}
           </p>
         )}
       </section>
@@ -139,8 +140,8 @@ function SplitPanel({ tx, currency }: { tx: Transaction; currency: string }) {
                   setRows((rs) => rs.map((x, k) => (k === i ? { ...x, categoryId: v } : x)))
                 }
                 allowEmpty
-                emptyLabel="Uncategorised"
-                placeholder="Category"
+                emptyLabel={trl("Uncategorised")}
+                placeholder={trl("Category")}
               />
             </div>
             <div className="sm:col-span-4">
@@ -192,11 +193,11 @@ function SplitPanel({ tx, currency }: { tx: Transaction; currency: string }) {
             loading={remove.isPending}
             onClick={() => remove.mutate()}
           >
-            Remove split
+            {trl("Remove split")}
           </Button>
         ) : null}
         <Button variant="secondary" onClick={() => setEditing(false)}>
-          Cancel
+          {trl("Cancel")}
         </Button>
         <Button
           variant="primary"
@@ -213,7 +214,7 @@ function SplitPanel({ tx, currency }: { tx: Transaction; currency: string }) {
             );
           }}
         >
-          Save split
+          {trl("Save split")}
         </Button>
       </div>
     </section>
@@ -252,13 +253,13 @@ function AttachmentPanel({ txId }: { txId: string }) {
           <Paperclip className="size-4" aria-hidden="true" /> Receipts
         </h3>
         <Button size="sm" variant="secondary" loading={add.isPending} onClick={() => input.current?.click()}>
-          Attach a file
+          {trl("Attach a file")}
         </Button>
         <input
           ref={input}
           type="file"
           className="sr-only"
-          aria-label="Choose a receipt file"
+          aria-label={trl("Choose a receipt file")}
           accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -268,7 +269,7 @@ function AttachmentPanel({ txId }: { txId: string }) {
         />
       </div>
       {items.length === 0 ? (
-        <p className="mt-1 text-sm text-muted-foreground">PDF or image, up to 10 MB. Stored encrypted.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{trl("PDF or image, up to 10 MB. Stored encrypted.")}</p>
       ) : (
         <ul className="mt-3 divide-y divide-border rounded-lg border border-border text-sm">
           {items.map((a) => (

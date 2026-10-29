@@ -7,6 +7,7 @@ import { NAV } from "@/lib/nav";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 
+import { trl } from "@/lib/i18n";
 /**
  * The searchable action palette (Ctrl/Cmd+Shift+K): jump to any page, add things, switch theme, export.
  * It is a real dialog (focus trap, Escape, labelled) and fully keyboard operable.
@@ -36,18 +37,18 @@ export function CommandPalette({
           aria-describedby={undefined}
           className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-card shadow-pop animate-pop-in"
         >
-          <DialogPrimitive.Title className="sr-only">Quick actions</DialogPrimitive.Title>
-          <Command label="Quick actions" loop>
+          <DialogPrimitive.Title className="sr-only">{trl("Quick actions")}</DialogPrimitive.Title>
+          <Command label={trl("Quick actions")} loop>
             <div className="flex items-center gap-2 border-b border-border px-4">
               <Search className="size-4 text-muted-foreground" aria-hidden="true" />
               <Command.Input
-                placeholder="Type a command or page name…"
+                placeholder={trl("Type a command or page name…")}
                 className="min-h-12 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground"
               />
             </div>
             <Command.List className="max-h-80 overflow-y-auto p-2">
               <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">
-                Nothing matches that.
+                {trl("Nothing matches that.")}
               </Command.Empty>
               <Command.Group
                 heading="Go to"

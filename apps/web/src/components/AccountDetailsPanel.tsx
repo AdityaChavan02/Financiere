@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 
+import { trl } from "@/lib/i18n";
 interface Detail {
   field: string;
   value: string;
@@ -57,13 +58,12 @@ export function AccountDetailsPanel({ accountId, canReveal }: { accountId: strin
   const earlier = all.filter((d) => !d.isCurrent);
 
   return (
-    <section aria-label="Details from your statements" className="mb-5 rounded-xl border border-border p-4" data-testid="account-details">
+    <section aria-label={trl("Details from your statements")} className="mb-5 rounded-xl border border-border p-4" data-testid="account-details">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold">What your bank prints</h3>
+          <h3 className="text-sm font-semibold">{trl("What your bank prints")}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Read from your statements and kept encrypted on this computer. Account numbers and contact details show only their last
-            characters until you ask.
+            {trl("Read from your statements and kept encrypted on this computer. Account numbers and contact details show only their last characters until you ask.")}
           </p>
         </div>
         {canReveal ? (
@@ -83,12 +83,12 @@ export function AccountDetailsPanel({ accountId, canReveal }: { accountId: strin
       </dl>
       {history || earlier.length > 0 ? null : (
         <button type="button" className="mt-3 text-xs text-muted-foreground underline underline-offset-2" onClick={() => setHistory(true)}>
-          Show earlier values
+          {trl("Show earlier values")}
         </button>
       )}
       {earlier.length > 0 ? (
         <div className="mt-3 border-t border-border pt-3">
-          <p className="text-xs font-medium">Earlier values</p>
+          <p className="text-xs font-medium">{trl("Earlier values")}</p>
           <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
             {earlier.map((d) => (
               <li key={`${d.field}-${d.firstSeen}-${d.lastSeen}`}>

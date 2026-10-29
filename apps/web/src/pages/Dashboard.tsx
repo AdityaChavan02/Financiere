@@ -42,6 +42,7 @@ import { dateLabel, fmt, monthLabel } from "@/lib/money";
 import { useAccounts, useCategories, useDashboard, useMe } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 export function DashboardPage() {
   const [months, setMonths] = useState<3 | 6 | 12>(6);
   const dash = useDashboard(months);
@@ -71,9 +72,9 @@ export function DashboardPage() {
     return (
       <EmptyState
         icon={<TriangleAlert />}
-        title="We could not load your dashboard"
-        description="Check your connection and try again."
-        action={<Button onClick={() => dash.refetch()}>Try again</Button>}
+        title={trl("We could not load your dashboard")}
+        description={trl("Check your connection and try again.")}
+        action={<Button onClick={() => dash.refetch()}>{trl("Try again")}</Button>}
       />
     );
   }
@@ -107,13 +108,13 @@ export function DashboardPage() {
       <>
         <PageHeader
           title={`Welcome${me.data ? `, ${me.data.user.name.split(" ")[0]}` : ""}`}
-          description="Let's get your first account in. It takes a minute."
+          description={trl("Let's get your first account in. It takes a minute.")}
         />
         <Card>
           <EmptyState
             icon={<Landmark />}
-            title="Add your first account"
-            description="A bank account, a card, or cash. You can import a statement afterwards, or add transactions by hand."
+            title={trl("Add your first account")}
+            description={trl("A bank account, a card, or cash. You can import a statement afterwards, or add transactions by hand.")}
             action={
               <Button asChild variant="primary">
                 <Link to="/accounts?new=1">
@@ -136,7 +137,7 @@ export function DashboardPage() {
     "left-to-spend": () => (h ? <LeftToSpend home={h} /> : <Skeleton className="h-full min-h-48" />),
     "kpi-networth": () => (
       <Kpi
-        label="Net worth"
+        label={trl("Net worth")}
         minor={d.netWorth.netMinor}
         currency={currency}
         hint={[
@@ -172,7 +173,7 @@ export function DashboardPage() {
       ].filter(Boolean);
       return (
         <Kpi
-          label="Spent this month"
+          label={trl("Spent this month")}
           minor={expense}
           currency={currency}
           hint={parts.length > 0 ? `Includes ${parts.join(" and ")}` : undefined}
@@ -182,7 +183,7 @@ export function DashboardPage() {
     },
     "kpi-saved": () => (
       <Kpi
-        label="Saved this month"
+        label={trl("Saved this month")}
         minor={saved}
         currency={currency}
         hint={savingsPct === null ? "No income recorded yet" : `${savingsPct.toFixed(0)}% of income`}
@@ -191,7 +192,7 @@ export function DashboardPage() {
     ),
     "kpi-savings-rate": () => (
       <Kpi
-        label="Savings rate"
+        label={trl("Savings rate")}
         text={savingsPct === null ? "No income yet" : `${savingsPct.toFixed(0)}%`}
         hint="Share of this month's income you kept"
         tone={
@@ -204,7 +205,7 @@ export function DashboardPage() {
     "kpi-due-week": () =>
       h ? (
         <Kpi
-          label="Due in 7 days"
+          label={trl("Due in 7 days")}
           minor={h.comingUp.windows.d7.payMinor}
           currency={currency}
           hint={`${h.comingUp.windows.d7.count} payment${h.comingUp.windows.d7.count === 1 ? "" : "s"}`}
@@ -213,7 +214,7 @@ export function DashboardPage() {
     "kpi-overdue": () =>
       h ? (
         <Kpi
-          label="Overdue"
+          label={trl("Overdue")}
           minor={h.overview.overdueMinor}
           currency={currency}
           hint={h.overview.overdueCount === 0 ? "Nothing is late" : `${h.overview.overdueCount} late`}
@@ -221,7 +222,7 @@ export function DashboardPage() {
       ) : null,
     "kpi-uncategorised": () => (
       <Kpi
-        label="Needs a category"
+        label={trl("Needs a category")}
         text={String(d.uncategorizedCount)}
         hint={d.uncategorizedCount === 0 ? "All sorted" : "Sort them for better reports"}
       />
@@ -247,10 +248,10 @@ export function DashboardPage() {
       return (
         <Card>
           <CardHeader
-            title="Money in and out"
-            description="Transfers between your own accounts are not counted."
+            title={trl("Money in and out")}
+            description={trl("Transfers between your own accounts are not counted.")}
             action={
-              <div role="radiogroup" aria-label="Months shown" className="flex gap-1">
+              <div role="radiogroup" aria-label={trl("Months shown")} className="flex gap-1">
                 {([3, 6, 12] as const).map((n) => (
                   <button
                     key={n}
@@ -328,7 +329,7 @@ export function DashboardPage() {
       if (slices.length === 0) return null;
       return (
         <Card>
-          <CardHeader title="What you own" description="By kind, before what you owe." />
+          <CardHeader title={trl("What you own")} description={trl("By kind, before what you owe.")} />
           <CardBody className="grid items-center gap-4 sm:grid-cols-2">
             <Donut
               slices={slices}
@@ -358,10 +359,10 @@ export function DashboardPage() {
     },
     "spending-donut": () => (
       <Card>
-        <CardHeader title="Where it went" description={`${month}, by category`} />
+        <CardHeader title={trl("Where it went")} description={`${month}, by category`} />
         <CardBody>
           {d.spendingByCategory.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No spending recorded this month.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{trl("No spending recorded this month.")}</p>
           ) : (
             <SpendingDonut rows={spendSlices} currency={currency} />
           )}
@@ -372,8 +373,8 @@ export function DashboardPage() {
       d.spendingByCategory.length > 0 ? (
         <Card>
           <CardHeader
-            title="Where this month's money flowed"
-            description="What came in, and where it went or stayed."
+            title={trl("Where this month's money flowed")}
+            description={trl("What came in, and where it went or stayed.")}
           />
           <CardBody>
             <CashflowSankey receivedMinor={income.toString()} rows={spendSlices} currency={currency} />
@@ -383,10 +384,10 @@ export function DashboardPage() {
     accounts: () => (
       <Card>
         <CardHeader
-          title="Accounts"
+          title={trl("Accounts")}
           action={
             <Button asChild variant="ghost" size="sm">
-              <Link to="/accounts">All accounts</Link>
+              <Link to="/accounts">{trl("All accounts")}</Link>
             </Button>
           }
         />
@@ -410,17 +411,17 @@ export function DashboardPage() {
     "latest-activity": () => (
       <Card>
         <CardHeader
-          title="Latest activity"
+          title={trl("Latest activity")}
           action={
             <Button asChild variant="ghost" size="sm">
-              <Link to="/transactions">View all</Link>
+              <Link to="/transactions">{trl("View all")}</Link>
             </Button>
           }
         />
         <CardBody>
           {d.recent.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              Nothing yet. Add a transaction or import a statement.
+              {trl("Nothing yet. Add a transaction or import a statement.")}
             </p>
           ) : (
             <ul className="divide-y divide-border">
@@ -464,9 +465,9 @@ export function DashboardPage() {
               </Link>
             </Button>
             <DropdownMenu>
-              <Tooltip content="Dashboard options">
+              <Tooltip content={trl("Dashboard options")}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="secondary" size="icon" aria-label="Dashboard options">
+                  <Button variant="secondary" size="icon" aria-label={trl("Dashboard options")}>
                     <MoreVertical />
                   </Button>
                 </DropdownMenuTrigger>
@@ -497,11 +498,11 @@ export function DashboardPage() {
         <Card>
           <EmptyState
             icon={<Palette />}
-            title="Your dashboard is empty"
-            description="You have hidden everything. Choose what you would like to see."
+            title={trl("Your dashboard is empty")}
+            description={trl("You have hidden everything. Choose what you would like to see.")}
             action={
               <Button variant="primary" onClick={() => setCustomising(true)}>
-                Customise dashboard
+                {trl("Customise dashboard")}
               </Button>
             }
           />
@@ -615,7 +616,7 @@ function Kpi({
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading dashboard">
+    <div className="space-y-6" role="status" aria-label={trl("Loading dashboard")}>
       <Skeleton className="h-9 w-56" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (

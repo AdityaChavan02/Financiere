@@ -11,6 +11,7 @@ import { dateLabel } from "@/lib/money";
 import { errorMessage, useDocuments, useFamilyMutation } from "@/lib/queries";
 import type { DocumentItem } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 const TYPES = [
   ["identity", "Identity (PAN, passport, licence…)"],
   ["statement", "Bank statement"],
@@ -64,8 +65,8 @@ export function DocumentsPanel({
       ) : list.length === 0 ? (
         <EmptyState
           icon={<FileText />}
-          title="No documents yet"
-          description="Store IDs, statements, policies and bills here. Files are encrypted on your server."
+          title={trl("No documents yet")}
+          description={trl("Store IDs, statements, policies and bills here. Files are encrypted on your server.")}
         />
       ) : (
         <ul className="divide-y divide-border">
@@ -125,8 +126,8 @@ export function DocumentsPanel({
 
       <Dialog open={uploading} onOpenChange={setUploading}>
         <DialogContent
-          title="Add a document"
-          description="PDF, photo, Word or Excel, up to 25 MB."
+          title={trl("Add a document")}
+          description={trl("PDF, photo, Word or Excel, up to 25 MB.")}
           side="right"
         >
           <UploadForm
@@ -143,7 +144,7 @@ export function DocumentsPanel({
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete “${deleting?.title ?? ""}”?`}
-        description="The file is removed from your server. This cannot be undone."
+        description={trl("The file is removed from your server. This cannot be undone.")}
         confirmLabel="Delete document"
         loading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
@@ -218,7 +219,7 @@ function UploadForm({
         });
       }}
     >
-      <Field label="File" required error={error}>
+      <Field label={trl("File")} required error={error}>
         {(p) => (
           <div>
             <input
@@ -242,8 +243,7 @@ function UploadForm({
               }}
             />
             <p className="mt-2 text-xs text-muted-foreground">
-              Select up to 10 supported documents per batch. Files are uploaded one at a time; current server
-              limit is 25 MB per file.
+              {trl("Select up to 10 supported documents per batch. Files are uploaded one at a time; current server limit is 25 MB per file.")}
             </p>
             {files.length ? (
               <ul className="mt-2 list-inside list-disc text-xs text-muted-foreground">
@@ -257,10 +257,10 @@ function UploadForm({
           </div>
         )}
       </Field>
-      <Field label="Title" required>
+      <Field label={trl("Title")} required>
         {(p) => <Input {...p} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />}
       </Field>
-      <Field label="Type">
+      <Field label={trl("Type")}>
         {(p) => (
           <Select
             {...p}
@@ -270,15 +270,15 @@ function UploadForm({
           />
         )}
       </Field>
-      <Field label="Expiry date" help="Optional. We will flag it before it runs out.">
+      <Field label={trl("Expiry date")} help="Optional. We will flag it before it runs out.">
         {(p) => <Input {...p} type="date" value={expiryOn} onChange={(e) => setExpiryOn(e.target.value)} />}
       </Field>
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Upload
+          {trl("Upload")}
         </Button>
       </div>
     </form>

@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 const FILTERS: { value: string; label: string; kinds: FeedItem["kind"][] | null }[] = [
   { value: "all", label: "Everything", kinds: null },
   { value: "money", label: "Bills and money owed", kinds: ["bill", "trial", "pending", "reminder"] },
@@ -45,10 +46,10 @@ export function AlertsPage() {
   return (
     <>
       <PageHeader
-        title="Alerts"
-        description="Bills, premiums, papers that expire and money owed, with the most urgent first."
+        title={trl("Alerts")}
+        description={trl("Bills, premiums, papers that expire and money owed, with the most urgent first.")}
       />
-      <div role="group" aria-label="Filter alerts" className="mb-4 flex flex-wrap gap-2">
+      <div role="group" aria-label={trl("Filter alerts")} className="mb-4 flex flex-wrap gap-2">
         {FILTERS.map((f) => (
           <Button
             key={f.value}
@@ -67,8 +68,8 @@ export function AlertsPage() {
         <Card>
           <EmptyState
             icon={<BellOff />}
-            title="Nothing needs you right now"
-            description="When a bill, premium, document or reminder comes due, it shows up here and in the bell."
+            title={trl("Nothing needs you right now")}
+            description={trl("When a bill, premium, document or reminder comes due, it shows up here and in the bell.")}
           />
         </Card>
       ) : (
@@ -152,9 +153,7 @@ export function AlertsPage() {
         </div>
       )}
       <p className="mt-6 text-xs text-muted-foreground">
-        Tax and GST dates here are general reminders from a table your accountant has yet to confirm for you.
-        They are not advice, and notified extensions can move them. You can turn them off, or say which apply
-        to you, under Settings, Tax dates.
+        {trl("Tax and GST dates here are general reminders from a table your accountant has yet to confirm for you. They are not advice, and notified extensions can move them. You can turn them off, or say which apply to you, under Settings, Tax dates.")}
       </p>
     </>
   );

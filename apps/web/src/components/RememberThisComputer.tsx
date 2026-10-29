@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useDesktopStatus } from "@/lib/desktop";
 import { errorMessage } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 /** Shown only in the Windows app: whether this computer signs in without the password, and how to stop that. */
 export function RememberThisComputer() {
   const status = useDesktopStatus();
@@ -30,24 +31,22 @@ export function RememberThisComputer() {
   return (
     <Card className="mt-4">
       <CardHeader
-        title="This computer"
-        description="Whether Financiere opens without asking for your password."
+        title={trl("This computer")}
+        description={trl("Whether Financiere opens without asking for your password.")}
       />
       <CardBody className="space-y-3 text-sm">
         {status.data.remembered ? (
           <>
             <p>
-              This computer is remembered. Financiere opens straight to your books. Your password is never
-              saved: only a code that can be cancelled, kept encrypted and locked to this Windows account.
+              {trl("This computer is remembered. Financiere opens straight to your books. Your password is never saved: only a code that can be cancelled, kept encrypted and locked to this Windows account.")}
             </p>
             <Button variant="secondary" loading={busy} onClick={() => void forget()}>
-              Forget this computer
+              {trl("Forget this computer")}
             </Button>
           </>
         ) : (
           <p className="text-muted-foreground">
-            This computer is not remembered, so Financiere asks for your password each time. Tick “Remember me
-            on this computer” when you sign in to change that.
+            {trl("This computer is not remembered, so Financiere asks for your password each time. Tick “Remember me on this computer” when you sign in to change that.")}
           </p>
         )}
       </CardBody>

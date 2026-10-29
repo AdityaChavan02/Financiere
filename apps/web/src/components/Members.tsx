@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Member {
   id: string;
   name: string;
@@ -50,7 +51,7 @@ function LinkBox({ title, note, url }: { title: string; note: string; url: strin
         <Button
           size="sm"
           variant="ghost"
-          aria-label="Copy link"
+          aria-label={trl("Copy link")}
           onClick={() => {
             void navigator.clipboard?.writeText(url).then(() => toast.success("Copied"));
           }}
@@ -60,7 +61,7 @@ function LinkBox({ title, note, url }: { title: string; note: string; url: strin
       </div>
       <div className="flex justify-end">
         <DialogClose asChild>
-          <Button variant="primary">Done</Button>
+          <Button variant="primary">{trl("Done")}</Button>
         </DialogClose>
       </div>
     </div>
@@ -144,8 +145,8 @@ export function MembersCard() {
     <>
       <Card className="lg:col-span-2">
         <CardHeader
-          title="People in this household"
-          description="Everyone who can sign in. Private accounts stay private, whatever the role."
+          title={trl("People in this household")}
+          description={trl("Everyone who can sign in. Private accounts stay private, whatever the role.")}
           action={
             canManage ? (
               <Button size="sm" variant="primary" onClick={() => setInviting(true)}>
@@ -166,9 +167,9 @@ export function MembersCard() {
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
-                      {m.name} {m.id === meId ? <Badge tone="primary">You</Badge> : null}{" "}
-                      {m.disabled ? <Badge tone="danger">Disabled</Badge> : null}{" "}
-                      {m.twoStep ? <Badge tone="success">Two-step</Badge> : null}
+                      {m.name} {m.id === meId ? <Badge tone="primary">{trl("You")}</Badge> : null}{" "}
+                      {m.disabled ? <Badge tone="danger">{trl("Disabled")}</Badge> : null}{" "}
+                      {m.twoStep ? <Badge tone="success">{trl("Two-step")}</Badge> : null}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {m.email}
@@ -189,7 +190,7 @@ export function MembersCard() {
                           />
                         </div>
                         <Button size="sm" variant="ghost" onClick={() => void resetLink(m)}>
-                          Reset password
+                          {trl("Reset password")}
                         </Button>
                         <Button
                           size="sm"
@@ -210,7 +211,7 @@ export function MembersCard() {
 
           {canManage && (list.data?.invitations.length ?? 0) > 0 ? (
             <div className="mt-4">
-              <h3 className="text-sm font-medium">Waiting to join</h3>
+              <h3 className="text-sm font-medium">{trl("Waiting to join")}</h3>
               <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
                 {list.data?.invitations.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
@@ -222,7 +223,7 @@ export function MembersCard() {
                       </span>
                     </span>
                     <Button size="sm" variant="ghost" onClick={() => revoke.mutate(i.id)}>
-                      Cancel
+                      {trl("Cancel")}
                     </Button>
                   </li>
                 ))}
@@ -233,9 +234,9 @@ export function MembersCard() {
       </Card>
 
       <Dialog open={inviting} onOpenChange={setInviting}>
-        <DialogContent title="Invite someone" description="They get a link to choose their own password.">
+        <DialogContent title={trl("Invite someone")} description={trl("They get a link to choose their own password.")}>
           <form onSubmit={invite} noValidate className="space-y-4">
-            <Field label="Email address" required error={error}>
+            <Field label={trl("Email address")} required error={error}>
               {(p) => (
                 <Input
                   {...p}
@@ -248,7 +249,7 @@ export function MembersCard() {
                 />
               )}
             </Field>
-            <Field label="What they can do" help={ROLE_HELP[role]}>
+            <Field label={trl("What they can do")} help={ROLE_HELP[role]}>
               {(p) => (
                 <Select
                   {...p}
@@ -260,10 +261,10 @@ export function MembersCard() {
             </Field>
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button variant="secondary">{trl("Cancel")}</Button>
               </DialogClose>
               <Button type="submit" variant="primary" loading={busy}>
-                Create invitation
+                {trl("Create invitation")}
               </Button>
             </div>
           </form>
@@ -272,7 +273,7 @@ export function MembersCard() {
 
       <Dialog open={link !== null} onOpenChange={(o) => !o && setLink(null)}>
         <DialogContent title={link?.title ?? "Link"}>
-          {link ? <LinkBox title="Link" note={link.note} url={link.url} /> : null}
+          {link ? <LinkBox title={trl("Link")} note={link.note} url={link.url} /> : null}
         </DialogContent>
       </Dialog>
     </>

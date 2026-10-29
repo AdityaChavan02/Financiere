@@ -17,6 +17,7 @@ import { dateLabel, fmt } from "@/lib/money";
 import { errorMessage, useHouseholdSettings, useMe } from "@/lib/queries";
 import { useBusinesses } from "./Business";
 
+import { trl } from "@/lib/i18n";
 interface Overview {
   cashMinor: string;
   receivableMinor: string;
@@ -80,11 +81,11 @@ export function BusinessBooksPage() {
     return (
       <EmptyState
         icon={<FileText />}
-        title="Business not found"
-        description="It may have been removed, or you may not have access."
+        title={trl("Business not found")}
+        description={trl("It may have been removed, or you may not have access.")}
         action={
           <Button asChild>
-            <Link to="/business">All businesses</Link>
+            <Link to="/business">{trl("All businesses")}</Link>
           </Button>
         }
       />
@@ -108,20 +109,20 @@ export function BusinessBooksPage() {
         }
         actions={
           <Button asChild variant="ghost">
-            <Link to="/business">All businesses</Link>
+            <Link to="/business">{trl("All businesses")}</Link>
           </Button>
         }
       />
       <Tabs value={tab} onValueChange={setTab}>
         <div className="-mx-1 overflow-x-auto px-1 pb-1">
-          <TabsList aria-label="Business sections" className="w-max">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="sales">Sales</TabsTrigger>
-            <TabsTrigger value="purchases">Purchases</TabsTrigger>
-            <TabsTrigger value="parties">Customers &amp; suppliers</TabsTrigger>
-            <TabsTrigger value="reports">Reports</TabsTrigger>
-            <TabsTrigger value="journal">Journal</TabsTrigger>
-            {isAdmin ? <TabsTrigger value="settings">Settings</TabsTrigger> : null}
+          <TabsList aria-label={trl("Business sections")} className="w-max">
+            <TabsTrigger value="overview">{trl("Overview")}</TabsTrigger>
+            <TabsTrigger value="sales">{trl("Sales")}</TabsTrigger>
+            <TabsTrigger value="purchases">{trl("Purchases")}</TabsTrigger>
+            <TabsTrigger value="parties">{trl("Customers &amp; suppliers")}</TabsTrigger>
+            <TabsTrigger value="reports">{trl("Reports")}</TabsTrigger>
+            <TabsTrigger value="journal">{trl("Journal")}</TabsTrigger>
+            {isAdmin ? <TabsTrigger value="settings">{trl("Settings")}</TabsTrigger> : null}
           </TabsList>
         </div>
         <TabsContent value="overview" className="mt-5 outline-none">
@@ -205,7 +206,7 @@ function OverviewTab({
             {fmt(o.overdueMinor, currency)} in total.
           </p>
           <Button size="sm" variant="secondary" onClick={() => go("sales")}>
-            Review sales
+            {trl("Review sales")}
           </Button>
         </div>
       ) : null}
@@ -218,7 +219,7 @@ function OverviewTab({
             <Plus aria-hidden="true" /> Record a bill
           </Button>
           <Button variant="secondary" onClick={() => go("reports")}>
-            View reports
+            {trl("View reports")}
           </Button>
         </div>
       ) : null}
@@ -294,25 +295,25 @@ function InvoicesTab({
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th scope="col" className="px-4 py-3 font-medium">
-                    Number
+                    {trl("Number")}
                   </th>
                   <th scope="col" className="py-3 pr-3 font-medium">
                     {kind === "sale" ? "Customer" : "Supplier"}
                   </th>
                   <th scope="col" className="py-3 pr-3 font-medium">
-                    Date
+                    {trl("Date")}
                   </th>
                   <th scope="col" className="py-3 pr-3 font-medium">
-                    Due
+                    {trl("Due")}
                   </th>
                   <th scope="col" className="py-3 pr-3 text-right font-medium">
-                    Total
+                    {trl("Total")}
                   </th>
                   <th scope="col" className="py-3 pr-3 text-right font-medium">
-                    Balance
+                    {trl("Balance")}
                   </th>
                   <th scope="col" className="py-3 pr-4 text-right font-medium">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{trl("Actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -323,7 +324,7 @@ function InvoicesTab({
                     <tr key={i.id} className="border-b border-border/60 last:border-0">
                       <td className="px-4 py-2.5 font-medium">
                         {i.number}
-                        {i.status === "void" ? <Badge className="ml-2">Void</Badge> : null}
+                        {i.status === "void" ? <Badge className="ml-2">{trl("Void")}</Badge> : null}
                       </td>
                       <td className="max-w-[14rem] truncate py-2.5 pr-3">{i.party}</td>
                       <td className="tnum whitespace-nowrap py-2.5 pr-3 text-muted-foreground">
@@ -335,7 +336,7 @@ function InvoicesTab({
                         </span>
                         {isOverdue(i) ? (
                           <Badge tone="danger" className="ml-2">
-                            Overdue
+                            {trl("Overdue")}
                           </Badge>
                         ) : null}
                       </td>
@@ -346,7 +347,7 @@ function InvoicesTab({
                         {i.status === "void" ? (
                           <span className="text-muted-foreground">—</span>
                         ) : bal === 0n ? (
-                          <Badge tone="success">Paid</Badge>
+                          <Badge tone="success">{trl("Paid")}</Badge>
                         ) : (
                           <MoneyText minor={bal} currency={currency} tone="plain" />
                         )}
@@ -418,7 +419,7 @@ function InvoicesTab({
         open={!!voiding}
         onOpenChange={(o) => !o && setVoiding(null)}
         title={`Void ${voiding?.number ?? ""}?`}
-        description="A reversing entry is posted so the books stay complete. The number is never reused."
+        description={trl("A reversing entry is posted so the books stay complete. The number is never reused.")}
         confirmLabel="Void it"
         loading={voidIt.isPending}
         onConfirm={() => voiding && voidIt.mutate(voiding)}
@@ -551,7 +552,7 @@ function InvoiceForm({
           )}
         </Field>
         {kind === "purchase" ? (
-          <Field label="Supplier’s bill number">
+          <Field label={trl("Supplier’s bill number")}>
             {(p) => (
               <Input
                 {...p}
@@ -562,14 +563,14 @@ function InvoiceForm({
             )}
           </Field>
         ) : null}
-        <Field label="Date" required>
+        <Field label={trl("Date")} required>
           {(p) => <Input {...p} type="date" value={issueOn} onChange={(e) => setIssueOn(e.target.value)} />}
         </Field>
-        <Field label="Due date" required>
+        <Field label={trl("Due date")} required>
           {(p) => <Input {...p} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />}
         </Field>
         {kind === "purchase" ? (
-          <Field label="Book the cost to" className="sm:col-span-2">
+          <Field label={trl("Book the cost to")} className="sm:col-span-2">
             {(p) => (
               <Select
                 {...p}
@@ -579,8 +580,8 @@ function InvoiceForm({
                   .filter((a) => a.type === "expense" || a.type === "asset")
                   .map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))}
                 allowEmpty
-                emptyLabel="Purchases (default)"
-                placeholder="Purchases (default)"
+                emptyLabel={trl("Purchases (default)")}
+                placeholder={trl("Purchases (default)")}
               />
             )}
           </Field>
@@ -597,13 +598,13 @@ function InvoiceForm({
       </label>
 
       <fieldset className="space-y-3">
-        <legend className="mb-1 text-sm font-medium">Items</legend>
+        <legend className="mb-1 text-sm font-medium">{trl("Items")}</legend>
         {lines.map((l, i) => (
           <div key={i} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-12">
             <div className="sm:col-span-12">
               <Input
                 aria-label={`Item ${i + 1} description`}
-                placeholder="Description"
+                placeholder={trl("Description")}
                 value={l.description}
                 onChange={(e) => setLine(i, { description: e.target.value })}
                 maxLength={200}
@@ -613,7 +614,7 @@ function InvoiceForm({
               <Input
                 aria-label={`Item ${i + 1} quantity`}
                 inputMode="decimal"
-                placeholder="Qty"
+                placeholder={trl("Qty")}
                 value={l.qty}
                 onChange={(e) => setLine(i, { qty: e.target.value })}
               />
@@ -624,7 +625,7 @@ function InvoiceForm({
                 valueMinor={l.price}
                 currency={currency}
                 onChange={(v) => setLine(i, { price: v })}
-                placeholder="Price"
+                placeholder={trl("Price")}
               />
             </div>
             <div className="sm:col-span-3">
@@ -664,7 +665,7 @@ function InvoiceForm({
         </Button>
       </fieldset>
 
-      <Field label="Notes">
+      <Field label={trl("Notes")}>
         {(p) => (
           <Textarea
             {...p}
@@ -679,7 +680,7 @@ function InvoiceForm({
       <div className="rounded-lg bg-muted p-4 text-sm" aria-live="polite">
         <dl className="space-y-1.5">
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">Subtotal</dt>
+            <dt className="text-muted-foreground">{trl("Subtotal")}</dt>
             <dd className="tnum">{totals ? fmt(totals.subtotalMinor, currency) : "—"}</dd>
           </div>
           {totals && totals.taxMinor > 0n ? (
@@ -702,7 +703,7 @@ function InvoiceForm({
             )
           ) : null}
           <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
-            <dt>Total</dt>
+            <dt>{trl("Total")}</dt>
             <dd className="tnum">{totals ? fmt(totals.totalMinor, currency) : "—"}</dd>
           </div>
         </dl>
@@ -715,7 +716,7 @@ function InvoiceForm({
       ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
           {kind === "sale" ? "Create invoice" : "Save bill"}
@@ -774,10 +775,10 @@ function PaymentForm({
       <p className="text-sm text-muted-foreground">
         Still due: <strong className="text-foreground">{fmt(due, currency)}</strong>
       </p>
-      <Field label="Amount" required>
+      <Field label={trl("Amount")} required>
         {(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}
       </Field>
-      <Field label="Date" required>
+      <Field label={trl("Date")} required>
         {(p) => <Input {...p} type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />}
       </Field>
       <Field label={invoice.kind === "sale" ? "Paid into" : "Paid from"} required>
@@ -790,7 +791,7 @@ function PaymentForm({
           />
         )}
       </Field>
-      <Field label="Reference" help="Cheque number, UTR, UPI id…">
+      <Field label={trl("Reference")} help="Cheque number, UTR, UPI id…">
         {(p) => (
           <Input {...p} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
         )}
@@ -802,10 +803,10 @@ function PaymentForm({
       ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Record
+          {trl("Record")}
         </Button>
       </div>
     </form>
@@ -846,8 +847,8 @@ function PartiesTab({ id, currency, canWrite }: { id: string; currency: string; 
         {list.length === 0 ? (
           <EmptyState
             icon={<Users />}
-            title="No customers or suppliers yet"
-            description="Add the people and companies you trade with."
+            title={trl("No customers or suppliers yet")}
+            description={trl("Add the people and companies you trade with.")}
           />
         ) : (
           <ul className="divide-y divide-border">
@@ -872,7 +873,7 @@ function PartiesTab({ id, currency, canWrite }: { id: string; currency: string; 
         )}
       </Card>
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent title="Add customer or supplier" side="right">
+        <DialogContent title={trl("Add customer or supplier")} side="right">
           <form
             noValidate
             className="space-y-4"
@@ -883,7 +884,7 @@ function PartiesTab({ id, currency, canWrite }: { id: string; currency: string; 
               save.mutate({ name: name.trim(), kind, gstin, stateCode: gstin.slice(0, 2) });
             }}
           >
-            <Field label="Type">
+            <Field label={trl("Type")}>
               {(p) => (
                 <Select
                   {...p}
@@ -896,7 +897,7 @@ function PartiesTab({ id, currency, canWrite }: { id: string; currency: string; 
                 />
               )}
             </Field>
-            <Field label="Name" required error={error}>
+            <Field label={trl("Name")} required error={error}>
               {(p) => (
                 <Input
                   {...p}
@@ -919,10 +920,10 @@ function PartiesTab({ id, currency, canWrite }: { id: string; currency: string; 
             </Field>
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button variant="secondary">{trl("Cancel")}</Button>
               </DialogClose>
               <Button type="submit" variant="primary" loading={save.isPending}>
-                Add
+                {trl("Add")}
               </Button>
             </div>
           </form>
@@ -956,7 +957,7 @@ function ReportsTab({ id, currency, booksStart }: { id: string; currency: string
       <Card className="p-3">
         <div className="grid gap-3 sm:grid-cols-4">
           <Select
-            aria-label="Report"
+            aria-label={trl("Report")}
             value={report}
             onValueChange={(v) => setReport(v as ReportKey)}
             options={[
@@ -969,7 +970,7 @@ function ReportsTab({ id, currency, booksStart }: { id: string; currency: string
           />
           {needsRange ? (
             <Input
-              aria-label="From date"
+              aria-label={trl("From date")}
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
@@ -1044,7 +1045,7 @@ function ReportView({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td className="py-2 text-muted-foreground">Nothing here yet</td>
+              <td className="py-2 text-muted-foreground">{trl("Nothing here yet")}</td>
             </tr>
           ) : null}
           {rows.map((r) => (
@@ -1117,20 +1118,20 @@ function ReportView({
     return (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-sm">
-          <caption className="sr-only">Trial balance</caption>
+          <caption className="sr-only">{trl("Trial balance")}</caption>
           <thead>
             <tr className="border-b border-border text-left">
               <th scope="col" className={th}>
-                Code
+                {trl("Code")}
               </th>
               <th scope="col" className={th}>
-                Account
+                {trl("Account")}
               </th>
               <th scope="col" className={`${th} text-right`}>
-                Debit
+                {trl("Debit")}
               </th>
               <th scope="col" className={`${th} text-right`}>
-                Credit
+                {trl("Credit")}
               </th>
             </tr>
           </thead>
@@ -1147,7 +1148,7 @@ function ReportView({
               ))}
             <tr className="font-semibold">
               <td />
-              <td className="py-2">Totals</td>
+              <td className="py-2">{trl("Totals")}</td>
               <td className="py-2 pr-3 text-right">{M(d.totalDebitMinor)}</td>
               <td className="py-2 text-right">{M(d.totalCreditMinor)}</td>
             </tr>
@@ -1177,13 +1178,13 @@ function ReportView({
           <thead>
             <tr className="border-b border-border text-left">
               <th scope="col" className={th}>
-                Rate
+                {trl("Rate")}
               </th>
               <th scope="col" className={`${th} text-right`}>
-                Taxable value
+                {trl("Taxable value")}
               </th>
               <th scope="col" className={`${th} text-right`}>
-                Tax
+                {trl("Tax")}
               </th>
             </tr>
           </thead>
@@ -1191,7 +1192,7 @@ function ReportView({
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={3} className="py-2 text-muted-foreground">
-                  None in this period
+                  {trl("None in this period")}
                 </td>
               </tr>
             ) : null}
@@ -1203,7 +1204,7 @@ function ReportView({
               </tr>
             ))}
             <tr className="font-semibold">
-              <td className="py-2">Total tax</td>
+              <td className="py-2">{trl("Total tax")}</td>
               <td />
               <td className="py-2 text-right">{M(total)}</td>
             </tr>
@@ -1227,17 +1228,17 @@ function ReportView({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[520px] text-sm">
-        <caption className="sr-only">Customers who owe you, by how late</caption>
+        <caption className="sr-only">{trl("Customers who owe you, by how late")}</caption>
         <thead>
           <tr className="border-b border-border text-left">
             <th scope="col" className={th}>
-              Customer
+              {trl("Customer")}
             </th>
             <th scope="col" className={`${th} text-right`}>
-              Not due
+              {trl("Not due")}
             </th>
             <th scope="col" className={`${th} text-right`}>
-              1–30 days
+              {trl("1–30 days")}
             </th>
             <th scope="col" className={`${th} text-right`}>
               31–60
@@ -1246,7 +1247,7 @@ function ReportView({
               60+
             </th>
             <th scope="col" className={`${th} text-right`}>
-              Total
+              {trl("Total")}
             </th>
           </tr>
         </thead>
@@ -1254,7 +1255,7 @@ function ReportView({
           {(d.rows ?? []).length === 0 ? (
             <tr>
               <td colSpan={6} className="py-4 text-center text-muted-foreground">
-                Nobody owes you anything right now.
+                {trl("Nobody owes you anything right now.")}
               </td>
             </tr>
           ) : null}
@@ -1324,8 +1325,8 @@ function JournalTab({ id, currency, isAdmin }: { id: string; currency: string; i
         {(list.data?.entries ?? []).length === 0 ? (
           <EmptyState
             icon={<FileText />}
-            title="No entries yet"
-            description="Every invoice, bill and payment appears here as a balanced entry."
+            title={trl("No entries yet")}
+            description={trl("Every invoice, bill and payment appears here as a balanced entry.")}
           />
         ) : (
           <ul className="divide-y divide-border">
@@ -1363,8 +1364,8 @@ function JournalTab({ id, currency, isAdmin }: { id: string; currency: string; i
 
       <Dialog open={posting} onOpenChange={setPosting}>
         <DialogContent
-          title="Manual journal entry"
-          description="For adjustments that no invoice or payment covers. Debits must equal credits."
+          title={trl("Manual journal entry")}
+          description={trl("For adjustments that no invoice or payment covers. Debits must equal credits.")}
           side="right"
           className="max-w-2xl"
         >
@@ -1392,17 +1393,17 @@ function JournalTab({ id, currency, isAdmin }: { id: string; currency: string; i
             }}
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Date" required>
+              <Field label={trl("Date")} required>
                 {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
               </Field>
-              <Field label="Memo" required>
+              <Field label={trl("Memo")} required>
                 {(p) => (
                   <Input {...p} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={300} />
                 )}
               </Field>
             </div>
             <fieldset className="space-y-2">
-              <legend className="sr-only">Lines</legend>
+              <legend className="sr-only">{trl("Lines")}</legend>
               {rows.map((r, i) => (
                 <div key={i} className="grid gap-2 sm:grid-cols-12">
                   <div className="sm:col-span-6">
@@ -1413,13 +1414,13 @@ function JournalTab({ id, currency, isAdmin }: { id: string; currency: string; i
                         setRows((rs) => rs.map((x, k) => (k === i ? { ...x, accountId: v } : x)))
                       }
                       options={opts}
-                      placeholder="Account"
+                      placeholder={trl("Account")}
                     />
                   </div>
                   <div className="sm:col-span-3">
                     <MoneyInput
                       aria-label={`Line ${i + 1} debit`}
-                      placeholder="Debit"
+                      placeholder={trl("Debit")}
                       valueMinor={r.debit}
                       currency={currency}
                       onChange={(v) =>
@@ -1432,7 +1433,7 @@ function JournalTab({ id, currency, isAdmin }: { id: string; currency: string; i
                   <div className="sm:col-span-3">
                     <MoneyInput
                       aria-label={`Line ${i + 1} credit`}
-                      placeholder="Credit"
+                      placeholder={trl("Credit")}
                       valueMinor={r.credit}
                       currency={currency}
                       onChange={(v) =>
@@ -1469,10 +1470,10 @@ function JournalTab({ id, currency, isAdmin }: { id: string; currency: string; i
             ) : null}
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button variant="secondary">{trl("Cancel")}</Button>
               </DialogClose>
               <Button type="submit" variant="primary" loading={save.isPending}>
-                Post entry
+                {trl("Post entry")}
               </Button>
             </div>
           </form>
@@ -1502,8 +1503,8 @@ function SettingsTab({
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader
-          title="Close the books"
-          description="Nothing can be posted on or before this date. Use it after your accountant signs off a period."
+          title={trl("Close the books")}
+          description={trl("Nothing can be posted on or before this date. Use it after your accountant signs off a period.")}
         />
         <CardBody>
           <form
@@ -1513,7 +1514,7 @@ function SettingsTab({
               save.mutate({ lockThrough: lock || null });
             }}
           >
-            <Field label="Closed through">
+            <Field label={trl("Closed through")}>
               {(p) => (
                 <Input
                   {...p}

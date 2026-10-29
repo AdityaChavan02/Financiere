@@ -15,6 +15,7 @@ import { useLedger, useLedgerWrites } from "@/lib/ledger";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useMe, usePeople } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Holding {
   id: string;
   name: string;
@@ -158,7 +159,7 @@ export function HoldingsPage() {
           {h.status === "sold" && h.soldMinor ? (
             <>
               <MoneyText minor={h.soldMinor} currency={h.currency} tone="plain" className="font-semibold" />
-              <span className="block text-xs text-muted-foreground">sold</span>
+              <span className="block text-xs text-muted-foreground">{trl("sold")}</span>
             </>
           ) : h.valueMinor ? (
             <>
@@ -174,7 +175,7 @@ export function HoldingsPage() {
               ) : null}
             </>
           ) : (
-            <span className="text-muted-foreground">Set a rate</span>
+            <span className="text-muted-foreground">{trl("Set a rate")}</span>
           )}
         </span>
         {canWrite ? (
@@ -199,8 +200,8 @@ export function HoldingsPage() {
   return (
     <>
       <PageHeader
-        title="Holdings"
-        description="Gold, silver, bonds and deposits, valued at today's rate."
+        title={trl("Holdings")}
+        description={trl("Gold, silver, bonds and deposits, valued at today's rate.")}
         actions={
           canWrite ? (
             <Button variant="primary" onClick={() => setEditing("new")}>
@@ -215,8 +216,8 @@ export function HoldingsPage() {
         <Card>
           <EmptyState
             icon={<Coins />}
-            title="No holdings yet"
-            description="Add gold, silver, jewellery, bonds or deposits. Update one daily rate and every item using it is revalued."
+            title={trl("No holdings yet")}
+            description={trl("Add gold, silver, jewellery, bonds or deposits. Update one daily rate and every item using it is revalued.")}
             action={
               canWrite ? (
                 <Button variant="primary" onClick={() => setEditing("new")}>
@@ -228,9 +229,9 @@ export function HoldingsPage() {
         </Card>
       ) : (
         <>
-          <section aria-label="Totals" className="grid gap-3 sm:grid-cols-3">
+          <section aria-label={trl("Totals")} className="grid gap-3 sm:grid-cols-3">
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Worth today</p>
+              <p className="text-sm text-muted-foreground">{trl("Worth today")}</p>
               <p className="mt-1 text-2xl font-semibold">
                 <MoneyText
                   minor={list.data?.totals.valueMinor ?? "0"}
@@ -241,7 +242,7 @@ export function HoldingsPage() {
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Paid</p>
+              <p className="text-sm text-muted-foreground">{trl("Paid")}</p>
               <p className="mt-1 text-2xl font-semibold">
                 <MoneyText
                   minor={list.data?.totals.costMinor ?? "0"}
@@ -252,7 +253,7 @@ export function HoldingsPage() {
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Gain or loss</p>
+              <p className="text-sm text-muted-foreground">{trl("Gain or loss")}</p>
               <p className="mt-1 text-2xl font-semibold">
                 <MoneyText
                   minor={list.data?.totals.gainMinor ?? "0"}
@@ -267,8 +268,8 @@ export function HoldingsPage() {
           {keys.length > 0 && canWrite ? (
             <Card className="mt-4">
               <CardHeader
-                title="Today's rates"
-                description="One change revalues everything that uses the name."
+                title={trl("Today's rates")}
+                description={trl("One change revalues everything that uses the name.")}
               />
               <CardBody>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -287,7 +288,7 @@ export function HoldingsPage() {
           ) : null}
 
           <Tabs defaultValue="held" className="mt-4">
-            <TabsList aria-label="Holdings views">
+            <TabsList aria-label={trl("Holdings views")}>
               <TabsTrigger value="held">Held ({live.length})</TabsTrigger>
               <TabsTrigger value="closed">Sold or gifted ({closed.length})</TabsTrigger>
             </TabsList>
@@ -295,9 +296,9 @@ export function HoldingsPage() {
               <Card>
                 <CardBody>
                   {live.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-muted-foreground">Nothing held right now.</p>
+                    <p className="py-6 text-center text-sm text-muted-foreground">{trl("Nothing held right now.")}</p>
                   ) : (
-                    <ul className="divide-y divide-border" aria-label="Holdings">
+                    <ul className="divide-y divide-border" aria-label={trl("Holdings")}>
                       {live.map(row)}
                     </ul>
                   )}
@@ -308,9 +309,9 @@ export function HoldingsPage() {
               <Card>
                 <CardBody>
                   {closed.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-muted-foreground">Nothing sold or gifted.</p>
+                    <p className="py-6 text-center text-sm text-muted-foreground">{trl("Nothing sold or gifted.")}</p>
                   ) : (
-                    <ul className="divide-y divide-border" aria-label="Sold or gifted holdings">
+                    <ul className="divide-y divide-border" aria-label={trl("Sold or gifted holdings")}>
                       {closed.map(row)}
                     </ul>
                   )}
@@ -342,7 +343,7 @@ export function HoldingsPage() {
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Remove ${deleting?.name ?? "this holding"}?`}
-        description="If it was sold or given away, set its status instead so the history stays."
+        description={trl("If it was sold or given away, set its status instead so the history stays.")}
         confirmLabel="Remove holding"
         loading={w.remove.isPending}
         onConfirm={() => deleting && w.remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
@@ -398,7 +399,7 @@ function RateRow({
                 }
               }}
             >
-              Save
+              {trl("Save")}
             </Button>
           </div>
         )}

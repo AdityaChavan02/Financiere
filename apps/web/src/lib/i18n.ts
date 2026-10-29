@@ -71,6 +71,9 @@ export function t(text: string): string {
   return translate(currentLanguage(), text);
 }
 
+/** The same translator under the name the automatic rewrite uses: nothing in a component is called `trl`, so it cannot be shadowed. */
+export const trl = t;
+
 function apply(code: string): void {
   if (typeof document === "undefined") return;
   document.documentElement.lang = code;

@@ -28,6 +28,7 @@ import { buildTree } from "@/lib/category-tree";
 import { fmt, monthLabel } from "@/lib/money";
 import { errorMessage, invalidateMoney, useCategories, useMe, useMoneyMutation } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Line {
   categoryId: string;
   budgetMinor: string;
@@ -202,8 +203,8 @@ export function BudgetsPage() {
   return (
     <>
       <PageHeader
-        title="Budgets"
-        description="Decide what each category may use this month, then watch it."
+        title={trl("Budgets")}
+        description={trl("Decide what each category may use this month, then watch it.")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canWrite ? (
@@ -216,11 +217,11 @@ export function BudgetsPage() {
                 <Copy aria-hidden="true" /> Copy last month
               </Button>
             ) : null}
-            <div className="flex items-center gap-1" role="group" aria-label="Month">
+            <div className="flex items-center gap-1" role="group" aria-label={trl("Month")}>
               <Button
                 variant="secondary"
                 size="icon"
-                aria-label="Previous month"
+                aria-label={trl("Previous month")}
                 onClick={() => setMonth((m) => shiftMonth(m, -1))}
               >
                 <ChevronLeft />
@@ -231,7 +232,7 @@ export function BudgetsPage() {
               <Button
                 variant="secondary"
                 size="icon"
-                aria-label="Next month"
+                aria-label={trl("Next month")}
                 onClick={() => setMonth((m) => shiftMonth(m, 1))}
               >
                 <ChevronRight />
@@ -240,7 +241,7 @@ export function BudgetsPage() {
             <Dialog open={adding} onOpenChange={setAdding}>
               <DialogContent
                 title={`Add a budget for ${monthLabel(month, "long")}`}
-                description="Choose a category and how much it may use this month."
+                description={trl("Choose a category and how much it may use this month.")}
               >
                 <form
                   className="space-y-4"
@@ -259,7 +260,7 @@ export function BudgetsPage() {
                     );
                   }}
                 >
-                  <Field label="Category" required>
+                  <Field label={trl("Category")} required>
                     {(p) => (
                       <CategorySelect
                         {...p}
@@ -270,12 +271,12 @@ export function BudgetsPage() {
                           const typical = suggest.data?.suggestions.find((x) => x.categoryId === v);
                           if (typical && addAmount === null) setAddAmount(BigInt(typical.typicalMinor));
                         }}
-                        placeholder="Choose a category"
+                        placeholder={trl("Choose a category")}
                       />
                     )}
                   </Field>
                   <Field
-                    label="Amount for the month"
+                    label={trl("Amount for the month")}
                     required
                     help={
                       addCat && suggest.data?.suggestions.find((x) => x.categoryId === addCat)
@@ -290,7 +291,7 @@ export function BudgetsPage() {
                   <div className="flex justify-end gap-2 pt-2">
                     <DialogClose asChild>
                       <Button type="button" variant="secondary">
-                        Cancel
+                        {trl("Cancel")}
                       </Button>
                     </DialogClose>
                     <Button
@@ -299,7 +300,7 @@ export function BudgetsPage() {
                       loading={save.isPending}
                       disabled={!addCat || addAmount === null}
                     >
-                      Save budget
+                      {trl("Save budget")}
                     </Button>
                   </div>
                 </form>
@@ -315,15 +316,15 @@ export function BudgetsPage() {
         <Card>
           <EmptyState
             icon={<PiggyBank />}
-            title="No spending categories"
-            description="Add categories first, then set a budget for each."
+            title={trl("No spending categories")}
+            description={trl("Add categories first, then set a budget for each.")}
           />
         </Card>
       ) : d ? (
         <>
           <div className="mb-5 grid gap-3 sm:grid-cols-3">
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Budgeted</p>
+              <p className="text-sm text-muted-foreground">{trl("Budgeted")}</p>
               <p className="tnum mt-1 text-xl font-semibold">{fmt(totalBudget, currency)}</p>
               {totalBudget > 0n ? (
                 <div className="mt-3">
@@ -343,7 +344,7 @@ export function BudgetsPage() {
               ) : null}
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Expected income</p>
+              <p className="text-sm text-muted-foreground">{trl("Expected income")}</p>
               {incomeEditing ? (
                 <form
                   className="mt-2 flex items-center gap-2"
@@ -357,14 +358,14 @@ export function BudgetsPage() {
                       valueMinor={incomeDraft}
                       currency={currency}
                       onChange={setIncomeDraft}
-                      aria-label="Expected income for the month"
+                      aria-label={trl("Expected income for the month")}
                     />
                   </div>
                   <Button type="submit" size="sm" variant="primary" loading={income.isPending}>
-                    Save
+                    {trl("Save")}
                   </Button>
                   <Button type="button" size="sm" variant="ghost" onClick={() => setIncomeEditing(false)}>
-                    Cancel
+                    {trl("Cancel")}
                   </Button>
                 </form>
               ) : d.summary.expectedIncomeMinor !== null ? (
@@ -389,7 +390,7 @@ export function BudgetsPage() {
                         setIncomeEditing(true);
                       }}
                     >
-                      Change
+                      {trl("Change")}
                     </Button>
                   ) : null}
                 </>
@@ -403,14 +404,14 @@ export function BudgetsPage() {
                     setIncomeEditing(true);
                   }}
                 >
-                  Plan your income
+                  {trl("Plan your income")}
                 </Button>
               ) : (
-                <p className="mt-1 text-sm text-muted-foreground">Not set</p>
+                <p className="mt-1 text-sm text-muted-foreground">{trl("Not set")}</p>
               )}
             </Card>
             <Card className="p-4">
-              <p className="text-sm text-muted-foreground">Spent outside any budget</p>
+              <p className="text-sm text-muted-foreground">{trl("Spent outside any budget")}</p>
               <p className="tnum mt-1 text-xl font-semibold">
                 {fmt(BigInt(d.summary.unbudgetedSpentMinor), currency)}
               </p>
@@ -437,8 +438,8 @@ export function BudgetsPage() {
             <Card>
               <EmptyState
                 icon={<PiggyBank />}
-                title="No budgets for this month yet"
-                description="Choose what each category may use. Start with the ones you spend in most."
+                title={trl("No budgets for this month yet")}
+                description={trl("Choose what each category may use. Start with the ones you spend in most.")}
                 action={
                   canWrite ? (
                     <Button variant="primary" onClick={() => setAdding(true)}>
@@ -515,7 +516,7 @@ export function BudgetsPage() {
                                 />
                               </div>
                               <Button type="submit" size="sm" variant="primary" loading={save.isPending}>
-                                Save
+                                {trl("Save")}
                               </Button>
                               <Button
                                 type="button"
@@ -523,7 +524,7 @@ export function BudgetsPage() {
                                 variant="ghost"
                                 onClick={() => setEditing(null)}
                               >
-                                Cancel
+                                {trl("Cancel")}
                               </Button>
                             </form>
                           ) : line ? (
@@ -550,7 +551,7 @@ export function BudgetsPage() {
                                 setEditing(c.id);
                               }}
                             >
-                              Set budget
+                              {trl("Set budget")}
                             </Button>
                           ) : null}
                         </div>
@@ -641,9 +642,9 @@ export function BudgetsPage() {
           {suggestions.length > 0 && canWrite ? (
             <Card className="mt-5">
               <CardBody>
-                <h2 className="text-sm font-semibold">Where a budget would help</h2>
+                <h2 className="text-sm font-semibold">{trl("Where a budget would help")}</h2>
                 <p className="text-xs text-muted-foreground">
-                  Categories you usually spend in that have no budget this month.
+                  {trl("Categories you usually spend in that have no budget this month.")}
                 </p>
                 <ul className="mt-2 divide-y divide-border">
                   {suggestions.map((s) => {
@@ -690,7 +691,7 @@ export function BudgetsPage() {
           {d.unbudgeted.length > 0 ? (
             <Card className="mt-5">
               <CardBody>
-                <h2 className="text-sm font-semibold">Spent without a budget</h2>
+                <h2 className="text-sm font-semibold">{trl("Spent without a budget")}</h2>
                 <ul className="mt-2 divide-y divide-border text-sm">
                   {d.unbudgeted.map((u) => (
                     <li key={u.categoryId ?? "none"} className="flex items-center justify-between gap-3 py-2">
@@ -706,7 +707,7 @@ export function BudgetsPage() {
                           catName(u.categoryId)
                         ) : (
                           <Link className="text-primary-text underline" to="/transactions?category=none">
-                            Uncategorised
+                            {trl("Uncategorised")}
                           </Link>
                         )}
                       </span>
@@ -722,8 +723,8 @@ export function BudgetsPage() {
 
       <Dialog open={!!moving} onOpenChange={(o) => !o && setMoving(null)}>
         <DialogContent
-          title="Move budget"
-          description="Shift some of this month's budget from one category to another."
+          title={trl("Move budget")}
+          description={trl("Shift some of this month's budget from one category to another.")}
           side="right"
         >
           {moving ? (
@@ -788,26 +789,26 @@ function MoveForm({
         From <strong>{categories.find((c) => c.id === fromId)?.name}</strong>, which has{" "}
         {fmt(BigInt(from?.budgetMinor ?? "0"), currency)} budgeted.
       </p>
-      <Field label="Move to">
+      <Field label={trl("Move to")}>
         {(p) => (
           <Select
             {...p}
             value={to}
             onValueChange={setTo}
             options={categories.filter((c) => c.id !== fromId).map((c) => ({ value: c.id, label: c.name }))}
-            placeholder="Choose a category"
+            placeholder={trl("Choose a category")}
           />
         )}
       </Field>
-      <Field label="Amount" error={error}>
+      <Field label={trl("Amount")} error={error}>
         {(p) => <MoneyInput {...p} valueMinor={amount} currency={currency} onChange={setAmount} />}
       </Field>
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Move
+          {trl("Move")}
         </Button>
       </div>
     </form>
@@ -855,14 +856,14 @@ function PaceLine({
       <div className="mt-3 space-y-2">
         <div>
           <div className="mb-1 flex justify-between text-xs text-muted-foreground">
-            <span>Time gone</span>
+            <span>{trl("Time gone")}</span>
             <span className="tnum">{timePct}%</span>
           </div>
           <ProgressBar value={timePct / 100} tone="ok" label={`${timePct}% of the month has passed`} />
         </div>
         <div>
           <div className="mb-1 flex justify-between text-xs text-muted-foreground">
-            <span>Budget used</span>
+            <span>{trl("Budget used")}</span>
             <span className="tnum">{moneyPct}%</span>
           </div>
           <ProgressBar

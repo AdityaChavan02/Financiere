@@ -10,3 +10,10 @@ onlyBuiltDependencies:
   - esbuild
   - "@node-rs/argon2"
   - "@biomejs/biome"
+
+# Licence hygiene (see docs/third-party/SCAN-*.md):
+#  - unzipper 0.10 pulled in "buffers", which declares no licence at all; 0.12 (MIT) does not
+#  - sharp is replaced by an empty stand-in so its LGPL image library is never installed
+overrides:
+  unzipper: "0.12.3"
+  sharp: "workspace:*"

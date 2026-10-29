@@ -3,6 +3,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Sankey, Tooltip } from "recha
 import { fmt, fmtCompact } from "@/lib/money";
 import { Button } from "./ui/button";
 
+import { trl } from "@/lib/i18n";
 export interface SpendSlice {
   name: string;
   valueMinor: string;
@@ -75,7 +76,7 @@ export function SpendingDonut({ rows, currency }: { rows: SpendSlice[]; currency
           </ResponsiveContainer>
         </div>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xs text-muted-foreground">Spent</span>
+          <span className="text-xs text-muted-foreground">{trl("Spent")}</span>
           <span className="tnum text-sm font-semibold">{fmtCompact(total, currency)}</span>
         </div>
       </div>
@@ -200,10 +201,10 @@ export function CashflowSankey({
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th scope="col" className="py-2 font-medium">
-                Where it went
+                {trl("Where it went")}
               </th>
               <th scope="col" className="py-2 text-right font-medium">
-                Amount
+                {trl("Amount")}
               </th>
             </tr>
           </thead>

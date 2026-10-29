@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useAccounts } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface Brief {
   id: string;
   accountId: string;
@@ -69,7 +70,7 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
 
   return (
     <section
-      aria-label="Rows that may already be in your books"
+      aria-label={trl("Rows that may already be in your books")}
       data-section="duplicate-review"
       className="mb-6"
     >
@@ -100,7 +101,7 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
                       batch.mutate({ batchId: g.batchId as string, action: "keep", onlyStrong: false })
                     }
                   >
-                    Keep all of them
+                    {trl("Keep all of them")}
                   </Button>
                 </div>
               ) : null
@@ -116,7 +117,7 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
                       <span className="font-medium">New: {label(i.added)}</span>
                       <span className="text-muted-foreground">{dateLabel(i.added.postedOn)}</span>
                       <MoneyText minor={i.added.amountMinor} currency={cur(i.added)} noSign />
-                      {i.strong ? <Badge tone="warning">Looks the same</Badge> : <Badge>Maybe</Badge>}
+                      {i.strong ? <Badge tone="warning">{trl("Looks the same")}</Badge> : <Badge>{trl("Maybe")}</Badge>}
                     </p>
                     <p className="truncate text-muted-foreground">
                       Already had: {label(i.held)}, {dateLabel(i.held.postedOn)} ({i.reason})
@@ -129,14 +130,14 @@ export function DuplicateReview({ canWrite }: { canWrite: boolean }) {
                         variant="secondary"
                         onClick={() => one.mutate({ id: i.id, action: "remove" })}
                       >
-                        Remove the new one
+                        {trl("Remove the new one")}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => one.mutate({ id: i.id, action: "keep" })}
                       >
-                        Keep both
+                        {trl("Keep both")}
                       </Button>
                     </span>
                   ) : null}

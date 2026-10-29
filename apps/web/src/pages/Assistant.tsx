@@ -23,6 +23,7 @@ import { useTheme } from "@/lib/theme";
 import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 interface Proposal {
   runId: string;
   action: string;
@@ -265,7 +266,7 @@ export function AssistantPage({
             size="icon"
             variant="ghost"
             className="!size-11 !min-h-11 hover:bg-transparent sm:!size-8 sm:!min-h-8"
-            aria-label="New chat"
+            aria-label={trl("New chat")}
             onClick={() => {
               setTurns([]);
               setConversationId(undefined);
@@ -279,7 +280,7 @@ export function AssistantPage({
               size="icon"
               variant="ghost"
               className="!size-11 !min-h-11 hover:bg-transparent sm:!size-8 sm:!min-h-8"
-              aria-label="Close assistant"
+              aria-label={trl("Close assistant")}
               onClick={onClose}
             >
               <X aria-hidden="true" />
@@ -316,11 +317,11 @@ export function AssistantPage({
       <div className="flex min-h-0 flex-1">
         {!compact && historyOpen ? (
           <aside
-            aria-label="Previous chats"
+            aria-label={trl("Previous chats")}
             className="w-64 shrink-0 overflow-y-auto border-r border-border bg-transparent pr-3"
           >
             <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Previous chats
+              {trl("Previous chats")}
             </h2>
             {(recent.data?.conversations.length ?? 0) > 0 ? (
               <ul className="space-y-1">
@@ -337,27 +338,27 @@ export function AssistantPage({
                 ))}
               </ul>
             ) : (
-              <p className="px-2 text-sm text-muted-foreground">No previous chats yet.</p>
+              <p className="px-2 text-sm text-muted-foreground">{trl("No previous chats yet.")}</p>
             )}
           </aside>
         ) : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <section aria-label="Conversation" className="flex min-h-0 flex-1 flex-col">
+          <section aria-label={trl("Conversation")} className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col">
               <div
                 className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
                 role="log"
                 aria-live="polite"
-                aria-label="Messages"
+                aria-label={trl("Messages")}
               >
                 {empty ? (
                   <div className="mx-auto w-full max-w-3xl py-8">
                     <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-primary-soft text-primary-text">
                       <Sparkles className="size-5" aria-hidden="true" />
                     </div>
-                    <h2 className="mt-3 text-center text-lg font-semibold">What would you like to know?</h2>
+                    <h2 className="mt-3 text-center text-lg font-semibold">{trl("What would you like to know?")}</h2>
                     <p className="mx-auto mt-1 max-w-md text-center text-sm text-muted-foreground">
-                      Try one of these, or type your own.
+                      {trl("Try one of these, or type your own.")}
                     </p>
                     <div className="mx-auto mt-4 grid max-w-xl gap-2 sm:grid-cols-2">
                       {STARTERS.map((s) => (
@@ -414,7 +415,7 @@ export function AssistantPage({
                               <div className="flex items-center justify-between gap-2">
                                 <p className="text-sm font-medium">{p.description || p.action}</p>
                                 <Badge tone={p.riskClass === "high" ? "danger" : "warning"}>
-                                  Needs your yes
+                                  {trl("Needs your yes")}
                                 </Badge>
                               </div>
                               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -463,7 +464,7 @@ export function AssistantPage({
                                     variant="secondary"
                                     onClick={() => decide.mutate({ runId: p.runId, verb: "reject" })}
                                   >
-                                    Not now
+                                    {trl("Not now")}
                                   </Button>
                                 </div>
                               )}
@@ -473,7 +474,7 @@ export function AssistantPage({
 
                         {t.looked && t.looked.length > 0 ? (
                           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            <span>Looked at:</span>
+                            <span>{trl("Looked at:")}</span>
                             {[...new Set(t.looked.map((l) => LOOKED[l] ?? l))].map((l) => (
                               <span key={l} className="rounded-full border border-border px-2 py-0.5">
                                 {l}
@@ -483,7 +484,7 @@ export function AssistantPage({
                         ) : null}
 
                         {i === turns.length - 1 && t.choices && t.choices.length > 0 && !send.isPending ? (
-                          <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Did you mean">
+                          <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={trl("Did you mean")}>
                             {t.choices.map((c) => (
                               <Button key={c.intent} size="sm" variant="secondary" onClick={() => ask(t.asked ?? "", c.intent)}>
                                 {c.label}
@@ -493,7 +494,7 @@ export function AssistantPage({
                         ) : null}
 
                         {i === turns.length - 1 && !t.failed && !send.isPending ? (
-                          <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Ask next">
+                          <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label={trl("Ask next")}>
                             {followUps(t.looked ?? [], t.proposals?.length ?? 0).map((f) => (
                               <button
                                 key={f}
@@ -532,7 +533,7 @@ export function AssistantPage({
                   type="file"
                   multiple
                   className="sr-only"
-                  aria-label="Choose a file to attach"
+                  aria-label={trl("Choose a file to attach")}
                   accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.docx,.xlsx"
                   onChange={(event) => {
                     const files = Array.from(event.currentTarget.files ?? []);
@@ -586,20 +587,20 @@ export function AssistantPage({
                   variant="ghost"
                   size="icon"
                   className="!size-11 !min-h-11 rounded-full sm:!size-9 sm:!min-h-9"
-                  aria-label="Add a file"
+                  aria-label={trl("Add a file")}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Plus aria-hidden="true" />
                 </Button>
                 <label className="sr-only" htmlFor="assistant-input">
-                  Ask a question
+                  {trl("Ask a question")}
                 </label>
                 <textarea
                   id="assistant-input"
                   value={draft}
                   rows={1}
                   maxLength={2000}
-                  placeholder="Ask about your money, or say what to add"
+                  placeholder={trl("Ask about your money, or say what to add")}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
@@ -614,7 +615,7 @@ export function AssistantPage({
                   variant="ghost"
                   size="icon"
                   className="!size-11 !min-h-11 rounded-full sm:!size-9 sm:!min-h-9"
-                  aria-label="Voice input (not configured yet)"
+                  aria-label={trl("Voice input (not configured yet)")}
                   disabled
                 >
                   <AudioLines aria-hidden="true" />
@@ -624,7 +625,7 @@ export function AssistantPage({
                   variant="primary"
                   size="icon"
                   disabled={!draft.trim() || send.isPending}
-                  aria-label="Send"
+                  aria-label={trl("Send")}
                   className="!size-11 !min-h-11 rounded-full bg-primary text-primary-foreground sm:!size-9 sm:!min-h-9"
                 >
                   <ArrowUp aria-hidden="true" />

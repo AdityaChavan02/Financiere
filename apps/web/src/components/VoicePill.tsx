@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Mic, MicOff, Send, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, trl } from "@/lib/i18n";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
@@ -346,7 +346,7 @@ export function VoicePill() {
     open ? (
       <section
         className={`${place} w-[min(36rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card p-3 shadow-lg`}
-        aria-label="Voice and quick ask"
+        aria-label={trl("Voice and quick ask")}
         data-testid="voice-pill"
       >
         <div className="flex items-center gap-2">
@@ -381,16 +381,16 @@ export function VoicePill() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 maxLength={2000}
-                aria-label="What would you like to do?"
-                placeholder="Say or type what you want, then press Enter"
+                aria-label={trl("What would you like to do?")}
+                placeholder={trl("Say or type what you want, then press Enter")}
                 className="min-h-10 w-full rounded-full border border-input bg-background px-4 text-sm"
               />
             </div>
-            <Button type="submit" variant="primary" size="icon" aria-label="Send" disabled={!text.trim() || busy}>
+            <Button type="submit" variant="primary" size="icon" aria-label={trl("Send")} disabled={!text.trim() || busy}>
               <Send aria-hidden="true" />
             </Button>
           </form>
-          <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={close}>
+          <Button type="button" variant="ghost" size="icon" aria-label={trl("Close")} onClick={close}>
             <X aria-hidden="true" />
           </Button>
         </div>
@@ -404,24 +404,24 @@ export function VoicePill() {
               {reply}
             </p>
             {choices.length > 0 ? (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Did you mean" data-testid="voice-choices">
+              <div className="flex flex-wrap gap-2" role="group" aria-label={trl("Did you mean")} data-testid="voice-choices">
                 {choices.map((c) => (
                   <Button key={c.intent} size="sm" variant="secondary" onClick={() => void send(asked, c.intent)}>
                     {c.label}
                   </Button>
                 ))}
                 <Button size="sm" variant="ghost" onClick={() => setChoices([])}>
-                  Something else
+                  {trl("Something else")}
                 </Button>
               </div>
             ) : null}
             {proposals.length > 1 && waiting.length > 0 ? (
               <div className="flex gap-2">
                 <Button size="sm" variant="primary" onClick={() => waiting.forEach((p) => void decide(p, true))}>
-                  Accept all
+                  {trl("Accept all")}
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => waiting.forEach((p) => void decide(p, false))}>
-                  Skip all
+                  {trl("Skip all")}
                 </Button>
               </div>
             ) : null}
@@ -432,7 +432,7 @@ export function VoicePill() {
                   <li key={p.runId} className="rounded-lg border border-border p-3 text-sm" data-testid="voice-proposal">
                     <p className="font-medium">{p.description}</p>
                     {isMoneyAction(p.action) ? (
-                      <p className="mt-0.5 text-xs text-warning">This changes your money, so it waits for your tap.</p>
+                      <p className="mt-0.5 text-xs text-warning">{trl("This changes your money, so it waits for your tap.")}</p>
                     ) : null}
                     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                       {describeInput(p.input).map((l) => (
@@ -448,7 +448,7 @@ export function VoicePill() {
                           <Check aria-hidden="true" /> Accept
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => void decide(p, false)}>
-                          Skip
+                          {trl("Skip")}
                         </Button>
                       </div>
                     ) : (

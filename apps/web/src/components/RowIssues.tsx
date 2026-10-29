@@ -2,6 +2,7 @@ import { type ChosenFix, type RowIssue } from "@financer/core";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
+import { trl } from "@/lib/i18n";
 const FIX_LABEL: Record<string, string> = {
   "skip-row": "Skip this row",
   "use-previous-date": "Use the date of the row above",
@@ -60,7 +61,7 @@ export function RowIssuesPanel({ issues, onChoose }: { issues: readonly RowIssue
   const blocking = issues.filter((i) => i.blocking);
   if (blocking.length === 0) return null;
   return (
-    <div className="space-y-2 rounded-md border border-border p-3 text-sm" role="group" aria-label="Rows to settle">
+    <div className="space-y-2 rounded-md border border-border p-3 text-sm" role="group" aria-label={trl("Rows to settle")}>
       <p className="font-medium">
         {blocking.length} row{blocking.length === 1 ? "" : "s"} need a decision before importing
       </p>
@@ -69,7 +70,7 @@ export function RowIssuesPanel({ issues, onChoose }: { issues: readonly RowIssue
           <IssueRow key={`${issue.line}-${issue.kind}`} issue={issue} onChoose={onChoose} />
         ))}
       </ul>
-      {blocking.length > 20 ? <p className="text-muted-foreground">The first 20 are shown. Settle these and the next ones appear.</p> : null}
+      {blocking.length > 20 ? <p className="text-muted-foreground">{trl("The first 20 are shown. Settle these and the next ones appear.")}</p> : null}
     </div>
   );
 }

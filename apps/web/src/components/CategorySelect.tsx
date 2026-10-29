@@ -7,6 +7,7 @@ import { buildTree } from "@/lib/category-tree";
 import { useCategories } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 interface Extra {
   value: string;
   label: string;
@@ -104,16 +105,16 @@ export function CategorySelect({
           sideOffset={4}
           className="z-[60] w-[min(26rem,calc(100vw-2rem))] rounded-lg border border-border bg-card text-card-foreground shadow-pop animate-pop-in"
         >
-          <Command label="Categories" loop>
+          <Command label={trl("Categories")} loop>
             <Command.Input
               autoFocus
-              placeholder="Search: petrol, school, netflix..."
-              aria-label="Search categories"
+              placeholder={trl("Search: petrol, school, netflix...")}
+              aria-label={trl("Search categories")}
               className="min-h-11 w-full border-b border-border bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
             />
             <Command.List className="max-h-72 overflow-y-auto p-1.5">
               <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">
-                No category matches. You can add one from the Categories page.
+                {trl("No category matches. You can add one from the Categories page.")}
               </Command.Empty>
               {allowEmpty ? (
                 <Command.Item

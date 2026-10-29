@@ -12,6 +12,7 @@ import {
 } from "@/lib/walkthrough-store";
 import { nextToTry, WALKTHROUGHS, walkthroughById } from "@/lib/walkthroughs";
 
+import { trl } from "@/lib/i18n";
 /**
  * The small card that walks a person through a guide. It sits in the corner, never covers the page's own controls in a
  * way that blocks them, and can be closed at any time. A step ticks itself only when the thing really happened.
@@ -46,7 +47,7 @@ export function WalkthroughCard({ onGo }: { onGo: (path: string) => void }) {
               ))}
             </ol>
           </div>
-          <button type="button" aria-label="Stop this guide" className="rounded p-1 text-muted-foreground hover:text-foreground" onClick={stopGuide}>
+          <button type="button" aria-label={trl("Stop this guide")} className="rounded p-1 text-muted-foreground hover:text-foreground" onClick={stopGuide}>
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
@@ -57,15 +58,15 @@ export function WalkthroughCard({ onGo }: { onGo: (path: string) => void }) {
         <div className="mt-3 flex items-center gap-2">
           {step.goTo ? (
             <Button size="sm" variant="primary" onClick={() => onGo(step.goTo as string)}>
-              Take me there
+              {trl("Take me there")}
             </Button>
           ) : null}
           <Button size="sm" variant="ghost" onClick={stopGuide}>
-            Not now
+            {trl("Not now")}
           </Button>
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          This step ticks by itself when it is done. You can stop any time and pick it up again from Help.
+          {trl("This step ticks by itself when it is done. You can stop any time and pick it up again from Help.")}
         </p>
       </section>,
     );
@@ -74,7 +75,7 @@ export function WalkthroughCard({ onGo }: { onGo: (path: string) => void }) {
   if (finished) {
     const next = nextToTry(walk);
     return onTop(
-      <section className={wrap} aria-label="Guide finished" role="status" data-testid="guide-done">
+      <section className={wrap} aria-label={trl("Guide finished")} role="status" data-testid="guide-done">
         <p className="flex items-center gap-2 text-sm font-medium text-success">
           <PartyPopper className="size-4" aria-hidden="true" /> {finished.title}: done
         </p>
@@ -103,8 +104,8 @@ export function WalkthroughCard({ onGo }: { onGo: (path: string) => void }) {
   // page; every guide stays available in Help afterwards
   if (!walk.offered && pathname === "/") {
     return onTop(
-      <section className={wrap} aria-label="A short tour" data-testid="guide-offer">
-        <p className="text-sm font-medium">Would you like a short tour?</p>
+      <section className={wrap} aria-label={trl("A short tour")} data-testid="guide-offer">
+        <p className="text-sm font-medium">{trl("Would you like a short tour?")}</p>
         <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
           {WALKTHROUGHS.length} short guides, one small action at a time. About {WALKTHROUGHS.reduce((n, w) => n + w.minutes, 0)} minutes
           in all. Each ticks off by itself when you really do the step, and you can stop whenever you like.
@@ -121,10 +122,10 @@ export function WalkthroughCard({ onGo }: { onGo: (path: string) => void }) {
             <Check aria-hidden="true" /> Show me
           </Button>
           <Button size="sm" variant="ghost" onClick={markOffered}>
-            Not now
+            {trl("Not now")}
           </Button>
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">They are always in Help, under Guides.</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">{trl("They are always in Help, under Guides.")}</p>
       </section>,
     );
   }

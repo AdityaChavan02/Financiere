@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
 import { BudgetsPage } from "./Budgets";
 import { GoalsPage } from "./Goals";
 
+import { trl } from "@/lib/i18n";
 /** One place for "what I plan to do with my money": month by month budgets, and the things I am saving for. */
 export function PlanPage() {
   const [params, setParams] = useSearchParams();
@@ -15,19 +16,19 @@ export function PlanPage() {
   return (
     <>
       <PageHeader
-        title="Plan"
-        description="Decide what each month is for, and what you are saving towards."
+        title={trl("Plan")}
+        description={trl("Decide what each month is for, and what you are saving towards.")}
       />
       <Tabs
         value={tab}
         onValueChange={(v) => setParams(v === "strategy" ? {} : { tab: v }, { replace: true })}
       >
-        <TabsList aria-label="Plan sections">
-          <TabsTrigger value="strategy">Strategy</TabsTrigger>
-          <TabsTrigger value="roadmap">Roadmap</TabsTrigger>
-          <TabsTrigger value="budget">Monthly budget</TabsTrigger>
-          <TabsTrigger value="goals">Goals</TabsTrigger>
-          <TabsTrigger value="funds">Sinking funds</TabsTrigger>
+        <TabsList aria-label={trl("Plan sections")}>
+          <TabsTrigger value="strategy">{trl("Strategy")}</TabsTrigger>
+          <TabsTrigger value="roadmap">{trl("Roadmap")}</TabsTrigger>
+          <TabsTrigger value="budget">{trl("Monthly budget")}</TabsTrigger>
+          <TabsTrigger value="goals">{trl("Goals")}</TabsTrigger>
+          <TabsTrigger value="funds">{trl("Sinking funds")}</TabsTrigger>
         </TabsList>
         <PageHeaderEmbedded>
           <TabsContent value="strategy" className="mt-4 outline-none">

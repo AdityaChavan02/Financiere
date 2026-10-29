@@ -20,7 +20,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
-import { useT } from "@/lib/i18n";
+import { useT, trl } from "@/lib/i18n";
 import { OPEN_HELP_EVENT } from "@/lib/ui-commands";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { clearSavedCache } from "@/lib/persist";
@@ -59,7 +59,7 @@ export function ThemeMenu() {
   const navigate = useNavigate();
   return (
     <DropdownMenu>
-      <Tooltip content="Appearance">
+      <Tooltip content={trl("Appearance")}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label={`Appearance: ${choice}`}>
             {resolved === "dark" ? <Moon /> : <Sun />}
@@ -67,7 +67,7 @@ export function ThemeMenu() {
         </DropdownMenuTrigger>
       </Tooltip>
       <DropdownMenuContent>
-        <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+        <DropdownMenuLabel>{trl("Appearance")}</DropdownMenuLabel>
         {(
           [
             ["light", "Light", Sun],
@@ -78,7 +78,7 @@ export function ThemeMenu() {
           <DropdownMenuItem key={value} onSelect={() => setChoice(value)}>
             <Icon aria-hidden="true" />
             {label}
-            {choice === value ? <span className="ml-auto text-xs text-muted-foreground">Current</span> : null}
+            {choice === value ? <span className="ml-auto text-xs text-muted-foreground">{trl("Current")}</span> : null}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
@@ -292,12 +292,12 @@ export function AppShell() {
         href="#main"
         className="sr-only z-[100] rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
-        Skip to main content
+        {trl("Skip to main content")}
       </a>
 
       {/* desktop sidebar: full, or a 64px icon rail; remembered per device */}
       <aside
-        aria-label="Sidebar"
+        aria-label={trl("Sidebar")}
         data-collapsed={collapsed}
         className={cn(
           "fixed inset-y-0 left-0 z-30 hidden flex-col border-r print:hidden border-border bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex",
@@ -309,7 +309,7 @@ export function AppShell() {
           {collapsed ? null : <span className="text-lg font-semibold tracking-tight">{product}</span>}
         </div>
         <nav
-          aria-label="Main"
+          aria-label={trl("Main")}
           className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]"
         >
           {[...NAV_GROUPS, "Account" as const].map((group) => {
@@ -390,7 +390,7 @@ export function AppShell() {
               type="button"
               variant="ghost"
               className={cn("w-full justify-start", collapsed && "justify-center px-0")}
-              aria-label="Help and guided tour"
+              aria-label={trl("Help and guided tour")}
               onClick={() => setHelpOpen(true)}
             >
               <CircleHelp aria-hidden="true" />
@@ -427,7 +427,7 @@ export function AppShell() {
             <Logo className="size-7" />
           </div>
           {here ? (
-            <nav aria-label="You are here" className="hidden shrink-0 items-center gap-1 text-sm xl:flex">
+            <nav aria-label={trl("You are here")} className="hidden shrink-0 items-center gap-1 text-sm xl:flex">
               <span className="text-muted-foreground">{tr(here.group)}</span>
               <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span className="font-medium">{tr(here.label)}</span>
@@ -437,7 +437,7 @@ export function AppShell() {
             <GlobalSearch ref={searchRef} />
           </div>
           <div className="flex items-center gap-0.5">
-            <Tooltip content="Assistant (Ctrl Shift A)">
+            <Tooltip content={trl("Assistant (Ctrl Shift A)")}>
               <Button
                 variant="ghost"
                 size="icon"
@@ -449,8 +449,8 @@ export function AppShell() {
                 {assistantOpen ? <X /> : <Sparkles />}
               </Button>
             </Tooltip>
-            <Tooltip content="Help">
-              <Button variant="ghost" size="icon" aria-label="Help" onClick={() => setHelpOpen(true)}>
+            <Tooltip content={trl("Help")}>
+              <Button variant="ghost" size="icon" aria-label={trl("Help")} onClick={() => setHelpOpen(true)}>
                 <CircleHelp aria-hidden="true" />
               </Button>
             </Tooltip>
@@ -492,21 +492,20 @@ export function AppShell() {
               {location.pathname === "/" && !hasStartingData ? (
                 <section
                   className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-soft/40 p-4"
-                  aria-label="Next step"
+                  aria-label={trl("Next step")}
                 >
                   <div className="min-w-0">
-                    <p className="font-medium">Your first money view is ready to take shape.</p>
+                    <p className="font-medium">{trl("Your first money view is ready to take shape.")}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Add an account and import a statement when you’re ready. We’ll show only what your
-                      verified data supports.
+                      {trl("Add an account and import a statement when you’re ready. We’ll show only what your verified data supports.")}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button variant="primary" onClick={() => navigate("/import")}>
-                      Import a statement
+                      {trl("Import a statement")}
                     </Button>
                     <Button variant="secondary" onClick={() => setHelpOpen(true)}>
-                      Take the tour
+                      {trl("Take the tour")}
                     </Button>
                   </div>
                 </section>
@@ -520,18 +519,17 @@ export function AppShell() {
                     <LockKeyhole aria-hidden="true" />
                   </span>
                   <h1 id="data-needed-title" className="mt-5 text-2xl font-semibold">
-                    Let’s add a little context first.
+                    {trl("Let’s add a little context first.")}
                   </h1>
                   <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                    This view becomes useful after you add an account and review at least one statement. That
-                    way, we don’t show you misleading empty totals.
+                    {trl("This view becomes useful after you add an account and review at least one statement. That way, we don’t show you misleading empty totals.")}
                   </p>
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
                     <Button variant="primary" onClick={() => navigate("/accounts?new=1")}>
-                      Add an account
+                      {trl("Add an account")}
                     </Button>
                     <Button variant="secondary" onClick={() => navigate("/import")}>
-                      Import a statement
+                      {trl("Import a statement")}
                     </Button>
                   </div>
                 </section>
@@ -550,7 +548,7 @@ export function AppShell() {
               )}
             >
               {assistantOpen ? (
-                <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Opening assistant…</p>}>
+                <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">{trl("Opening assistant…")}</p>}>
                   <AssistantDock compact onClose={() => setAssistantOpen(false)} />
                 </Suspense>
               ) : null}
@@ -561,7 +559,7 @@ export function AppShell() {
 
       {/* mobile bottom navigation: five destinations, always icon + label */}
       <nav
-        aria-label="Main"
+        aria-label={trl("Main")}
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 print:hidden border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {mobileNav.map((item) => (

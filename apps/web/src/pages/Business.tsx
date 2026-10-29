@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { errorMessage, useMe } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 export interface BusinessSummary {
   id: string;
   name: string;
@@ -41,8 +42,8 @@ export function BusinessListPage() {
   return (
     <>
       <PageHeader
-        title="Business books"
-        description="Invoices, bills, GST and proper double-entry accounts for a business you run."
+        title={trl("Business books")}
+        description={trl("Invoices, bills, GST and proper double-entry accounts for a business you run.")}
         actions={
           isAdmin ? (
             <Button variant="primary" onClick={() => setAdding(true)}>
@@ -57,8 +58,8 @@ export function BusinessListPage() {
         <Card>
           <EmptyState
             icon={<Briefcase />}
-            title="No business yet"
-            description="Add your business to raise GST invoices, track what customers owe you, and see profit at any time."
+            title={trl("No business yet")}
+            description={trl("Add your business to raise GST invoices, track what customers owe you, and see profit at any time.")}
             action={
               isAdmin ? (
                 <Button variant="primary" onClick={() => setAdding(true)}>
@@ -88,7 +89,7 @@ export function BusinessListPage() {
                     {b.lockThrough ? (
                       <Badge tone="warning">Closed through {dateLabel(b.lockThrough)}</Badge>
                     ) : null}
-                    {b.archived ? <Badge>Archived</Badge> : null}
+                    {b.archived ? <Badge>{trl("Archived")}</Badge> : null}
                   </div>
                 </Card>
               </Link>
@@ -98,7 +99,7 @@ export function BusinessListPage() {
       )}
 
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent title="Add a business" description="You can change the details later." side="right">
+        <DialogContent title={trl("Add a business")} description={trl("You can change the details later.")} side="right">
           <AddBusinessForm onDone={() => setAdding(false)} />
         </DialogContent>
       </Dialog>
@@ -140,7 +141,7 @@ function AddBusinessForm({ onDone }: { onDone: () => void }) {
         save.mutate({ name: name.trim(), gstin, pan, stateCode: gstin.slice(0, 2), booksStart });
       }}
     >
-      <Field label="Business name" required error={error}>
+      <Field label={trl("Business name")} required error={error}>
         {(p) => (
           <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
         )}
@@ -167,17 +168,17 @@ function AddBusinessForm({ onDone }: { onDone: () => void }) {
           />
         )}
       </Field>
-      <Field label="Books start on" required help="Usually the first day of the financial year.">
+      <Field label={trl("Books start on")} required help="Usually the first day of the financial year.">
         {(p) => (
           <Input {...p} type="date" value={booksStart} onChange={(e) => setBooksStart(e.target.value)} />
         )}
       </Field>
       <div className="flex justify-end gap-2 pt-2">
         <DialogClose asChild>
-          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">{trl("Cancel")}</Button>
         </DialogClose>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Add business
+          {trl("Add business")}
         </Button>
       </div>
     </form>

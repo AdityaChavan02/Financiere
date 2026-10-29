@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { fmt } from "@/lib/money";
 import { errorMessage, useMe, useMoneyMutation } from "@/lib/queries";
 
+import { trl } from "@/lib/i18n";
 interface WorklistGroup {
   merchantKey: string;
   label: string;
@@ -66,7 +67,7 @@ export function NeedsCategory() {
   return (
     <Card className="mb-6">
       <CardHeader
-        title="Needs a category"
+        title={trl("Needs a category")}
         description={
           list.data
             ? list.data.uncategorisedCount === 0
@@ -121,7 +122,7 @@ export function NeedsCategory() {
                     aria-label={`Category for ${g.label}`}
                     value=""
                     kinds={[...kinds]}
-                    placeholder="Choose a category"
+                    placeholder={trl("Choose a category")}
                     disabled={assign.isPending}
                     onValueChange={(categoryId) => {
                       if (categoryId) assign.mutate({ ids: g.ids, categoryId });
@@ -133,7 +134,7 @@ export function NeedsCategory() {
                     aria-label={`Ask me about ${g.label} later`}
                     onClick={() => snooze.mutate(g.merchantKey)}
                   >
-                    Later
+                    {trl("Later")}
                   </Button>
                 </div>
               </li>

@@ -9,6 +9,7 @@ import { dateLabel, fmt } from "@/lib/money";
 import { errorMessage, invalidateMoney } from "@/lib/queries";
 import type { Transaction } from "@/lib/types";
 
+import { trl } from "@/lib/i18n";
 interface TransferItem {
   id: string;
   status: "pending" | "confirmed";
@@ -74,8 +75,8 @@ export function TransferReviewDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Possible transfers"
-        description="A payment out of one account and the same amount arriving in another. Confirm the real ones; they stop counting as spending and income."
+        title={trl("Possible transfers")}
+        description={trl("A payment out of one account and the same amount arriving in another. Confirm the real ones; they stop counting as spending and income.")}
         side="right"
         className="max-w-xl"
       >
@@ -84,7 +85,7 @@ export function TransferReviewDialog({
             <Search aria-hidden="true" /> Look for more
           </Button>
           {items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing is waiting for you.</p>
+            <p className="text-sm text-muted-foreground">{trl("Nothing is waiting for you.")}</p>
           ) : (
             <ul className="divide-y divide-border rounded-lg border border-border">
               {items.map((t) => (
@@ -107,14 +108,14 @@ export function TransferReviewDialog({
                       variant="primary"
                       onClick={() => act.mutate({ id: t.id, action: "confirm" })}
                     >
-                      Yes, a transfer
+                      {trl("Yes, a transfer")}
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => act.mutate({ id: t.id, action: "reject" })}
                     >
-                      Not a transfer
+                      {trl("Not a transfer")}
                     </Button>
                   </div>
                 </li>
@@ -177,7 +178,7 @@ export function LinkTransferPanel({ tx, currency }: { tx: Transaction; currency:
       {open ? (
         <div className="mt-3">
           {(cands.data?.candidates ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No matching payment found in your other accounts.</p>
+            <p className="text-sm text-muted-foreground">{trl("No matching payment found in your other accounts.")}</p>
           ) : (
             <ul className="divide-y divide-border rounded-lg border border-border text-sm">
               {cands.data?.candidates.map((c) => (
@@ -195,7 +196,7 @@ export function LinkTransferPanel({ tx, currency }: { tx: Transaction; currency:
                     loading={link.isPending}
                     onClick={() => link.mutate(c.id)}
                   >
-                    Link
+                    {trl("Link")}
                   </Button>
                 </li>
               ))}

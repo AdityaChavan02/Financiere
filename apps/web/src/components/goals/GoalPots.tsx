@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/queries";
 import { useTerms } from "@/lib/terms";
 import { cn } from "@/lib/utils";
 
+import { trl } from "@/lib/i18n";
 export interface PotView {
   id: string;
   goalId: string;
@@ -217,10 +218,10 @@ export function GoalPots({
                   {canWrite ? (
                     <div className="mt-2 flex flex-wrap items-center gap-1">
                       <Button size="sm" variant="secondary" onClick={() => setMove({ pot: p, sign: 1 })}>
-                        Add money
+                        {trl("Add money")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setMove({ pot: p, sign: -1 })}>
-                        Take out
+                        {trl("Take out")}
                       </Button>
                       <span className="ml-auto flex">
                         <Button
@@ -293,7 +294,7 @@ export function GoalPots({
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete ${deleting?.name ?? `this ${t.potLower}`}?`}
-        description="Its record of money is removed. The goal itself is not affected."
+        description={trl("Its record of money is removed. The goal itself is not affected.")}
         confirmLabel={`Delete ${t.potLower}`}
         loading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id)}

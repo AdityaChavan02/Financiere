@@ -104,9 +104,16 @@ export function TransactionsPage() {
       api("/api/transactions/bulk-categorize", { method: "POST", body: v }),
     { success: "Category updated" },
   );
-  const remove = useMoneyMutation((id: string) => api(`/api/transactions/${id}`, { method: "DELETE" }), {
-    success: "Transaction deleted",
+  // putting back what a delete removed, as it was (kept for 30 days on the server)
+  const restore = useMoneyMutation((undoId: string) => api("/api/transactions/undo-delete", { method: "POST", body: { undoId } }), {
+    success: "Put back",
   });
+  const remove = useMoneyMutation(
+    (id: string) => api<{ undoId: string | null; hadFile: boolean }>(`/api/transactions/${id}`, { method: "DELETE" }),
+    {
+      // the message is shown by onDeleted below, because it depends on whether the delete can be undone
+    },
+  );
   const applyRules = useMoneyMutation(() =>
     api<{ categorized: number }>("/api/transactions/apply-rules", { method: "POST", body: {} }),
   );
@@ -523,18 +530,27 @@ export function TransactionsPage() {
         title="Delete this transaction?"
         description={
           confirmDelete?.isTransfer
-            ? "This is part of a transfer, so both sides will be deleted. This cannot be undone."
-            : "It will be removed from your accounts and reports. This cannot be undone."
+            ? "This is part of a transfer, so both sides will be deleted. You can undo it from the message that appears, for a short while."
+            : "It will be removed from your accounts and reports. You can undo it from the message that appears, for a short while."
         }
         confirmLabel="Delete"
         loading={remove.isPending}
         onConfirm={() =>
           confirmDelete &&
           remove.mutate(confirmDelete.id, {
-            onSuccess: () => {
+            onSuccess: (r) => {
               setConfirmDelete(null);
               setEditing(null);
               void qc.invalidateQueries({ queryKey: ["transactions"] });
+              if (r.undoId)
+                toast.success("Transaction deleted", {
+                  duration: 12_000,
+                  action: { label: "Undo", onClick: () => restore.mutate(r.undoId as string) },
+                });
+              else
+                toast.success(
+                  r.hadFile ? "Transaction deleted. It had a file attached, so it cannot be put back." : "Transaction deleted",
+                );
             },
           })
         }

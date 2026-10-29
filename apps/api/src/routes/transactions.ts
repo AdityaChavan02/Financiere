@@ -493,20 +493,76 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
     const id = Uuid.parse(request.params.id);
     // deleting one leg of a transfer removes both legs, so the books never hold half a transfer
     // every leg must be one this person may change, otherwise nothing is removed
-    const legs = await pool.query<{ editable: boolean }>(
-      `SELECT acct_editable(account_id, $3) AS editable FROM transactions
+    const legs = await pool.query<{ id: string; editable: boolean }>(
+      `SELECT id, acct_editable(account_id, $3) AS editable FROM transactions
         WHERE household_id = $2 AND (id = $1 OR transfer_group = (SELECT transfer_group FROM transactions WHERE id = $1 AND household_id = $2))`,
       [id, a.householdId, a.userId],
     );
     if (legs.rows.length === 0 || legs.rows.some((l) => !l.editable)) throw notFound("Transaction not found");
-    const res = await pool.query(
-      `DELETE FROM transactions
-        WHERE household_id = $2 AND (id = $1 OR transfer_group = (SELECT transfer_group FROM transactions WHERE id = $1 AND household_id = $2))`,
-      [id, a.householdId],
-    );
-    if (res.rowCount === 0) throw notFound("Transaction not found");
-    await audit(pool, request, "transaction.delete", "transaction", id, { removed: res.rowCount });
-    return { ok: true, removed: res.rowCount };
+    const ids = legs.rows.map((l) => l.id);
+    const result = await withTransaction(pool, async (client) => {
+      // what is removed is kept for 30 days so the delete can be undone; a transaction with a file attached cannot be
+      // put back whole (its file goes with it), so that one is not kept and the person is told
+      const attached = await client.query("SELECT 1 FROM transaction_attachments WHERE transaction_id = ANY($1::uuid[]) LIMIT 1", [ids]);
+      let undoId: string | null = null;
+      if (!attached.rowCount) {
+        await client.query("DELETE FROM transaction_trash WHERE household_id = $1 AND deleted_at < now() - interval '30 days'", [a.householdId]);
+        const kept = await client.query<{ id: string }>(
+          `INSERT INTO transaction_trash (household_id, user_id, payload)
+           SELECT $1, $2, jsonb_build_object(
+             'transactions', COALESCE((SELECT jsonb_agg(to_jsonb(t)) FROM transactions t WHERE t.id = ANY($3::uuid[])), '[]'::jsonb),
+             'tags', COALESCE((SELECT jsonb_agg(to_jsonb(x)) FROM transaction_tags x WHERE x.transaction_id = ANY($3::uuid[])), '[]'::jsonb),
+             'splits', COALESCE((SELECT jsonb_agg(to_jsonb(x)) FROM transaction_splits x WHERE x.transaction_id = ANY($3::uuid[])), '[]'::jsonb))
+           RETURNING id`,
+          [a.householdId, a.userId, ids],
+        );
+        undoId = kept.rows[0]?.id ?? null;
+      }
+      const res = await client.query("DELETE FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[])", [a.householdId, ids]);
+      return { removed: res.rowCount ?? 0, undoId, hadFile: Boolean(attached.rowCount) };
+    });
+    if (result.removed === 0) throw notFound("Transaction not found");
+    await audit(pool, request, "transaction.delete", "transaction", id, { removed: result.removed });
+    return { ok: true, removed: result.removed, undoId: result.undoId, hadFile: result.hadFile };
+  });
+
+  /** Puts back what a delete removed, as it was. Only within 30 days, only once, only into accounts that still exist. */
+  app.post("/undo-delete", async (request) => {
+    const a = requireWriter(request);
+    const { undoId } = z.object({ undoId: Uuid }).parse(request.body);
+    const restored = await withTransaction(pool, async (client) => {
+      const got = await client.query<{ payload: { transactions: Record<string, unknown>[]; tags: Record<string, unknown>[]; splits: Record<string, unknown>[] } }>(
+        "SELECT payload FROM transaction_trash WHERE id = $1 AND household_id = $2 AND deleted_at > now() - interval '30 days' FOR UPDATE",
+        [undoId, a.householdId],
+      );
+      const p = got.rows[0]?.payload;
+      if (!p) throw notFound("There is nothing to undo, or it was too long ago");
+      // every account the rows belong to must still exist and be one this person may change
+      const accounts = [...new Set(p.transactions.map((t) => String(t.account_id)))];
+      const ok = await client.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM accounts WHERE id = ANY($1::uuid[]) AND household_id = $2 AND acct_editable(id, $3)",
+        [accounts, a.householdId, a.userId],
+      );
+      if ((ok.rows[0]?.n ?? 0) !== accounts.length) throw conflict("The account this belonged to is gone or is no longer yours to change");
+      for (const [table, rows] of [["transactions", p.transactions], ["transaction_tags", p.tags], ["transaction_splits", p.splits]] as const) {
+        if (rows.length === 0) continue;
+        const cols = await client.query<{ column_name: string }>(
+          "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND is_generated = 'NEVER' ORDER BY ordinal_position",
+          [table],
+        );
+        const list = cols.rows.map((c) => `"${c.column_name}"`).join(", ");
+        try {
+          await client.query(`INSERT INTO ${table} (${list}) SELECT ${list} FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb)`, [JSON.stringify(rows)]);
+        } catch (err) {
+          if ((err as { code?: string }).code === "23505") throw conflict("The same transaction has been added again since, so it cannot be put back");
+          throw err;
+        }
+      }
+      await client.query("DELETE FROM transaction_trash WHERE id = $1", [undoId]);
+      return p.transactions.length;
+    });
+    await audit(pool, request, "transaction.restore", "transaction", undoId, { restored });
+    return { ok: true, restored };
   });
 
   /** Move money between two of the household's own accounts: two linked legs, excluded from income/expense. */

@@ -52,6 +52,7 @@ export const TABLES: TableSpec[] = [
   { name: "account_valuations", where: HH },
   { name: "account_details", where: HH },
   { name: "feedback_messages", where: HH },
+  { name: "transaction_trash", where: HH },
   { name: "categories", where: HH },
   { name: "merchants", where: HH },
   { name: "tags", where: HH },

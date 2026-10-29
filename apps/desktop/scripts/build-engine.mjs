@@ -3,6 +3,7 @@
  *   engine.mjs      the engine and the whole API in one file (esbuild)
  *   node_modules/   the few packages that cannot be inlined: PGlite (WebAssembly + data files) and argon2 (a
  *                   compiled Windows module)
+ *   models/         the speech model (Moonshine tiny, English, MIT) the voice pill uses, when it is on this machine
  *   node.exe        the Node runtime it runs on (this machine's, the version the tests ran with)
  *   migrations/     the database schema, applied on first start and after updates
  *   web/            the screens (apps/web/dist without source maps)
@@ -35,7 +36,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // 1. the engine and the API in one file
-const external = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2"];
+const external = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2", "sherpa-onnx-node"];
 await build({
   entryPoints: [join(desktop, "engine", "main.ts")],
   outfile: join(out, "engine.mjs"),
@@ -86,8 +87,22 @@ function copyPackage(name, fromDir) {
 copyPackage("@electric-sql/pglite", desktop);
 copyPackage("@electric-sql/pglite-pgvector", desktop);
 copyPackage("@node-rs/argon2", join(repo, "apps", "api"));
+// the speech runtime (a compiled module, Apache-2.0) is optional: without it the voice pill offers typing
+copyPackage("sherpa-onnx-node", join(repo, "apps", "api"));
 for (const must of ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2"])
   if (!copied.has(must)) throw new Error(`Could not find ${must} to copy`);
+
+// 2b. the speech model, from the folder next to the repository (see docs/third-party/LICENCES.md); never from the network
+const modelSrc = process.env.SPEECH_MODELS_SRC ?? join(repo, "..", "Financiere-models", "moonshine-tiny-en");
+if (existsSync(join(modelSrc, "tokens.txt")) && copied.has("sherpa-onnx-node")) {
+  cpSync(modelSrc, join(out, "models", "moonshine-tiny-en"), {
+    recursive: true,
+    filter: (p) => !/test_wavs/.test(p),
+  });
+  console.log("speech model: Moonshine tiny (English) included");
+} else {
+  console.log("speech model: NOT included (no model folder at " + modelSrc + "), so the voice pill will offer typing only");
+}
 
 // 3. the runtime, 4. the schema, 5. the screens
 cpSync(process.execPath, join(out, "node.exe"));

@@ -1,0 +1,209 @@
+# source|phrase[|>|=]   A = the whole sentence that contains the phrase, > = from the phrase to the end of its sentence, = = exactly the phrase
+wayToWealth|Industry need not wish
+wayToWealth|industry pays debts|>
+wayToWealth|Diligence is the mother of good luck
+wayToWealth|Work while it is called
+wayToWealth|If you would be wealthy
+wayToWealth|The Indies have not made Spain rich
+wayToWealth|Buy what thou hast no need of|>
+wayToWealth|Many have been ruined by buying good pennyworths|>
+wayToWealth|It is foolish to lay out money in a purchase of repentance|=
+wayToWealth|it is as truly folly for the poor to ape the rich|>
+wayToWealth|poverty often deprives a man|>
+wayToWealth|Those have a short Lent|>
+wayToWealth|For age and want save while you may
+wayToWealth|God helps them that help themselves|=
+wayToWealth|early to bed, and early to rise, makes a man healthy, wealthy, and wise|=
+wayToWealth|The cat in gloves catches no mice|=
+wayToWealth|Let us then up and be doing
+wayToWealth|It is hard for an empty bag to stand upright|=
+wayToWealth|A small leak will sink a great ship|=
+wayToWealth|Little strokes fell great oaks|=
+wayToWealth|Creditors have better memories than debtors|=
+wayToWealth|Lost time is never found again|=
+wayToWealth|Plough deep while sluggards sleep|=
+wayToWealth|A fat kitchen makes a lean will|=
+wayToWealth|Experience keeps a dear school|=
+bacon|FORTUNE is like the market
+bacon|To choose time, is to save time
+bacon|if a man will keep but of even hand
+bacon|I CANNOT call riches better than the baggage of virtue
+bacon|Believe not much, them that seem to despise riches
+bacon|A MAN that is young in years
+bacon|To spend too much time in studies
+bacon|Stay a little, that we may make an end the sooner|=
+bacon|there is a great difference, between a cunning man, and a wise man|>
+bacon|Money is like muck, not good except it be spread|=
+bacon|Reading maketh a full man|=
+bacon|Histories make men wise|=
+bacon|He that will not apply new remedies must expect new evils|=
+bacon|Wise men make more opportunities than they find|=
+bacon|A wise man will make more opportunities than he finds|=
+bacon|Virtue is like precious odors|>
+bacon|If a man begin with certainties, he shall end in doubts|=
+bacon|Prosperity is not without many fears and distastes|=
+bacon|Nothing doth more hurt in a state than that cunning men pass for wise|=
+bacon|Hope is a good breakfast|=
+bacon|Read not to contradict and confute|=
+meditations|At what time soever thou wilt, it is in thy power to retire into thyself
+meditations|The time when thou shalt have forgotten all things
+meditations|This time that is now present, bestow thou upon thyself
+meditations|All things have their proper time to bear
+meditations|If it be right and honest to be spoken or done
+enchiridion|This is the price paid for peace and tranquillity|>
+enchiridion|If you would improve, be content to be thought foolish
+enchiridion|if you once gain time and respite
+enchiridion|It is enough if everyone fully performs
+enchiridion|You are unjust, then, and unreasonable if you are unwilling to pay the price
+enchiridion|Be content, then, in everything, with being a philosopher
+enchiridion|which would you rather have, a sum of money|>
+enchiridion|Begin by prescribing to yourself some character
+enchiridion|consider how much more frugal are the poor than we|>
+enchiridion|Wealth consists not in having great possessions|>
+enchiridion|He is a wise man who does not grieve for the things which he has not|=
+analects|The wise are active; the virtuous are tranquil|=
+analects|The wise are free from perplexities|>
+analects|who wishes to do his work well, must first sharpen his tools|=
+analects|The superior man is anxious lest he should not get truth
+analects|To be poor without murmuring is difficult|>
+analects|When he sees gain to be got, he thinks of righteousness|=
+analects|He who learns but does not think, is lost|=
+analects|They who know the truth are not equal to those who love it|=
+analects|To go beyond is as wrong as to fall short|=
+analects|Study the past, if you would divine the future|=
+analects|It does not matter that I am not known|>
+kabir|The night is over and gone, would you lose your day also
+kabir|So stay where you are, and all things shall come to you in time|=
+kabir|why waste your time making the bed and arranging the pillows
+kabir|It is the prudent farmer who will bring his harvest home
+gitanjali|Give me the strength never to disown the poor
+gitanjali|I fear lest the day end before I am aware
+gitanjali|I will keep still and wait like the night with starry vigil
+gitanjali|On many an idle day have I grieved over lost time
+gitanjali|I am ever busy building this wall all around
+walden|With respect to luxuries and comforts, the wisest
+walden|None is so poor that he need sit on a pumpkin
+walden|a stitch in time saves nine
+walden|Money is not required to buy one necessary of the soul
+walden|If you have built castles in the air
+walden|Through want of enterprise and faith men are where they are
+walden|The morning, which is the most memorable season of the day
+walden|We spend more on almost any article of bodily aliment
+walden|The cost of a thing is the amount of what I will call life|>
+walden|Simplify, simplify|=
+walden|The town’s poor seem to me often to live the most independent lives
+selfHelp|Fifteen minutes a day devoted to self-improvement
+selfHelp|Self-discipline and self-control are the beginnings of practical wisdom
+selfHelp|Man, it has been said, is a bundle of habits
+selfHelp|an empty bag cannot stand upright
+selfHelp|Self-respect, self-help, application, industry, integrity
+selfHelp|He who does well one work at a time, does more than all|=
+selfHelp|An hour in every day withdrawn from frivolous pursuits
+selfHelp|Method is essential, and enables a larger amount of work
+selfHelp|better lose all and save character|=
+selfHelp|Heaven helps those who help themselves|=
+selfHelp|The shortest way to do many things is to do only one thing at a time|=
+selfHelp|It is the same with every workman who would excel
+selfHelp|Nothing is more common than energy in money-making
+proverbs|He becometh poor that dealeth with a slack hand
+proverbs|The soul of the sluggard desireth
+proverbs|Wealth gotten by vanity shall be diminished
+proverbs|In all labour there is profit
+proverbs|Better is a little with righteousness than great revenues without right
+proverbs|Keep thy heart with all diligence
+proverbs|Get wisdom, get understanding
+proverbs|Love not sleep, lest thou come to poverty
+proverbs|Labour not to be rich
+proverbs|Prepare thy work without
+proverbs|He that hasteth to be rich
+proverbs|A reproof entereth more into a wise man
+proverbs|Receive my instruction, and not silver
+proverbs|He that trusteth in his riches shall fall
+proverbs|A prudent man concealeth knowledge
+proverbs|The simple inherit folly
+proverbs|A good name is rather to be chosen than great riches
+proverbs|The borrower is servant to the lender|=
+proverbs|A soft answer turneth away wrath|=
+proverbs|Pride goeth before destruction|=
+proverbs|Even a fool, when he holdeth his peace, is counted wise
+proverbs|The prudent man looketh well to his going
+proverbs|riches certainly make themselves wings|>
+proverbs|Wisdom is better than rubies|=
+proverbs|Better is a dry morsel, and quietness therewith
+proverbs|A merry heart doeth good like a medicine|=
+proverbs|Buy the truth, and sell it not|=
+proverbs|He that is slow to anger is better than the mighty
+proverbs|A wise man will hear, and will increase learning
+proverbs|There is that maketh himself rich, yet hath nothing
+wealthOfNations|Labour was the first price
+wealthOfNations|Every man thus lives by exchanging
+wealthOfNations|What is prudence in the conduct of every private family
+wealthOfNations|to better his condition|>
+wealthOfNations|Little else is requisite
+wealthOfNations|Parsimony, and not industry, is the immediate cause of the increase of capital
+wealthOfNations|Every prodigal appears to be a public enemy
+emerson|Trust thyself: every heart vibrates to that iron string|=
+emerson|Nothing is at last sacred but the integrity of your own mind|=
+emerson|A foolish consistency is the hobgoblin of little minds|=
+emerson|Nothing can bring you peace but yourself|=
+emerson|Our strength grows out of our weakness|=
+emerson|To be great is to be misunderstood|=
+emerson|The only way to have a friend is to be one|=
+emerson|Prudence is the virtue of the senses|=
+emerson|Let us not be hurried
+montaigne|It is not death, but dying
+montaigne|Poverty of goods is easily cured
+aesop|The gods help them that help themselves|=
+aesop|Slow but steady wins the race|=
+aesop|Plodding wins the race|=
+aesop|Do not count your chickens before they are hatched|=
+aesop|Little by little|=
+aesop|Necessity is the mother of invention|=
+aesop|Better beans and bacon in peace|>
+aesop|lose the substance by grasping at the shadow|=
+aesop|A bird in the hand is worth two in the bush|=
+aesop|Self-help is the best help|=
+aesop|Look before you leap|=
+aesop|United we stand, divided we fall|=
+aesop|It is easy to be brave from a safe distance|=
+franklin|Lose no time|=
+franklin|Make no expense but to do good to others or yourself|=
+franklin|Resolve to perform what you ought|=
+franklin|Let all your things have their places|=
+franklin|Avoid extremes|=
+franklin|Be not disturbed at trifles|=
+franklin|Eat not to dullness; drink not to elevation|=
+franklin|Speak not but what may benefit others or yourself|=
+
+bacon|AN ANT is a wise creature for itself|>
+wayToWealth|Drive thy business, let not that drive thee|=
+analects|The student of virtue has no contentions|=
+analects|Virtuous, he is free from anxieties|>
+analects|To give one’s self earnestly to the duties due to men|>
+gitanjali|The same stream of life that runs through my veins night and day runs through the world and dances in rhythmic measures|=
+gitanjali|Day after day I have kept watch for thee
+walden|The natural day is very calm
+walden|I find it wholesome to be alone the greater part of the time
+walden|Do not stay to be an overseer of the poor, but endeavor to become one of the worthies of the world|=
+walden|Be sure that you give the poor the aid they most need
+walden|Where is this division of labor to end
+walden|It is the work of art nearest to life itself
+walden|We know but few men, a great many coats and breeches
+walden|The civilized man is a more experienced and wiser savage
+walden|Every child begins the world again
+walden|What is the price-current of an honest man
+selfHelp|In books and in life, that is the most wholesome society
+selfHelp|He did everything carefully and conscientiously
+selfHelp|There is no reason why the condition of the average workman
+selfHelp|Hence parents need not be in too great haste
+proverbs|Hear instruction, and be wise, and refuse it not|=
+proverbs|Better is the poor that walketh in his integrity
+proverbs|A man’s gift maketh room for him
+proverbs|Length of days is in her right hand; and in her left hand riches and honour|=
+proverbs|The way of a fool is right in his own eyes
+proverbs|Every wise woman buildeth her house
+proverbs|When pride cometh, then cometh shame
+proverbs|The righteous considereth the cause of the poor
+proverbs|The wise in heart shall be called prudent
+emerson|Whoso would be a man must be a nonconformist|=
+emerson|Prudence

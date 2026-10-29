@@ -11,10 +11,10 @@ This is engineering research for the owner's lawyer, not legal advice. A lawyer 
 | Wikidata (public data) | Brand and merchant names | CC0 | in product | `data/merchants/wikidata-india-consumer.json`, fetched with `tools/merchants/fetch-wikidata.mjs` |
 | Brands we typed ourselves | Merchant dictionary | Own work | in product | A brand is added only after its own page was read; never from memory |
 | `@e965/xlsx` | Reading Excel statements | Apache-2.0 | in product | Re-check the exact fork licence at release |
-| sherpa-onnx | Speech runtime (Node, Rust, WASM) | Apache-2.0 | candidate | Voice, step R5 |
-| Silero VAD | Voice activity detection | MIT | candidate | Voice, step R5 |
-| Moonshine (streaming) | English speech to text | MIT | candidate | Voice, step R5 |
-| Whisper large-v3-turbo | Multilingual speech to text | MIT | candidate | Voice, step R5 |
+| sherpa-onnx-node 1.13.8 (and sherpa-onnx-win-x64) | Runs the speech model on this computer | Apache-2.0 (LICENSE read at github.com/k2-fsa/sherpa-onnx, 29/10/2026) | in product | Optional compiled package; without it the pill offers typing. 2.0.x was not used: the repository's package-age rule (3 days) did not allow it yet |
+| Silero VAD | Voice activity detection | MIT (LICENSE read at github.com/snakers4/silero-vad, 29/10/2026) | downloaded, not shipped | The pill currently ends a phrase with its own loudness-based detector; Silero is kept for a later, better pause detector |
+| Moonshine tiny, English, int8 | Speech to text (English) | MIT: the README says models are MIT in every size and language except legacy non-English non-streaming models (Moonshine Community License, non-commercial), read 29/10/2026 | in product | `apps/api/src/speech.ts`; only the English model is used. 40 of 40 test requests right, slowest 176 ms |
+| Whisper base (multilingual, int8) | Possible Hindi and Marathi recognition | MIT (LICENSE read at github.com/openai/whisper, 29/10/2026) | downloaded, not shipped | Not measured on Hindi or Marathi: no recording of either was available. Slower and no better than Moonshine on English (about 600 ms) |
 | AI4Bharat IndicConformer 600M | Indian-language speech to text | MIT | candidate | Voice, languages step R7 |
 | Kokoro-82M | English voice out | Apache-2.0 | candidate | Voice, step R7 |
 | Indic Parler-TTS | Indian-language voice out | Apache-2.0 | candidate | Voice, step R7; check the training data statement |
@@ -33,3 +33,10 @@ This is engineering research for the owner's lawyer, not legal advice. A lawyer 
 | Any cloud AI service | Optional assistant | metered | deferred | Kept in the plan only; never on by default |
 
 Every row marked **candidate** or **chosen** needs, on the day it is added: the link to the page the licence was read on, the version, and a line saying whether attribution must be shown in the product.
+
+## Added 29/10/2026
+
+| Item | Used for | Licence | Status | Notes |
+|------|----------|---------|--------|-------|
+| Project Gutenberg texts: Franklin (The Way to Wealth, Autobiography), Bacon (Essays), Marcus Aurelius (Meditations, Casaubon 1634), Epictetus (Enchiridion, Higginson), Confucius (Analects, Legge), Kabir (Songs of Kabir, Tagore), Tagore (Gitanjali), Thoreau (Walden), Smiles (Self-Help), Adam Smith (The Wealth of Nations), Emerson (Essays: First Series), Aesop, Proverbs (King James Version) | The 170 or more sayings shown in setup | Public domain: every author died before 1930 and every translation was published before 1930, so they are free in India and the USA | in product | Each saying is a sentence taken by `tools/quotes/build.mjs` from the text itself and found there word for word. The link on each quote opens the Gutenberg page of its text |
+| Windows text-to-speech voices (David, Zira) | Making test speech for the accuracy test only | Part of Windows; the recordings are used for testing and are not shipped | testing only | `tools/voice/make-test-speech.ps1` |

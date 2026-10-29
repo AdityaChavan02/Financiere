@@ -7,9 +7,17 @@ import { expect, type Page, test } from "@playwright/test";
  *   pnpm --filter @financer/web exec playwright test voice-pill
  */
 test.describe.configure({ mode: "serial" });
+// VOICE_WAV: a recording of someone speaking, played to the page as the microphone; without it the fake microphone plays a tone
+const WAV = process.env.VOICE_WAV;
 test.use({
   permissions: ["microphone"],
-  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+  launchOptions: {
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+      ...(WAV ? [`--use-file-for-fake-audio-capture=${WAV}%noloop`] : []),
+    ],
+  },
 });
 
 const pill = (page: Page) => page.getByTestId("voice-pill");
@@ -78,16 +86,48 @@ test("the microphone shows a live waveform, says honestly that speech-to-text is
   await page.keyboard.press("Control+Space");
   await page.getByRole("button", { name: "Start the microphone" }).click();
   await expect(page.getByTestId("voice-wave")).toBeVisible();
-  await expect(page.getByTestId("voice-note")).toContainText("not installed yet");
+  // with a speech model on this computer the pill says it is listening; without one it says speech is not installed
+  const installed = (await (await page.request.get("/api/speech/status")).json()).available;
+  await expect(page.getByTestId("voice-note")).toContainText(installed ? "Listening" : "not installed yet");
   // the waveform really moves: the fake microphone plays a tone, so the canvas is drawn on
   await expect
     .poll(async () => page.getByTestId("voice-wave").evaluate((c: HTMLCanvasElement) => c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 1 && v > 200) ?? false))
     .toBe(true);
   await page.waitForTimeout(500);
   // nothing leaves the computer while listening: not one request of any kind
-  expect(requests, "requests made while the microphone was on").toEqual([]);
+  // (a recogniser on this computer may be asked to hear a phrase, through the app's own address and nowhere else)
+  const origin = new URL(page.url()).origin;
+  const elsewhere = requests.filter((u) => !(u.startsWith(origin + "/api/speech/")));
+  expect(elsewhere, "requests made while the microphone was on").toEqual([]);
   await page.getByRole("button", { name: "Close" }).click();
   expect(await page.evaluate(() => (window as unknown as { __stopped: number }).__stopped)).toBeGreaterThan(0);
+});
+
+test("speaking a request puts the words in the box, and nothing is sent until Enter", async ({ page }) => {
+  const status = (await (await page.request.get("/api/speech/status")).json()) as { available: boolean };
+  test.skip(!status.available || !WAV, "needs the speech model (SPEECH_MODELS_DIR) and a recording (VOICE_WAV)");
+  await open(page);
+  const calls: string[] = [];
+  page.on("request", (r) => calls.push(`${r.method()} ${new URL(r.url()).pathname}`));
+  const count = async () => (await (await page.request.get("/api/transactions?limit=200")).json()).transactions.length as number;
+  const before = await count();
+  await page.keyboard.press("Control+Space");
+  await page.getByRole("button", { name: "Start the microphone" }).click();
+  // the recording says "add four hundred and fifty rupees for coffee"
+  await expect(page.getByLabel("What would you like to do?")).toHaveValue(/Add (450|four hundred and fifty) rupees for coffee/i, { timeout: 30_000 });
+  await expect(page.getByTestId("voice-note")).toContainText("Check the words");
+  // only this computer was asked, and only to hear; the request to Warren has not been made
+  expect(calls.filter((c) => c.startsWith("POST"))).toEqual(["POST /api/speech/transcribe"]);
+  expect(calls.every((c) => !c.includes("/api/agent/"))).toBe(true);
+  expect(await count()).toBe(before);
+  // the person checks the words, presses Enter, and gets a card to accept
+  await page.getByLabel("What would you like to do?").press("Enter");
+  const card = page.getByTestId("voice-proposal");
+  await expect(card).toContainText("−₹450.00");
+  expect(await count()).toBe(before);
+  await card.getByRole("button", { name: "Accept" }).click();
+  await expect(card).toContainText("Done.");
+  expect(await count()).toBe(before + 1);
 });
 
 test("a blocked microphone is explained, and typing still works", async ({ page }) => {

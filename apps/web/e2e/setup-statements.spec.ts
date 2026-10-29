@@ -63,6 +63,10 @@ test("a household registers and walks to the statements step", async ({ page }) 
   // the welcome animation can be skipped
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Welcome to Financiere" })).toHaveCount(0);
+  // a public-domain saying, with its author and a link to the text it came from
+  const quote = page.getByTestId("setup-quote");
+  await expect(quote).toContainText("“");
+  await expect(quote.getByRole("link")).toHaveAttribute("href", /gutenberg\.org\/ebooks\/\d+/);
   await page.getByRole("button", { name: "Next" }).click();
   // bank step: choose one bank and a type, then on
   await page.getByLabel("Select HDFC Bank").check();

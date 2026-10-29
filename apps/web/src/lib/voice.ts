@@ -128,3 +128,13 @@ export const isMoneyAction = (action: string): boolean =>
   /^(transaction|transfer|account|pot|goal|holding|budget|recurring|pending|policy|property|sinking_fund|business|invoice|receipt)\./.test(
     action,
   );
+
+/** Samples in -1..1 as 16-bit little-endian bytes, the form the recogniser takes. Values outside the range are clipped. */
+export function floatToPcm16(samples: Float32Array): ArrayBuffer {
+  const out = new DataView(new ArrayBuffer(samples.length * 2));
+  for (let i = 0; i < samples.length; i++) {
+    const v = Math.max(-1, Math.min(1, samples[i] as number));
+    out.setInt16(i * 2, v < 0 ? Math.round(v * 32768) : Math.round(v * 32767), true);
+  }
+  return out.buffer;
+}

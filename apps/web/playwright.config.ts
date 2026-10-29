@@ -40,6 +40,8 @@ export default defineConfig({
             LOG_LEVEL: "warn",
             // every test signs in through the API; the production limit of 10 a minute would stop the run
             LOGIN_RATE_LIMIT_PER_MINUTE: "1000",
+            // the speech model folder, when this computer has one (the voice tests use it)
+            SPEECH_MODELS_DIR: process.env.SPEECH_MODELS_DIR ?? "",
           },
         },
         {

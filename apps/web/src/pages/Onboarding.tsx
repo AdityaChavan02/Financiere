@@ -37,6 +37,7 @@ import {
   type StatementEntry,
   viewOf,
 } from "@/lib/statement-set";
+import { QUOTES } from "@/lib/quotes";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -77,46 +78,6 @@ const TRACK_AREAS = [
   ["loans", "Loans and other balances"],
   ["policies", "Insurance and policies"],
 ] as const;
-const QUOTES = [
-  {
-    text: "Our favorite holding period is forever.",
-    by: "Warren Buffett · Berkshire Hathaway 1988 letter",
-    href: "https://www.berkshirehathaway.com/letters/1988.html",
-    evidence:
-      "Berkshire reported 19.9% annual compounded per-share market gains from 1965–2024, versus 10.4% for the S&P 500 with dividends.",
-    evidenceHref: "https://www.sec.gov/Archives/edgar/data/1067983/000119312525054885/d810841dars.pdf",
-    evidenceLabel: "Berkshire 2024 annual report · performance table",
-  },
-  {
-    text: "Invest in what you know.",
-    by: "Peter Lynch · Fidelity Magellan manager",
-    href: "https://www.fidelity.com/learning-center/trading-investing/fundamental-etfs",
-    evidence:
-      "Wharton reports Magellan averaged 29.2% a year while Lynch managed it from 1977–1990. This historic result is not a forecast or typical investor return.",
-    evidenceHref:
-      "https://magazine.wharton.upenn.edu/issues/anniversary-issue/stock-superstar-who-beat-the-street-peter-s-lynch-wg68/",
-    evidenceLabel: "Wharton · Magellan history and performance",
-  },
-  {
-    text: "Stay the course.",
-    by: "John C. Bogle · Vanguard founder",
-    href: "https://fund-docs.vanguard.com/AU-Vanguard_Index_Chart_Brochure.pdf",
-    evidence:
-      "Bogle’s reminder is about sticking with a considered plan—not a promise that markets always rise or a substitute for a personal plan.",
-    evidenceHref:
-      "https://investor.vanguard.com/investor-resources-education/article/inflation-what-to-know-and-what-to-do",
-    evidenceLabel: "Vanguard · long-term investing principles",
-  },
-  {
-    text: "You can’t predict. You can prepare.",
-    by: "Howard Marks · Oaktree memo, 2001",
-    href: "https://www.oaktreecapital.com/insights/memo/you-can%27t-predict.-you-can-prepare",
-    evidence:
-      "Marks’ memo focuses on preparation and risk awareness; it does not present an audited personal-compounding figure, so we don’t imply one.",
-    evidenceHref: "https://www.oaktreecapital.com/insights/memo/you-can%27t-predict.-you-can-prepare",
-    evidenceLabel: "Oaktree · original memo",
-  },
-];
 type SetupState = {
   complete: boolean;
   skipped: number[];
@@ -219,7 +180,7 @@ export function OnboardingPage() {
   const [quoteOffset] = useState(() => Math.floor(Math.random() * QUOTES.length));
   const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
   const firstName = me.data?.user.name.trim().split(/\s+/)[0] ?? "there";
-  const quote = QUOTES[(step + quoteOffset) % QUOTES.length] ?? QUOTES[0]!;
+  const quote = QUOTES[(step + quoteOffset) % QUOTES.length] ?? (QUOTES[0] as (typeof QUOTES)[number]);
 
   const views = useMemo(() => entries.map((e) => viewOf(e, currency)), [entries, currency]);
   const existing = useMemo(() => (accounts.data ?? []).filter((a) => !a.archived), [accounts.data]);
@@ -1012,31 +973,15 @@ export function OnboardingPage() {
                 </div>
               )}
             </div>
-            <blockquote className="mt-4 border-l-2 border-primary pl-4">
+            <blockquote className="mt-4 border-l-2 border-primary pl-4" data-testid="setup-quote">
               <p className="text-sm leading-relaxed">“{quote.text}”</p>
               <footer className="mt-2 text-xs text-muted-foreground">
-                <a
-                  href={quote.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-2"
-                >
-                  {quote.by} · source
+                {quote.by} ·{" "}
+                <a href={quote.href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  {quote.work}, {quote.year < 0 ? `${-quote.year} BC` : quote.year}
                 </a>
               </footer>
             </blockquote>
-            <div className="mt-3 rounded-xl bg-primary-soft/60 p-3">
-              <p className="text-xs font-medium text-primary-text">Historical evidence, not a promise</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{quote.evidence}</p>
-              <a
-                href={quote.evidenceHref}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-flex text-xs font-medium text-primary-text underline underline-offset-2"
-              >
-                {quote.evidenceLabel}
-              </a>
-            </div>
           </aside>
         </div>
 

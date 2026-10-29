@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Mic, MicOff, Send, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -9,6 +9,7 @@ import { getShortcutBindings } from "@/lib/shortcuts";
 import {
   createVad,
   describeInput,
+  floatToPcm16,
   isMoneyAction,
   microphoneProblem,
   rmsLevel,
@@ -52,19 +53,55 @@ export function VoicePill() {
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [decided, setDecided] = useState<Record<string, { state: Decision; message?: string }>>({});
   const [conversationId, setConversationId] = useState<string | undefined>();
+  // is a speech model installed? asked once the pill is opened; without one the pill still takes typing
+  const speech = useQuery({
+    queryKey: ["speech-status"],
+    queryFn: () => api<{ available: boolean; model: string }>("/api/speech/status").catch(() => ({ available: false, model: "" })),
+    enabled: open,
+    staleTime: 5 * 60_000,
+  });
+  const speechReady = speech.data?.available === true;
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const audio = useRef<{ stream: MediaStream; ctx: AudioContext; raf: number } | null>(null);
+  const audio = useRef<{ stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } | null>(null);
 
   const stopListening = useCallback(() => {
     const a = audio.current;
     audio.current = null;
     if (a) {
       cancelAnimationFrame(a.raf);
+      if (a.node) {
+        a.node.onaudioprocess = null;
+        a.node.disconnect();
+      }
       for (const t of a.stream.getTracks()) t.stop(); // the microphone is released, not just hidden
       void a.ctx.close();
     }
     setListening(false);
+  }, []);
+
+  /** Sends one finished phrase to this computer's recogniser and puts the words in the box for the person to check. */
+  const hear = useCallback(async (samples: Float32Array) => {
+    setNote("Working out what you said…");
+    try {
+      const res = await fetch("/api/speech/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-Financer-CSRF": "1" },
+        body: floatToPcm16(samples),
+        credentials: "same-origin",
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const { text: heard } = (await res.json()) as { text: string };
+      if (heard.trim() === "") {
+        setNote("I did not catch that. Try again, or type it.");
+        return;
+      }
+      setText(heard.trim());
+      setNote("Check the words, fix them if needed, then press Enter. Nothing happens until you do.");
+      input.current?.focus();
+    } catch {
+      setNote("I could not turn that into words. Please type it instead.");
+    }
   }, []);
 
   const startListening = useCallback(async () => {
@@ -75,19 +112,58 @@ export function VoicePill() {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const ctx = new AudioContext();
+      // the browser resamples the microphone to 16 kHz, which is what the recogniser expects
+      const ctx = new AudioContext({ sampleRate: 16_000 });
+      const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
-      ctx.createMediaStreamSource(stream).connect(analyser);
+      source.connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
       const bars: number[] = new Array(32).fill(0);
       const vad = createVad();
-      const state = { stream, ctx, raf: 0 };
+      const state: { stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } = { stream, ctx, raf: 0 };
+
+      // the phrase being recorded: a little before the first word, up to the pause after the last
+      const preroll: Float32Array[] = [];
+      let phrase: Float32Array[] | null = null;
+      let phraseSamples = 0;
+      const MAX_SAMPLES = 16_000 * 25;
+      if (speechReady) {
+        const node = ctx.createScriptProcessor(2048, 1, 1);
+        node.onaudioprocess = (e) => {
+          const chunk = new Float32Array(e.inputBuffer.getChannelData(0));
+          const verdict = vad.push(rmsLevel(chunk), performance.now());
+          if (verdict === "speech" && !phrase) {
+            phrase = [...preroll];
+            phraseSamples = phrase.reduce((n, c) => n + c.length, 0);
+          }
+          if (phrase) {
+            phrase.push(chunk);
+            phraseSamples += chunk.length;
+          } else {
+            preroll.push(chunk);
+            if (preroll.length > 4) preroll.shift();
+          }
+          if (phrase && (verdict === "ended" || phraseSamples >= MAX_SAMPLES)) {
+            const all = new Float32Array(phraseSamples);
+            let at = 0;
+            for (const c of phrase) {
+              all.set(c, at);
+              at += c.length;
+            }
+            phrase = null;
+            phraseSamples = 0;
+            vad.reset();
+            void hear(all);
+          }
+        };
+        source.connect(node);
+        node.connect(ctx.destination); // a recorder only runs while it is connected; it makes no sound
+        state.node = node;
+      }
       const frame = () => {
         analyser.getFloatTimeDomainData(buf);
-        const level = rmsLevel(buf);
-        vad.push(level, performance.now());
-        bars.push(level);
+        bars.push(rmsLevel(buf));
         bars.shift();
         const c = canvas.current;
         const g = c?.getContext("2d");
@@ -105,13 +181,16 @@ export function VoicePill() {
       state.raf = requestAnimationFrame(frame);
       audio.current = state;
       setListening(true);
-      // no recogniser is installed yet: say so honestly instead of pretending words will appear
-      setNote("The microphone works, but turning speech into words is not installed yet. Type your request instead.");
+      setNote(
+        speechReady
+          ? "Listening. Say what you want, then pause. The words appear here for you to check."
+          : "The microphone works, but turning speech into words is not installed yet. Type your request instead.",
+      );
     } catch (err) {
       setNote(microphoneProblem(err));
       setListening(false);
     }
-  }, []);
+  }, [speechReady, hear]);
 
   const close = useCallback(() => {
     stopListening();

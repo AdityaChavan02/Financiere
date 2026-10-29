@@ -39,6 +39,8 @@ const Env = z.object({
    */
   LOGIN_FAILURES_PER_ACCOUNT: z.coerce.number().int().min(3).max(100_000).default(10),
   LOGIN_FAILURE_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  /** Folder holding the speech model (moonshine-tiny-en). Empty = speech recognition off; the voice pill then offers typing. */
+  SPEECH_MODELS_DIR: z.string().default(""),
   /** Max request body in MB (uploads). */
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(50),
   /** OpenAI-compatible chat endpoint for the assistant (Ollama: http://host.docker.internal:11434/v1). Empty = assistant off. */

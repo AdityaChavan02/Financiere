@@ -57,6 +57,7 @@ const config = loadConfig({
   DATABASE_URL: "pglite://this-computer",
   FIELD_ENCRYPTION_KEY: secrets.fieldKey,
   STORAGE_DIR: join(DATA, "files"),
+  SPEECH_MODELS_DIR: join(RES, "models"),
   REGISTRATION: "first",
   COOKIE_SECURE: "false",
   LOG_LEVEL: process.env.FINANCIERE_LOG ?? "warn",

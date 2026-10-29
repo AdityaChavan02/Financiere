@@ -64,3 +64,20 @@ Attribution lines for every CC-BY item must appear in the product's credits scre
 ## IndicConformer download (checked 2026-10-29)
 
 `Financiere-models/indic-conformer` holds 503 files (1.0 GB) with 4 unfinished `.incomplete` files: the download was not complete when checked. The token file next to it must be deleted by the owner once it finishes.
+
+## CORRECTION 2026-10-29 (night): the word-error table above was too optimistic
+
+`tools/asr/eval_indic.py` removed punctuation with the pattern `[^\w\s]`. In Python that pattern also deletes the combining vowel
+signs of Indian scripts (Devanagari matras, the virama and their equivalents), so every word was chopped into fragments before
+the errors were counted. Counting fragments instead of words makes the error rate look lower. The TypeScript scorer
+(`tools/asr/eval_engine.mts`) keeps those signs and gives the honest figure: **Hindi 10.3% word errors, 4.2% character errors**
+on the first 100 FLEURS utterances, with the model's full-precision files, where the Python table said 5.1% / 3.1%.
+The scorer is fixed (`eval_indic.py` now removes only punctuation and symbols). **Every Indian-script row in the earlier table
+(Hindi, Marathi, Bengali, Telugu, Tamil, Gujarati, Kannada, Malayalam, Odia, Punjabi, Assamese, Urdu, Nepali) must be treated
+as an underestimate until it has been re-measured**; the re-measured table follows below when finished. Sindhi (204.8%) was a
+separate failure (a script mismatch) and is unaffected.
+The English figure (Moonshine, 40 of 40) is unaffected: English has no combining marks.
+
+Compression test of the encoder (2.4 GB at full precision): dynamic 8-bit quantisation of everything raised Hindi errors from
+5.1% to 6.4% (Python scorer, same clips); a gentler recipe (matrix multiplications only, per channel) produced a model that the
+engine cannot read (100% errors). So the installer will not ship an 8-bit encoder until a recipe passes the 0.3-point rule.

@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Switch } from "@/components/ui/menu";
-import { setVoiceAutoSend, setVoiceEnabled, VOICE_SETTINGS_EVENT, voiceAutoSend, voiceEnabled } from "@/lib/voice";
+import { useQuery } from "@tanstack/react-query";
+import { Select } from "@/components/ui/select";
+import { api } from "@/lib/api";
+import { LANGUAGES } from "@/lib/i18n";
+import { setSpeechLanguage, setVoiceAutoSend, setVoiceEnabled, speechLanguage, VOICE_SETTINGS_EVENT, voiceAutoSend, voiceEnabled } from "@/lib/voice";
 
 const subscribe = (fn: () => void) => {
   window.addEventListener(VOICE_SETTINGS_EVENT, fn);
@@ -12,6 +16,12 @@ const subscribe = (fn: () => void) => {
 export function VoiceSettings() {
   const on = useSyncExternalStore(subscribe, voiceEnabled, () => true);
   const auto = useSyncExternalStore(subscribe, voiceAutoSend, () => true);
+  const spoken = useSyncExternalStore(subscribe, speechLanguage, () => "auto");
+  const status = useQuery({
+    queryKey: ["speech-status"],
+    queryFn: () => api<{ available: boolean; languages?: string[] }>("/api/speech/status").catch(() => ({ available: false, languages: [] as string[] })),
+  });
+  const heard = LANGUAGES.filter((l) => status.data?.languages?.includes(l.code));
   return (
     <Card className="mb-4">
       <CardHeader
@@ -44,6 +54,23 @@ export function VoiceSettings() {
             </p>
           </div>
           <Switch aria-labelledby="voice-auto-label" checked={auto} onCheckedChange={setVoiceAutoSend} />
+        </div>
+        <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+          <div>
+            <p id="voice-language-label" className="text-sm font-medium">
+              I speak to the app in
+            </p>
+            <p className="text-sm text-muted-foreground">
+              The language your voice is understood in. "Same as the screen" follows the language of the menus. Languages this computer cannot yet hear fall back to English.
+            </p>
+          </div>
+          <Select
+            aria-labelledby="voice-language-label"
+            aria-label="Language I speak"
+            value={spoken}
+            onValueChange={setSpeechLanguage}
+            options={[{ value: "auto", label: "Same as the screen" }, ...heard.map((l) => ({ value: l.code, label: `${l.native} (${l.english})` }))]}
+          />
         </div>
       </CardBody>
     </Card>

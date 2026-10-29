@@ -17,8 +17,9 @@ limit = int(sys.argv[5]) if len(sys.argv) > 5 else 100
 A = os.path.join(root, "assets")
 pre = torch.jit.load(os.path.join(A, "preprocessor.ts"), map_location="cpu")
 opts = ort.SessionOptions(); opts.intra_op_num_threads = max(2, (os.cpu_count() or 4) // 2)
-enc = ort.InferenceSession(os.path.join(A, "encoder.onnx"), opts, providers=["CPUExecutionProvider"])
-ctc = ort.InferenceSession(os.path.join(A, "ctc_decoder.onnx"), opts, providers=["CPUExecutionProvider"])
+SUF = ".int8" if os.environ.get("INDIC_VARIANT") == "int8" else ""  # INDIC_VARIANT=int8 measures the 8-bit files (tools/asr/quantize_indic.py)
+enc = ort.InferenceSession(os.path.join(A, f"encoder{SUF}.onnx"), opts, providers=["CPUExecutionProvider"])
+ctc = ort.InferenceSession(os.path.join(A, f"ctc_decoder{SUF}.onnx"), opts, providers=["CPUExecutionProvider"])
 vocab = json.load(open(os.path.join(A, "vocab.json"), encoding="utf-8"))
 masks = json.load(open(os.path.join(A, "language_masks.json"), encoding="utf-8"))
 BLANK = 256
@@ -36,7 +37,10 @@ def transcribe(wav):
 
 def norm(s):
     s = unicodedata.normalize("NFC", s.lower())
-    s = re.sub(r"[^\w\s]", " ", s)  # punctuation out; letters, marks and digits stay
+    # punctuation and symbols out; letters, combining marks (the vowel signs of Indian scripts), digits and spaces stay.
+    # (A regex like [^\w\s] also deletes the vowel signs and chops words into pieces, which makes the error rate look lower
+    # than it is: that was in this file until 29/10/2026 and made every Indian-script word error rate too optimistic.)
+    s = "".join(" " if unicodedata.category(c)[0] in "PS" else c for c in s)
     s = "".join(c for c in s if unicodedata.category(c)[0] in "LMNZ" or c.isspace())
     return re.sub(r"\s+", " ", s).strip()
 

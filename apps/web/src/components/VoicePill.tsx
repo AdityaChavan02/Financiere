@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Mic, MicOff, Send, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
+import { useLanguage } from "@/lib/i18n";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
@@ -19,6 +20,8 @@ import {
   isMoneyAction,
   microphoneProblem,
   rmsLevel,
+  languageToHear,
+  speechLanguage,
   VOICE_SETTINGS_EVENT,
   voiceAutoSend,
   voiceEnabled,
@@ -69,11 +72,16 @@ export function VoicePill() {
   // is a speech model installed? asked once the pill is opened; without one the pill still takes typing
   const speech = useQuery({
     queryKey: ["speech-status"],
-    queryFn: () => api<{ available: boolean; model: string }>("/api/speech/status").catch(() => ({ available: false, model: "" })),
+    queryFn: () => api<{ available: boolean; model: string; languages?: string[] }>("/api/speech/status").catch(() => ({ available: false, model: "", languages: [] as string[] })),
     enabled: open,
     staleTime: 5 * 60_000,
   });
   const speechReady = speech.data?.available === true;
+  // the phrase is heard in the language the screens are shown in when the install can hear it, and in English otherwise
+  const screenLanguage = useLanguage();
+  const speakRef = useRef("en");
+  const chosen = useSyncExternalStore(subscribe, speechLanguage, () => "auto");
+  speakRef.current = languageToHear(chosen, screenLanguage, speech.data?.languages);
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const audio = useRef<{ stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } | null>(null);
@@ -101,7 +109,7 @@ export function VoicePill() {
   const beginPhrase = useCallback((first: Float32Array[]) => {
     const s = {
       pending: [...first],
-      ready: api<{ id: string }>("/api/speech/stream", { method: "POST" }).then((r) => r.id),
+      ready: api<{ id: string }>(`/api/speech/stream?lang=${speakRef.current}`, { method: "POST" }).then((r) => r.id),
       chain: Promise.resolve(),
       timer: 0,
     };

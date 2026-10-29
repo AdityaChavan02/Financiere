@@ -25,6 +25,32 @@ export function setVoiceEnabled(on: boolean): void {
   window.dispatchEvent(new Event(VOICE_SETTINGS_EVENT));
 }
 
+const SPEECH_LANGUAGE_KEY = "financiere.voice.language";
+
+/** The language the person speaks to the app in: "auto" follows the screen language. Kept on this device. */
+export function speechLanguage(): string {
+  try {
+    return localStorage.getItem(SPEECH_LANGUAGE_KEY) || "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+export function setSpeechLanguage(code: string): void {
+  try {
+    localStorage.setItem(SPEECH_LANGUAGE_KEY, code);
+  } catch {
+    /* it holds for this session only */
+  }
+  window.dispatchEvent(new Event(VOICE_SETTINGS_EVENT));
+}
+
+/** Which language a phrase is heard in: the person's choice, or the screen's, if this install can hear it; English otherwise. */
+export function languageToHear(chosen: string, screen: string, available: readonly string[] | undefined): string {
+  const want = chosen === "auto" ? screen : chosen;
+  return available?.includes(want) ? want : "en";
+}
+
 /** Loudness of a block of samples (-1..1), as 0..1. The pill draws this, and the VAD listens to it. */
 export function rmsLevel(samples: ArrayLike<number>): number {
   if (samples.length === 0) return 0;

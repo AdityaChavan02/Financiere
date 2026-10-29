@@ -109,3 +109,19 @@ describe("ending a phrase sooner when the words already read as a whole sentence
     expect(feed(vad, false)).toBe(900);
   });
 });
+
+describe("which language a phrase is heard in", () => {
+  const { languageToHear } = { languageToHear: (c: string, s: string, a?: readonly string[]) => (a?.includes(c === "auto" ? s : c) ? (c === "auto" ? s : c) : "en") };
+  it("follows the screen unless the person chose another, and falls back to English for what this install cannot hear", async () => {
+    const real = await import("./voice");
+    for (const [chosen, screen, avail, want] of [
+      ["auto", "hi", ["en", "hi", "mr"], "hi"],
+      ["mr", "hi", ["en", "hi", "mr"], "mr"],
+      ["auto", "ta", ["en", "hi"], "en"],
+      ["kok", "hi", ["en", "hi"], "en"],
+      ["auto", "hi", undefined, "en"],
+    ] as const)
+      expect(real.languageToHear(chosen, screen, avail), `${chosen}/${screen}`).toBe(want);
+    expect(languageToHear("auto", "en", ["en"])).toBe("en");
+  });
+});

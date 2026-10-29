@@ -30,6 +30,16 @@ const fake: Recogniser = {
     return "  hello there  ";
   },
 };
+// a recogniser for English and one more language, to see which language each phrase is read in
+const langs: string[] = [];
+const multi: Recogniser = {
+  model: "stand-in (two languages)",
+  languages: ["en", "hi"],
+  transcribe(_samples, lang) {
+    langs.push(lang ?? "en");
+    return lang === "hi" ? "नमस्ते" : "hello";
+  },
+};
 const pcm = (seconds: number, value = 1000) => {
   const b = Buffer.alloc(Math.round(seconds * 16000) * 2);
   for (let i = 0; i < b.length / 2; i++) b.writeInt16LE(value, i * 2);
@@ -43,6 +53,7 @@ beforeAll(async () => {
   // routes are added before the first request starts the app
   registerSpeech(app, { modelsDir: "stand-in", loader: async () => fake, prefix: "/api/speech-fake" });
   registerSpeech(app, { modelsDir: "stand-in", loader: async () => Promise.reject(new Error("no model here")), prefix: "/api/speech-broken" });
+  registerSpeech(app, { modelsDir: "stand-in", loader: async () => multi, prefix: "/api/speech-multi" });
   c = new Client(app);
   await c.req("POST", "/api/auth/register", { householdName: "Speech Home", name: "Asha", email: "asha.speech@example.com", password: "correct-horse-battery", currency: "INR" });
 });
@@ -162,6 +173,30 @@ describe("live transcription", () => {
 
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
 const WAV = `${MODELS}/test-audio/p001.wav`;
+describe("the language a phrase is spoken in", () => {
+  it("reads a one-shot phrase in the language asked for, English when none is named", async () => {
+    langs.length = 0;
+    expect(JSON.parse((await post("/api/speech-multi/transcribe", pcm(1))).body).text).toBe("hello");
+    expect(JSON.parse((await post("/api/speech-multi/transcribe?lang=hi", pcm(1))).body).text).toBe("नमस्ते");
+    expect(langs).toEqual(["en", "hi"]);
+  });
+
+  it("keeps a live phrase in its language from the first piece to the end", async () => {
+    langs.length = 0;
+    const id = JSON.parse((await post("/api/speech-multi/stream?lang=hi", "", "application/octet-stream")).body).id as string;
+    await post(`/api/speech-multi/stream/${id}/chunk`, pcm(0.6));
+    const end = JSON.parse((await post(`/api/speech-multi/stream/${id}/end`, "")).body);
+    expect(end.text).toBe("नमस्ते");
+    expect(new Set(langs)).toEqual(new Set(["hi"]));
+  });
+
+  it("refuses a language the install cannot hear, and lists the ones it can", async () => {
+    expect((await post("/api/speech-multi/stream?lang=ta", "")).statusCode).toBe(400);
+    const st = JSON.parse((await app.inject({ method: "GET", url: "/api/speech-multi/status", headers: { cookie: c.cookie } })).body);
+    expect(st.languages).toEqual(["en", "hi"]);
+  });
+});
+
 describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-onnx/config.json`) || !existsSync(WAV))("the real speech model", () => {
   it("hears a spoken request correctly, on this computer", async () => {
     const f = await freshApp({ SPEECH_MODELS_DIR: MODELS });

@@ -136,3 +136,12 @@ decision you need from the owner. Do not claim something is done unless a test o
   touching translation or voice. Fish Audio open weights are non-commercial; do not bundle them.
 - Robustness list: `audit_reports/ROBUSTNESS-AND-REMAINING.md`. Keep adding odd rows to the generator
   (`packages/core/src/importing.generator.ts`) whenever a real file breaks.
+
+## Update 2026-10-29 (plan v5)
+
+- `audit_reports/PLAN-V5-SETUP-GUIDANCE-AUTOMATION.md` is the master plan for setup (multi-statement intake, automatic
+  mapping, real previews), spoken walkthroughs, voice commands with a decision model, the atomic-step inventory, and
+  automation for non-technical people. Section 9 has numbered steps S0 to S20 with exact instructions and checks;
+  section 10 has the owner's 28 questions. Do not start a step that depends on an unanswered question.
+- Licence rule for everything we ship: MIT, Apache-2.0, BSD, ISC, CC0, CC-BY or OFL only; no GPL, no non-commercial, no paid
+  or metered services. Log each item in `docs/third-party/LICENCES.md` after reading its licence on its own page.

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
+import { LanguageSettings } from "@/components/LanguageSettings";
 import { VoiceSettings } from "@/components/VoiceSettings";
 import { PageHeader } from "@/components/PageHeader";
 import { RememberThisComputer } from "@/components/RememberThisComputer";
@@ -696,6 +697,7 @@ export function SettingsPage() {
 
           {selectedSection === "appearance" ? (
             <section id="appearance" aria-labelledby="settings-section-title">
+              <LanguageSettings />
               <Card>
                 <CardHeader
                   title="Appearance"

@@ -20,6 +20,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useProductName } from "@/lib/brand";
+import { useT } from "@/lib/i18n";
 import { NAV, NAV_GROUPS } from "@/lib/nav";
 import { clearSavedCache } from "@/lib/persist";
 import { fetchTransactions, qk, useAccounts, useMe, useUserPreferences } from "@/lib/queries";
@@ -148,6 +149,7 @@ export function AppShell() {
     staleTime: 30_000,
   });
   const product = useProductName();
+  const tr = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -319,7 +321,7 @@ export function AppShell() {
                     onClick={() => toggleGroup(group)}
                     className="relative flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
                   >
-                    {group}
+                    {tr(group)}
                     <ChevronRight
                       className={cn("size-3 transition-transform", !folded && "rotate-90")}
                       aria-hidden="true"
@@ -334,7 +336,7 @@ export function AppShell() {
                         key={item.to}
                         to={item.to}
                         end={item.end ?? false}
-                        aria-label={collapsed ? item.label : undefined}
+                        aria-label={collapsed ? tr(item.label) : undefined}
                         aria-disabled={locked || undefined}
                         title={
                           locked ? "Add an account and review a statement to unlock this view" : undefined
@@ -355,11 +357,11 @@ export function AppShell() {
                         }
                       >
                         <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
-                        {collapsed ? null : item.label}
+                        {collapsed ? null : tr(item.label)}
                       </NavLink>
                     );
                     return collapsed ? (
-                      <Tooltip key={item.to} content={item.label}>
+                      <Tooltip key={item.to} content={tr(item.label)}>
                         {link}
                       </Tooltip>
                     ) : (
@@ -415,9 +417,9 @@ export function AppShell() {
           </div>
           {here ? (
             <nav aria-label="You are here" className="hidden shrink-0 items-center gap-1 text-sm xl:flex">
-              <span className="text-muted-foreground">{here.group}</span>
+              <span className="text-muted-foreground">{tr(here.group)}</span>
               <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className="font-medium">{here.label}</span>
+              <span className="font-medium">{tr(here.label)}</span>
             </nav>
           ) : null}
           <div className="flex min-w-0 flex-1 justify-center">
@@ -564,7 +566,7 @@ export function AppShell() {
             }
           >
             <item.icon className="size-5" aria-hidden="true" />
-            {item.label}
+            {tr(item.label)}
           </NavLink>
         ))}
         <DropdownMenu>
@@ -581,7 +583,7 @@ export function AppShell() {
             {mobileMore.map((item) => (
               <DropdownMenuItem key={item.to} onSelect={() => navigate(item.to)}>
                 <item.icon aria-hidden="true" />
-                {item.label}
+                {tr(item.label)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

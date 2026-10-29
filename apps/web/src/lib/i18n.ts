@@ -1,0 +1,87 @@
+/**
+ * The language the screens are shown in. English is the source text and the fallback: anything without a translation
+ * shows in English rather than blank. The choice is kept on this device. Urdu is written right to left.
+ */
+import { useSyncExternalStore } from "react";
+import { KEYS, TABLE } from "./locales";
+
+export interface Language {
+  code: string;
+  /** The language's own name, in its own script */
+  native: string;
+  english: string;
+  rtl?: boolean;
+  /** States and territories where it is the main language, for the picker's hint */
+  where: string;
+}
+
+export const LANGUAGES: readonly Language[] = [
+  { code: "en", native: "English", english: "English", where: "India-wide; Arunachal Pradesh, Meghalaya, Nagaland" },
+  { code: "hi", native: "हिन्दी", english: "Hindi", where: "Uttar Pradesh, Bihar, Madhya Pradesh, Rajasthan, Haryana, Delhi, Himachal, Uttarakhand, Jharkhand, Chhattisgarh" },
+  { code: "mr", native: "मराठी", english: "Marathi", where: "Maharashtra" },
+  { code: "bn", native: "বাংলা", english: "Bengali", where: "West Bengal, Tripura" },
+  { code: "te", native: "తెలుగు", english: "Telugu", where: "Andhra Pradesh, Telangana" },
+  { code: "ta", native: "தமிழ்", english: "Tamil", where: "Tamil Nadu, Puducherry" },
+  { code: "gu", native: "ગુજરાતી", english: "Gujarati", where: "Gujarat" },
+  { code: "kn", native: "ಕನ್ನಡ", english: "Kannada", where: "Karnataka" },
+  { code: "ml", native: "മലയാളം", english: "Malayalam", where: "Kerala, Lakshadweep" },
+  { code: "or", native: "ଓଡ଼ିଆ", english: "Odia", where: "Odisha" },
+  { code: "pa", native: "ਪੰਜਾਬੀ", english: "Punjabi", where: "Punjab" },
+  { code: "as", native: "অসমীয়া", english: "Assamese", where: "Assam" },
+  { code: "ur", native: "اردو", english: "Urdu", rtl: true, where: "Jammu and Kashmir, Telangana" },
+  { code: "kok", native: "कोंकणी", english: "Konkani", where: "Goa" },
+  { code: "ne", native: "नेपाली", english: "Nepali", where: "Sikkim" },
+];
+
+const STORE = "financiere.language";
+const EVENT = "financiere:language";
+const known = (c: string | null): c is string => !!c && LANGUAGES.some((l) => l.code === c);
+
+export function currentLanguage(): string {
+  try {
+    const c = localStorage.getItem(STORE);
+    return known(c) ? c : "en";
+  } catch {
+    return "en";
+  }
+}
+
+/** The screen text for a language: pure, so tests can check every language without a browser. */
+export function translate(code: string, text: string): string {
+  const i = (KEYS as readonly string[]).indexOf(text);
+  return i < 0 ? text : (TABLE[code]?.[i] ?? text);
+}
+
+function apply(code: string): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = code;
+  document.documentElement.dir = LANGUAGES.find((l) => l.code === code)?.rtl ? "rtl" : "ltr";
+}
+
+export function setLanguage(code: string): void {
+  if (!known(code)) return;
+  try {
+    localStorage.setItem(STORE, code);
+  } catch {
+    /* kept for this visit only */
+  }
+  apply(code);
+  window.dispatchEvent(new Event(EVENT));
+}
+
+const subscribe = (cb: () => void) => {
+  window.addEventListener(EVENT, cb);
+  return () => window.removeEventListener(EVENT, cb);
+};
+
+/** The screen's translator; the screen redraws when the language changes. */
+export function useT(): (text: string) => string {
+  const code = useSyncExternalStore(subscribe, currentLanguage, () => "en");
+  return (text) => translate(code, text);
+}
+
+export function useLanguage(): string {
+  return useSyncExternalStore(subscribe, currentLanguage, () => "en");
+}
+
+apply(currentLanguage());

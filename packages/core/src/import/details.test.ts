@@ -111,3 +111,13 @@ describe("the bank and account type come from the text above the table only", ()
     expect(detectBankAndType(rows.slice(0, 0))).toEqual({ bank: "", accountType: "" });
   });
 });
+
+describe("the kind of account printed right after the account number", () => {
+  it("reads SAVINGS or CURRENT after the number", () => {
+    expect(detectBankAndType([["HDFC BANK"], ["Account No : 123456789012 SAVINGS"]])).toEqual({ bank: "HDFC Bank", accountType: "Savings" });
+    expect(detectBankAndType([["Account No : 123456789012 CURRENT"]]).accountType).toBe("Current");
+  });
+  it("does not invent a kind when the number stands alone", () => {
+    expect(detectBankAndType([["HDFC BANK"], ["Account No : 123456789012"]]).accountType).toBe("");
+  });
+});

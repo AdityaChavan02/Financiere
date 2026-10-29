@@ -79,9 +79,15 @@ export function detectBankAndType(rowsAboveHeader: readonly (readonly Cell[])[])
   const t = flat(rowsAboveHeader);
   const ifsc = /\b([A-Z]{4})0[A-Z0-9]{6}\b/.exec(t.toUpperCase());
   const bank = (ifsc && IFSC_BANKS[ifsc[1] as string]) || (STATEMENT_BANKS.find(([, re]) => re.test(t))?.[0] ?? "");
+  // some banks print the kind right after the account number: "Account No : 123456789012 SAVINGS"
+  const after = /\b(?:a\/c|account)\s*(?:no|number)\.?\s*:?\s*[A-Za-z0-9-]{6,}\s+(savings|current)\b/i.exec(t)?.[1]?.toLowerCase();
   const kind = (labelled: string, loose: string) =>
     new RegExp(`\\b(?:account\\s*type|a\\/c\\s*type)\\s*[:\\-]?\\s*(?:${labelled})\\b|\\b(?:${loose})\\b`, "i").test(t);
-  const accountType: DetectedAccountType = kind("credit\\s*card|card", "credit card|card statement")
+  const accountType: DetectedAccountType = after === "savings"
+    ? "Savings"
+    : after === "current"
+      ? "Current"
+      : kind("credit\\s*card|card", "credit card|card statement")
     ? "Credit card"
     : kind("fixed deposit|term deposit|fd", "fixed deposit|term deposit|fd account")
       ? "Fixed deposit"

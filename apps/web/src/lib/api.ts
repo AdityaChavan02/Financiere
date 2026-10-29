@@ -146,3 +146,17 @@ export async function downloadPost(
   const skipped = res.headers.get("x-backup-skipped");
   return { skipped: skipped ? (JSON.parse(decodeURIComponent(skipped)) as string[]) : [] };
 }
+
+/** Several files in one request (statement intake). The server reads each on its own. */
+export async function uploadMany<T>(path: string, files: File[]): Promise<T> {
+  const form = new FormData();
+  for (const f of files) form.append("file", f, f.name);
+  const res = await fetch(path, { method: "POST", body: form, headers: { "X-Financer-CSRF": "1" }, credentials: "same-origin" });
+  const text = await res.text();
+  const data = text ? (JSON.parse(text) as unknown) : undefined;
+  if (!res.ok) {
+    const e = (data as { error?: { code?: string; message?: string } } | undefined)?.error;
+    throw new ApiError(res.status, e?.code ?? "error", e?.message ?? "Upload failed");
+  }
+  return data as T;
+}

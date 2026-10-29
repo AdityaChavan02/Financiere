@@ -8,7 +8,7 @@
 }
 @media (min-width: 1024px) {
   .onboarding-layout {
-    width: min(100%, 80rem);
+    width: min(100%, 90rem);
   }
   .onboarding-panels > section,
   .onboarding-panels > aside {
@@ -436,5 +436,12 @@ input[type="password"]::-ms-clear {
 @media (prefers-reduced-motion: reduce) {
   .help-demo-enter {
     animation: none;
+  }
+}
+
+/* on laptop screens the page itself is one screen tall (lg:h-dvh with padding), so the layout fills that, not another 100dvh on top of it */
+@media (min-width: 1024px) and (max-height: 850px) {
+  .onboarding-glow > .onboarding-layout {
+    height: 100%;
   }
 }

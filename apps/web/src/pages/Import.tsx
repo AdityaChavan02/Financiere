@@ -575,8 +575,8 @@ export function ImportPage() {
               {normalized.proof.status === "verified" ? (
                 <Badge tone="success">
                   <CheckCircle2 className="size-3" aria-hidden="true" /> Adds up to the cent: opening{" "}
-                  <MoneyText minor={normalized.proof.openingMinor} currency={currency} /> and closing{" "}
-                  <MoneyText minor={normalized.proof.closingMinor} currency={currency} />
+                  <MoneyText minor={normalized.proof.openingMinor} currency={currency} tone="plain" showIcon={false} /> and closing{" "}
+                  <MoneyText minor={normalized.proof.closingMinor} currency={currency} tone="plain" showIcon={false} />
                 </Badge>
               ) : normalized.proof.status === "unverified" ? (
                 <Badge tone="warning">

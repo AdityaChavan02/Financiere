@@ -79,6 +79,10 @@ export function groupStatements(
     const sameBank = (a: KnownAccount) => a.institution === "" || g.bank === "" || norm(a.institution) === norm(g.bank);
     const sameType = (a: KnownAccount) => a.accountType === "" || g.accountType === "" || norm(a.accountType) === norm(g.accountType);
 
+    if (g.accountType === "" && g.ending !== null && g.bank !== "" && !accounts.some((a) => a.last4 !== null && a.last4.toUpperCase() === g.ending && sameBank(a))) {
+      g.needsCheck = true;
+      g.reason = "The statement does not say what kind of account this is. Choose the type.";
+    }
     if (g.ending !== null) {
       const hits = accounts.filter((a) => a.last4 !== null && a.last4.toUpperCase() === g.ending && sameBank(a) && sameType(a));
       if (hits.length === 1) g.existingAccountId = (hits[0] as KnownAccount).id;

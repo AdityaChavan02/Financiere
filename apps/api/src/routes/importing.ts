@@ -52,6 +52,8 @@ interface IntakeFile {
   closingMinor?: string | null;
   proof?: "verified" | "unverified" | "broken";
   blockingIssues?: number;
+  table?: unknown[][];
+  truncated?: boolean;
   details?: Record<string, string | undefined>;
 }
 
@@ -64,7 +66,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
    * bank printed) and how the files group into accounts. The rows are not sent back: the person's screen asks for a
    * single file again (POST /parse) when it needs to fix one. Details are personal data: never logged.
    */
-  app.post("/intake", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request) => {
+  app.post<{ Querystring: { table?: string } }>("/intake", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request) => {
     const a = requireWriter(request);
     const files: { name: string; buffer: Buffer | null; tooBig: boolean }[] = [];
     for await (const part of request.parts({ limits: { files: MAX_INTAKE_FILES } })) {
@@ -106,6 +108,8 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           closingMinor: rec.status === "verified" ? rec.closingMinor.toString() : null,
           proof: rec.status,
           blockingIssues: analysis.issues.filter((x) => x.blocking).length,
+          // the screen asks for the table when it needs to show and fix rows; summaries alone are cheap
+          ...(request.query.table === "1" ? { table: out.table, truncated: out.table.length >= MAX_ROWS } : {}),
           // shown to the person masked; the full values travel only with the file itself (/parse) and the commit
           details: Object.fromEntries(
             Object.entries(d.fields).map(([k, v]) => [k, v !== undefined && SENSITIVE_DETAIL_FIELDS.has(k) ? maskTail(v) : v]),

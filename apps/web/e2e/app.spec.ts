@@ -20,7 +20,7 @@ async function expectNoA11yViolations(page: Page, label: string) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   const summary = results.violations.map(
-    (v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s) e.g. ${v.nodes[0]?.target.join(" ")}`,
+    (v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s) e.g. ${v.nodes[0]?.target.join(" ")} ${v.nodes[0]?.any[0]?.message ?? ""}`,
   );
   expect(summary, `accessibility violations on ${label}`).toEqual([]);
 }
@@ -116,7 +116,7 @@ test("import a statement: map, review (balance check), commit, re-import is safe
   await expectNoA11yViolations(page, "import: map columns");
   await page.getByRole("button", { name: "Review rows" }).click();
   await expect(page.getByText("4 ready")).toBeVisible();
-  await expect(page.getByText(/Running balance adds up/)).toBeVisible();
+  await expect(page.getByText(/Adds up to the cent/)).toBeVisible();
   await expectNoA11yViolations(page, "import: review");
   await page.getByRole("button", { name: "Import 4 transactions" }).click();
   await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();

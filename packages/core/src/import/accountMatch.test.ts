@@ -94,3 +94,12 @@ describe("matching to accounts already in the household", () => {
     expect(g[0]?.reason).toMatch(/probably your HDFC Savings/);
   });
 });
+
+describe("a statement that does not say what kind of account it is", () => {
+  it("is flagged so the person chooses, unless it matches an account they already have", () => {
+    expect(groupStatements([st("a", "HDFC Bank", "", "6900")])[0]).toMatchObject({ needsCheck: true });
+    expect(groupStatements([st("a", "HDFC Bank", "", "6900")])[0]?.reason).toMatch(/kind of account/);
+    const mine = acct("acc-1", "HDFC Savings", "HDFC Bank", "Savings", "6900");
+    expect(groupStatements([st("a", "HDFC Bank", "", "6900")], [mine])[0]).toMatchObject({ existingAccountId: "acc-1", needsCheck: false });
+  });
+});

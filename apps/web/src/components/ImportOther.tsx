@@ -312,7 +312,7 @@ export function ImportOther() {
                   <summary className="cursor-pointer font-medium">
                     Every row this file adds ({s.counts.transactions})
                   </summary>
-                  <div className="mt-2 max-h-80 overflow-auto rounded-md border border-border">
+                  <div tabIndex={0} role="region" aria-label="Every row in this file" className="mt-2 max-h-80 overflow-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <table className="w-full min-w-[480px] text-sm">
                       <caption className="sr-only">Rows to be imported</caption>
                       <thead className="sticky top-0 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">

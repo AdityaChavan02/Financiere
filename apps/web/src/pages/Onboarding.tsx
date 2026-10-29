@@ -1,45 +1,42 @@
 import {
   addDays,
-  applyFixesToTable,
-  type ChosenFix,
-  type ColumnMapping,
   DEFAULT_CURRENCY,
-  dateOrderWarning,
-  deriveOpening,
-  detectBankAndType,
-  detectHeaderRow,
-  findStatementSummary,
+  DETAIL_FIELDS,
   formatMoney,
   type ImportRow,
-  isCompleteMapping,
+  type KnownAccount,
   money,
-  normalizeRows,
-  openingMismatch,
-  suggestMapping,
 } from "@financer/core";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
-  FileSpreadsheet,
   Heart,
   Landmark,
   LockKeyhole,
   Moon,
   Sparkles,
   Sun,
-  Upload,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { BankLogo } from "@/components/BankLogo";
-import { RowIssuesPanel } from "@/components/RowIssues";
+import { MAX_FILE_MB, StatementStep } from "@/components/StatementStep";
 import { Button } from "@/components/ui/button";
-import { ApiError, api, upload } from "@/lib/api";
+import { ApiError, api, uploadMany } from "@/lib/api";
 import { dateLabel } from "@/lib/money";
 import { invalidateMoney, qk, useAccounts, useMe } from "@/lib/queries";
 import { useSimpleMode } from "@/lib/simple-mode";
+import {
+  type AccountPlan,
+  buildEntry,
+  importable,
+  type IntakeResult,
+  planAccounts,
+  type StatementEntry,
+  viewOf,
+} from "@/lib/statement-set";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -70,14 +67,7 @@ const BANKS = [
   "Bandhan Bank",
   "Other / not listed",
 ];
-const STEPS = [
-  "Your starting point",
-  "Your banks",
-  "Statement preview",
-  "What to track",
-  "Your preferences",
-  "You’re ready",
-];
+const STEPS = ["Your starting point", "Your banks", "Your statements", "About you", "You’re ready"];
 const ACCOUNT_TYPES = ["Savings", "Current", "Loan", "Demat", "Fixed deposit", "Credit card", "Other"];
 const TRACK_AREAS = [
   ["spending", "Everyday spending and budgets"],
@@ -127,7 +117,6 @@ const QUOTES = [
     evidenceLabel: "Oaktree · original memo",
   },
 ];
-type ParsedFile = { filename: string; rows: (string | number | null)[][]; truncated: boolean };
 type SetupState = {
   complete: boolean;
   skipped: number[];
@@ -149,6 +138,19 @@ const ACCOUNT_KIND: Record<string, { kind: string; subtype: string }> = {
   "Credit card": { kind: "credit_card", subtype: "" },
   Other: { kind: "other", subtype: "" },
 };
+
+/** The label the setup uses for an account that already exists (its kind and subtype), or "" when it has none. */
+function typeLabel(kind: string, subtype: string): string {
+  for (const [label, facts] of Object.entries(ACCOUNT_KIND))
+    if (facts.kind === kind && facts.subtype === (subtype ?? "")) return label;
+  return kind === "bank" ? "Savings" : "";
+}
+/** Two files that hold the same statement, whatever they are called: same rows, same days, same money in and out. */
+function sameStatement(e: StatementEntry): string {
+  const rows = e.base.chronological;
+  const total = rows.reduce((n, r) => n + r.amountMinor, 0n);
+  return [rows.length, rows[0]?.date ?? "", rows[rows.length - 1]?.date ?? "", total].join("|");
+}
 
 function readSetup(userId: string): SetupState {
   try {
@@ -192,55 +194,52 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const theme = useTheme();
   const simpleMode = useSimpleMode();
-  const inputRef = useRef<HTMLInputElement>(null);
   const userId = me.data?.user.id ?? "new-user";
   const [setup, setSetup] = useState<SetupState>(() => readSetup(userId));
-  const [step, setStep] = useState(() => readSetup(userId).skipped[0] ?? 0);
-  const [file, setFile] = useState<ParsedFile | null>(null);
-  const [headerRow, setHeaderRow] = useState(0);
-  const [mapping, setMapping] = useState<Partial<ColumnMapping>>({});
-  // the person's choices for rows that cannot be read as they stand (skip, borrow a date, type it)
-  const [fixes, setFixes] = useState<ChosenFix[]>([]);
-  const [accountBank, setAccountBank] = useState("");
-  const [accountType, setAccountType] = useState("");
-  const [statementBank, setStatementBank] = useState("");
-  const [statementAccountType, setStatementAccountType] = useState("");
-  const [accountName, setAccountName] = useState("");
-  const [existingAccountId, setExistingAccountId] = useState("");
-  const [createdAccountId, setCreatedAccountId] = useState("");
+  const [step, setStep] = useState(() => Math.min(readSetup(userId).skipped[0] ?? 0, STEPS.length - 1));
+  // the statements the person added, however many; each is read, checked and grouped into accounts on this screen
+  const [entries, setEntries] = useState<StatementEntry[]>([]);
+  const [rejected, setRejected] = useState<{ filename: string; error: string }[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [targets, setTargets] = useState<Record<string, string>>({});
+  const [created, setCreated] = useState<Record<string, string>>({});
+  const written = useRef(new Set<string>());
+  const entriesRef = useRef<StatementEntry[]>([]);
+  entriesRef.current = entries;
+  const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [acceptTruncated, setAcceptTruncated] = useState(false);
+  const [intro, setIntro] = useState(() => {
+    try {
+      return localStorage.getItem("financiere.onboarding.intro-seen") !== "1";
+    } catch {
+      return false;
+    }
+  });
   const [quoteOffset] = useState(() => Math.floor(Math.random() * QUOTES.length));
-  const header = headerRow;
   const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
-  const normalizedPreview = useMemo(() => {
-    if (!file || !isCompleteMapping(mapping)) return null;
-    const table = fixes.length > 0 ? applyFixesToTable(file.rows, mapping as ColumnMapping, fixes) : file.rows;
-    return normalizeRows(table, headerRow, mapping as ColumnMapping, currency);
-  }, [file, mapping, headerRow, currency, fixes]);
-  const derivedOpening = useMemo(
-    () => (normalizedPreview?.rows.length ? deriveOpening(normalizedPreview.rows) : null),
-    [normalizedPreview],
-  );
   const firstName = me.data?.user.name.trim().split(/\s+/)[0] ?? "there";
-  const dateWarning = useMemo(
-    () => (file ? dateOrderWarning(file.rows, headerRow, mapping) : null),
-    [file, headerRow, mapping],
-  );
-  // an opening balance the statement states in words, checked against the one its balance column works out to
-  const openingWarning = useMemo(
-    () =>
-      file && derivedOpening?.ok
-        ? openingMismatch(
-            findStatementSummary(file.rows, currency).opening,
-            derivedOpening.openingMinor,
-            currency,
-          )
-        : null,
-    [file, derivedOpening, currency],
-  );
   const quote = QUOTES[(step + quoteOffset) % QUOTES.length] ?? QUOTES[0]!;
+
+  const views = useMemo(() => entries.map((e) => viewOf(e, currency)), [entries, currency]);
+  const existing = useMemo(() => (accounts.data ?? []).filter((a) => !a.archived), [accounts.data]);
+  const known = useMemo<KnownAccount[]>(
+    () =>
+      existing.map((a) => ({
+        id: a.id,
+        name: a.name,
+        institution: a.institution,
+        accountType: typeLabel(a.kind, a.subtype),
+        last4: a.last4 || null,
+      })),
+    [existing],
+  );
+  const plans = useMemo(() => planAccounts(views, known, currency), [views, known, currency]);
+  const nameOf = (p: AccountPlan) =>
+    names[p.key] ??
+    (`${p.bank} ${p.accountType}${p.ending ? ` ••${p.ending}` : ""}`.trim() || "My account");
+  const targetOf = (p: AccountPlan) => targets[p.key] ?? p.existingAccountId ?? "";
+  const importableViews = views.filter(importable);
 
   function update(next: Partial<SetupState>) {
     setSetup((current) => {
@@ -249,45 +248,157 @@ export function OnboardingPage() {
       return value;
     });
   }
-  async function inspectFile(selected: File) {
-    setError("");
-    setBusy(true);
+  function endIntro() {
+    setIntro(false);
     try {
-      const parsed = await upload<ParsedFile>("/api/import/parse", selected);
-      setFile(parsed);
-      setFixes([]);
-      setAcceptTruncated(false);
-      // the bank and account type are printed above the table, so only the rows above the header are read for them
-      const detectedHeader = detectHeaderRow(parsed.rows);
-      const detectedAccount = detectBankAndType(parsed.rows.slice(0, detectedHeader));
-      setStatementBank(detectedAccount.bank);
-      setStatementAccountType(detectedAccount.accountType);
-      if (detectedAccount.bank) setAccountBank(detectedAccount.bank);
-      if (detectedAccount.accountType) setAccountType(detectedAccount.accountType);
-      if (detectedAccount.bank || detectedAccount.accountType) {
-        setAccountName([detectedAccount.bank, detectedAccount.accountType].filter(Boolean).join(" "));
-      }
-      setHeaderRow(detectedHeader);
-      setMapping(suggestMapping(parsed.rows[detectedHeader] ?? []));
-      update({ fileName: parsed.filename || selected.name });
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "We couldn’t read that file. Try an Excel or CSV statement.",
-      );
-    } finally {
-      setBusy(false);
+      localStorage.setItem("financiere.onboarding.intro-seen", "1");
+    } catch {
+      /* the intro simply shows again next time */
     }
   }
+  async function addFiles(files: File[]) {
+    setError("");
+    setBusy(true);
+    const bad: { filename: string; error: string }[] = [];
+    const fresh: StatementEntry[] = [];
+    const usable = files.filter((f) => {
+      if (f.size > MAX_FILE_MB * 1024 * 1024) bad.push({ filename: f.name, error: `Larger than ${MAX_FILE_MB} MB` });
+      else if (f.size === 0) bad.push({ filename: f.name, error: "The file is empty" });
+      else return true;
+      return false;
+    });
+    try {
+      // a few at a time, so a long list shows its progress and one slow file does not hold up the rest
+      for (let i = 0; i < usable.length; i += 5) {
+        const batch = usable.slice(i, i + 5);
+        setProgress(`Reading ${Math.min(i + batch.length, usable.length)} of ${usable.length}…`);
+        const res = await uploadMany<{ files: IntakeResult[] }>("/api/import/intake?table=1", batch);
+        for (const r of res.files) {
+          const built = buildEntry(r, currency);
+          if ("error" in built) bad.push({ filename: built.filename, error: built.error });
+          else {
+            // a statement that does not say its kind takes the one the person chose for that bank in step 2, when it was just one
+            const chosen = setup.bankAccounts[built.entry.bank];
+            if (!built.entry.accountType && chosen?.length === 1) built.entry.accountType = chosen[0] as string;
+            fresh.push(built.entry);
+          }
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "We couldn’t read those files. Please try again.");
+    }
+    // the same statement chosen twice (same name, same rows, same dates) is kept once
+    const seen = new Set(entriesRef.current.map((e) => sameStatement(e)));
+    const kept: StatementEntry[] = [];
+    for (const e of fresh) {
+      const k = sameStatement(e);
+      if (seen.has(k)) bad.push({ filename: e.filename, error: "Already added" });
+      else {
+        seen.add(k);
+        kept.push(e);
+      }
+    }
+    setEntries((current) => [...current, ...kept]);
+    setRejected((r) => [...r, ...bad]);
+    setProgress("");
+    setBusy(false);
+  }
+  const patchEntry = (id: string, patch: (e: StatementEntry) => StatementEntry) =>
+    setEntries((list) => list.map((e) => (e.id === id ? patch(e) : e)));
+
   function skip() {
     if (step === 2) {
-      setFile(null);
-      setMapping({});
-      setExistingAccountId("");
+      setEntries([]);
+      setRejected([]);
     }
     update({ skipped: [...new Set([...setup.skipped, step])] });
     if (step < STEPS.length - 1) setStep(step + 1);
     else finish(true);
   }
+
+  async function ensureAccount(p: AccountPlan): Promise<string> {
+    const chosen = targetOf(p) || created[p.key];
+    if (chosen) return chosen;
+    if (!p.bank || !p.accountType) throw new Error("Choose the bank and account type for each new account.");
+    const name = nameOf(p).trim();
+    if (!name) throw new Error("Enter a name for each new account.");
+    const ordered = p.views.filter(importable).sort((a, b) => ((a.periodFrom ?? "") < (b.periodFrom ?? "") ? -1 : 1));
+    const first = ordered[0];
+    const firstDate = first?.periodFrom;
+    if (!first || !firstDate) throw new Error("No transaction rows were found in these statements.");
+    // the opening balance is worked out from the earliest statement's own balance column; a file without one starts at zero
+    const rec = first.analysis.reconciliation;
+    const facts = ACCOUNT_KIND[p.accountType] ?? { kind: "bank", subtype: "" };
+    const made = await api<{ account: { id: string } }>("/api/accounts", {
+      method: "POST",
+      body: {
+        name,
+        kind: facts.kind,
+        subtype: facts.subtype,
+        currency,
+        institution: p.bank,
+        openingBalanceMinor: (rec.status === "verified" ? rec.openingMinor : 0n).toString(),
+        openingDate: rec.status === "verified" ? rec.openingDate : addDays(firstDate, -1),
+        details: {},
+        excludeFromReports: false,
+        visibility: "household",
+      },
+    });
+    setCreated((c) => ({ ...c, [p.key]: made.account.id }));
+    return made.account.id;
+  }
+
+  async function importStatements() {
+    let imported = 0;
+    let skippedRows = 0;
+    const labels: string[] = [];
+    for (const p of plans) {
+      const todo = p.views.filter((v) => importable(v) && !written.current.has(v.entry.id));
+      if (todo.length === 0) continue;
+      const accountId = await ensureAccount(p);
+      labels.push(accounts.data?.find((a) => a.id === accountId)?.name ?? nameOf(p));
+      for (const v of todo.sort((a, b) => ((a.periodFrom ?? "") < (b.periodFrom ?? "") ? -1 : 1))) {
+        try {
+          const res = await api<{ imported: number; skipped: number }>("/api/import/commit", {
+            method: "POST",
+            body: {
+              accountId,
+              filename: v.entry.filename,
+              rows: v.rows.map((row: ImportRow) => ({
+                line: row.line,
+                date: row.date,
+                description: row.description,
+                reference: row.reference,
+                amountMinor: row.amountMinor.toString(),
+                balanceMinor: row.balanceMinor === null ? null : row.balanceMinor.toString(),
+              })),
+              details: Object.fromEntries(
+                Object.entries(v.entry.details).filter(([k, val]) => (DETAIL_FIELDS as readonly string[]).includes(k) && val),
+              ),
+            },
+          });
+          written.current.add(v.entry.id);
+          imported += res.imported;
+          skippedRows += res.skipped;
+        } catch (err) {
+          const why = err instanceof Error ? err.message : "it could not be saved";
+          throw new Error(`${v.entry.filename}: ${why}`);
+        }
+      }
+    }
+    if (imported + skippedRows > 0) {
+      await invalidateMoney(qc);
+      localStorage.setItem(
+        `financiere.onboarding.import-result.${userId}`,
+        JSON.stringify({
+          imported,
+          skipped: skippedRows,
+          accountName: labels.length === 1 ? labels[0] : `${labels.length} accounts`,
+        }),
+      );
+    }
+  }
+
   async function finish(skipped = false) {
     const next = {
       ...setup,
@@ -311,89 +422,7 @@ export function OnboardingPage() {
           },
         },
       });
-      if (file) {
-        if (file.truncated && !acceptTruncated)
-          throw new Error(
-            "This file is longer than 20,000 rows, so later transactions were not read. Tick the box under the statement preview to import just these rows, or split the file.",
-          );
-        const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
-        if (!isCompleteMapping(mapping))
-          throw new Error("Match the date, description, and amount columns before importing.");
-        const readable = fixes.length > 0 ? applyFixesToTable(file.rows, mapping as ColumnMapping, fixes) : file.rows;
-        const normalized = normalizeRows(readable, headerRow, mapping as ColumnMapping, currency);
-        if (!normalized.rows.length)
-          throw new Error(
-            normalized.errors[0]?.reason ?? "No transaction rows were found in this statement.",
-          );
-        if (normalized.errors.length)
-          throw new Error(
-            `${normalized.errors.length} row${normalized.errors.length === 1 ? "" : "s"} in this statement can't be read, so nothing was imported. The first is row ${normalized.errors[0]?.line}: ${normalized.errors[0]?.reason}. Correct it in the file and choose it again, or check the column choices above.`,
-          );
-        const opening = deriveOpening(normalized.rows);
-        if (mapping.balance !== undefined && !opening.ok && opening.reason === "does-not-reconcile")
-          throw new Error(
-            "The statement balances do not add up with these columns. Check the amount and balance columns before importing.",
-          );
-
-        let targetAccountId = existingAccountId;
-        if (!targetAccountId) {
-          if (!accountBank || !accountType)
-            throw new Error("Select the bank and account type for this statement.");
-          if (!accountName.trim()) throw new Error("Enter a name for the account you’re adding.");
-          const firstTransactionDate = normalized.rows.map((row) => row.date).sort()[0];
-          if (!firstTransactionDate) throw new Error("No transaction rows were found in this statement.");
-          if (!createdAccountId) {
-            const facts = ACCOUNT_KIND[accountType] ?? { kind: "bank", subtype: "" };
-            const created = await api<{ account: { id: string } }>("/api/accounts", {
-              method: "POST",
-              body: {
-                name: accountName.trim(),
-                kind: facts.kind,
-                subtype: facts.subtype,
-                currency,
-                institution: accountBank,
-                // worked out from the statement's own balance column; a file without one starts the account at zero
-                openingBalanceMinor: (opening.ok ? opening.openingMinor : 0n).toString(),
-                openingDate: opening.ok ? opening.openingDate : addDays(firstTransactionDate, -1),
-                details: {},
-                excludeFromReports: false,
-                visibility: "household",
-              },
-            });
-            targetAccountId = created.account.id;
-            setCreatedAccountId(targetAccountId);
-          } else targetAccountId = createdAccountId;
-        }
-        const imported = await api<{ imported: number; skipped: number; batchId: string }>(
-          "/api/import/commit",
-          {
-            method: "POST",
-            body: {
-              accountId: targetAccountId,
-              filename: file.filename,
-              rows: normalized.rows.map((row: ImportRow) => ({
-                line: row.line,
-                date: row.date,
-                description: row.description,
-                reference: row.reference,
-                amountMinor: row.amountMinor.toString(),
-                balanceMinor: row.balanceMinor === null ? null : row.balanceMinor.toString(),
-              })),
-            },
-          },
-        );
-        await invalidateMoney(qc);
-        setError("");
-        localStorage.setItem(
-          `financiere.onboarding.import-result.${userId}`,
-          JSON.stringify({
-            imported: imported.imported,
-            skipped: imported.skipped,
-            accountName:
-              accounts.data?.find((account) => account.id === targetAccountId)?.name ?? accountName,
-          }),
-        );
-      }
+      await importStatements();
       setSetup(next);
       void qc.invalidateQueries({ queryKey: ["user-preferences"] });
     } catch (err) {
@@ -428,42 +457,28 @@ export function OnboardingPage() {
       );
       return;
     }
-    if (step === 2 && !file) {
-      setError("Choose a statement to preview, or skip this step for now.");
+    if (step === 2 && views.filter((v) => !v.entry.left).length === 0) {
+      setError("Add at least one statement, or skip this step for now.");
+      return;
+    }
+    if (step === 2 && views.some((v) => !v.entry.left && v.state === "needs-look")) {
+      setError("Some rows need a look. Settle them, or remove that statement, and then continue.");
       return;
     }
     update({ skipped: setup.skipped.filter((skippedStep) => skippedStep !== step) });
+    setError("");
     if (step < STEPS.length - 1) setStep(step + 1);
     else finish();
   }
 
-  // rows made only of stars or rules (a masked divider under the header) are not worth showing in a preview
-  const previewRows = (file?.rows ?? [])
-    .slice(header)
-    .filter((row, i) => i === 0 || !row.every((cell) => /^[*=_ -]*$/.test(String(cell ?? ""))))
-    .slice(0, 4);
-  const progress = Math.round(((step + 1) / STEPS.length) * 100);
-
-  function selectMapping(key: keyof ColumnMapping, value: string) {
-    setFixes([]); // the column choices changed, so earlier row choices no longer apply
-    setMapping((current) => {
-      const next = { ...current };
-      if (!value) delete next[key];
-      else if (key === "dateOrder") next.dateOrder = value as "dmy" | "mdy";
-      else if (key === "invertSign") next.invertSign = value === "true";
-      else if (key !== "flagDebit" && key !== "flagCredit") next[key] = Number(value);
-      if (key === "amount" && value) {
-        delete next.debit;
-        delete next.credit;
-      }
-      if ((key === "debit" || key === "credit") && value) delete next.amount;
-      return next;
-    });
-  }
+  const progressPct = Math.round(((step + 1) / STEPS.length) * 100);
+  const summarySource = plans.find((p) => p.importableCount > 0);
+  const previewTx = (summarySource?.views.find(importable)?.rows ?? []).slice(0, 5);
 
   return (
     <main className="onboarding-glow min-h-dvh bg-background px-3 py-3 text-foreground sm:px-6 sm:py-4 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
-      <div className="onboarding-layout relative z-10 mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-7xl flex-col lg:h-full lg:min-h-0">
+      <div className="onboarding-layout relative z-10 mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-[90rem] flex-col lg:h-full lg:min-h-0">
+        {intro ? <LaunchIntro onDone={endIntro} /> : null}
         <header className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
           <a href="/" className="text-lg font-semibold tracking-tight">
             Financiere
@@ -500,14 +515,14 @@ export function OnboardingPage() {
           <div
             className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
             role="progressbar"
-            aria-valuenow={progress}
+            aria-valuenow={progressPct}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Setup progress"
           >
             <div
               className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `${progress}%` }}
+              style={{ width: `${progressPct}%` }}
             />
           </div>
           <span className="whitespace-nowrap text-sm text-muted-foreground">
@@ -515,7 +530,7 @@ export function OnboardingPage() {
           </span>
         </div>
 
-        <div className="onboarding-panels grid min-h-0 flex-1 items-start gap-4 lg:grid-cols-[1fr_1fr] xl:gap-5">
+        <div className="onboarding-panels grid min-h-0 flex-1 items-stretch gap-4 lg:grid-cols-[minmax(0,55fr)_minmax(520px,45fr)] lg:grid-rows-[minmax(0,1fr)] xl:gap-5">
           <section
             key={step}
             className="onboarding-enter flex min-h-0 flex-col rounded-2xl border border-border/80 bg-card/90 p-4 shadow-lg backdrop-blur sm:p-6 lg:h-full lg:overflow-y-auto"
@@ -654,300 +669,53 @@ export function OnboardingPage() {
 
             {step === 2 ? (
               <>
-                <p className="text-sm font-medium text-primary-text">Step 3 · Statement</p>
-                <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
-                  Let’s look at a statement together.
-                </h1>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Choose an Excel or CSV file. We’ll read its columns and show a small preview here. Nothing
-                  is imported or categorized until you review and confirm it.
-                </p>
-                <input
-                  ref={inputRef}
-                  className="sr-only"
-                  type="file"
-                  accept=".xls,.xlsx,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                  aria-label="Choose bank statement"
-                  onChange={(e) => {
-                    const selected = e.currentTarget.files?.[0];
-                    if (selected) void inspectFile(selected);
-                    e.currentTarget.value = "";
-                  }}
+                <StatementStep
+                  views={views.filter((v) => !v.entry.left)}
+                  plans={plans}
+                  rejected={rejected}
+                  busy={busy}
+                  progress={progress}
+                  currency={currency}
+                  banks={setup.banks.length ? setup.banks : BANKS}
+                  types={ACCOUNT_TYPES}
+                  existing={existing}
+                  names={Object.fromEntries(plans.map((p) => [p.key, nameOf(p)]))}
+                  targets={Object.fromEntries(plans.map((p) => [p.key, targetOf(p)]))}
+                  onAdd={(files) => void addFiles(files)}
+                  onLeave={(id, left) => patchEntry(id, (e) => ({ ...e, left }))}
+                  onFix={(id, fix) =>
+                    patchEntry(id, (e) => ({ ...e, fixes: [...e.fixes.filter((x) => x.line !== fix.line), fix] }))
+                  }
+                  onIdentify={(ids, bank, accountType) =>
+                    setEntries((list) => list.map((e) => (ids.includes(e.id) ? { ...e, bank, accountType } : e)))
+                  }
+                  onName={(key, name) => setNames((s) => ({ ...s, [key]: name }))}
+                  onTarget={(key, id) => setTargets((s) => ({ ...s, [key]: id }))}
+                  onDismiss={(filename) => setRejected((r) => r.filter((x) => x.filename !== filename))}
                 />
-                <button
-                  type="button"
-                  onClick={() => inputRef.current?.click()}
-                  disabled={busy}
-                  className="mt-6 flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-muted/40 p-5 text-center transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {busy ? (
-                    <span role="status">Reading your file…</span>
-                  ) : (
-                    <>
-                      <Upload className="size-6 text-primary-text" aria-hidden="true" />
-                      <span className="font-medium">
-                        {file ? "Choose a different file" : "Choose a statement"}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        Excel .xls / .xlsx or CSV · up to 25 MB
-                      </span>
-                    </>
-                  )}
-                </button>
-                {error ? (
-                  <p role="alert" className="mt-3 text-sm text-danger">
-                    {error}
-                  </p>
-                ) : null}
-                {file ? (
-                  <div className="mt-4 rounded-xl border border-border p-4">
-                    <div className="flex items-center gap-3">
-                      <FileSpreadsheet className="size-5 text-primary-text" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{file.filename}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {file.rows.length} rows read
-                          {file.truncated ? " · preview limited to the first 20,000 rows" : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      This is a preview until you finish setup and confirm the import. The opening balance is
-                      worked out from your statement, so there is nothing to type.
-                    </p>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      {(accounts.data ?? []).some((item) => !item.archived) ? (
-                        <label className="grid gap-1 text-xs font-medium">
-                          Add these transactions to an existing account in this profile?
-                          <select
-                            className="min-h-10 rounded-md border border-input bg-background px-2 text-sm"
-                            value={existingAccountId}
-                            onChange={(e) => setExistingAccountId(e.target.value)}
-                          >
-                            <option value="">No — create a new account from my setup</option>
-                            {(accounts.data ?? [])
-                              .filter((item) => !item.archived)
-                              .map((item) => (
-                                <option key={item.id} value={item.id}>
-                                  {item.name} · {item.institution || item.kind}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                      ) : (
-                        <div className="sm:col-span-2 rounded-lg bg-primary-soft/50 p-3 text-xs text-muted-foreground">
-                          This profile has no accounts yet. We’ll create your first account from the bank and
-                          account type you choose below.
-                        </div>
-                      )}
-                      {!existingAccountId ? (
-                        <>
-                          <label className="grid gap-1 text-xs font-medium">
-                            Bank
-                            <select
-                              className="min-h-10 rounded-md border border-input bg-background px-2 text-sm"
-                              value={accountBank}
-                              onChange={(e) => {
-                                setAccountBank(e.target.value);
-                                setAccountType("");
-                                setAccountName("");
-                              }}
-                            >
-                              <option value="">Choose bank</option>
-                              {[...new Set([...(setup.banks.length ? setup.banks : BANKS), statementBank])]
-                                .filter(Boolean)
-                                .map((bank) => (
-                                <option key={bank} value={bank}>
-                                  {bank}
-                                </option>
-                                ))}
-                            </select>
-                          </label>
-                          <label className="grid gap-1 text-xs font-medium">
-                            Account type
-                            <select
-                              className="min-h-10 rounded-md border border-input bg-background px-2 text-sm"
-                              value={accountType}
-                              onChange={(e) => {
-                                setAccountType(e.target.value);
-                                setAccountName(
-                                  accountBank ? `${accountBank} ${e.target.value}` : e.target.value,
-                                );
-                              }}
-                            >
-                              <option value="">Choose type</option>
-                              {[...(setup.bankAccounts[accountBank]?.length
-                                ? setup.bankAccounts[accountBank]
-                                : ACCOUNT_TYPES), statementAccountType]
-                                .filter((type, index, list) => Boolean(type) && list.indexOf(type) === index)
-                                .map((type) => (
-                                <option key={type} value={type}>
-                                  {type}
-                                </option>
-                                ))}
-                            </select>
-                          </label>
-                          <label className="grid gap-1 text-xs font-medium">
-                            Account name
-                            <input
-                              className="min-h-10 rounded-md border border-input bg-background px-3 text-sm"
-                              value={accountName}
-                              onChange={(e) => setAccountName(e.target.value)}
-                              placeholder="For example, HDFC Savings"
-                              maxLength={80}
-                            />
-                          </label>
-                        </>
-                      ) : (
-                        <p className="self-center text-xs text-muted-foreground">
-                          The statement will be added to this existing account. We will not change its opening
-                          balance.
-                        </p>
-                      )}
-                    </div>
-                    <div className="mt-5 border-t border-border pt-4">
-                      <p className="text-sm font-medium">Check the statement columns</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Review these mappings and the running-balance check before the final import.
-                      </p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        {(
-                          [
-                            "date",
-                            "description",
-                            "amount",
-                            "flag",
-                            "debit",
-                            "credit",
-                            "reference",
-                            "balance",
-                          ] as const
-                        ).map((key) => (
-                          <label key={key} className="grid gap-1 text-xs font-medium">
-                            {
-                              (
-                                {
-                                  date: "Date",
-                                  description: "Description",
-                                  amount: "Amount (signed)",
-                                  flag: "Dr / Cr column (optional)",
-                                  debit: "Money out",
-                                  credit: "Money in",
-                                  reference: "Reference (optional)",
-                                  balance: "Running balance (optional)",
-                                } as const
-                              )[key]
-                            }
-                            <select
-                              className="min-h-10 rounded-md border border-input bg-background px-2 text-sm"
-                              value={mapping[key] === undefined ? "" : String(mapping[key])}
-                              onChange={(e) => selectMapping(key, e.target.value)}
-                            >
-                              <option value="">Not used</option>
-                              {(file.rows[headerRow] ?? []).map((cell, index) => (
-                                <option key={`${index}-${String(cell)}`} value={index}>
-                                  {index + 1}. {String(cell ?? "(blank)")}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ))}
-                        <label className="grid gap-1 text-xs font-medium">
-                          Date format
-                          <select
-                            className="min-h-10 rounded-md border border-input bg-background px-2 text-sm"
-                            value={mapping.dateOrder ?? "dmy"}
-                            onChange={(e) => selectMapping("dateOrder", e.target.value)}
-                          >
-                            <option value="dmy">Day / month / year</option>
-                            <option value="mdy">Month / day / year</option>
-                          </select>
-                        </label>
-                      </div>
-                      {normalizedPreview ? (
-                        <div
-                          className={cn(
-                            "mt-3 rounded-lg p-3 text-xs",
-                            normalizedPreview.errors.length ||
-                              (derivedOpening &&
-                                !derivedOpening.ok &&
-                                derivedOpening.reason === "does-not-reconcile")
-                              ? "bg-danger/10 text-danger"
-                              : "bg-success-soft text-success",
-                          )}
-                        >
-                          {normalizedPreview.rows.length} transaction rows recognized ·{" "}
-                          {normalizedPreview.errors.length} row errors
-                          {derivedOpening?.ok
-                            ? ` · every balance in the statement adds up · opening balance ${formatMoney(money(derivedOpening.openingMinor, currency))} on ${dateLabel(derivedOpening.openingDate)}, worked out from the first transaction`
-                            : derivedOpening?.reason === "does-not-reconcile"
-                              ? " · the running balance does not add up with these columns"
-                              : " · no running-balance column, so the account will start at zero just before the first transaction"}
-                        </div>
-                      ) : (
-                        <p className="mt-3 text-xs text-warning">
-                          Map date, description and amount (or money-out/money-in) to continue.
-                        </p>
-                      )}
-                      {normalizedPreview ? (
-                        <div className="mt-3">
-                          <RowIssuesPanel
-                            issues={normalizedPreview.issues}
-                            onChoose={(fix) => setFixes((f) => [...f.filter((x) => x.line !== fix.line), fix])}
-                          />
-                        </div>
-                      ) : null}
-                      {[dateWarning, openingWarning].map((w) =>
-                        w ? (
-                          <p
-                            key={w}
-                            className="mt-2 rounded-lg bg-warning-soft p-3 text-xs text-warning"
-                            role="status"
-                          >
-                            {w}
-                          </p>
-                        ) : null,
-                      )}
-                      {file.truncated ? (
-                        <label className="mt-2 flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-xs text-warning">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5 size-4"
-                            checked={acceptTruncated}
-                            onChange={(e) => setAcceptTruncated(e.target.checked)}
-                          />
-                          <span>
-                            Only the first 20,000 rows were read, so later transactions are missing. Tick to
-                            import just these rows anyway, or split the file and import it in parts.
-                          </span>
-                        </label>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
                 <p className="mt-auto pt-5 text-xs text-muted-foreground">
-                  The file is processed by this local Financiere server; it is not sent to an AI model as part
-                  of this preview.
+                  Your files are read by this local Financiere server and are not sent to an AI model. Account
+                  numbers, customer IDs and other details the bank prints are stored encrypted and shown masked.
                 </p>
               </>
             ) : null}
 
             {step === 3 ? (
               <>
-                <p className="text-sm font-medium text-primary-text">Step 4 · Your money picture</p>
+                <p className="text-sm font-medium text-primary-text">Step 4 · About you</p>
                 <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
-                  What would you like to keep track of?
+                  What matters to you?
                 </h1>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Choose the areas that matter to you. You can change these later; nothing is created or
-                  hidden based on this choice.
+                  Everything here is optional and can be changed later. Nothing is created or hidden based on your
+                  answers.
                 </p>
-                <fieldset className="mt-6 grid gap-3 sm:grid-cols-2">
-                  <legend className="sr-only">Areas to track</legend>
+                <fieldset className="mt-5 grid gap-2 sm:grid-cols-2">
+                  <legend className="mb-2 text-sm font-medium">Areas to track</legend>
                   {TRACK_AREAS.map(([value, label]) => (
                     <label
                       key={value}
-                      className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm hover:border-primary/60"
+                      className="flex min-h-11 items-center gap-3 rounded-xl border border-border px-4 py-2 text-sm hover:border-primary/60"
                     >
                       <input
                         type="checkbox"
@@ -965,24 +733,8 @@ export function OnboardingPage() {
                     </label>
                   ))}
                 </fieldset>
-                <p className="mt-auto pt-5 text-xs text-muted-foreground">
-                  This personalises what you see first—it does not change your accounts or financial records.
-                </p>
-              </>
-            ) : null}
-
-            {step === 4 ? (
-              <>
-                <p className="text-sm font-medium text-primary-text">Step 5 · Your preferences</p>
-                <h1 id="setup-heading" className="mt-2 text-3xl font-semibold tracking-tight">
-                  What would you like your money to help you do?
-                </h1>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Choose a goal for the next six months if one comes to mind. This is optional, and it’s fine
-                  if you’re still figuring it out.
-                </p>
-                <label className="mt-6 block text-sm font-medium" htmlFor="goal">
-                  A goal you’d like to work toward
+                <label className="mt-5 block text-sm font-medium" htmlFor="goal">
+                  A goal for the next six months
                 </label>
                 <select
                   id="goal"
@@ -1011,9 +763,7 @@ export function OnboardingPage() {
                   </label>
                 ) : null}
                 <fieldset className="mt-5">
-                  <legend className="text-sm font-medium">
-                    How would you like your money updates to sound?
-                  </legend>
+                  <legend className="text-sm font-medium">How would you like your money updates to sound?</legend>
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     {[
                       ["gentle", "Gentle and encouraging"],
@@ -1037,18 +787,7 @@ export function OnboardingPage() {
                     ))}
                   </div>
                 </fieldset>
-                <div className="mt-5 rounded-xl bg-muted/60 p-4">
-                  <p className="text-sm font-medium">Your display</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Choose light or dark mode with the button at the top-right. You can also pick a colour
-                    theme later in Settings → Appearance.
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    This display choice is saved on this device, just like the rest of your appearance
-                    settings.
-                  </p>
-                </div>
-                <label className="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm">
+                <label className="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-border px-4 py-2 text-sm">
                   <input
                     type="checkbox"
                     className="size-5 accent-[var(--brand)]"
@@ -1058,13 +797,14 @@ export function OnboardingPage() {
                   Keep the product simple and show advanced sections only when I need them
                 </label>
                 <p className="mt-auto pt-5 text-xs leading-relaxed text-muted-foreground">
-                  This only sets a communication preference. Financiere does not infer a psychological profile
-                  from your answers or transactions. You can change or clear it later.
+                  This only sets a communication preference. Financiere does not infer a psychological profile from
+                  your answers or transactions. Light or dark mode is the button at the top right; colour themes are
+                  in Settings → Appearance.
                 </p>
               </>
             ) : null}
 
-            {step === 5 ? (
+            {step === 4 ? (
               <div className="my-auto text-center">
                 <span className="mx-auto grid size-20 place-items-center rounded-full bg-success-soft text-success">
                   <Check className="size-10 onboarding-check" strokeWidth={2.5} aria-hidden="true" />
@@ -1090,8 +830,8 @@ export function OnboardingPage() {
                   </p>
                   <p className="flex items-center gap-2">
                     <Check className="size-4 text-success" aria-hidden="true" />{" "}
-                    {file
-                      ? "Statement will be imported only after you confirm below"
+                    {importableViews.length > 0
+                      ? `${importableViews.length} statement${importableViews.length === 1 ? "" : "s"} in ${plans.filter((p) => p.importableCount > 0).length} account${plans.filter((p) => p.importableCount > 0).length === 1 ? "" : "s"} will be imported when you press the button below`
                       : "You can import a statement whenever you’re ready"}
                   </p>
                 </div>
@@ -1130,16 +870,16 @@ export function OnboardingPage() {
               <Button
                 type="button"
                 variant="primary"
-                disabled={busy || (step === STEPS.length - 1 && !!file && accounts.isPending)}
+                disabled={busy || (step === STEPS.length - 1 && importableViews.length > 0 && accounts.isPending)}
                 onClick={step === STEPS.length - 1 ? () => void finish() : next}
               >
                 {busy
-                  ? file
-                    ? "Creating account & importing…"
+                  ? importableViews.length > 0
+                    ? "Creating accounts & importing…"
                     : "Saving your setup…"
                   : step === STEPS.length - 1
-                    ? file
-                      ? "Create account, import & open dashboard"
+                    ? importableViews.length > 0
+                      ? "Import & open dashboard"
                       : "Open my dashboard"
                     : "Next"}
                 {step === STEPS.length - 1 ? <Check aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
@@ -1162,7 +902,7 @@ export function OnboardingPage() {
                 <div>
                   <p className="text-sm font-medium">{firstName}’s Financiere profile</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {file ? "Your statement is ready for review" : "Your choices appear here as you make them"}
+                    {entries.length ? "Your statements are ready for review" : "Your choices appear here as you make them"}
                   </p>
                 </div>
                 <span className="grid size-9 place-items-center rounded-full bg-primary-soft text-primary-text">
@@ -1227,21 +967,39 @@ export function OnboardingPage() {
                   Updates: {setup.style === "gentle" ? "Gentle and encouraging" : setup.style === "direct" ? "Direct and numbers-first" : "Balanced and clear"}
                 </p>
               </div>
-              {file ? (
-                <div className="mt-5 overflow-hidden rounded-lg border border-border">
-                  <p className="border-b border-border px-3 py-2 text-xs font-medium">
-                    Statement preview · {file.rows.length} rows
-                  </p>
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full text-left text-xs">
+              {plans.filter((p) => p.importableCount > 0).length ? (
+                <div className="mt-5 space-y-3" data-testid="preview-accounts">
+                  {plans
+                    .filter((p) => p.importableCount > 0)
+                    .map((p) => (
+                      <div key={p.key} className="rounded-lg border border-border p-3">
+                        <p className="text-sm font-medium">
+                          {nameOf(p)}
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            {p.transactions} transactions
+                            {p.periodFrom && p.periodTo ? ` · ${dateLabel(p.periodFrom)} to ${dateLabel(p.periodTo)}` : ""}
+                          </span>
+                        </p>
+                        {p.openingMinor !== null && p.closingMinor !== null ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {formatMoney(money(p.openingMinor, currency))} → {formatMoney(money(p.closingMinor, currency))}
+                          </p>
+                        ) : null}
+                      </div>
+                    ))}
+                  <div className="overflow-hidden rounded-lg border border-border">
+                    <p className="border-b border-border px-3 py-2 text-xs font-medium">
+                      First transactions of {summarySource ? nameOf(summarySource) : "your account"}
+                    </p>
+                    <table className="w-full text-left text-xs">
                       <tbody>
-                        {previewRows.map((row, ri) => (
-                          <tr key={ri} className="border-b border-border last:border-0">
-                            {row.slice(0, 4).map((cell, ci) => (
-                              <td key={ci} className="max-w-28 truncate px-2 py-2">
-                                {String(cell ?? "")}
-                              </td>
-                            ))}
+                        {previewTx.map((t, i) => (
+                          <tr key={i} className="border-b border-border last:border-0">
+                            <td className="whitespace-nowrap px-2 py-2">{dateLabel(t.date)}</td>
+                            <td className="max-w-48 truncate px-2 py-2">{t.description}</td>
+                            <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                              {formatMoney(money(t.amountMinor, currency))}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -1288,5 +1046,41 @@ export function OnboardingPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+/** A short welcome shown once. It can be skipped, and it does not move for people who ask for less motion. */
+function LaunchIntro({ onDone }: { onDone: () => void }) {
+  const [out, setOut] = useState(false);
+  useEffect(() => {
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const hold = setTimeout(() => setOut(true), calm ? 600 : 2200);
+    const gone = setTimeout(onDone, calm ? 700 : 2900);
+    return () => {
+      clearTimeout(hold);
+      clearTimeout(gone);
+    };
+  }, [onDone]);
+  return (
+    <div
+      role="dialog"
+      aria-label="Welcome to Financiere"
+      className={cn(
+        "fixed inset-0 z-50 grid place-items-center bg-background transition-opacity duration-700 motion-reduce:transition-none",
+        out ? "opacity-0" : "opacity-100",
+      )}
+    >
+      <div className="text-center">
+        <p className="text-4xl font-semibold tracking-tight">Financiere</p>
+        <p className="mt-2 text-sm text-muted-foreground">Your money, made clear.</p>
+      </div>
+      <button
+        type="button"
+        onClick={onDone}
+        className="absolute bottom-8 right-8 rounded-md px-3 py-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Skip
+      </button>
+    </div>
   );
 }

@@ -8,12 +8,18 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { accountsQuery, categoriesQuery, dashboardQuery, homeQuery, meQuery } from "./queries";
 import { preloadAllRoutesWhenIdle, preloadRoute } from "./route-chunks";
+import { hasSessionHint } from "./session-hint";
 
 const SIGNED_OUT = ["/login", "/setup", "/join", "/reset"];
 
 export function startEarly(qc: QueryClient, pathname = window.location.pathname): void {
   if (SIGNED_OUT.some((p) => pathname.startsWith(p))) return;
   preloadRoute(pathname);
+  // nobody is known to be signed in: load only the code, and let the sign-in screen take over
+  if (!hasSessionHint()) {
+    preloadAllRoutesWhenIdle();
+    return;
+  }
   void qc.prefetchQuery(meQuery);
   if (pathname === "/") {
     void qc.prefetchQuery(homeQuery);

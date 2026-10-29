@@ -4,6 +4,7 @@
  *  - turns error responses into ApiError with the server's message and per-field details
  *  - on 401 anywhere (except the login screens) tells the app to show the sign-in page
  */
+import { setSessionHint } from "./session-hint";
 import { walkEvent } from "./walkthrough-store";
 import { eventFor } from "./walkthroughs";
 
@@ -56,6 +57,10 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
     throw new ApiError(0, "network", "Cannot reach the server. Check your connection and try again.");
   }
 
+  // remember whether someone is signed in, for the early loader (see session-hint.ts)
+  if (res.ok && /^\/api\/auth\/(me|login|register|accept-invitation)$/.test(url.pathname)) setSessionHint(true);
+  if (res.ok && url.pathname === "/api/auth/logout") setSessionHint(false);
+  if (res.status === 401 && url.pathname.startsWith("/api/")) setSessionHint(false);
   if (res.ok && method !== "GET") {
     // a guide step ticks only for a change the server really made
     const event = eventFor(method, url.pathname, opts.body);

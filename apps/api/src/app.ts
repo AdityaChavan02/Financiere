@@ -86,6 +86,8 @@ declare module "fastify" {
     config: Config;
     cipher: FieldCipher;
     blobs: BlobStore;
+    /** True only inside the Windows app, where the shell hands over a device key (see desktop-remember.ts). */
+    desktopEnabled: boolean;
   }
   interface FastifyRequest {
     auth: AuthContext | null;
@@ -175,6 +177,7 @@ export async function buildApp(deps: {
   // production requires a real key (config.ts); development/test fall back to a fixed, clearly non-secret key
   app.decorate("cipher", new FieldCipher(config.FIELD_ENCRYPTION_KEY ?? `${"0".repeat(63)}1`));
   app.decorate("blobs", new LocalBlobStore(config.STORAGE_DIR));
+  app.decorate("desktopEnabled", false);
   app.decorateRequest("auth", null);
   if (deps.onRoute) {
     const notify = deps.onRoute;

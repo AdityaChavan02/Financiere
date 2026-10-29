@@ -52,6 +52,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       registrationOpen,
       registrationMode: config.REGISTRATION,
       product: { name: config.PRODUCT_NAME },
+      // lets the screens ask the desktop-only questions only where they have an answer
+      desktop: app.desktopEnabled,
     };
   });
 

@@ -31,6 +31,7 @@ import {
 } from "@/components/AccountExtras";
 import { AccountSharingBody } from "@/components/AccountSharing";
 import { BankLogo } from "@/components/BankLogo";
+import { AccountDetailsPanel } from "@/components/AccountDetailsPanel";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { MoneyInput, MoneyText } from "@/components/money";
 import { PageHeader } from "@/components/PageHeader";
@@ -172,6 +173,7 @@ export function AccountsPage() {
           description="Keep the bank's statements with the account they belong to."
           side="right"
         >
+          {statements ? <AccountDetailsPanel accountId={statements.id} canReveal={me.data?.user.role !== "viewer"} /> : null}
           {statements ? <DocumentsPanel accountId={statements.id} defaultType="statement" /> : null}
         </DialogContent>
       </Dialog>

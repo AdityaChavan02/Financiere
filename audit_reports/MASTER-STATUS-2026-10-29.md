@@ -1,0 +1,55 @@
+# Master status: what is left, how deep each thing is, what blocks it
+
+Written 29/10/2026 from every planning document (PLAN-V2 to V6, REMAINING-WORK-AUDIT, ROBUSTNESS-AND-REMAINING, PLAN-COVERAGE, ATOMIC-STEPS-INVENTORY) checked against the code and the tests as they are now.
+
+**Depth scale.** **Deep** = built, unit-tested, tested through the API and clicked through in a real browser, and the failure cases tried. **Medium** = built and tested in code (unit and API) but no browser run, or only the happy path. **Surface** = the code exists but is thin, unverified, or nothing in the product shows it. **None** = not started. **Blocked** = cannot be finished without something I do not have.
+
+## 1. Phases from the plans
+
+| Area | What the plan asked | State | Depth | What is missing |
+|------|--------------------|-------|-------|-----------------|
+| P0 safety net | Licence prompt off the main thread, tamper refusal, port fallback, consistent backup, snapshot before import, erase removes backups, release test gate | Built and run on an installed build | Deep for code (Rust 16, API, backup round trip); Medium for the installed build | Kept automated test of the licence dialogs on a release build; a clean-machine and an upgrade-over-old-data test of the installer |
+| P1 import | Balance gate, continuity, repair by proof, every row shown, blank-date options, many files, other formats | Gate, continuity, repairs, row choices, multi-file intake, 16 real file shapes, setup with many statements | Deep (gate, shapes, setup: unit + API + browser) | Real files from banks other than ICICI and HDFC-shaped synthetic; real credit-card statements; PDF statements on real files; layout memory (A3); duplicate model with a looser key (O7); transfer pairing only after confirmation (O8); category by full path (O4); trades CSV cash double count |
+| P2 categorisation | One pipeline, learn on correction, household model, worklist, provenance, more merchants | Pipeline, handles, model, worklist, "Guess" badge | Medium: measured only on generated lines (100% is optimistic by construction) | Apply-to-similar preview; the import review step for categories; accuracy measured on real labelled statements; merchant list (16 verified + 336 unreviewed of the thousands wanted) |
+| P3 insights | One definition of income and spending, collapse insight types, data-quality gate | Definitions, dismiss store, calendar | Medium; the calendar needs a CA | Data-quality gate fed by batch periods; insight type collapse; individual insight fixes |
+| P4 money core | Merge goals, pots and sinking funds; net worth completeness; price age; loans; delete safety; average cost | Templates cut to three, currency lock | **None** for most | Migration 033 and the merges; net worth history and liquid vs locked; loan tenure on rate change; **undo for deleted transactions and soft-delete of documents (nothing exists)**; average cost vs FIFO. Cover sizing and capital-gains classes need a CA or CFA |
+| P5 platform | Merges (holdings into investments, exports, backups), privacy items, bill notifications, UX trims, GST | Desktop password, remember-me, backup lists what it skipped, licence in installer | Medium | **OS notifications for due bills (none)**; the merges; simple mode as default; GST notes need a CA |
+| Release | Key rotation, public release | Installer builds, signs, bundles a licence | Deep for building | Key rotation (last step, needs you); code-signing certificate (purchase); GitHub account name in the updater URL (decision) |
+
+## 2. PLAN-V6 steps
+
+| Step | State | Depth | Left |
+|------|-------|-------|------|
+| R0 benchmark | Done | Deep | none |
+| R1 intake and account details | Done; **the details were stored but shown nowhere. Fixed today: panel on the account's Statements dialog** | Deep (unit, API on two databases, browser) | none |
+| R2 setup rewrite | Done; quotes done | Deep | Hindi and Marathi text (R11) |
+| R3 help and feedback | Done | Deep | A place to send messages (decision R2-5): until then they wait on the computer |
+| R4 walkthroughs | Engine and five guides | Deep (rules + browser) | Narration is text only until voices exist; the plan's checklist-to-guide replacement on the dashboard (the old checklist is still there) |
+| R5 voice pill | English works end to end with a real local model | Deep for English; **Surface for the real app**: not tried inside the Windows window (microphone permission in WebView2) | Hindi and Marathi (see roadblocks); words appear after the pause, not while speaking; Silero pause detector not used |
+| R6 action preview and intent | Cards with plain amounts, Accept/Skip/all, rule-based intent | Medium: the intent reader is a small set of phrases | The decision-model experiment (labelled phrases, held-out split, 98% bar): not started |
+| R7 voices (speech out) | Not started | None | Models, listening tests with native speakers |
+| R8 atomic-step inventory | First pass written | Surface: counts come from the tests, proposals not applied | Your ticks, then each change with a browser test |
+| R9 recipes and automation | Not started | None | |
+| R10 family and invitations | Roles and invitations exist | Medium | Invite link; a member's choice of what the head sees |
+| R11 languages | Not started | None | Starts with Hindi and Marathi text; needs native review |
+| R12 licence design | Done | Deep (Rust, script, API, browser) | Website and automatic issuing (later decision) |
+| R13 release candidate | Installers 0.2.5 and 0.2.6 built with `--no-publish` | Medium | Clean-machine test; click-through inside the installed window |
+
+## 3. Roadblocks (things I cannot get past alone)
+
+1. **Hindi and Marathi speech.** No recordings, no Hindi or Marathi voice on this machine, and the Indian-language model named in the plan is not in the standard runtime's releases. Need: recordings of native speakers saying the phrase list, or permission to convert and test a model.
+2. **Statements from other banks.** Only ICICI files are real; every other bank is a synthetic layout. Need anonymised statements (savings and a credit card) from HDFC, SBI, Axis, Kotak and others.
+3. **Clean-machine and upgrade tests** of the installer need another Windows machine or a virtual machine. I will not install on your PC without your go-ahead.
+4. **Experts:** statutory calendar, capital-gains classes, cover sizing, GST notes: a CA or CFA must sign off before they are built or shown.
+5. **Purchases and decisions:** code-signing certificate; the GitHub account name in the updater URL; brand logos (counsel); lockout rule on the desktop; where feedback goes.
+6. **The Chrome extension was not connected**, so I clicked through the product with a real Edge browser that I drove with Playwright instead (screenshots reviewed by me).
+7. **Performance guard:** `home` and `insights` take about 450 ms on 40,000 transactions against a 400 ms guard. A real fix means pre-computing the analytics view.
+8. **Windows-only paths:** the Windows Credential Manager path for remember-me has only the unit test, not an installed run.
+
+## 4. Ideas that were planned and not executed
+
+Layout memory that re-proves itself (A3); mutation tests for the gate (A8); duplicate tombstones; apply-to-similar preview; payee worklist inside the import review; simple mode as default; board fix; OS due-bill notifications; one amount reader (three exist: `parseMoneyToken`, `parseAmountCell`, `parseAmountText`); merging the six exports and the two backup concepts; recipes by voice; family head model; per-language voices; live words while speaking (streaming recogniser); Silero pause detector.
+
+## 5. What the click-through found today
+
+A real browser signed up, imported a statement through the new setup, visited all 23 screens, opened every main dialog, used search, the palette, Help, the voice pill and Warren, and checked a phone-sized screen. Screens rendered and no screen showed an error. It found: refused requests in the console on first visit and sign-out (data asked for before anyone was signed in) and a 404 for a desktop-only address in the browser; the tour offer taking too much of a phone screen; and the bank details never being shown. All fixed today.

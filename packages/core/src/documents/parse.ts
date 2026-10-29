@@ -3,6 +3,7 @@
  * OCR garbles them. Pure and forgiving on input, strict on output: a value either parses to something that can be
  * checked, or it does not parse.
  */
+import { parseMinor } from "../money.js";
 
 /** Characters OCR commonly mistakes for digits when they sit inside a number. */
 const DIGIT_LOOKALIKE: Record<string, string> = {
@@ -46,49 +47,22 @@ export interface MoneyMatch {
  * and a trailing minus or Dr/Cr. Returns null for anything that is not clearly an amount.
  */
 export function parseMoneyToken(input: string, exponent = 2): bigint | null {
-  let t = input.trim();
+  let t = input.normalize("NFKC").trim();
   if (!t) return null;
   t = t.replace(/^(₹|rs\.?|inr|usd|\$|€|£|aed|sgd)\s*/i, "").replace(/\s*(\/-|-\/|only)$/i, "");
+  // "Dr" after the number means money out, "Cr" leaves it as it is. They come off before digits are repaired: a D
+  // is a lookalike for a zero and must not turn "450 Dr" into 4500.
+  const tag = /\s*\b(dr|cr)\b\.?$/i.exec(t);
+  const debit = tag?.[1]?.toLowerCase() === "dr";
+  if (tag) t = t.slice(0, tag.index).trim();
   t = repairDigits(t);
-  t = t.replace(/[^\d.,\s-]/g, "").trim();
+  // anything still made of letters ("1e3", "12abc") is not an amount
+  if (/[A-Za-z]/.test(t)) return null;
+  t = t.replace(/[^\d.,\s()\-\u2212]/g, "").trim();
   if (!/\d/.test(t)) return null;
-  let neg = false;
-  if (t.startsWith("-")) neg = true;
-  if (t.endsWith("-")) neg = true;
-  t = t.replace(/-/g, "").replace(/\s+/g, "");
-  // which separator is the decimal one: the last of . or , when it is followed by 1 or 2 digits (or 3 only when unique)
-  const lastDot = t.lastIndexOf(".");
-  const lastComma = t.lastIndexOf(",");
-  let intPart = t;
-  let frac = "";
-  const sepIndex = Math.max(lastDot, lastComma);
-  if (sepIndex >= 0) {
-    const after = t.slice(sepIndex + 1);
-    const sep = t[sepIndex];
-    const others = t.slice(0, sepIndex);
-    // "1,234" with exactly three digits after a comma is grouping; "1.234" likewise when other separators exist
-    const isDecimal =
-      after.length > 0 &&
-      after.length <= exponent &&
-      /^\d+$/.test(after) &&
-      !(sep === "," && after.length === 3);
-    const threeDigitGrouping =
-      after.length === 3 && /^\d+$/.test(after) && (sep === "," || others.includes(sep === "." ? "," : "."));
-    if (isDecimal) {
-      intPart = others;
-      frac = after;
-    } else if (threeDigitGrouping || /^\d+$/.test(after)) {
-      intPart = t;
-    } else {
-      return null;
-    }
-  }
-  intPart = intPart.replace(/[.,]/g, "");
-  if (!/^\d+$/.test(intPart)) return null;
-  if (intPart.length > 12) return null;
-  const fracPadded = (frac + "0".repeat(exponent)).slice(0, exponent);
-  const minor = BigInt(intPart) * 10n ** BigInt(exponent) + BigInt(fracPadded || "0");
-  return neg ? -minor : minor;
+  // what a number means is decided in one place (money.ts); this function only cleans what a scan made of it
+  const signed = debit && !/^[-(\u2212]/.test(t) ? `-${t}` : t;
+  return parseMinor(signed, exponent === 0 ? "JPY" : exponent === 3 ? "KWD" : "INR");
 }
 
 const MONEY_TOKEN = /(?:(₹|rs\.?|inr)\s*)?(-?)(\d[\dOolI|,.]*\d|\d)(\s*(?:\/-|-\/|cr\b\.?|dr\b\.?))?/gi;

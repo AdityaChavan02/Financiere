@@ -105,7 +105,7 @@ export function WalkthroughCard({ onGo }: { onGo: (path: string) => void }) {
     return onTop(
       <section className={wrap} aria-label="A short tour" data-testid="guide-offer">
         <p className="text-sm font-medium">Would you like a short tour?</p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
           {WALKTHROUGHS.length} short guides, one small action at a time. About {WALKTHROUGHS.reduce((n, w) => n + w.minutes, 0)} minutes
           in all. Each ticks off by itself when you really do the step, and you can stop whenever you like.
         </p>

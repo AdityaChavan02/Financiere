@@ -127,6 +127,7 @@ export function useAuthStatus() {
         registrationOpen: boolean;
         registrationMode?: "first" | "open" | "closed";
         product?: { name: string };
+        desktop?: boolean;
       }>("/api/auth/status"),
     staleTime: 60_000,
   });

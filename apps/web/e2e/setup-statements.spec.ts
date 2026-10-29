@@ -195,4 +195,16 @@ test("finishing imports every checked statement into its account, once", async (
   expect(acct.value).toMatch(/^\*+9012$/);
   const batches = await (await page.request.get("/api/import/batches")).json();
   expect(batches.batches.length).toBe(3);
+
+  // the details the bank printed are shown on the account: masked first, in full only when asked
+  await page.goto("/accounts");
+  // the HDFC card is the first one
+  await page.getByRole("button", { name: "Statements" }).first().click();
+  const details = page.getByTestId("account-details");
+  await expect(details).toContainText("Customer ID");
+  await expect(details).toContainText("123456789".slice(0, 0) + "*");
+  await expect(details).not.toContainText("123456789012");
+  await details.getByRole("button", { name: "Show all" }).click();
+  await expect(details).toContainText("123456789012");
+  await expect(details).toContainText("MG Road Branch");
 });

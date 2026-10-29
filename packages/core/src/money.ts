@@ -196,6 +196,8 @@ export interface ParseOptions {
 export function parseMinor(text: string, currency: string, options: ParseOptions = {}): bigint | null {
   const convention = options.convention ?? "us-in";
   let s = text.normalize("NFKC").trim();
+  // Indian bills close a whole-rupee amount with "/-" ("Rs 450/-")
+  s = s.replace(/\s*(\/-|-\/)$/, "").trim();
   if (s === "") return null;
 
   let negative = false;
@@ -228,16 +230,31 @@ export function parseMinor(text: string, currency: string, options: ParseOptions
   }
   if (s === "") return null;
 
-  const group = convention === "eu" ? "." : ",";
-  const decimal = convention === "eu" ? "," : ".";
   // spaces (and thin spaces) are always accepted as grouping marks
-  s = s.replace(/[\s  ]/g, "");
+  s = s.replace(/[\s\u00a0\u202f]/g, "");
   if (!/^[0-9.,]+$/.test(s)) return null;
+  // Which mark is the decimal one is read from the text when it cannot be anything else, unless the caller said:
+  // a comma followed by one or two digits is never a thousands mark ("1234,50", "12,5"), and neither is a comma
+  // after dot-grouped thousands ("1.234,56"). A comma followed by exactly three digits stays a thousands mark.
+  const european = !options.convention && (/^\d+,\d{1,2}$/.test(s) || /^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s));
+  const group = convention === "eu" || european ? "." : ",";
+  const decimal = convention === "eu" || european ? "," : ".";
 
   const decimalCount = s.split(decimal).length - 1;
   if (decimalCount > 1) return null;
   const [whole, frac = ""] = s.split(decimal) as [string, string?];
   if (frac.includes(group)) return null;
+  // thousands marks must sit where banks put them: groups of three (1,234,567) or the Indian way, a last group of
+  // three after groups of two (12,34,567). Anything else ("1,23", "12,3456", "1,2,3") is not an amount we can trust.
+  if (whole.includes(group)) {
+    const parts = whole.split(group);
+    const last = parts[parts.length - 1] ?? "";
+    const inner = parts.slice(1, -1);
+    const first = (parts[0] ?? "").length;
+    const western = parts.slice(1).every((p) => p.length === 3) && first <= 3;
+    const indian = last.length === 3 && inner.every((p) => p.length === 2) && first <= 2;
+    if (!western && !indian) return null;
+  }
   const wholeDigits = whole.split(group).join("");
   if (!/^[0-9]*$/.test(wholeDigits) || (wholeDigits === "" && frac === "")) return null;
   // group marks must not be adjacent / leading-empty ("1,,2", ",5")

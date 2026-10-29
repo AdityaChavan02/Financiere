@@ -103,6 +103,7 @@ const LOCAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 export function registerDesktopRemember(app: FastifyInstance, o: RememberOptions): void {
   const { pool, config } = app;
+  app.desktopEnabled = true;
   let nonceUsed = false;
 
   const readToken = (): string | null => {

@@ -53,3 +53,15 @@ Layout memory that re-proves itself (A3); mutation tests for the gate (A8); dupl
 ## 5. What the click-through found today
 
 A real browser signed up, imported a statement through the new setup, visited all 23 screens, opened every main dialog, used search, the palette, Help, the voice pill and Warren, and checked a phone-sized screen. Screens rendered and no screen showed an error. It found: refused requests in the console on first visit and sign-out (data asked for before anyone was signed in) and a 404 for a desktop-only address in the browser; the tour offer taking too much of a phone screen; and the bank details never being shown. All fixed today.
+
+## 6. Fixed and added after this audit (same day)
+
+| What | Why it mattered | How it was checked |
+|------|-----------------|--------------------|
+| One reader for money amounts | Two readers disagreed: "1 234,50" was read as 1,23,450.00 (100 times too much), "1e3" became 13, "1,234.567" a huge number, "450 Dr" became 4,500, and "1.234" was guessed. Now one rule, grouping is validated, an unambiguous decimal comma is understood, anything that could be read two ways is refused | 37-case table both readers must pass; all 531 core tests; parsing benchmark; import tests |
+| Undo for deleted transactions | Delete was permanent. Now the rows, tags, splits and both legs of a transfer are kept 30 days and put back from an Undo button; a transaction with a file attached says it cannot be put back | 8 API tests (also on the desktop database), 1 browser test |
+| Bank-printed details shown on the account | Captured and encrypted but shown nowhere | Browser test: masked, then shown on request |
+| First load noise | Refused requests and a 404 in the console on every first visit | Real-browser click-through: 15 issues down to 3 (the browser logging "who am I?" as refused when nobody is signed in) |
+| Tour offer on phones | Covered about a third of a phone screen | Screenshot at 390 px |
+
+Still not done from section 1: document soft-delete (files are still removed for good); OS notifications for due bills; the money-core merges (migration 033); layout memory; duplicate model; transfer pairing after confirmation; category by full path; the decision model, voices, recipes, family invites and languages; everything in section 3.

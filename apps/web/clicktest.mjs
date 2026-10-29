@@ -185,7 +185,7 @@ await press("assistant: ask a question", async () => {
 });
 await press("accounts: open the account", async () => {
   await page.goto(base + "/accounts");
-  await page.getByRole("link", { name: /HDFC/ }).first().click();
+  await page.getByRole("link", { name: "View activity" }).first().click();
   await page.waitForTimeout(800);
   await shot("47-account");
 });

@@ -10,6 +10,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import head from "./intent-head.json" with { type: "json" };
+import { wordReader, type WordHead } from "./words.js";
 
 export interface Ranked {
   intent: string;
@@ -84,6 +85,35 @@ export const INTENT_LABELS: Record<string, string> = {
   transfer_money: "moving money between accounts",
   upcoming_bills: "your upcoming bills",
   voice_off: "turning the voice off",
+  backup_data: "making a backup",
+  create_merchant: "adding a merchant",
+  detect_recurring: "finding your repeating payments",
+  export_data: "exporting your data",
+  fx_rates: "your exchange rates",
+  go_alerts: "opening your alerts",
+  go_assistant: "opening the assistant",
+  go_board: "opening the board",
+  go_business: "opening your business books",
+  go_documents: "opening your documents",
+  go_family: "opening your family page",
+  go_holdings: "opening your holdings",
+  go_organise: "opening tags and merchants",
+  go_policies: "opening your policies",
+  go_properties: "opening your properties",
+  go_rules: "opening your rules",
+  invoice_list: "your invoices",
+  investments_realized: "the profit you have booked",
+  language_change: "changing the language",
+  loan_schedule: "your loan schedule",
+  rule_history: "what your rules have changed",
+  run_rules: "running your rules",
+  set_fx_rate: "setting an exchange rate",
+  set_holding_rate: "setting an interest rate",
+  settle_pending: "settling pending payments",
+  simple_mode: "switching simple mode",
+  transfer_pairing: "matching your transfers",
+  voice_on: "turning the voice on",
+  board_view: "your board summary",
   none: "something I can't do",
 };
 
@@ -91,8 +121,8 @@ const W = head.W as number[][];
 const B = head.b as number[];
 const CLASSES = head.classes as string[];
 
-/** The ranking from an embedding: softmax over the trained layer. */
-export function rankVector(v: ArrayLike<number>, top = 3): Ranked[] {
+/** The encoder layer's probabilities for an embedding: softmax over the trained layer. */
+function encoderProbs(v: ArrayLike<number>): number[] {
   const z = new Array<number>(CLASSES.length);
   let max = -Infinity;
   for (let k = 0; k < CLASSES.length; k++) {
@@ -108,9 +138,18 @@ export function rankVector(v: ArrayLike<number>, top = 3): Ranked[] {
     sum += e;
     return e;
   });
-  return ex
-    .map((e, k) => ({ intent: CLASSES[k] as string, p: e / sum }))
-    .sort((a, b) => b.p - a.p)
+  return ex.map((e) => e / sum);
+}
+
+const WORDS = "words" in head ? wordReader(head.words as WordHead) : null;
+
+/** The ranking from an embedding and the sentence: the encoder layer and the word reader, averaged when the words are known. */
+export function rankVector(v: ArrayLike<number>, top = 3, text = ""): Ranked[] {
+  const a = encoderProbs(v);
+  const b = text && WORDS ? WORDS.probs(text) : null;
+  return a
+    .map((p, k) => ({ intent: CLASSES[k] as string, p: b ? (p + (b[k] as number)) / 2 : p }))
+    .sort((x, y) => y.p - x.p)
     .slice(0, top);
 }
 
@@ -126,7 +165,7 @@ export function intentModel(encode: Encode): IntentModel {
       if (hit) return hit;
       let out: Ranked[];
       try {
-        out = rankVector(await encode(key));
+        out = rankVector(await encode(key), 3, key);
       } catch {
         out = [{ intent: "none", p: 0 }];
       }

@@ -8,6 +8,8 @@ import { invalidateMoney } from "@/lib/queries";
 import { getShortcutBindings } from "@/lib/shortcuts";
 import {
   createVad,
+  looksComplete,
+  type Vad,
   describeInput,
   floatToPcm16,
   isMoneyAction,
@@ -47,6 +49,7 @@ export function VoicePill() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const vadRef = useRef<Vad | null>(null);
   const [listening, setListening] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -114,10 +117,15 @@ export function VoicePill() {
       if (chunks.length === 0) return;
       const body = floatToPcm16(join(chunks));
       s.chain = s.chain
-        .then(async () => setText(await post(`/api/speech/stream/${await s.ready}/chunk`, body)))
+        .then(async () => {
+          const heard = await post(`/api/speech/stream/${await s.ready}/chunk`, body);
+          setText(heard);
+          // a pause after words that already read as a finished sentence ends the phrase sooner
+          vadRef.current?.hint(looksComplete(heard));
+        })
         .catch(() => undefined);
     };
-    s.timer = window.setInterval(push, 500);
+    s.timer = window.setInterval(push, 300);
     return {
       add: (c: Float32Array) => s.pending.push(c),
       finish: () => {
@@ -163,6 +171,7 @@ export function VoicePill() {
       const buf = new Float32Array(analyser.fftSize);
       const bars: number[] = new Array(32).fill(0);
       const vad = createVad();
+      vadRef.current = vad;
       const state: { stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } = { stream, ctx, raf: 0 };
 
       // the phrase being recorded: a little before the first word, up to the pause after the last

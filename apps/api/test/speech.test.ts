@@ -161,7 +161,7 @@ describe("live transcription", () => {
 });
 
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
-const WAV = `${MODELS}/spike/wav/p001.wav`;
+const WAV = `${MODELS}/test-audio/p001.wav`;
 describe.skipIf(!existsSync(`${MODELS}/moonshine-tiny-onnx/config.json`) || !existsSync(WAV))("the real speech model", () => {
   it("hears a spoken request correctly, on this computer", async () => {
     const f = await freshApp({ SPEECH_MODELS_DIR: MODELS });

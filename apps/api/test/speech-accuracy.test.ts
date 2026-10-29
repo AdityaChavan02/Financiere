@@ -10,7 +10,7 @@ import { loadMoonshine, pcm16ToFloat } from "../src/speech.js";
  *   TEST_SPEECH_MODELS=<folder with moonshine-tiny-onnx>   TEST_SPEECH_WAVS=<folder with p001.wav ...>
  */
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
-const WAVS = process.env.TEST_SPEECH_WAVS ?? `${MODELS}/spike/wav`;
+const WAVS = process.env.TEST_SPEECH_WAVS ?? `${MODELS}/test-audio`;
 const PHRASES = readFileSync(new URL("../../../tools/voice/phrases-en.txt", import.meta.url), "utf8").trim().split("\n");
 
 const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];

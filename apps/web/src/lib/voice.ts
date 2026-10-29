@@ -40,7 +40,15 @@ export function rmsLevel(samples: ArrayLike<number>): number {
 export interface Vad {
   /** Feed one level reading with its time in ms. Returns "speech" while someone talks, "ended" once, after a pause. */
   push(level: number, nowMs: number): "silence" | "speech" | "ended";
+  /** Say whether the words heard so far already read as a finished sentence: a pause then ends the phrase sooner. */
+  hint(complete: boolean): void;
   reset(): void;
+}
+
+/** The words so far end like a finished sentence (the recogniser punctuates), and are more than one word. */
+export function looksComplete(text: string): boolean {
+  const t = text.trim();
+  return /[.?!\u0964]$/.test(t) && t.split(/\s+/).length >= 2;
 }
 
 /**
@@ -48,10 +56,14 @@ export interface Vad {
  * lasted long enough to be speech and not a click; the phrase ends after a quiet pause. It never ends a phrase before
  * speech was heard, so a silent microphone does not send an empty phrase.
  */
-export function createVad(opts: { threshold?: number; minSpeechMs?: number; endSilenceMs?: number } = {}): Vad {
+export function createVad(opts: { threshold?: number; minSpeechMs?: number; endSilenceMs?: number; earlyEndSilenceMs?: number } = {}): Vad {
   const threshold = opts.threshold ?? 0.12;
   const minSpeech = opts.minSpeechMs ?? 150;
   const endSilence = opts.endSilenceMs ?? 900;
+  // when the words so far already read as a whole sentence a shorter pause is enough; otherwise the longer wait protects
+  // someone who stops to think in the middle of a request
+  const earlyEnd = opts.earlyEndSilenceMs ?? 450;
+  let complete = false;
   let speechSince: number | null = null;
   let heardSpeech = false;
   let quietSince: number | null = null;
@@ -66,17 +78,22 @@ export function createVad(opts: { threshold?: number; minSpeechMs?: number; endS
       speechSince = null;
       if (!heardSpeech) return "silence";
       quietSince ??= now;
-      if (now - quietSince >= endSilence) {
+      if (now - quietSince >= (complete ? earlyEnd : endSilence)) {
         heardSpeech = false;
         quietSince = null;
+        complete = false;
         return "ended";
       }
       return "speech";
+    },
+    hint(c) {
+      complete = c;
     },
     reset() {
       speechSince = null;
       heardSpeech = false;
       quietSince = null;
+      complete = false;
     },
   };
 }

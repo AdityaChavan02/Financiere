@@ -278,6 +278,12 @@ export async function buildApp(deps: {
   await app.register(userPreferenceRoutes, { prefix: "/api/user-preferences" });
   await app.register(feedbackRoutes, { prefix: "/api/feedback" });
   registerSpeech(app, { modelsDir: config.SPEECH_MODELS_DIR });
+  const intentModel = deps.intentModel !== undefined ? deps.intentModel : loadIntentModel(config.SPEECH_MODELS_DIR);
+  // read one sentence shortly after start so the first real question does not pay for loading the model
+  if (intentModel && config.NODE_ENV !== "test")
+    app.addHook("onReady", async () => {
+      setTimeout(() => void intentModel.rank("what is my balance"), 5000).unref();
+    });
   await app.register(assistantMemoryRoutes(embedder), { prefix: "/api/assistant/memories" });
   await app.register(privacyRoutes, { prefix: "/api/privacy" });
   await app.register(securityRoutes, { prefix: "/api/security" });
@@ -319,7 +325,7 @@ export async function buildApp(deps: {
   await app.register(peopleRoutes, { prefix: "/api/people" });
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });
-  await app.register(actionRoutes(registry, llm, embedder, deps.intentModel !== undefined ? deps.intentModel : loadIntentModel(config.SPEECH_MODELS_DIR)), { prefix: "/api" });
+  await app.register(actionRoutes(registry, llm, embedder, intentModel), { prefix: "/api" });
 
   return app;
 }

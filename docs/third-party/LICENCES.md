@@ -54,3 +54,12 @@ Every row marked **candidate** or **chosen** needs, on the day it is added: the 
 | Indic Parler-TTS, IndicF5 (ai4bharat) | Hindi and Marathi voices | Apache-2.0 / MIT tags | rejected for size | 0.9B and 0.4B parameters, gated |
 | MarathiNaad-TTS | Marathi voice | Apache-2.0 claimed, card inconsistent | **not used** | Provenance cannot be verified |
 | espeak-ng, phonemizer, Piper | Phonemes for voices | GPL-3.0 | **excluded** | Also excludes sherpa-onnx prebuilt and kokoro-js |
+| MASSIVE (Amazon Science) | "Not our job" examples in English, Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Urdu for the decision model | CC-BY 4.0 (LICENSE file in the dataset read 29/10/2026); attribution: FitzGerald et al., "MASSIVE: A 1M-Example Multilingual Natural Language Understanding Dataset with 51 Typologically-Diverse Languages", 2022 | training data | Its own test split is never trained on. Attribution goes on the credits screen |
+| BANKING77 (PolyAI) | Bank-support requests taught as "not ours" | CC-BY 4.0 (dataset card read 29/10/2026); attribution: Casanueva et al., "Efficient Intent Detection with Dual Sentence Encoders", 2020 | training data | English |
+| IndicConformer 600M (ai4bharat), all 22 language heads | Speech to text | MIT (model card read); download verified complete 29/10/2026: 404 files, 2.56 GB, every file the right size | measured, not yet shipped | fp32 is 2.4 GB; must be quantised before it goes in the installer |
+| FLEURS, 14 more Indian languages | Measuring recognition only | CC-BY 4.0 | testing only | Never shipped |
+| IndicTrans2 (ai4bharat) | Would translate our English training sentences into the other languages | MIT | **blocked** | Gated: the owner must accept its terms on Hugging Face (token gets 403 until then) |
+| AI4Bharat catalogue review (145 models, 92 datasets) | Choosing what may be used | Per repo: MIT, Apache-2.0, CC-BY 4.0, CC0 usable; NC, SA, GPL, Llama-2 and untagged excluded | reviewed 29/10/2026 | `audit_reports/AI4BHARAT-RESOURCES.md` |
+| vits_rasa_13, Rasa (ai4bharat) | Voices in 13 Indian languages | CC-BY 4.0 (cards read 29/10/2026); cite Varadhan, Sankar, Raju, Khapra, INTERSPEECH 2024 | candidate, gated | Owner must accept terms |
+| BPCC (ai4bharat) | Parallel English and Indian-language text | CC0 for mined and most human subsets, CC-BY 4.0 for Wiki and Daily (page read) | candidate, gated | Samanantar provenance note in the AI4Bharat doc |
+| IndicVoices, Kathbath, Shrutilipi (ai4bharat) | Speech data | CC-BY 4.0 (cards read) | candidate, gated | Large; download by language |

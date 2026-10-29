@@ -28,8 +28,8 @@ export function makeWords(classes) {
       for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
       const rate = lr / (1 + e * 0.05);
       for (const n of order) {
-        const r = rows[n]; const p = probs({ W, b }, r.f); const y = idx.get(r.intent);
-        for (let k = 0; k < K; k++) { const g = p[k] - (k === y ? 1 : 0); if (!g) continue; b[k] -= rate * g * 0.1; const Wk = W[k]; for (const [i, v] of r.f) Wk[i] -= rate * (g * v + l2 * Wk[i]); }
+        const r = rows[n]; const p = probs({ W, b }, r.f); const y = idx.get(r.intent); const wt = r.w ?? 1;
+        for (let k = 0; k < K; k++) { const g = (p[k] - (k === y ? 1 : 0)) * wt; if (!g) continue; b[k] -= rate * g * 0.1; const Wk = W[k]; for (const [i, v] of r.f) Wk[i] -= rate * (g * v + l2 * Wk[i]); }
       }
     }
     return { W, b };

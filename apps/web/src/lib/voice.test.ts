@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createVad, describeInput, isMoneyAction, microphoneProblem, rmsLevel } from "./voice";
+import { createVad, describeInput, isMoneyAction, looksComplete, microphoneProblem, rmsLevel } from "./voice";
 
 describe("how loud the microphone is", () => {
   it("is zero for silence and an empty block, and rises with the signal", () => {
@@ -75,5 +75,37 @@ describe("which actions count as money actions", () => {
     expect(isMoneyAction("transfer.confirm")).toBe(true);
     expect(isMoneyAction("budget.set")).toBe(true);
     expect(isMoneyAction("feedback.submit")).toBe(false);
+  });
+});
+
+describe("ending a phrase sooner when the words already read as a whole sentence", () => {
+  const feed = (vad: ReturnType<typeof createVad>, complete: boolean) => {
+    for (let t = 0; t < 600; t += 50) vad.push(0.5, t); // someone speaking
+    vad.hint(complete);
+    let ended: number | null = null;
+    for (let t = 600; t <= 1500 && ended === null; t += 50) if (vad.push(0.01, t) === "ended") ended = t - 600;
+    return ended; // how long the pause lasted when the phrase ended
+  };
+
+  it("recognises a finished sentence by its punctuation, and not a fragment", () => {
+    expect(looksComplete("Add 450 rupees for coffee.")).toBe(true);
+    expect(looksComplete("How much is left to spend this month?")).toBe(true);
+    expect(looksComplete("Add 450 rupees")).toBe(false);
+    expect(looksComplete("Add.")).toBe(false);
+    expect(looksComplete("")).toBe(false);
+  });
+
+  it("waits only 450 ms after a finished sentence", () => {
+    expect(feed(createVad(), true)).toBe(450);
+  });
+
+  it("still waits the full 900 ms when the words so far are unfinished, so a pause to think does not cut someone off", () => {
+    expect(feed(createVad(), false)).toBe(900);
+  });
+
+  it("forgets the hint once the phrase is over", () => {
+    const vad = createVad();
+    expect(feed(vad, true)).toBe(450);
+    expect(feed(vad, false)).toBe(900);
   });
 });

@@ -44,6 +44,19 @@ export async function loadMoonshine(modelsDir: string): Promise<Recogniser> {
   };
 }
 
+/** The last `n` samples of a phrase held as chunks. */
+export function tailOf(chunks: Float32Array[], n: number): Float32Array {
+  const all = joinSamples(chunks, chunks.reduce((t, c) => t + c.length, 0));
+  return all.subarray(Math.max(0, all.length - n));
+}
+
+/** Nothing spoken in these samples: their level is below a whisper. */
+export function isQuiet(samples: Float32Array): boolean {
+  let e = 0;
+  for (const x of samples) e += x * x;
+  return Math.sqrt(e / Math.max(1, samples.length)) < 0.01;
+}
+
 /** 16-bit little-endian samples to floats in -1..1. An odd trailing byte is dropped. */
 export function pcm16ToFloat(buf: Buffer): Float32Array {
   const n = Math.floor(buf.length / 2);
@@ -86,6 +99,8 @@ export function registerSpeech(
     decodedAt: number;
     text: string;
     touched: number;
+    /** The reading in flight, if any: at most one per phrase, so audio arriving meanwhile never queues another. */
+    pending: Promise<void> | null;
   }
   const live = new Map<string, Live>();
   const MAX_LIVE_PER_PERSON = 3;
@@ -101,6 +116,14 @@ export function registerSpeech(
       : Promise.resolve(null);
     return loading;
   };
+
+  // load the model shortly after the app is up, so the first phrase is not the one that pays for it
+  app.addHook("onReady", async () => {
+    if (process.env.NODE_ENV === "test") return;
+    setTimeout(() => {
+      void recogniser().then((rec) => rec?.transcribe(new Float32Array(SAMPLE_RATE)));
+    }, 3000).unref();
+  });
 
   app.register(
     async (r) => {
@@ -123,7 +146,7 @@ export function registerSpeech(
           throw new HttpError(429, "too_many_phrases", "Finish the phrase you are speaking first");
         if (!(await recogniser())) throw new HttpError(503, "speech_unavailable", "Speech recognition is not installed");
         const id = randomUUID();
-        live.set(id, { userId: a.userId, chunks: [], total: 0, decodedAt: 0, text: "", touched: now });
+        live.set(id, { userId: a.userId, chunks: [], total: 0, decodedAt: 0, text: "", touched: now, pending: null });
         return reply.status(201).send({ id });
       });
 
@@ -139,11 +162,22 @@ export function registerSpeech(
         s.chunks.push(piece);
         s.total += piece.length;
         s.touched = Date.now();
-        if (s.total - s.decodedAt >= REDECODE_EVERY) {
+        // read again when there is enough new audio and no reading is already in flight; a chunk that arrives during one
+        // gets the words so far straight away instead of waiting in line behind it
+        if (!s.pending && s.total - s.decodedAt >= REDECODE_EVERY) {
           const rec = await recogniser();
           if (!rec) throw new HttpError(503, "speech_unavailable", "Speech recognition is not installed");
-          s.text = await decode(rec, joinSamples(s.chunks, s.total));
-          s.decodedAt = s.total;
+          const upTo = s.total;
+          const samples = joinSamples(s.chunks, upTo);
+          s.pending = decode(rec, samples)
+            .then((t) => {
+              s.text = t;
+              s.decodedAt = upTo;
+            })
+            .finally(() => {
+              s.pending = null;
+            });
+          await s.pending;
         }
         return { text: s.text, final: false };
       });
@@ -155,6 +189,10 @@ export function registerSpeech(
         if (!s || s.userId !== a.userId) throw new HttpError(404, "not_found", "That phrase is no longer being heard");
         live.delete(request.params.id);
         if (s.total < 1600) return { text: "", final: true };
+        // a reading already in flight finishes first: cheaper than a second one beside it
+        await s.pending?.catch(() => undefined);
+        // the last reading already covered everything but a short tail of silence (after the last word): same words, no second reading
+        if (s.decodedAt > 0 && s.total - s.decodedAt <= SAMPLE_RATE * 0.25 && isQuiet(tailOf(s.chunks, s.total - s.decodedAt))) return { text: s.text, final: true };
         const rec = await recogniser();
         if (!rec) throw new HttpError(503, "speech_unavailable", "Speech recognition is not installed");
         return { text: await decode(rec, joinSamples(s.chunks, s.total)), final: true };

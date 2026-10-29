@@ -45,6 +45,7 @@ import {
 // phones: four primary destinations + a "More" menu with the rest (a bottom bar holds at most five items)
 const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/plan"];
 const AssistantDock = lazy(() => import("@/pages/Assistant").then((m) => ({ default: m.AssistantPage })));
+import { LicenseBanner } from "./LicenseBanner";
 import { VOICE_TOGGLE_EVENT, VoicePill } from "./VoicePill";
 import { WalkthroughCard } from "./WalkthroughCard";
 import { initWalk, walkVisit } from "@/lib/walkthrough-store";
@@ -474,6 +475,7 @@ export function AppShell() {
               tabIndex={-1}
               className="min-w-0 flex-1 pb-28 pt-4 outline-none lg:pb-8 print:p-0"
             >
+              <LicenseBanner />
               {location.pathname === "/" && !hasStartingData ? (
                 <section
                   className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-soft/40 p-4"

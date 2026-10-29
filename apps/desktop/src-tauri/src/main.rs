@@ -96,9 +96,112 @@ fn verify_integrity(resources: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The signed licence says who it is for and, optionally, until when and for how many people. A licence written before
+/// these fields existed has neither and never expires, so nothing already issued stops working.
+#[derive(Debug, PartialEq)]
+struct License {
+    holder: String,
+    /// days since 1970-01-01 of the last day the licence is valid, or None for a licence that does not expire
+    expires_on: Option<i64>,
+    /// the licence carries an expiry that could not be read: treated as expired, never as "no expiry"
+    bad_expiry: bool,
+    seats: Option<u32>,
+}
+
+/// Days since 1970-01-01 for a calendar date (the standard civil-from-days inverse), so no date library is needed.
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = (if y >= 0 { y } else { y - 399 }) / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// "2027-01-31" or "2027-01-31T10:00:00Z" (only the date counts); anything else, or a day that does not exist, is None.
+fn parse_day(text: &str) -> Option<i64> {
+    let date = text.get(..10)?;
+    let mut parts = date.split('-');
+    let (y, m, d) = (parts.next()?.parse::<i64>().ok()?, parts.next()?.parse::<i64>().ok()?, parts.next()?.parse::<i64>().ok()?);
+    if parts.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) || !(1970..=9999).contains(&y) {
+        return None;
+    }
+    let days = days_from_civil(y, m, d);
+    // reject 31 February and the like: the date must round-trip
+    let back = days_from_civil(y, m, 1) + d - 1;
+    (back == days && days_from_civil(if m == 12 { y + 1 } else { y }, if m == 12 { 1 } else { m + 1 }, 1) > days).then_some(days)
+}
+
+fn parse_license(bytes: &[u8]) -> Option<License> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let holder = v.get("holder")?.as_str()?.to_string();
+    let (expires_on, bad_expiry) = match v.get("expiresAt") {
+        None | Some(serde_json::Value::Null) => (None, false),
+        Some(e) => match e.as_str().and_then(parse_day) {
+            Some(day) => (Some(day), false),
+            None => (None, true),
+        },
+    };
+    let seats = v.get("seats").and_then(|n| n.as_u64()).and_then(|n| u32::try_from(n).ok()).filter(|n| *n >= 1);
+    Some(License { holder, expires_on, bad_expiry, seats })
+}
+
+/// Fourteen days before the end the person is warned; fourteen days after, the app still opens with a reminder.
+const WARN_DAYS: i64 = 14;
+const GRACE_DAYS: i64 = 14;
+
+#[derive(Debug, PartialEq)]
+enum LicenseState {
+    Valid,
+    ExpiringSoon { days_left: i64 },
+    Grace { days_over: i64 },
+    Expired,
+}
+
+fn license_state(l: &License, today: i64) -> LicenseState {
+    if l.bad_expiry {
+        return LicenseState::Expired;
+    }
+    match l.expires_on {
+        None => LicenseState::Valid,
+        Some(end) if today <= end - WARN_DAYS - 1 => LicenseState::Valid,
+        Some(end) if today <= end => LicenseState::ExpiringSoon { days_left: end - today },
+        Some(end) if today - end <= GRACE_DAYS => LicenseState::Grace { days_over: today - end },
+        Some(_) => LicenseState::Expired,
+    }
+}
+
+fn today_days() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| (d.as_secs() / 86_400) as i64)
+        .unwrap_or(0)
+}
+
+/// What the app window is told, as JSON, when the engine starts: nothing but the state and the dates it needs.
+fn license_status_json(l: &License, today: i64) -> String {
+    let (state, days) = match license_state(l, today) {
+        LicenseState::Valid => ("valid", l.expires_on.map(|e| e - today)),
+        LicenseState::ExpiringSoon { days_left } => ("expiring", Some(days_left)),
+        LicenseState::Grace { days_over } => ("grace", Some(-days_over)),
+        LicenseState::Expired => ("expired", None),
+    };
+    serde_json::json!({ "state": state, "daysLeft": days, "seats": l.seats, "holder": l.holder }).to_string()
+}
+
+fn read_license(data_dir: &Path) -> Option<License> {
+    parse_license(&std::fs::read(data_dir.join("license.lic")).ok()?)
+}
+
+/// Signed, and not past its grace period. A licence that does not check out, or has expired for good, is not a
+/// licence; the person is then asked for a real one. A signed file that is not the JSON form (the oldest licences)
+/// has no dates to check, so the signature alone decides, exactly as before.
 fn verify_license(data_dir: &Path) -> bool {
     match std::fs::read(data_dir.join("license.lic")) {
-        Ok(bytes) => verify_signed(&bytes, &data_dir.join("license.lic.sig")),
+        Ok(bytes) => {
+            verify_signed(&bytes, &data_dir.join("license.lic.sig"))
+                && parse_license(&bytes).map_or(true, |l| license_state(&l, today_days()) != LicenseState::Expired)
+        }
         Err(_) => false,
     }
 }
@@ -227,7 +330,105 @@ fn show_failure(app: &tauri::AppHandle, message: &str) {
 
 #[cfg(test)]
 mod integrity_tests {
-    use super::{device_key_in, hash_tree, install_bundled_license, random_hex, verify_license, verify_signed};
+    use super::{
+        device_key_in, hash_tree, install_bundled_license, license_state, license_status_json, parse_day, parse_license,
+        random_hex, verify_license, verify_signed, License, LicenseState,
+    };
+
+    fn lic(expires: &str) -> License {
+        parse_license(format!(r#"{{"holder":"Asha","expiresAt":"{expires}"}}"#).as_bytes()).unwrap()
+    }
+    fn day(d: &str) -> i64 {
+        parse_day(d).unwrap()
+    }
+
+    #[test]
+    fn days_are_counted_from_1970() {
+        assert_eq!(day("1970-01-01"), 0);
+        assert_eq!(day("1970-01-02"), 1);
+        assert_eq!(day("2000-03-01") - day("2000-02-28"), 2); // 2000 was a leap year
+        assert_eq!(day("2100-03-01") - day("2100-02-28"), 1); // 2100 is not
+        assert_eq!(day("2027-01-31T10:00:00Z"), day("2027-01-31"));
+    }
+
+    #[test]
+    fn days_that_do_not_exist_or_are_not_dates_are_refused() {
+        for bad in ["2027-02-30", "2027-13-01", "2027-00-10", "2027-04-31", "tomorrow", "", "2027/01/31", "27-01-31", "1969-12-31"] {
+            assert_eq!(parse_day(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_licence_without_an_expiry_never_expires_and_older_ones_still_work() {
+        let old = parse_license(br#"{"holder":"Asha","issuedAt":"2026-01-01T00:00:00Z"}"#).unwrap();
+        assert_eq!(license_state(&old, day("2090-01-01")), LicenseState::Valid);
+        assert_eq!(old.seats, None);
+    }
+
+    #[test]
+    fn the_life_of_a_licence_with_an_end_date() {
+        let l = lic("2027-01-31");
+        let end = day("2027-01-31");
+        assert_eq!(license_state(&l, end - 40), LicenseState::Valid);
+        assert_eq!(license_state(&l, end - 15), LicenseState::Valid);
+        assert_eq!(license_state(&l, end - 14), LicenseState::ExpiringSoon { days_left: 14 });
+        assert_eq!(license_state(&l, end), LicenseState::ExpiringSoon { days_left: 0 }, "the last day still counts");
+        assert_eq!(license_state(&l, end + 1), LicenseState::Grace { days_over: 1 });
+        assert_eq!(license_state(&l, end + 14), LicenseState::Grace { days_over: 14 });
+        assert_eq!(license_state(&l, end + 15), LicenseState::Expired);
+    }
+
+    #[test]
+    fn an_end_date_that_cannot_be_read_fails_closed() {
+        let bad = parse_license(br#"{"holder":"Asha","expiresAt":"soon"}"#).unwrap();
+        assert_eq!(license_state(&bad, 0), LicenseState::Expired);
+        let wrong_type = parse_license(br#"{"holder":"Asha","expiresAt":20270131}"#).unwrap();
+        assert_eq!(license_state(&wrong_type, 0), LicenseState::Expired);
+    }
+
+    #[test]
+    fn seats_must_be_a_whole_number_of_at_least_one() {
+        let seats = |s: &str| parse_license(format!(r#"{{"holder":"A","seats":{s}}}"#).as_bytes()).unwrap().seats;
+        assert_eq!(seats("4"), Some(4));
+        assert_eq!(seats("0"), None);
+        assert_eq!(seats("-2"), None);
+        assert_eq!(seats("2.5"), None);
+        assert_eq!(seats("\"4\""), None);
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_licence_is_not_read() {
+        assert!(parse_license(b"not json").is_none());
+        assert!(parse_license(br#"{"issuedAt":"2026-01-01"}"#).is_none(), "no holder");
+        assert!(parse_license(br#"{"holder":5}"#).is_none());
+    }
+
+    #[test]
+    fn what_the_window_is_told() {
+        let l = lic("2027-01-31");
+        let end = day("2027-01-31");
+        let j = |t: i64| serde_json::from_str::<serde_json::Value>(&license_status_json(&l, t)).unwrap();
+        assert_eq!(j(end - 100)["state"], "valid");
+        assert_eq!(j(end - 5)["state"], "expiring");
+        assert_eq!(j(end - 5)["daysLeft"], 5);
+        assert_eq!(j(end + 3)["state"], "grace");
+        assert_eq!(j(end + 3)["daysLeft"], -3);
+        assert_eq!(j(end + 30)["state"], "expired");
+    }
+
+    #[test]
+    fn a_signed_file_with_no_dates_still_verifies_as_before() {
+        let dir = std::env::temp_dir().join(format!("financiere-exp-{}", random_hex(6).unwrap()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(fixture("signed.txt"), dir.join("license.lic")).unwrap();
+        std::fs::copy(fixture("signed.txt.sig"), dir.join("license.lic.sig")).unwrap();
+        assert!(verify_license(&dir), "the signature alone decides for a file without dates");
+        // the same signature over other bytes is refused, whatever the dates inside say
+        std::fs::write(dir.join("license.lic"), br#"{"holder":"Asha","expiresAt":"2099-01-01"}"#).unwrap();
+        assert!(!verify_license(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use std::fs::{create_dir, write};
     use std::path::PathBuf;
 
@@ -378,6 +579,10 @@ fn start_engine(handle: tauri::AppHandle, resources: PathBuf, data: PathBuf, log
         .stderr(Stdio::piped());
     // the key and a one-time launch nonce go to the engine through its environment (not the command line); only
     // this window ever learns the nonce, so nothing else can use the remembered sign-in
+    // the licence's state (valid, expiring, in its grace days) goes to the engine the same way, so the window can warn
+    if let Some(l) = read_license(&data) {
+        cmd.env("FINANCIERE_LICENSE_STATUS", license_status_json(&l, today_days()));
+    }
     let launch_nonce = match (device_key(), random_hex(24)) {
         (Some(key), Some(nonce)) => {
             cmd.env("FINANCIERE_DEVICE_KEY", key).env("FINANCIERE_LAUNCH_NONCE", &nonce);

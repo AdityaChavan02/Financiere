@@ -18,6 +18,7 @@ import { vector } from "@electric-sql/pglite-pgvector";
 import { buildApp } from "../../api/src/app.js";
 import { backfillIcons } from "../../api/src/category-catalogue-service.js";
 import { loadConfig } from "../../api/src/config.js";
+import { parseLicenseStatus, registerDesktopLicense } from "../../api/src/desktop-license.js";
 import { registerDesktopRemember } from "../../api/src/desktop-remember.js";
 import { fxRefreshHandler } from "../../api/src/fx-service.js";
 import { enqueue, startWorker } from "../../api/src/jobs.js";
@@ -93,6 +94,11 @@ if (/^[0-9a-f]{64}$/.test(deviceKey) && launchNonce.length >= 32)
     nonce: launchNonce,
     file: join(DATA, "remember.bin"),
   });
+
+// ------------------------------------------------------------------ the licence, as the shell checked it
+// the shell verified the signature and the dates; this only lets the window show a warning near the end
+registerDesktopLicense(app, parseLicenseStatus(process.env.FINANCIERE_LICENSE_STATUS));
+delete process.env.FINANCIERE_LICENSE_STATUS;
 
 // ------------------------------------------------------------------ safety copies
 // a copy of the whole database before an import is written, so a bad import can always be taken back

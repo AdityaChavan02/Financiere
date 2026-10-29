@@ -6,6 +6,7 @@ import {
   DEFAULT_CURRENCY,
   dateOrderWarning,
   deriveOpening,
+  detectBankAndType,
   detectHeaderRow,
   findStatementSummary,
   formatMoney,
@@ -78,52 +79,6 @@ const STEPS = [
   "You’re ready",
 ];
 const ACCOUNT_TYPES = ["Savings", "Current", "Loan", "Demat", "Fixed deposit", "Credit card", "Other"];
-const STATEMENT_BANKS = [
-  ["State Bank of India", /\b(?:state bank of india|sbi)\b/i],
-  ["HDFC Bank", /\bhdfc\b/i],
-  ["ICICI Bank", /\bicici\b/i],
-  ["Axis Bank", /\baxis bank\b/i],
-  ["Kotak Mahindra Bank", /\bkotak\b/i],
-  ["Bank of Baroda", /\bbank of baroda\b|\bbob\b/i],
-  ["Punjab National Bank", /\bpunjab national bank\b|\bpnb\b/i],
-  ["Canara Bank", /\bcanara bank\b/i],
-  ["Union Bank of India", /\bunion bank of india\b/i],
-  ["Indian Overseas Bank", /\bindian overseas bank\b/i],
-  ["Indian Bank", /\bindian bank\b/i],
-  ["Bank of India", /\bbank of india\b/i],
-  ["IndusInd Bank", /\bindus ?ind\b/i],
-  ["IDFC FIRST Bank", /\bidfc(?: first)?\b/i],
-  ["Yes Bank", /\byes bank\b/i],
-  ["Federal Bank", /\bfederal bank\b/i],
-  ["AU Small Finance Bank", /\bau small finance\b/i],
-  ["IDBI Bank", /\bidbi bank\b/i],
-  ["Central Bank of India", /\bcentral bank of india\b/i],
-  ["UCO Bank", /\buco bank\b/i],
-  ["Bank of Maharashtra", /\bbank of maharashtra\b/i],
-  ["Punjab & Sind Bank", /\bpunjab.{0,3}sind bank\b/i],
-  ["RBL Bank", /\brbl bank\b/i],
-  ["Bandhan Bank", /\bbandhan bank\b/i],
-] as const;
-
-function inferStatementAccount(rows: ParsedFile["rows"]) {
-  // Bank and account labels are statement metadata near the top, before transaction narrations.
-  const text = rows.slice(0, 30).flat().map((cell) => String(cell ?? "")).join(" ");
-  const bank = STATEMENT_BANKS.find(([, pattern]) => pattern.test(text))?.[0] ?? "";
-  const accountType = /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:credit\s*card|card)\b|\b(?:credit card|card statement)\b/i.test(text)
-    ? "Credit card"
-    : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:fixed deposit|term deposit|fd)\b|\b(?:fixed deposit|term deposit|fd account)\b/i.test(text)
-      ? "Fixed deposit"
-      : /\b(?:demat|brokerage)\b/i.test(text)
-        ? "Demat"
-        : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:current|ca)\b|\b(?:current account|business account)\b/i.test(text)
-          ? "Current"
-          : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*(?:savings?|sb)\b|\b(?:savings account|saving account|savings bank)\b/i.test(text)
-            ? "Savings"
-            : /\b(?:account\s*type|a\/c\s*type)\s*[:\-]?\s*loan\b|\b(?:loan account|loan statement)\b/i.test(text)
-              ? "Loan"
-              : "";
-  return { bank, accountType };
-}
 const TRACK_AREAS = [
   ["spending", "Everyday spending and budgets"],
   ["goals", "Savings goals"],
@@ -304,7 +259,7 @@ export function OnboardingPage() {
       setAcceptTruncated(false);
       // the bank and account type are printed above the table, so only the rows above the header are read for them
       const detectedHeader = detectHeaderRow(parsed.rows);
-      const detectedAccount = inferStatementAccount(parsed.rows.slice(0, detectedHeader));
+      const detectedAccount = detectBankAndType(parsed.rows.slice(0, detectedHeader));
       setStatementBank(detectedAccount.bank);
       setStatementAccountType(detectedAccount.accountType);
       if (detectedAccount.bank) setAccountBank(detectedAccount.bank);

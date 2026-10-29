@@ -121,3 +121,18 @@ characters.
 
 **Report back** with: what changed, the test numbers, what was not verified, the installer path if built, and any
 decision you need from the owner. Do not claim something is done unless a test or a run shows it.
+
+---
+
+## Update 2026-10-29 (added after the prompt above)
+
+- Run the app in a browser with hot reload: `node tools/dev-browser.mjs` (engine on port 3201, screens on
+  http://127.0.0.1:5173, data in `../Financiere-dev-data`, never the installed app's data). Use it to check screens
+  instead of rebuilding the installer.
+- Latest installer: 0.2.4 (licence bundled, `--license=<folder>` option on the release script). Release v0.2.4 on the
+  private repo is Latest. Rust tests cover the bundled licence and the Windows Credential Manager key store.
+- Rows that cannot be read now show choices on screen (Import page and setup). Done.
+- New plan: `audit_reports/PLAN-V4-LANGUAGES-AND-VOICE.md` (languages, voice, Laya/JEV decision model). Read it before
+  touching translation or voice. Fish Audio open weights are non-commercial; do not bundle them.
+- Robustness list: `audit_reports/ROBUSTNESS-AND-REMAINING.md`. Keep adding odd rows to the generator
+  (`packages/core/src/importing.generator.ts`) whenever a real file breaks.

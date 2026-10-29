@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
 import { LanguageSettings } from "@/components/LanguageSettings";
+import { LearnedCard } from "@/components/LearnedCard";
 import { VoiceSettings } from "@/components/VoiceSettings";
 import { PageHeader } from "@/components/PageHeader";
 import { RememberThisComputer } from "@/components/RememberThisComputer";
@@ -691,6 +692,9 @@ export function SettingsPage() {
               <AssistantPreferencesCard />
               <div className="mt-5">
                 <AssistantMemoryCard />
+              </div>
+              <div className="mt-5">
+                <LearnedCard />
               </div>
             </section>
           ) : null}

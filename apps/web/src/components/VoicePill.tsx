@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useNavigate } from "react-router";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
-import { runUiCommands, type UiCommand } from "@/lib/ui-commands";
+import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
@@ -61,6 +61,8 @@ export function VoicePill() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState("");
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const [asked, setAsked] = useState("");
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [decided, setDecided] = useState<Record<string, { state: Decision; message?: string }>>({});
   const [conversationId, setConversationId] = useState<string | undefined>();
@@ -278,18 +280,21 @@ export function VoicePill() {
   async function submit() {
     await send(text.trim());
   }
-  async function send(message: string) {
+  async function send(message: string, forceIntent?: string) {
     if (!message || busy) return;
     stopListening();
     setBusy(true);
     setReply("");
+    setChoices([]);
+    setAsked(message);
     setProposals([]);
     setDecided({});
     try {
       const r = await api<{ conversationId: string; reply: string; proposals: Proposal[]; commands?: UiCommand[] }>("/api/agent/messages", {
         method: "POST",
-        body: { message, conversationId },
+        body: { message, conversationId, ...(forceIntent ? { forceIntent } : {}) },
       });
+      setChoices(choicesOf(r.commands));
       setConversationId(r.conversationId);
       setReply(r.reply || "I did not have anything to add.");
       setProposals(r.proposals);
@@ -390,6 +395,18 @@ export function VoicePill() {
             <p className="text-sm" data-testid="voice-reply">
               {reply}
             </p>
+            {choices.length > 0 ? (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Did you mean" data-testid="voice-choices">
+                {choices.map((c) => (
+                  <Button key={c.intent} size="sm" variant="secondary" onClick={() => void send(asked, c.intent)}>
+                    {c.label}
+                  </Button>
+                ))}
+                <Button size="sm" variant="ghost" onClick={() => setChoices([])}>
+                  Something else
+                </Button>
+              </div>
+            ) : null}
             {proposals.length > 1 && waiting.length > 0 ? (
               <div className="flex gap-2">
                 <Button size="sm" variant="primary" onClick={() => waiting.forEach((p) => void decide(p, true))}>

@@ -56,7 +56,19 @@ export type UiCommand =
   | { type: "language"; code: string }
   | { type: "voice"; enabled: boolean }
   | { type: "simpleMode"; enabled: boolean }
-  | { type: "help"; section?: "guides" | "write" };
+  | { type: "help"; section?: "guides" | "write" }
+  | { type: "choices"; options: { intent: string; label: string }[] };
+
+export interface Choice {
+  intent: string;
+  label: string;
+}
+
+/** "Did you mean A or B?": the buttons to show, which the screen (not this file) puts up and answers. */
+export function choicesOf(commands: UiCommand[] | undefined): Choice[] {
+  const c = (commands ?? []).find((x) => x?.type === "choices");
+  return c && c.type === "choices" && Array.isArray(c.options) ? c.options.filter((o) => typeof o?.intent === "string" && typeof o?.label === "string").slice(0, 3) : [];
+}
 
 export interface UiHandlers {
   navigate: (to: string) => void;

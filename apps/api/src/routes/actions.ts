@@ -3,15 +3,19 @@
  * the same surface a CLI, a voice front end or an external agent uses.
  */
 
-import type { FastifyInstance } from "fastify";
+import { todayIn } from "@financer/core";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { confirmRun, rejectRun, runAction } from "../actions/executor.js";
 import type { ActionRegistry } from "../actions/registry.js";
 import { runAgentTurn } from "../agent/agent.js";
 import type { LlmClient } from "../agent/llm.js";
+import head from "../agent/intent-head.json" with { type: "json" };
 import type { IntentModel } from "../agent/intent-model.js";
+import { listExamples, saveExample } from "../agent/learned.js";
 import { LocalIntentClient } from "../agent/local-intent.js";
+import type { Lookups } from "../agent/runners.js";
 import { requireAuth } from "../app.js";
 import type { Embedder } from "../embeddings.js";
 import { notFound } from "../errors.js";
@@ -23,7 +27,39 @@ const RunBody = z.object({
 const ChatBody = z.object({
   message: z.string().trim().min(1).max(2000),
   conversationId: z.string().uuid().optional(),
+  /** What the person said they meant, from a tap on "did you mean": one of the model's intents. */
+  forceIntent: z.string().min(2).max(60).optional(),
 });
+
+/**
+ * The household's own lists for filling in details from a sentence. They are read through the registry as the agent, so the
+ * same permissions and account visibility apply as for anything else the assistant does, and each is fetched once per request.
+ */
+function lookupsFor(app: FastifyInstance, request: FastifyRequest, registry: ActionRegistry): Lookups {
+  const a = requireAuth(request);
+  const once = <T>(fn: () => Promise<T>): (() => Promise<T>) => {
+    let p: Promise<T> | null = null;
+    return () => (p ??= fn());
+  };
+  const read = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const r = await runAction(app, request, registry, name, args, { source: "agent" });
+    return r.status === "succeeded" ? ((r.output as Record<string, unknown> | undefined) ?? {}) : {};
+  };
+  type Row = { id: string; name: string; kind?: string; archived?: boolean; status?: string; payee?: string; amountMinor?: string; postedOn?: string };
+  const rows = (o: Record<string, unknown>, key: string) => (Array.isArray(o[key]) ? (o[key] as Row[]) : []);
+  const categories = once(async () => rows(await read("category.list", {}), "categories").map((c) => ({ id: c.id, name: c.name, kind: c.kind ?? "expense" })));
+  const accounts = once(async () => rows(await read("account.list", {}), "accounts").filter((x) => !x.archived).map((x) => ({ id: x.id, name: x.name, kind: x.kind ?? "bank" })));
+  const bills = once(async () => rows(await read("recurring.list", { status: "active" }), "series").map((s) => ({ id: s.id, name: s.name })));
+  return {
+    today: todayIn(a.settings.timezone),
+    currency: a.currency,
+    categories,
+    accounts,
+    bills,
+    recentTransactions: async (limit) =>
+      rows(await read("transaction.search", { limit }), "transactions").map((t) => ({ id: t.id, payee: t.payee ?? "", amountMinor: t.amountMinor ?? "0", postedOn: t.postedOn ?? "" })),
+  };
+}
 
 export function actionRoutes(
   registry: ActionRegistry,
@@ -36,6 +72,12 @@ export function actionRoutes(
     // built-in answers serve the common questions through the same pipeline; a language model is used only
     // when one is configured AND the household has agreed to what is sent to it
     const builtIn: LlmClient = new LocalIntentClient(intentModel);
+    // the built-in answers for one person: with the household's own lists to fill in details from
+    const builtInFor = async (request: FastifyRequest, force?: string): Promise<LlmClient> => {
+      const a = requireAuth(request);
+      const learned = await listExamples(pool, app.cipher, a.householdId);
+      return new LocalIntentClient(intentModel, lookupsFor(app, request, registry), { force, learned });
+    };
 
     // ---- catalogue, filtered to what this user may do
     app.get("/actions", async (request) => {
@@ -117,10 +159,30 @@ export function actionRoutes(
       async (request) => {
         const a = requireAuth(request);
         const body = ChatBody.parse(request.body);
-        const answerer = llm !== null && a.settings.assistantUsesModel ? llm : builtIn;
-        return runAgentTurn(app, request, registry, answerer, body, embedder);
+        const forced = body.forceIntent && (head.classes as string[]).includes(body.forceIntent) ? body.forceIntent : undefined;
+        const answerer = llm !== null && a.settings.assistantUsesModel ? llm : await builtInFor(request, forced);
+        const turn = await runAgentTurn(app, request, registry, answerer, body, embedder);
+        // the person said what they meant: Warren remembers that wording, here on this computer
+        if (forced && forced !== "none") await saveExample(pool, app.cipher, { householdId: a.householdId, userId: a.userId, text: body.message, intent: forced });
+        return turn;
       },
     );
+
+    // what Warren has learned from this household: visible, and the person can make it forget
+    app.get("/agent/learned", async (request) => {
+      const a = requireAuth(request);
+      return { learned: await listExamples(pool, app.cipher, a.householdId) };
+    });
+    app.delete<{ Params: { id: string } }>("/agent/learned/:id", async (request) => {
+      const a = requireAuth(request);
+      await pool.query("DELETE FROM household_intent_examples WHERE id = $1 AND household_id = $2", [z.string().uuid().parse(request.params.id), a.householdId]);
+      return { ok: true };
+    });
+    app.delete("/agent/learned", async (request) => {
+      const a = requireAuth(request);
+      await pool.query("DELETE FROM household_intent_examples WHERE household_id = $1", [a.householdId]);
+      return { ok: true };
+    });
 
     app.get("/agent/conversations", async (request) => {
       const a = requireAuth(request);

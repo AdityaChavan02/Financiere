@@ -26,6 +26,7 @@ const known: Record<string, string> = {
   "turn off the mic": "voice_off",
   "what can you do": "help_what_can_you_do",
   "set groceries budget to 9k": "set_budget",
+  "i bought 10 shares of infosys": "record_trade",
   "how are my funds doing": "investments_summary",
 };
 const stub = intentModel(async (t) => (known[t] ? vectorFor(known[t] as string) : new Array(384).fill(0)));
@@ -79,10 +80,9 @@ describe("the assistant with the decision model", () => {
     expect(r.proposals).toHaveLength(0);
   });
 
-  it("takes a change request to its page, names it, and never prepares the change by itself", async () => {
+  it("asks which category when the sentence names none the household has, and prepares nothing by itself", async () => {
     const r = await ask("khane pe mahine ka 8000 se zyada nahi");
-    expect(r.reply).toMatch(/setting a budget/);
-    expect(r.reply).toMatch(/nothing changes until you confirm/);
+    expect(r.reply).toMatch(/Which category is the budget for/);
     expect(r.proposals).toHaveLength(0);
   });
 
@@ -170,9 +170,9 @@ describe("the assistant carries out screen commands", () => {
     expect((await ask("show fewer options")).commands).toEqual([{ type: "simpleMode", enabled: true }]);
   });
 
-  it("points a change to money at its page and prepares nothing by itself", async () => {
-    const r = await ask("set groceries budget to 9k");
-    expect(r.commands).toEqual([{ type: "navigate", to: "/plan" }]);
+  it("points a change it has no runner for at its page and prepares nothing by itself", async () => {
+    const r = await ask("i bought 10 shares of infosys");
+    expect(r.commands).toEqual([{ type: "navigate", to: "/investments" }]);
     expect(r.reply).toMatch(/nothing changes until you confirm/);
     expect(r.proposals).toHaveLength(0);
   });

@@ -51,7 +51,7 @@ X = [r["t"] for r in rows]; Y = torch.tensor([idx[r["y"]] for r in rows]); W = t
 BATCH = 32
 steps_per_epoch = math.ceil(len(X) / BATCH); total = steps_per_epoch * EPOCHS
 enc_params = [p for p in net.enc.parameters() if p.requires_grad]
-opt = torch.optim.AdamW([{"params": enc_params, "lr": 6e-5}, {"params": net.head.parameters(), "lr": 2e-3}], weight_decay=0.01)
+opt = torch.optim.AdamW([{"params": enc_params, "lr": float(os.environ.get("ENC_LR", "6e-5"))}, {"params": net.head.parameters(), "lr": float(os.environ.get("HEAD_LR", "2e-3"))}], weight_decay=0.01)
 sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / (0.06 * total)) * max(0.0, (total - s) / total))
 loss_fn = nn.CrossEntropyLoss(reduction="none", label_smoothing=0.05)
 

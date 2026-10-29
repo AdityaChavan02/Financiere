@@ -20,6 +20,8 @@ export interface Ranked {
 export interface IntentModel {
   /** The three most likely intents, most likely first. Never throws: an unreadable sentence ranks as "none". */
   rank(text: string): Promise<Ranked[]>;
+  /** The sentence's vector (unit length), for comparing meanings; absent for stand-ins that do not give one. */
+  embed?(text: string): Promise<ArrayLike<number>>;
   /** Confidence at or above which the top intent is trusted. */
   readonly bar: number;
   /** A second intent at or above this makes the question ambiguous rather than unknown. */
@@ -159,6 +161,7 @@ export function intentModel(encode: Encode): IntentModel {
   return {
     bar: head.bar,
     floor: head.ambiguousFloor,
+    embed: (text) => encode(text.trim().toLowerCase()),
     async rank(text) {
       const key = text.trim().toLowerCase();
       const hit = seen.get(key);

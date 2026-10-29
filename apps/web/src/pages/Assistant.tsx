@@ -20,7 +20,7 @@ import { ApiError, api } from "@/lib/api";
 import { errorMessage, invalidateMoney, useUserPreferences } from "@/lib/queries";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
-import { runUiCommands, type UiCommand } from "@/lib/ui-commands";
+import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
 import { cn } from "@/lib/utils";
 
 interface Proposal {
@@ -35,6 +35,9 @@ interface Turn {
   text: string;
   proposals?: Proposal[];
   looked?: string[];
+  /** "Did you mean ...?": the message that was asked and the meanings to choose from */
+  choices?: Choice[];
+  asked?: string;
   failed?: boolean;
   resolved?: Record<string, "confirmed" | "rejected" | "failed">;
 }
@@ -136,14 +139,14 @@ export function AssistantPage({
   });
 
   const send = useMutation({
-    mutationFn: (message: string) =>
+    mutationFn: ({ message, forceIntent }: { message: string; forceIntent?: string }) =>
       api<{
         conversationId: string;
         reply: string;
         proposals: Proposal[];
         actions: { action: string; status: string }[];
         commands?: UiCommand[];
-      }>("/api/agent/messages", { method: "POST", body: { message, conversationId } }),
+      }>("/api/agent/messages", { method: "POST", body: { message, conversationId, ...(forceIntent ? { forceIntent } : {}) } }),
     onSuccess: (r) => {
       setConversationId(r.conversationId);
       runUiCommands(r.commands, { navigate: goTo, setTheme: theme.setChoice, setSimple: simple.setSimple });
@@ -155,6 +158,8 @@ export function AssistantPage({
           text: r.reply || "I did not have anything to add.",
           proposals: r.proposals,
           looked,
+          choices: choicesOf(r.commands),
+          asked: lastAsked.current,
         },
       ]);
       void qc.invalidateQueries({ queryKey: ["agent-conversations"] });
@@ -173,12 +178,14 @@ export function AssistantPage({
       ]),
   });
 
-  const ask = (text: string) => {
+  const lastAsked = useRef("");
+  const ask = (text: string, forceIntent?: string) => {
     const t = text.trim();
     if (!t || send.isPending) return;
-    setTurns((x) => [...x, { role: "user", text: t }]);
+    lastAsked.current = t;
+    setTurns((x) => [...x, { role: "user", text: forceIntent ? `${t} (${forceIntent.replace(/_/g, " ")})` : t }]);
     setDraft("");
-    send.mutate(t);
+    send.mutate({ message: t, forceIntent });
   };
 
   // a question can arrive in the link, from an insight
@@ -473,6 +480,16 @@ export function AssistantPage({
                               </span>
                             ))}
                           </p>
+                        ) : null}
+
+                        {i === turns.length - 1 && t.choices && t.choices.length > 0 && !send.isPending ? (
+                          <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Did you mean">
+                            {t.choices.map((c) => (
+                              <Button key={c.intent} size="sm" variant="secondary" onClick={() => ask(t.asked ?? "", c.intent)}>
+                                {c.label}
+                              </Button>
+                            ))}
+                          </div>
                         ) : null}
 
                         {i === turns.length - 1 && !t.failed && !send.isPending ? (

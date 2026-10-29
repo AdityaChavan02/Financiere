@@ -10,6 +10,9 @@
  */
 import { decide, INTENT_LABELS, type IntentModel } from "./intent-model.js";
 import { type Plan, planFor } from "./intent-map.js";
+import { isManipulative, REFUSAL } from "./guard.js";
+import { type Learned, matchLearned } from "./learned.js";
+import { type Lookups, runWrite } from "./runners.js";
 import { addDays, DEFAULT_CURRENCY, endOfMonth, startOfMonth, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
 
@@ -110,7 +113,7 @@ type Intent =
   | { kind: "add"; amountMinor: bigint; term: string }
   | { kind: "feedback"; type: "suggestion" | "error" | "question" | "improvement"; body: string }
   | { kind: "unclear"; reply: string }
-  | { kind: "act"; plan: Plan }
+  | { kind: "act"; plan: Plan; intent: string }
   | { kind: "none" };
 
 export function detectIntent(raw: string): Intent {
@@ -181,42 +184,58 @@ export const READS: Record<string, Intent> = {
  * else is named back or asked about, never run: a change to money is only ever prepared from the rules' own reading, with
  * the amount in the sentence, and still waits for a tap.
  */
-export async function modelIntent(model: IntentModel, text: string): Promise<Intent> {
-  const d = decide(model, await model.rank(text));
+export async function modelIntent(model: IntentModel, text: string, opts: { force?: string; learned?: Learned[] } = {}): Promise<Intent> {
+  // the person said what they meant (a tap on "did you mean"), or the household taught this wording before: that decides
+  const taught = opts.force ?? (opts.learned?.length ? await matchLearned(model, opts.learned, text) : null);
+  const d = taught ? ({ kind: "act", intent: taught } as const) : decide(model, await model.rank(text));
   if (d.kind === "act") {
     if (d.intent === "help_what_can_you_do") return { kind: "unclear", reply: HELP };
     const run = READS[d.intent];
     if (run) return run;
     const plan = planFor(d.intent, text);
-    if (plan) return { kind: "act", plan };
+    if (plan) return { kind: "act", plan, intent: d.intent };
     return {
       kind: "unclear",
       reply: `I understood that as ${INTENT_LABELS[d.intent] ?? d.intent}, but I cannot do that from here yet. ${HELP_SHORT}`,
     };
   }
-  if (d.kind === "ask")
+  if (d.kind === "ask") {
+    const label = (i: string) => INTENT_LABELS[i] ?? i;
     return {
-      kind: "unclear",
-      reply: `Did you mean ${INTENT_LABELS[d.options[0]] ?? d.options[0]}, or ${INTENT_LABELS[d.options[1]] ?? d.options[1]}? Say it again with a few more words and I will answer.`,
+      kind: "act",
+      intent: "__ask",
+      plan: {
+        kind: "help",
+        command: { type: "choices", options: d.options.map((i) => ({ intent: i, label: label(i) })) },
+        reply: `Did you mean ${label(d.options[0])}, or ${label(d.options[1])}?`,
+      },
     };
+  }
   return { kind: "none" };
 }
 
 export class LocalIntentClient implements LlmClient {
   readonly model = "built-in answers";
 
-  constructor(private readonly decisions: IntentModel | null = null) {}
+  constructor(
+    private readonly decisions: IntentModel | null = null,
+    private readonly lookups: Lookups | null = null,
+    private readonly learning: { force?: string; learned?: Learned[] } = {},
+  ) {}
 
   async chat(messages: ChatMessage[], _tools: ToolSpec[]): Promise<LlmReply> {
     const { text, index } = lastUser(messages);
     const seen = results(messages, index);
+    // a request to switch the rules off, to send data out, or to empty the household is refused before anything reads it
+    if (isManipulative(text)) return { content: REFUSAL, toolCalls: [] };
     let intent = detectIntent(text);
     // the rules only read English and read a word, not a request ("open the bills page" mentions bills): so the decision model
     // decides first for screens, settings and help; the rules keep what needs details taken from the sentence; and the model
     // answers whatever the rules did not understand
     if (this.decisions && intent.kind !== "feedback") {
-      const m = await modelIntent(this.decisions, text);
-      const readKinds = ["overview", "bills", "networth", "budgets", "goals", "plan"];
+      const m = await modelIntent(this.decisions, text, this.learning);
+      // ("i spent 450 on coffee" has the words of a question about spending, but it is a record of spending)
+      const readKinds = ["overview", "bills", "networth", "budgets", "goals", "plan", "spent_on"];
       if (m.kind === "act" && (m.plan.kind === "go" || m.plan.kind === "ui" || m.plan.kind === "help")) intent = m;
       // a request to change something is not a question, however many question-words the rules found in it
       else if (m.kind === "act" && m.plan.kind === "write" && readKinds.includes(intent.kind)) intent = m;
@@ -246,7 +265,24 @@ export class LocalIntentClient implements LlmClient {
 
     // a plan from the decision model: a command for the screen first (opening a page, a theme, a language), then the words
     if (intent.kind === "act") {
-      const done = messages.slice(index + 1).some((m) => m.role === "tool");
+      const toolMessages = messages.slice(index + 1).filter((m) => m.role === "tool");
+      const done = toolMessages.length > 0;
+      // a change the person asked for in words: fill in the details from the sentence and the household's lists, then prepare
+      // the action as a card; a missing detail is asked for, and anything the runners do not cover opens its page
+      if (intent.plan.kind === "write" && this.lookups) {
+        if (!done) {
+          const out = await runWrite(intent.intent, text, this.lookups);
+          if (out && "call" in out) return { content: out.say, toolCalls: [call(out.call.name, out.call.args as Json)] };
+          if (out && "ask" in out) return { content: out.ask, toolCalls: [] };
+        } else {
+          const prepared = [...messages].reverse().find((m) => m.role === "assistant" && m.tool_calls?.length);
+          if (toolMessages.some((m) => m.content.startsWith("Not executed yet")))
+            return { content: `${prepared?.content ?? "I have prepared that."} Check the card below and confirm it if it is right. Nothing is saved until you do.`, toolCalls: [] };
+          const failed = toolMessages.find((m) => m.content.startsWith("Failed"));
+          if (failed) return { content: `I could not prepare that: ${failed.content.replace(/^Failed: /, "")}`, toolCalls: [] };
+          if (prepared?.content) return { content: prepared.content, toolCalls: [] };
+        }
+      }
       if (intent.plan.command && !done)
         return { content: "", toolCalls: [call("ui.command", intent.plan.command as unknown as Json)] };
       return { content: intent.plan.reply, toolCalls: [] };

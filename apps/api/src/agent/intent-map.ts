@@ -27,6 +27,8 @@ export const UiCommand = z.discriminatedUnion("type", [
   z.object({ type: z.literal("voice"), enabled: z.boolean() }),
   z.object({ type: z.literal("simpleMode"), enabled: z.boolean() }),
   z.object({ type: z.literal("help"), section: z.enum(["guides", "write"]).optional() }),
+  // "did you mean A or B?": the person taps one, and the sentence goes back with that meaning
+  z.object({ type: z.literal("choices"), options: z.array(z.object({ intent: z.string().min(2).max(60), label: z.string().min(2).max(90) })).min(2).max(3) }),
 ]);
 export type UiCommand = z.infer<typeof UiCommand>;
 

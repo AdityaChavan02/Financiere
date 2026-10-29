@@ -158,3 +158,8 @@ decision you need from the owner. Do not claim something is done unless a test o
   benchmark (R0) that shows a gap.
 - Licence facts to respect: weights licences differ from repository licences. Excluded: Fish Audio weights, F5-TTS weights,
   Meta MMS, Seamless, PyMuPDF (AGPL), IndicF5 (lineage unclear), current Piper (GPL), TEN VAD (extra conditions).
+
+
+## 29/10/2026 - read this first
+
+Owner decisions are in `audit_reports/DECISIONS-2026-10-29.md` (voice pill on by default, tester licences 3 months, languages = top 10 plus every state language, cloud AI deferred, strict commercially-free licence rule). Done: R0, and R1 server side (intake, account details, backup). Next: R2 (setup screen rewrite using `POST /api/import/intake`). Third-party register: `docs/third-party/LICENCES.md`.

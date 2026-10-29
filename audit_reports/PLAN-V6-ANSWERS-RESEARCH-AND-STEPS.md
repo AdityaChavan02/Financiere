@@ -366,3 +366,6 @@ before any session; no recordings without it]
 R2-16. The licence: should testers get a 1-year licence, so the expiry path is exercised before real customers? [yes]
 R2-17. Is Hindi review by a native speaker who understands money available in your circle? [please say who]
 R2-18. Anything you want built before setup rewrite begins? [no; start with R0 and R1, then R2]
+
+
+> **Update 29/10/2026:** the owner answered section 10 (all defaults accepted, with overrides). See `audit_reports/DECISIONS-2026-10-29.md`. Licence register: `docs/third-party/LICENCES.md`.

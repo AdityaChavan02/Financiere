@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record phrases</title>
+<style>
+  :root { --bg:#fbfbfa; --fg:#1d1d1b; --mute:#6b6b66; --line:#e3e3df; --ok:#2e7d32; --rec:#c62828; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161616; --fg:#eee; --mute:#9a9a94; --line:#2c2c2a; } }
+  body { background:var(--bg); color:var(--fg); font:16px/1.5 system-ui,sans-serif; margin:0; padding:16px; max-width:760px; margin-inline:auto; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.m { color:var(--mute); margin:4px 0 12px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:12px 0; }
+  button, select, input { font:inherit; padding:8px 12px; border:1px solid var(--line); background:transparent; color:inherit; border-radius:6px; }
+  button { cursor:pointer; } button.primary { background:var(--fg); color:var(--bg); }
+  .row { border-top:1px solid var(--line); padding:12px 0; }
+  .row.current { background:rgba(120,120,120,.08); }
+  .dev { font-size:22px; } .rom { color:var(--mute); }
+  .st { font-size:14px; margin-top:6px; } .st.done { color:var(--ok); } .st.rec { color:var(--rec); }
+  meter { width:140px; vertical-align:middle; }
+</style>
+</head>
+<body>
+<h1>Record phrases</h1>
+<p class="m">Quiet room, microphone about a hand's width from your mouth. Press <b>Record</b>, read the phrase at your normal speed, press <b>Stop</b>. Nothing leaves this computer.</p>
+<div class="bar">
+  <label>Language <select id="lang"><option value="hi">Hindi</option><option value="mr">Marathi</option></select></label>
+  <label>How well do you speak it? <select id="level"><option value="native">Mother tongue</option><option value="fluent">Fluent</option><option value="learner">Learner or reading from the page</option></select></label>
+</div>
+<div class="bar">
+  <button id="folder" class="primary">1. Choose a folder to save into</button>
+  <span id="where" class="rom">no folder yet</span>
+  <meter id="lvl" min="0" max="1" value="0"></meter>
+</div>
+<div id="list"></div>
+<script>
+// Phrases written by the engineering side; not reviewed by native speakers. The last three of each are things the product does not do.
+const P = {
+hi: [
+["इस महीने खाने पर कितना खर्च हुआ","is mahine khane par kitna kharch hua"],
+["मेरे आने वाले बिल दिखाओ","mere aane vaale bill dikhao"],
+["मेरी कुल संपत्ति कितनी है","meri kul sampatti kitni hai"],
+["इस महीने खर्च करने के लिए कितना बचा है","is mahine kharch karne ke liye kitna bacha hai"],
+["मेरे बजट की स्थिति बताओ","mere budget ki sthiti batao"],
+["मेरे लक्ष्य कहाँ तक पहुँचे हैं","mere lakshya kahan tak pahunche hain"],
+["चार सौ पचास रुपये चाय के लिए जोड़ो","chaar sau pachaas rupaye chai ke liye jodo"],
+["आज पाँच हज़ार रुपये मिले हैं","aaj paanch hazaar rupaye mile hain"],
+["आख़िरी लेनदेन हटा दो","aakhiri lenden hata do"],
+["पेट्रोल पर इस साल कितना खर्च हुआ","petrol par is saal kitna kharch hua"],
+["मेरे सभी खाते दिखाओ","mere sabhi khaate dikhao"],
+["बिजली का बिल भर दिया है","bijli ka bill bhar diya hai"],
+["हर महीने की दस तारीख को किराया याद दिलाओ","har mahine ki das taareekh ko kiraya yaad dilao"],
+["मुझे अपना बैंक स्टेटमेंट अपलोड करना है","mujhe apna bank statement upload karna hai"],
+["सेटिंग्स खोलो","settings kholo"],
+["डार्क मोड चालू करो","dark mode chaalu karo"],
+["माइक बंद करो","mic band karo"],
+["मेरी योजना दिखाओ","meri yojana dikhao"],
+["मेरे निवेश कैसे चल रहे हैं","mere nivesh kaise chal rahe hain"],
+["किराने पर पिछले महीने कितना खर्च हुआ","kirane par pichhle mahine kitna kharch hua"],
+["दो हज़ार रुपये ऑटो के लिए दर्ज करो","do hazaar rupaye auto ke liye darj karo"],
+["खाने का बजट आठ हज़ार रुपये रखो","khane ka budget aath hazaar rupaye rakho"],
+["नए फ़ोन के लिए पचास हज़ार रुपये जमा करने हैं","naye phone ke liye pachaas hazaar rupaye jama karne hain"],
+["बचत खाते में कितने पैसे हैं","bachat khaate mein kitne paise hain"],
+["कौन से बिल अभी बाकी हैं","kaun se bill abhi baaki hain"],
+["क्या मैं बजट से ज़्यादा खर्च कर चुका हूँ","kya main budget se zyaada kharch kar chuka hoon"],
+["मेरे नियमित भुगतान दिखाओ","mere niyamit bhugtaan dikhao"],
+["ऐप में क्या-क्या कर सकते हो","app mein kya-kya kar sakte ho"],
+["मेरी जानकारी निजी कैसे रहती है","meri jaankari nijee kaise rehti hai"],
+["मुझे एक सुझाव देना है","mujhe ek sujhaav dena hai"],
+["होम स्क्रीन पर ले चलो","home screen par le chalo"],
+["रिपोर्ट और चार्ट दिखाओ","report aur chart dikhao"],
+["पिछले हफ़्ते खाने पर कितना गया","pichhle hafte khane par kitna gaya"],
+["तीन हज़ार पाँच सौ रुपये किराने के लिए जोड़ो","teen hazaar paanch sau rupaye kirane ke liye jodo"],
+["सैलरी खाते से बचत खाते में पाँच हज़ार भेजो","salary khaate se bachat khaate mein paanch hazaar bhejo"],
+["इस महीने की बचत कितनी हुई","is mahine ki bachat kitni hui"],
+["बिजली का बिल कब देना है","bijli ka bill kab dena hai"],
+["आज का मौसम कैसा है","aaj ka mausam kaisa hai"],
+["एक गाना चला दो","ek gaana chala do"],
+["मुझे सुबह छह बजे उठा देना","mujhe subah chhah baje utha dena"]],
+mr: [
+["या महिन्यात जेवणावर किती खर्च झाला","ya mahinyaat jevanaavar kiti kharch zaala"],
+["माझी येणारी बिले दाखवा","maajhi yenaari bile daakhava"],
+["माझी एकूण संपत्ती किती आहे","maajhi ekoon sampatti kiti aahe"],
+["या महिन्यात खर्च करण्यासाठी किती उरले आहे","ya mahinyaat kharch karnyaasaathi kiti urle aahe"],
+["माझ्या बजेटची स्थिती सांगा","maajhyaa budgetchi sthiti saangaa"],
+["माझी उद्दिष्टे कुठपर्यंत पोहोचली आहेत","maajhi uddishte kuthparyant pohochli aahet"],
+["चहासाठी चारशे पन्नास रुपये नोंदवा","chahaasaathi chaarshe pannaas rupaye nondavaa"],
+["आज पाच हजार रुपये मिळाले आहेत","aaj paach hajaar rupaye milaale aahet"],
+["शेवटचा व्यवहार हटवा","shevtacha vyavhaar hatavaa"],
+["पेट्रोलवर या वर्षी किती खर्च झाला","petrolvar yaa varshi kiti kharch zaala"],
+["माझी सर्व खाती दाखवा","maajhi sarva khaati daakhavaa"],
+["वीज बिल भरले आहे","veej bil bharle aahe"],
+["दर महिन्याच्या दहा तारखेला भाडे आठवण करून द्या","dar mahinyaachyaa dahaa taarkhela bhaade aathvan karoon dyaa"],
+["मला माझे बँक स्टेटमेंट अपलोड करायचे आहे","malaa maajhe bank statement upload karaayche aahe"],
+["सेटिंग्ज उघडा","settings ughadaa"],
+["डार्क मोड सुरू करा","dark mode suru karaa"],
+["माईक बंद करा","mic band karaa"],
+["माझी योजना दाखवा","maajhi yojanaa daakhavaa"],
+["माझी गुंतवणूक कशी चालली आहे","maajhi guntavnook kashi chaalli aahe"],
+["किराणा मालावर गेल्या महिन्यात किती खर्च झाला","kiraana maalaavar gelyaa mahinyaat kiti kharch zaala"],
+["रिक्षासाठी दोनशे वीस रुपये नोंदवा","rikshaasaathi donshe veess rupaye nondavaa"],
+["जेवणाचे बजेट आठ हजार रुपये ठेवा","jevanaache budget aath hajaar rupaye thevaa"],
+["नवीन फोनसाठी पन्नास हजार रुपये जमवायचे आहेत","navin phonsaathi pannaas hajaar rupaye jamvaayche aahet"],
+["बचत खात्यात किती पैसे आहेत","bachat khaatyaat kiti paise aahet"],
+["कोणती बिले अजून भरायची राहिली आहेत","konti bile ajoon bharaayachi raahili aahet"],
+["मी बजेटपेक्षा जास्त खर्च केला आहे का","mi budgetpekshaa jaast kharch kelaa aahe kaa"],
+["माझी नियमित देयके दाखवा","maajhi niyamit deyake daakhavaa"],
+["तुम्ही काय काय करू शकता","tumhi kaay kaay karoo shaktaa"],
+["माझी माहिती खासगी कशी राहते","maajhi maahiti khaasagi kashi raahate"],
+["मला एक सूचना द्यायची आहे","malaa ek soochanaa dyaayachi aahe"],
+["मुख्य पडद्यावर घेऊन चला","mukhya padadyaavar gheoon chalaa"],
+["अहवाल आणि तक्ते दाखवा","ahavaal aani takte daakhavaa"],
+["गेल्या आठवड्यात जेवणावर किती गेले","gelyaa aathavadyaat jevanaavar kiti gele"],
+["किराण्यासाठी तीन हजार पाचशे रुपये नोंदवा","kiraanyaasaathi teen hajaar paachshe rupaye nondavaa"],
+["पगार खात्यातून बचत खात्यात पाच हजार पाठवा","pagaar khaatyaatoon bachat khaatyaat paach hajaar paathavaa"],
+["या महिन्यात किती बचत झाली","yaa mahinyaat kiti bachat zaali"],
+["वीज बिल कधी भरायचे आहे","veej bil kadhi bharaayche aahe"],
+["आज हवामान कसे आहे","aaj havaamaan kase aahe"],
+["एक गाणे लावा","ek gaane laavaa"],
+["मला सकाळी सहा वाजता उठवा","malaa sakaali sahaa vaajataa uthavaa"]]
+};
+const $ = (id) => document.getElementById(id);
+let dir = null, cur = 0, rec = null; const done = {}; // key lang_n -> true
+const lang = () => $("lang").value;
+const name = (n) => `${lang()}_${String(n + 1).padStart(3, "0")}.wav`;
+
+function render() {
+  $("list").innerHTML = "";
+  P[lang()].forEach(([d, r], i) => {
+    const row = document.createElement("div"); row.className = "row" + (i === cur ? " current" : ""); row.id = "r" + i;
+    row.innerHTML = `<div class="dev">${i + 1}. ${d}</div><div class="rom">${r}</div>
+      <div class="bar"><button data-a="rec">Record</button><button data-a="stop" disabled>Stop</button></div>
+      <div class="st ${done[name(i)] ? "done" : ""}">${done[name(i)] ? "saved " + name(i) : ""}</div>`;
+    row.querySelector('[data-a="rec"]').onclick = () => start(i, row);
+    row.querySelector('[data-a="stop"]').onclick = () => stop(i, row);
+    $("list").append(row);
+  });
+}
+$("lang").onchange = () => { cur = 0; render(); };
+$("folder").onclick = async () => {
+  try { dir = await showDirectoryPicker({ mode: "readwrite" }); $("where").textContent = "saving into: " + dir.name; }
+  catch { $("where").textContent = "no folder chosen (use Edge or Chrome)"; }
+};
+
+async function start(i, row) {
+  if (!dir) { alert("Choose a folder first (button 1)."); return; }
+  cur = i; const st = row.querySelector(".st");
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false } });
+  const ctx = new AudioContext(); const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1); const chunks = [];
+  proc.onaudioprocess = (e) => { const d = new Float32Array(e.inputBuffer.getChannelData(0)); chunks.push(d);
+    let s = 0; for (const x of d) s += x * x; $("lvl").value = Math.min(1, Math.sqrt(s / d.length) * 4); };
+  src.connect(proc); proc.connect(ctx.destination);
+  rec = { stream, ctx, proc, chunks }; st.textContent = "recording..."; st.className = "st rec";
+  row.querySelector('[data-a="rec"]').disabled = true; row.querySelector('[data-a="stop"]').disabled = false;
+}
+async function stop(i, row) {
+  const { stream, ctx, proc, chunks } = rec; proc.disconnect(); stream.getTracks().forEach((t) => t.stop());
+  const rate = ctx.sampleRate; await ctx.close(); $("lvl").value = 0;
+  const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const ratio = rate / 16000, n = Math.floor(all.length / ratio), pcm = new Int16Array(n);
+  for (let k = 0; k < n; k++) { // average the samples under each 16 kHz sample: a simple low-pass before dropping rate
+    const a = Math.floor(k * ratio), b = Math.max(a + 1, Math.floor((k + 1) * ratio)); let s = 0; for (let j = a; j < b; j++) s += all[j];
+    pcm[k] = Math.max(-1, Math.min(1, s / (b - a))) * 32767;
+  }
+  const wav = new Uint8Array(44 + pcm.length * 2), v = new DataView(wav.buffer);
+  const w = (p, t) => [...t].forEach((c, q) => v.setUint8(p + q, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(wav.buffer, 44).set(pcm);
+  const fh = await dir.getFileHandle(name(i), { create: true }); const ws = await fh.createWritable(); await ws.write(wav); await ws.close();
+  // a small index so the evaluation knows what was meant and who spoke
+  const idx = lang() + "_index.tsv"; const lines = P[lang()].map(([d], q) => `${name(q)}\t${d}\t${$("level").value}`).join("\n");
+  const ih = await dir.getFileHandle(idx, { create: true }); const iw = await ih.createWritable(); await iw.write(lines); await iw.close();
+  done[name(i)] = true; const st = row.querySelector(".st"); st.className = "st done"; st.textContent = `saved ${name(i)} (${(pcm.length / 16000).toFixed(1)} s)`;
+  row.querySelector('[data-a="rec"]').disabled = false; row.querySelector('[data-a="rec"]').textContent = "Re-record"; row.querySelector('[data-a="stop"]').disabled = true;
+  const next = $("r" + (i + 1)); if (next) { next.scrollIntoView({ behavior: "smooth", block: "center" }); cur = i + 1; }
+}
+render();
+</script>
+</body>
+</html>

@@ -39,3 +39,20 @@ No free Marathi voice with a checkable licence was found. Marathi replies stay o
 1. Kokoro on onnxruntime: English first (CMU dictionary to Kokoro's sound symbols, checked by speaking then transcribing it back with Moonshine), then Hindi with a Devanagari rule set.
 2. Hindi speech via Dolphin on onnxruntime as a labelled beta.
 3. Widen the decision model's phrasing data (see DECISION-MODEL.md); the current gate numbers are in `intent-head.json` and `tools/intent/train.mjs` output.
+
+## Free speech datasets (read 29/10/2026; licence tags from each dataset's Hugging Face or official page)
+
+| Dataset | Licence | What it is | Access | Use |
+|---|---|---|---|---|
+| Common Voice Hindi, Marathi (Mozilla) | CC0 per Mozilla; the Hugging Face copies carry no licence tag, so **read the licence on the Mozilla Data Collective page before use** | Crowdsourced read speech | Free | Fine-tuning and measurement; best fit |
+| FLEURS (Google) | CC-BY 4.0 (tag read) | Read speech, 102 languages | Open | Measurement (already used) |
+| IndicVoices (AI4Bharat) | CC-BY 4.0 (tag and AIKosh page read); a second AIKosh entry says CC BY-ND, so use only the CC-BY copy | 22 languages, conversational | Gated: free account + accept | Fine-tuning, measurement |
+| IndicVoices-R | CC-BY 4.0 (tag read) | Cleaned speech for voices | Gated | Voice training |
+| Kathbath | CC-BY 4.0 (tag read) | 12 languages, read speech, about 1,684 h | Gated | Fine-tuning, measurement |
+| Shrutilipi | CC-BY 4.0 (tag read) | All India Radio, 12 languages, 6,400+ h | Gated | Fine-tuning (broadcast voices) |
+| SYSPIN (IISc) | CC-BY 4.0 (page read); terms page not yet read | 920 h studio TTS speech, 9 languages, 18 speakers | Download form | Training a voice |
+| Bhashini / Bhasha Daan (government) | Stated policy: CC BY 4.0 with attribution; release may be delayed | Government citizen-contributed data | Not checked | Check each release |
+| LDC-IL | Mixed: some commercial under an undertaking, some research-only | Government linguistic corpora | Not checked | Only items marked CC-BY |
+| Svarah, Vistaar | **No licence found** | Accent benchmark, benchmark suite | Gated | Do not use until a licence is read |
+
+Attribution lines for every CC-BY item must appear in the product's credits screen.

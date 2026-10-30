@@ -61,6 +61,7 @@ import { transferRoutes } from "./routes/transfers.js";
 import { feedbackRoutes } from "./routes/feedback.js";
 import { registerSpeech } from "./speech.js";
 import { registerSpeaker } from "./tts/speak.js";
+import { registerModelPacks } from "./models/routes.js";
 import { type IntentModel, loadIntentModel } from "./agent/intent-model.js";
 import { userPreferenceRoutes } from "./routes/userPreferences.js";
 import { valuationRoutes } from "./routes/valuations.js";
@@ -280,6 +281,7 @@ export async function buildApp(deps: {
   await app.register(feedbackRoutes, { prefix: "/api/feedback" });
   registerSpeech(app, { modelsDir: config.SPEECH_MODELS_DIR });
   registerSpeaker(app, { modelsDir: config.SPEECH_MODELS_DIR });
+  registerModelPacks(app, { modelsDir: config.SPEECH_MODELS_DIR });
   const intentModel = deps.intentModel !== undefined ? deps.intentModel : loadIntentModel(config.SPEECH_MODELS_DIR);
   // read one sentence shortly after start so the first real question does not pay for loading the model
   if (intentModel && config.NODE_ENV !== "test")

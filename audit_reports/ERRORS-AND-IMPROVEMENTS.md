@@ -25,7 +25,11 @@ Last updated: 30/10/2026 (D1 speech out, committed in `29cb2c3`; then the fp16 c
 | O-18 | Credits screen | The credit lines and names on the Credits screen are English only; they are not yet run through the translator (rule F1) | `apps/web/src/components/HelpCenter.tsx`, `credits-data.ts` | Translate the credit lines, or keep them in English as legal text (owner's decision) |
 | O-19 | Recording lists | The Hindi and Marathi sentences were written by me, not by a native speaker | `docs/voice-recording/phrases.json` | Native review of all 102 lines per language before anyone reads them aloud |
 | O-20 | Recording lists | Consent wording is a draft; it has not been checked by a lawyer or translated | `docs/voice-recording/consent-draft.md` | Lawyer (I3) and native translation before the first recording |
-| O-15 | Owner | IndicTrans2 and vits_rasa_13 are gated: the owner must accept the terms (J1). Until then B1 and D2 cannot start | `docs/NEXT-PROMPTS.md`, J1 | Owner click; links in section D |
+| O-15 | Docs | Fixed on 30/10: the docs said B1 and D2 were blocked on the terms. The owner had accepted them, the model files were already in place, and the translations had been run on 29/10 | `docs/NEXT-PROMPTS.md`, `docs/third-party/LICENCES.md` | Closed: both rows corrected |
+| O-21 | B1 provenance | The translation input (`Financiere-models/translate-in.json`, 2,384 sentences, 85 intents) was built by a script that is not in the repo. The B1 spec asked for frames with slots filled, three fills each | `translate-intent.log`, `translate-all.sh` | Write `tools/intent/build-translate-input.mjs` so the input can be rebuilt and checked |
+| O-22 | B1 quality | Translations are unreviewed. Visible stiffness in samples: "कृपया नीतियों को स्क्रीन करें" ("screen" kept as a literal), and some English words kept in Devanagari | `audit_reports/TRANSLATION-SAMPLES.md` | Native review of the samples before any translation is used for training |
+| O-23 | Licence | IndicTransToolkit (build-time) has not had its licence read | `docs/third-party/LICENCES.md` | Read it and log it before the toolkit runs in any shipped step |
+| O-24 | D2 | vits_rasa_13 is not exported or measured. A Python export step is needed | `NEXT-PROMPTS.md` D2 | Export to ONNX, round trip, owner listening |
 | O-16 | Working tree | `tools/intent/translate.py` has an uncommitted change from before this session. Not ours to commit | `git status`, 30/10 | Owner or the session that made it |
 | O-17 | Environment | Dev web server and desktop engine started on 29/10 are still running. They are the owner's and were not stopped | Process list, 30/10 | None needed unless the owner wants them stopped |
 
@@ -62,7 +66,9 @@ Last updated: 30/10/2026 (D1 speech out, committed in `29cb2c3`; then the fp16 c
 
 ## D. Owner actions and links
 
-**Accept the terms (J1), logged in while signed in to Hugging Face:**
+**Done 30/10/2026:** the owner accepted both terms. Both repos were checked with the token (HTTP 200; the token was not printed). The two file sets in section D were downloaded to `Financiere-models/indictrans2-en-indic-1B` and `Financiere-models/vits_rasa_13`. Sizes match the listing exactly; the IndicTrans2 safetensors header is consistent with the file length. The SHA-256 could not be compared: the API returned the expected hash masked. `pytorch_model.bin` was not downloaded.
+
+**Accept the terms (J1), logged in while signed in to Hugging Face (already done):**
 
 - https://huggingface.co/ai4bharat/indictrans2-en-indic-1B  (MIT; gated: auto-approval after accepting)
 - https://huggingface.co/ai4bharat/vits_rasa_13  (CC-BY 4.0; gated: auto-approval after accepting)

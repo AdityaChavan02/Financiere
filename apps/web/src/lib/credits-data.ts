@@ -80,5 +80,10 @@ export const CREDITS: readonly Credit[] = [
     "name": "BANKING77",
     "licence": "CC BY 4.0",
     "credit": "Casanueva et al., \"Efficient Intent Detection with Dual Sentence Encoders\", 2020. CC BY 4.0."
+  },
+  {
+    "name": "IndicTrans2",
+    "licence": "MIT",
+    "credit": "IndicTrans2 by AI4Bharat, MIT licence. Used to translate our training sentences into Indian languages (Gala et al., IndicTrans2, 2023)."
   }
 ];

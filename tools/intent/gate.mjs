@@ -37,7 +37,9 @@ export function checkHead(head, labels) {
 }
 
 function run(cmd, args, cwd) {
-  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
+  // only npx (a .cmd file on Windows) needs a shell; node itself lives in "C:Program Files", which a shell would split at the space
+  const shell = process.platform === "win32" && cmd !== process.execPath;
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell });
   return r.status ?? 1;
 }
 

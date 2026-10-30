@@ -19,7 +19,8 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "gate:licences": "node tools/licences/scan.mjs --out docs/third-party/SCAN-latest.md",
     "gate:intent": "node tools/intent/gate.mjs",
-    "gate:intent:measure": "node tools/intent/gate.mjs --measure"
+    "gate:intent:measure": "node tools/intent/gate.mjs --measure",
+    "gate:release": "pnpm gate:licences && pnpm gate:intent"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",

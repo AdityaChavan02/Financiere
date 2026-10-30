@@ -31,3 +31,6 @@ release-*/
 # installers handed over as files (too large for git; published as release assets)
 Financiere_*_x64-setup.exe
 Financiere_*_x64-setup.exe.sig
+
+# the licence scan writes its latest result here on every run (the dated SCAN-*.md files are kept)
+docs/third-party/SCAN-latest.md

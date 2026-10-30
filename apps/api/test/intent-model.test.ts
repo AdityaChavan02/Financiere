@@ -16,13 +16,13 @@ const vectorFor = (intent: string, strength = 6) => (W[classes.indexOf(intent)] 
 const known: Record<string, string> = {
   "मेरे आने वाले बिल दिखाओ": "upcoming_bills",
   "meri total sampatti kitni hai": "net_worth",
-  "khane pe mahine ka 8000 se zyada nahi": "set_budget",
+  "khane ka budget 8000 rakho": "set_budget",
   "play some music": "none",
   "open the bills page": "go_bills",
   "take me to my insurance": "go_policies",
   "make it dark": "dark_mode",
   "switch to marathi": "language_change",
-  "show fewer options": "simple_mode",
+  "turn on simple mode": "simple_mode",
   "turn off the mic": "voice_off",
   "what can you do": "help_what_can_you_do",
   "set groceries budget to 9k": "set_budget",
@@ -81,7 +81,7 @@ describe("the assistant with the decision model", () => {
   });
 
   it("asks which category when the sentence names none the household has, and prepares nothing by itself", async () => {
-    const r = await ask("khane pe mahine ka 8000 se zyada nahi");
+    const r = await ask("khane ka budget 8000 rakho");
     expect(r.reply).toMatch(/Which category is the budget for/);
     expect(r.proposals).toHaveLength(0);
   });
@@ -167,7 +167,7 @@ describe("the assistant carries out screen commands", () => {
     expect((await ask("make it dark")).commands).toEqual([{ type: "theme", value: "dark" }]);
     expect((await ask("switch to marathi")).commands).toEqual([{ type: "language", code: "mr" }]);
     expect((await ask("turn off the mic")).commands).toEqual([{ type: "voice", enabled: false }]);
-    expect((await ask("show fewer options")).commands).toEqual([{ type: "simpleMode", enabled: true }]);
+    expect((await ask("turn on simple mode")).commands).toEqual([{ type: "simpleMode", enabled: true }]);
   });
 
   it("points a change it has no runner for at its page and prepares nothing by itself", async () => {

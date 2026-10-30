@@ -127,3 +127,10 @@ Done and tested since the last update:
 Working with two sessions on one tree: the dev Postgres on port 55433 has the default `financer` database, which another session's test runs reset (`DROP SCHEMA public CASCADE`), and one run of mine deadlocked with it. Use a separate database per session (`financer_scale` and `financer_dbg` exist) by setting `DATABASE_URL` for the test command.
 
 Open: the first-run step that offers the model packs after setup; Warren's replies in other languages (templates need native review); the Hindi spoken confirmation; the model install route needs no sign-in (CSRF header and consent only: fine on a local install, tighten before hosted use); no separate rebuild command for the rollup.
+
+## Update 30/10/2026 (night): A1 on a fresh exam, Hinglish batch 2
+
+- A1: a new English exam (gold4, 544 sentences) was written before any run, then the shipped head was retrained. Measured: 97.4% raw, 99.2% right on the 92% it answers, 0 of 40 out of scope acted on. The older fresh exam gold3 gives 93.2%. So the 95% target is met on gold4 but not on gold3, and the margin is inside sampling noise (about 1.3 points); not claimed as robust. Details and the table: docs/DATA-QUALITY.md.
+- Hinglish: batch 2 and a second exam written. Exam 1 67.3% raw, exam 2 88.0% raw (written in the same hand as the training, optimistic). Gate not met; Hinglish stays off pending native review and a third exam.
+- Tests: the two stand-in-encoder tests in intent-model.test.ts needed fixture sentences the word reader agrees with (no assertion loosened). Intent and agent tests 59 of 59, intent gate checks pass. Full API run on its own database (financer_a1): 626 of 626 in 82 files (765 s).
+- Own test database for this session: financer_a1 (created; nothing dropped elsewhere).

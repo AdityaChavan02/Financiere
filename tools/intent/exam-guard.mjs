@@ -19,14 +19,17 @@ import { EXTRA5 } from "./data/frames-extra5.mjs";
 import { GOLD } from "./data/gold-en.mjs";
 import { GOLD2 } from "./data/gold2-en.mjs";
 import { GOLD3 } from "./data/gold3-en.mjs";
+import { GOLD4 } from "./data/gold4-en.mjs";
 import { GOLD_HG } from "./data/gold-hg.mjs";
 import { HG } from "./data/frames-hg.mjs";
+import { HG2 } from "./data/frames-hg2.mjs";
+import { GOLD_HG2 } from "./data/gold-hg2.mjs";
 import { expand } from "./data/slots.mjs";
 
 const merge = (...sets) => { const o = {}; for (const s of sets) for (const [k, v] of Object.entries(s)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, HG);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, HG, HG2);
 const norm = (t) => t.toLowerCase().replace(/\s+/g, " ").trim();
-const exams = { gold: GOLD, gold2: GOLD2, gold3: GOLD3, goldHg: GOLD_HG };
+const exams = { gold: GOLD, gold2: GOLD2, gold3: GOLD3, gold4: GOLD4, goldHg: GOLD_HG, goldHg2: GOLD_HG2 };
 let bad = 0;
 
 for (const [name, exam] of Object.entries(exams)) {
@@ -41,7 +44,7 @@ for (const [name, exam] of Object.entries(exams)) {
   const copied = longOnes.filter((s) => verbatim.has(s.text));
   const tolerance = 0; // a longer sentence copied between an exam and the training frames is always a process error
   console.log(`${name}: ${sentences.length} sentences, ${copied.length} longer than four words identical to a training frame (allowed ${tolerance})`);
-  if (copied.length > tolerance) { bad++; console.log("  too many: " + copied.slice(0, 8).map((c) => `"${c.text}"`).join(", ")); }
+  if (copied.length > tolerance) { bad++; console.log("  too many: " + copied.slice(0, 40).map((c) => `"${c.text}"`).join(", ")); }
   // 2. what training would use, with exam sentences removed the way train.mjs does it
   const all = new Set(Object.values(exams).flatMap((e) => Object.values(e).flat()).map(norm));
   const trained = expand(FRAMES, 3).filter((d) => !all.has(norm(d.text)));
@@ -50,6 +53,6 @@ for (const [name, exam] of Object.entries(exams)) {
 }
 const overlap = Object.values(GOLD2).flat().filter((s) => Object.values(GOLD).flat().some((g) => norm(g) === norm(s)));
 console.log(`gold and gold2 share ${overlap.length} sentences (short navigation lines); both are never trained on.`);
-console.log("first measured: gold 2026-10-29 (intent head v2), gold2 2026-10-29 (A1 baseline; used to choose batch 7, so biased from 30/10/2026), gold3 2026-10-30 (raw 86.4%, precision on answers 91.8%, none acted on 0 of 41: the first unbiased number after the A2 rule)");
+console.log("first measured: gold 2026-10-29 (intent head v2), gold2 2026-10-29 (A1 baseline; used to choose batch 7, so biased from 30/10/2026), gold3 2026-10-30 (raw 86.4%, precision on answers 91.8%, none acted on 0 of 41: the first unbiased number after the A2 rule; biased from 30/10/2026 once batch 8 was written after reading its totals), gold4 2026-10-30 (written before any measurement: raw 97.4%, 99.2% right on the 92% answered, none acted on 0 of 40), gold-hg2 2026-10-30 (Hinglish, written after batch 2 and before it was measured)");
 if (bad) { console.log("EXAM GUARD FAILED"); process.exit(1); }
 console.log("exam guard passed");

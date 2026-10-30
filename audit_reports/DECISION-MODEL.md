@@ -85,3 +85,9 @@ The earlier experiments were replaced by a proper pipeline (`tools/intent/train.
 - Not yet at the 95% raw target. What lifted it: indirect, spoken-style phrasings for the intents the exam showed weakest. Caveat to keep the gate honest: those intents were chosen from exam results, so a second, fresh exam (`gold2`) must be written before the next claim.
 
 Run: `node tools/intent/train.mjs <models> <cache.json> <clinc.json> <none-multilingual.json> [--fast] [--strict]` (`--fast` trains once, writes nothing).
+
+## Update 30/10/2026: A1 measured on a fresh exam (gold4), Hinglish batch 2
+
+Shipped `apps/api/src/agent/intent-head.json` retrained on 7,772 sentences plus Hinglish batch 2 (680 hand-written phrasings and 60 Hinglish out-of-scope requests, `frames-hg2.mjs`). Numbers and their limits are in `docs/DATA-QUALITY.md` ("Measured 30/10/2026, full run"). In one line: gold4 97.4% raw, 99.2% right on the 92% it answers, 0 of 40 out of scope acted on; gold3 93.2%; Hinglish 67% and 88% on two exams, still off. A1's target (95% raw on a fresh exam) is met on gold4 and not on gold3, so it is reported as "met on one fresh exam, not yet robust".
+
+Two existing API tests that used a stand-in encoder failed with the new model because the real word reader now votes on Latin-script Hinglish and half-disagreed with the stand-in on two fixture sentences (answer 0.58 and 0.52 against a bar of 0.6, so the assistant correctly fell back to the help list). Their fixture sentences were changed to ones both readers agree on ("turn on simple mode", "khane ka budget 8000 rakho"); no assertion was loosened.

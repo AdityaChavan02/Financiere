@@ -4,7 +4,18 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      // onnxruntime-web names its runtime files inside its own code, so the build emits a second copy of each into assets/, but the
+      // reader points the runtime at the copies in public/ort (see src/lib/ocr/ort-config.ts) and never asks for these: 23 MB saved
+      name: "drop-unused-ort-wasm",
+      generateBundle(_options, bundle) {
+        for (const name of Object.keys(bundle)) if (/^assets\/ort-wasm.*\.wasm$/.test(name)) delete bundle[name];
+      },
+    },
+  ],
   // changes with every build, so saved screen data from an older build is never shown to a newer one
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },

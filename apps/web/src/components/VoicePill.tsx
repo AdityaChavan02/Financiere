@@ -9,7 +9,8 @@ import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
-import { invalidateMoney } from "@/lib/queries";
+import { invalidateMoney, useAccounts } from "@/lib/queries";
+import { spokenConfirmation } from "@/lib/voice-confirm";
 import { getShortcutBindings } from "@/lib/shortcuts";
 import {
   createVad,
@@ -68,6 +69,7 @@ export function VoicePill() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState("");
+  const accounts = useAccounts();
   const [choices, setChoices] = useState<Choice[]>([]);
   const [asked, setAsked] = useState("");
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -311,7 +313,13 @@ export function VoicePill() {
       const answer = r.reply || "I did not have anything to add.";
       setReply(answer);
       const voiceLanguage = replyVoiceLanguage(screenLanguage);
-      if (speakReplies() && voiceLanguage) void speakReply(answer, voiceLanguage).catch(() => undefined);
+      if (speakReplies() && voiceLanguage) {
+        // cards waiting for a tap are read out too ("Record 450 rupees spent at Coffee House. Accept?"); English only for now
+        const currencyOf = (p: { input: Record<string, unknown> }) =>
+          accounts.data?.find((a) => a.id === p.input.accountId)?.currency ?? null;
+        const aloud = voiceLanguage === "en" ? `${answer} ${spokenConfirmation(r.proposals ?? [], currencyOf)}`.trim() : answer;
+        void speakReply(aloud, voiceLanguage).catch(() => undefined);
+      }
       setProposals(r.proposals);
       setText("");
       runUiCommands(r.commands, { navigate: goTo, setTheme: theme.setChoice, setSimple: simple.setSimple });

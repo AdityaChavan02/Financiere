@@ -216,6 +216,36 @@ test("a request that changes money shows a card; nothing happens until Accept, a
   expect(await count()).toBe(before + 1);
 });
 
+test("a card is read out as a question only when Speak replies is on, and the text is still on screen", async ({ page }) => {
+  // the speech service is optional, so it is stood in for: what matters is the text the page asks to have spoken
+  const spoken: string[] = [];
+  await page.route("**/api/speech/speak", async (route) => {
+    spoken.push((route.request().postDataJSON() as { text: string }).text);
+    await route.fulfill({ status: 204 });
+  });
+  await open(page);
+  const ask = async () => {
+    await page.getByLabel("What would you like to do?").fill("Add 450 for coffee");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("voice-proposal")).toBeVisible();
+  };
+  await page.keyboard.press("Control+Space");
+
+  // off by default: nothing is spoken, the card is there
+  await ask();
+  await page.waitForTimeout(500);
+  expect(spoken).toEqual([]);
+  await page.getByTestId("voice-proposal").getByRole("button", { name: "Skip" }).click();
+
+  // on: the reply and then the card's own question are read out; the card is still on screen
+  await page.evaluate(() => localStorage.setItem("financiere.voice.speakReplies", "1"));
+  await ask();
+  await expect.poll(() => spoken.length).toBe(1);
+  expect(spoken[0]).toMatch(/Record 450 rupees spent at Coffee\. Accept\?$/i);
+  await expect(page.getByTestId("voice-proposal")).toContainText("−₹450.00");
+  await page.getByTestId("voice-proposal").getByRole("button", { name: "Skip" }).click();
+});
+
 test("it can be switched off in Settings, stays off after a reload, and can be switched on again", async ({ page }) => {
   await page.goto("/settings#shortcuts");
   await page.getByRole("button", { name: /Shortcuts/ }).first().click().catch(() => undefined);

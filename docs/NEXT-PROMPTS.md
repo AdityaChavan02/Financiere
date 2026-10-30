@@ -208,7 +208,7 @@ Execute D2 under STANDING RULES after the owner accepts ai4bharat/vits_rasa_13 (
 Execute D3 under STANDING RULES. Gujarati, Odia and Urdu have no free voice; Hindi has Kokoro (D1). Options to evaluate with numbers: fine-tune a small VITS/Kokoro-style model on the Rasa dataset (CC-BY, 22 languages, studio quality; needs the owner to accept it and I download ONE language slice only, not 276 GB), or train on SYSPIN (CC-BY; read the terms page first). Estimate compute and disk first and report before starting; do not start a multi-day job without the owner's OK.
 ```
 
-### D4. Speech-out UX
+### D4. Speech-out UX  `PART` (30/10/2026: barge-in on tap, per-language voice choice, Indian digit grouping and masked-number silence were done earlier; now a card waiting for a tap is read out as a question, "Record 450 rupees spent at Coffee. Accept?", built from the card's own amount and payee, in the account's currency, only when Speak replies is on; the text always stays on screen; unit-tested (8) and browser-tested (off by default; on, the card is read). Open: the Hindi sentence (English only for now; a native speaker must review the Hindi wording), walkthrough narration (R4), and listening checks with the real voice).
 ```
 Execute D4 under STANDING RULES. After D1/D2: spoken confirmation of cards ("Add 450 rupees for coffee. Accept?"), barge-in (tapping or speaking stops speech), per-language voice choice, speaking numbers and Indian digit grouping correctly, no spoken personal details, text always visible, walkthrough narration (R4) using the voices. Browser test: speech off by default; on, a reply plays and stops on tap.
 ```

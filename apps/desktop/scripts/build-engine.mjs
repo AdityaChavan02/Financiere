@@ -36,7 +36,9 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // 1. the engine and the API in one file
-const external = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2", "@huggingface/transformers"];
+// onnxruntime-node is a native module the speech and voice code import directly: it is copied whole (below), never bundled.
+// @aws-sdk/client-s3 is an optional S3 reader inside unzipper that this app never uses.
+const external = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@node-rs/argon2", "@huggingface/transformers", "onnxruntime-node", "@aws-sdk/client-s3"];
 await build({
   entryPoints: [join(desktop, "engine", "main.ts")],
   outfile: join(out, "engine.mjs"),
@@ -91,6 +93,7 @@ copyPackage("@electric-sql/pglite-pgvector", desktop);
 copyPackage("@node-rs/argon2", join(repo, "apps", "api"));
 // the speech and decision runtime (transformers.js, Apache-2.0, on onnxruntime, MIT) is optional: without it the voice pill offers typing
 copyPackage("@huggingface/transformers", join(repo, "apps", "api"));
+copyPackage("onnxruntime-node", join(repo, "apps", "api"));
 // transformers.js imports sharp even when no image is read. Ours is an empty stand-in so sharp's LGPL image library is not shipped.
 mkdirSync(join(out, "node_modules", "sharp"), { recursive: true });
 writeFileSync(join(out, "node_modules", "sharp", "package.json"), JSON.stringify({ name: "sharp", version: "0.0.0", type: "module", main: "index.js" }));

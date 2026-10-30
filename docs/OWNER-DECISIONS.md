@@ -45,3 +45,15 @@ Written 30/10/2026 at the end of the long run. Everything else that could be don
 ## D. The installer (last, as you said)
 
 The installer is built at the very end with `--no-publish`: I will rebuild the engine, run the packaged-engine smoke test, build the installer and report size, start-up time and first-phrase time. I will **not** install it on this computer, sign it, publish it or rotate keys without your word. Release (R1) happens only when you say "release".
+
+## E. Do this first: three leftover processes of mine
+
+Stopping a process needs your yes, and the permission check refused me. They are all mine, all harmless (local only, throw-away data), and they block the installer build:
+
+| PID | What it is |
+|---|---|
+| 46328 | the packaged engine from my first smoke test (its folder is locked, so the engine folder cannot be rebuilt) |
+| 47860 | the small Node script that started it and is waiting for it |
+| 49856 | a private API on port 3341 used for the latency benchmark (database `financer_a1`) |
+
+Say "stop them" and I stop exactly these three, rebuild the engine folder and finish the installer (`--no-publish`, your licence bundled, not installed anywhere). Or stop them yourself (Task Manager, or restart the computer) and tell me.

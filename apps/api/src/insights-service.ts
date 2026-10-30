@@ -20,7 +20,7 @@ import {
 import type pg from "pg";
 import { computeBudgetMonth } from "./budget-service.js";
 import { dueItems, looksPaidCount, overdueSummary } from "./due-service.js";
-import { FLOW_FROM, flow } from "./flow-sql.js";
+import { FLOW_ROLLUP_FROM, refreshAnalyticsRollup, rollupFlow } from "./flow-sql.js";
 import { SERIES_COLUMNS, type SeriesRow, scheduleOf } from "./recurring-service.js";
 
 export type Tone = "good" | "watch" | "info";
@@ -112,8 +112,10 @@ export async function computeInsights(
   const locale = localeFor(cur, cfg.locale);
   const c2 = (m: bigint | string, c: string = cur) => money(m, c, locale);
   const hist = cfg.insightHistoryMonths;
-  const fullFlow = flow();
-  const sameDaysFlow = flow("extract(day FROM l.posted_on) <= d.d");
+  const fullFlow = rollupFlow();
+  const sameDaysFlow = rollupFlow("extract(day FROM l.posted_on) <= d.d");
+
+  await refreshAnalyticsRollup(pool, h);
 
   // every read this needs starts now, together; the rules below only wait for what they use
   const [
@@ -137,7 +139,7 @@ export async function computeInsights(
       `WITH d AS (SELECT extract(day FROM $2::date)::int AS d)
        SELECT c.name, c.id, to_char(l.posted_on,'YYYY-MM') AS month,
               ${fullFlow.spent}::text AS full, ${sameDaysFlow.spent}::text AS sd
-         FROM ${FLOW_FROM}, d
+         FROM ${FLOW_ROLLUP_FROM}, d
         WHERE l.household_id = $1 AND (l.amount_minor < 0 OR c.kind = 'expense')
           AND l.posted_on >= date_trunc('month', $2::date) - make_interval(months => $4::int) AND l.posted_on <= $2::date
           AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
@@ -159,7 +161,7 @@ export async function computeInsights(
               ${fullFlow.income}::text AS income, ${fullFlow.spent}::text AS spent, ${fullFlow.invested}::text AS invested,
               ${sameDaysFlow.income}::text AS sd_income, ${sameDaysFlow.spent}::text AS sd_spent,
               ${sameDaysFlow.invested}::text AS sd_invested
-         FROM ${FLOW_FROM}, d
+         FROM ${FLOW_ROLLUP_FROM}, d
         WHERE l.household_id = $1
           AND l.posted_on >= date_trunc('month', $2::date) - make_interval(months => $4::int) AND l.posted_on <= $2::date
           AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))

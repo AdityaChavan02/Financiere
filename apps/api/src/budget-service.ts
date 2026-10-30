@@ -16,6 +16,7 @@ import {
   todayIn,
 } from "@financer/core";
 import type pg from "pg";
+import { refreshAnalyticsRollup } from "./flow-sql.js";
 
 type Db = Pick<pg.Pool, "query">;
 
@@ -57,10 +58,11 @@ export async function spendByMonth(
   fromMonth: string,
   toMonth: string,
 ) {
+  await refreshAnalyticsRollup(db, householdId);
   const { rows } = await db.query<{ month: string; category_id: string | null; net: string }>(
     `SELECT to_char(l.posted_on, 'YYYY-MM') AS month, l.category_id,
             (-sum(l.amount_minor) FILTER (WHERE l.category_id IS NOT NULL OR l.amount_minor < 0))::text AS net
-       FROM analytics_lines l LEFT JOIN categories c ON c.id = l.category_id
+       FROM analytics_rollup l LEFT JOIN categories c ON c.id = l.category_id
       WHERE l.household_id = $1 AND l.posted_on >= ($2 || '-01')::date
         AND l.posted_on < (($3 || '-01')::date + interval '1 month')
         AND (c.id IS NULL OR c.kind <> 'income')
@@ -90,6 +92,7 @@ function clampAttribution(x: ReturnType<typeof attributeSpend>): ReturnType<type
 /** Everything the budgets screen shows for one month. */
 export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string) {
   const today = todayIn(a.settings.timezone);
+  await refreshAnalyticsRollup(db, a.householdId);
   // the bills and this month's income do not depend on the others, so they start with them
   const [parentOf, rollRows, incomeRow, bills, income] = await Promise.all([
     categoryTree(db, a.householdId),
@@ -111,7 +114,7 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
       [a.householdId, a.currency, month],
     ),
     db.query<{ n: string }>(
-      `SELECT COALESCE(sum(amount_minor),0)::text AS n FROM analytics_lines
+      `SELECT COALESCE(sum(amount_minor),0)::text AS n FROM analytics_rollup
         WHERE household_id = $1 AND amount_minor > 0 AND posted_on >= ($2 || '-01')::date
           AND posted_on < (($2 || '-01')::date + interval '1 month')
           AND ($3::uuid IS NULL OR account_id IS NULL OR account_id IN (SELECT visible_accounts($3::uuid)))`,

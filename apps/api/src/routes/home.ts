@@ -12,7 +12,7 @@ import { requireAuth } from "../app.js";
 import { computeBudgetMonth } from "../budget-service.js";
 import { dataQuality } from "../data-quality.js";
 import { dueItems, PAY_KINDS } from "../due-service.js";
-import { FLOW_FROM, flow } from "../flow-sql.js";
+import { FLOW_ROLLUP_FROM, refreshAnalyticsRollup, rollupFlow } from "../flow-sql.js";
 import { computeInsights } from "../insights-service.js";
 
 const Query = z.object({
@@ -45,11 +45,13 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
     const u = a.userId;
 
     // the same measures everywhere (packages/core definitions.ts): this month, last month, last month up to the same day
-    const cur = flow("l.posted_on >= m.start");
-    const prev = flow("l.posted_on < m.start");
-    const sameDays = flow(
+    const cur = rollupFlow("l.posted_on >= m.start");
+    const prev = rollupFlow("l.posted_on < m.start");
+    const sameDays = rollupFlow(
       "l.posted_on < m.start AND l.posted_on <= LEAST((m.start - interval '1 month')::date + ($2::date - m.start), m.start - 1)",
     );
+
+    await refreshAnalyticsRollup(pool, h);
 
     // every read starts now, together: the screen waits for the slowest one, not for the sum of them all
     const [flowRows, bills, setup, pend, funds, budgetMonth, shared, oneTime, cash] = await Promise.all([
@@ -72,7 +74,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
                 ${prev.spent}::text AS pexp_full,
                 ${cur.invested}::text AS inv,
                 ${cur.loans}::text AS loans
-           FROM ${FLOW_FROM}, m
+           FROM ${FLOW_ROLLUP_FROM}, m
           WHERE l.household_id = $1 AND l.posted_on >= m.start - interval '1 month' AND l.posted_on <= $2::date
             AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))`,
         [h, today, u],

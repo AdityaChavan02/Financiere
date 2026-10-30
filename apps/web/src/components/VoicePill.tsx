@@ -24,6 +24,7 @@ import {
   replyVoiceLanguage,
   speakReplies,
   speakReply,
+  stopSpeaking,
   speechLanguage,
   VOICE_SETTINGS_EVENT,
   voiceAutoSend,
@@ -406,7 +407,8 @@ export function VoicePill() {
 
         {reply ? (
           <div className="mt-3 space-y-3" aria-live="polite">
-            <p className="text-sm" data-testid="voice-reply">
+            {/* a tap on the reply stops it being read aloud; the text stays on screen */}
+            <p className="text-sm" data-testid="voice-reply" onClick={stopSpeaking}>
               {reply}
             </p>
             {choices.length > 0 ? (

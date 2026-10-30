@@ -108,7 +108,7 @@ export function DashboardPage() {
     return (
       <>
         <PageHeader
-          title={`Welcome${me.data ? `, ${me.data.user.name.split(" ")[0]}` : ""}`}
+          title={me.data ? trl("Welcome, {name}", { name: me.data.user.name.split(" ")[0] ?? "" }) : trl("Welcome")}
           description={trl("Let's get your first account in. It takes a minute.")}
         />
         <Card>
@@ -460,8 +460,8 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Welcome back, ${me.data?.user.name.trim().split(/\s+/)[0] || "there"}`}
-        description={`As of ${dateLabel(d.asOf)}`}
+        title={trl("Welcome back, {name}", { name: me.data?.user.name.trim().split(/\s+/)[0] || trl("there") })}
+        description={trl("As of {date}", { date: dateLabel(d.asOf) })}
         actions={
           <>
             <Button asChild variant="primary">

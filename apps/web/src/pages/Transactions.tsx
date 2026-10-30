@@ -291,8 +291,8 @@ export function TransactionsPage() {
             icon={<Receipt />}
             title={
               q || accountId || categoryId || from || to
-                ? "No transactions match these filters"
-                : "No transactions yet"
+                ? trl("No transactions match these filters")
+                : trl("No transactions yet")
             }
             description={
               q || accountId || categoryId || from || to

@@ -320,7 +320,7 @@ function TemplateBody({
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader
-            title={have ? "The mix it aims for, and what you hold" : "The mix it aims for"}
+            title={have ? trl("The mix it aims for, and what you hold") : trl("The mix it aims for")}
             description={
               have
                 ? "Money held in accounts and holdings, apart from your emergency fund."

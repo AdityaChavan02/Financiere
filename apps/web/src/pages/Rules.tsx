@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CategorySelect } from "@/components/CategorySelect";
 import { PageHeader } from "@/components/PageHeader";
+import { RecipesPanel } from "@/components/RecipesPanel";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
@@ -432,6 +433,7 @@ export function RulesPage() {
         loading={del.isPending}
         onConfirm={() => deleting && del.mutate(deleting.id)}
       />
+      <RecipesPanel />
     </>
   );
 }

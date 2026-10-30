@@ -181,7 +181,7 @@ export async function confirmRun(
   const claimed = await app.pool.query<{ action: string; input: Record<string, unknown> }>(
     `UPDATE action_runs SET status = 'running'
       WHERE id = $1 AND household_id = $2 AND user_id = $3 AND status = 'proposed'
-        AND created_at > now() - interval '1 hour'
+        AND (created_at > now() - interval '1 hour' OR (source = 'job' AND created_at > now() - interval '7 days'))
       RETURNING action, input`,
     [runId, a.householdId, a.userId],
   );

@@ -18,6 +18,7 @@ import { type Embedder, HttpEmbedder } from "./embeddings.js";
 import { errorHandler, forbidden, unauthorized } from "./errors.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { actionRoutes } from "./routes/actions.js";
+import { recipeRoutes } from "./routes/recipes.js";
 import { assistantMemoryRoutes } from "./routes/assistantMemories.js";
 import { authRoutes } from "./routes/auth.js";
 import { backupRoutes } from "./routes/backup.js";
@@ -330,6 +331,7 @@ export async function buildApp(deps: {
   await app.register(documentRoutes, { prefix: "/api/documents" });
   await app.register(bookRoutes, { prefix: "/api/businesses" });
   await app.register(actionRoutes(registry, llm, embedder, intentModel), { prefix: "/api" });
+  await app.register(recipeRoutes(registry), { prefix: "/api/recipes" });
 
   return app;
 }

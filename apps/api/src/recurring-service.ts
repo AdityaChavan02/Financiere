@@ -481,6 +481,14 @@ export const recurringMaintainHandler: import("./jobs.js").JobHandler = async (_
     const cfg = await loadHouseholdSettings(pool, h.id);
     paired += (await autoMatchTransfers(pool, h.id, todayIn(cfg.timezone))).matched;
   }
+  // trusted recipes whose day has come get their cards prepared, so they are waiting; nothing is executed
+  const { prepareDueRecipes } = await import("./recipes-service.js");
+  const { buildRegistry } = await import("./actions/catalog.js");
+  const registry = buildRegistry();
+  for (const h of hh.rows) {
+    const cfg = await loadHouseholdSettings(pool, h.id);
+    await prepareDueRecipes(pool, registry, todayIn(cfg.timezone), h.id);
+  }
   const { enqueue } = await import("./jobs.js");
   await enqueue(
     pool,

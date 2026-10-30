@@ -109,7 +109,8 @@ export function actionRoutes(
       const { rows } = await pool.query(
         `SELECT id AS "runId", action, risk_class AS "riskClass", input, created_at AS "createdAt"
            FROM action_runs
-          WHERE household_id = $1 AND user_id = $2 AND status = 'proposed' AND created_at > now() - interval '1 hour'
+          WHERE household_id = $1 AND user_id = $2 AND status = 'proposed'
+            AND (created_at > now() - interval '1 hour' OR (source = 'job' AND created_at > now() - interval '7 days'))
           ORDER BY created_at DESC LIMIT 50`,
         [a.householdId, a.userId],
       );

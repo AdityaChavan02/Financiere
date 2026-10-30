@@ -23,6 +23,8 @@ test("a household registers and skips setup", async ({ page }) => {
     await page.getByRole("button", { name: "Skip this step" }).click();
     await page.waitForTimeout(150);
   }
+  // the last step of setup offers the optional files, and asks first
+  await expect(page.getByText("Language and speech files", { exact: true })).toBeVisible();
   await done.click();
 });
 

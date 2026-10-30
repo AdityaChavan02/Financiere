@@ -22,6 +22,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { BankLogo } from "@/components/BankLogo";
+import { ModelPacks } from "@/components/ModelPacks";
 import { MAX_FILE_MB, StatementStep } from "@/components/StatementStep";
 import { Button } from "@/components/ui/button";
 import { ApiError, api, uploadMany } from "@/lib/api";
@@ -787,6 +788,10 @@ export function OnboardingPage() {
                       ? `${importableViews.length} statement${importableViews.length === 1 ? "" : "s"} in ${plans.filter((p) => p.importableCount > 0).length} account${plans.filter((p) => p.importableCount > 0).length === 1 ? "" : "s"} will be imported when you press the button below`
                       : "You can import a statement whenever you’re ready"}
                   </p>
+                </div>
+                {/* optional language and speech files: asked here once, never downloaded without a yes */}
+                <div className="mx-auto mt-6 max-w-lg text-left">
+                  <ModelPacks />
                 </div>
               </div>
             ) : null}

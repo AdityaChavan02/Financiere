@@ -12,7 +12,7 @@ import { Field, Input } from "@/components/ui/form";
 import { ProgressBar, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { dateLabel, fmt, monthLabel } from "@/lib/money";
+import { dateLabel, daysOld, fmt, monthLabel } from "@/lib/money";
 import { errorMessage, invalidateMoney, useAccounts, useMe } from "@/lib/queries";
 
 import { trl } from "@/lib/i18n";
@@ -469,6 +469,12 @@ export function InvestmentsPage() {
                             {x.latestPrice
                               ? `${shortQty(x.latestPrice)} ${x.currency} on ${dateLabel(x.latestPriceDate ?? "")}`
                               : "no price recorded"}
+                            {x.latestPrice && x.latestPriceDate && daysOld(x.latestPriceDate) > 7 ? (
+                              <span className="text-warning">
+                                {" "}
+                                · {daysOld(x.latestPriceDate)} {trl("days old: the value may have moved")}
+                              </span>
+                            ) : null}
                           </span>
                         </span>
                         {canWrite ? (

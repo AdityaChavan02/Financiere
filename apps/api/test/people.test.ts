@@ -234,8 +234,10 @@ describe("documents", () => {
     expect(list.documents.map((d) => d.id)).not.toContain(id);
   });
 
-  it("deletes the file from disk with the record", async () => {
+  it("removes the record at once and keeps the encrypted file for 30 days so the delete can be undone (document-trash.test.ts covers the removal after that)", async () => {
     expect((await owner.req("DELETE", `/api/documents/${docId}`)).statusCode).toBe(200);
-    expect(readdirSync(join(storage, householdId))).not.toContain(`${docId}.bin`);
+    const list = owner.json<{ documents: { id: string }[] }>(await owner.req("GET", "/api/documents"));
+    expect(list.documents.map((d) => d.id)).not.toContain(docId);
+    expect(readdirSync(join(storage, householdId))).toContain(`${docId}.bin`);
   });
 });

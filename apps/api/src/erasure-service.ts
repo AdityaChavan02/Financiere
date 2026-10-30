@@ -43,7 +43,9 @@ export async function eraseHousehold(
     const files = await client.query<{ storage_key: string }>(
       `SELECT storage_key FROM documents WHERE household_id = $1
        UNION ALL
-       SELECT storage_key FROM transaction_attachments WHERE household_id = $1`,
+       SELECT storage_key FROM transaction_attachments WHERE household_id = $1
+       UNION ALL
+       SELECT storage_key FROM document_trash WHERE household_id = $1`,
       [householdId],
     );
     keys = files.rows.map((r) => r.storage_key);

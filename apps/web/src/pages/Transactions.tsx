@@ -391,7 +391,14 @@ export function TransactionsPage() {
                             </span>
                             {cat.name}
                             {t.categorizedBy === "rule" ? (
-                              <span className="sr-only">{trl("(set by a rule)")}</span>
+                              <span className="text-xs text-muted-foreground" title={trl("Set by one of your rules. Change it and the rule will leave this one alone.")}>
+                                {trl("by a rule")}
+                              </span>
+                            ) : null}
+                            {t.categorizedBy === "user" ? (
+                              <span className="text-xs text-muted-foreground" title={trl("You chose this category. Rules and imports will not change it.")}>
+                                {trl("you chose")}
+                              </span>
                             ) : null}
                             {t.categorizedBy === "model" ? (
                               <span

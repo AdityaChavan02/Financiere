@@ -82,3 +82,10 @@ export function monthLabel(month: string, style: "short" | "long" = "short"): st
 export function dateLabel(iso: string): string {
   return formatDateIndia(iso);
 }
+
+/** Whole days between an ISO date (YYYY-MM-DD) and today (or `today`); never negative. Used to say how old a price or rate is. */
+export function daysOld(iso: string, today: string = new Date().toISOString().slice(0, 10)): number {
+  const a = Date.parse(`${iso}T00:00:00Z`);
+  const b = Date.parse(`${today}T00:00:00Z`);
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.max(0, Math.round((b - a) / 86_400_000)) : 0;
+}

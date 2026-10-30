@@ -304,6 +304,31 @@ describe("members, invitations and reset links", () => {
     expect(again.statusCode).toBe(400);
   });
 
+  it("a revoked or expired invitation cannot be used (H-R10)", async () => {
+    const look = async (token: string) =>
+      new Client(app).json<{ valid: boolean }>(await new Client(app).req("GET", `/api/auth/invitation?token=${token}`)).valid;
+    const make = async (email: string) => {
+      const r = await owner.req("POST", "/api/members/invitations", { email, role: "member" });
+      expect(r.statusCode).toBe(201);
+      return owner.json<{ path: string }>(r).path.split("token=")[1] as string;
+    };
+    // revoked by the owner
+    const t1 = await make("revoked@example.com");
+    expect(await look(t1)).toBe(true);
+    const list = owner.json<{ invitations: { id: string; email: string }[] }>(await owner.req("GET", "/api/members"));
+    const inv = list.invitations.find((i) => i.email === "revoked@example.com");
+    expect((await owner.req("DELETE", `/api/members/invitations/${inv?.id}`)).statusCode).toBe(200);
+    expect(await look(t1)).toBe(false);
+    const joinRevoked = await new Client(app).req("POST", "/api/auth/accept-invitation", { token: t1, name: "X", password: "a different long password" });
+    expect(joinRevoked.statusCode).toBe(400);
+    // expired by time
+    const t2 = await make("expired@example.com");
+    await app.pool.query("UPDATE invitations SET expires_at = now() - interval '1 minute' WHERE lower(email) = 'expired@example.com'");
+    expect(await look(t2)).toBe(false);
+    const joinExpired = await new Client(app).req("POST", "/api/auth/accept-invitation", { token: t2, name: "Y", password: "a different long password" });
+    expect(joinExpired.statusCode).toBe(400);
+  });
+
   it("a member can not manage people", async () => {
     expect(
       (await member.req("POST", "/api/members/invitations", { email: "x@example.com", role: "viewer" }))

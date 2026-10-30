@@ -47,9 +47,13 @@ export function DocumentsPanel({
   const docs = useDocuments(personId, { propertyId, accountId });
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<DocumentItem | null>(null);
-  const remove = useFamilyMutation(
-    (id: string) => api(`/api/documents/${id}`, { method: "DELETE" }),
-    "Document deleted",
+  // a delete is kept for 30 days on the server, so the message offers to put the document back
+  const restore = useFamilyMutation(
+    (undoId: string) => api("/api/documents/undo-delete", { method: "POST", body: { undoId } }),
+    "Put back",
+  );
+  const remove = useFamilyMutation((id: string) =>
+    api<{ undoId: string | null }>(`/api/documents/${id}`, { method: "DELETE" }),
   );
   const list = docs.data ?? [];
 
@@ -144,10 +148,21 @@ export function DocumentsPanel({
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete “${deleting?.title ?? ""}”?`}
-        description={trl("The file is removed from your server. This cannot be undone.")}
+        description={trl("It is removed from your documents. You can put it back from the message that appears, for 30 days.")}
         confirmLabel="Delete document"
         loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+        onConfirm={() =>
+          deleting &&
+          remove.mutate(deleting.id, {
+            onSuccess: (r) => {
+              setDeleting(null);
+              toast.success("Document deleted", {
+                duration: 12_000,
+                action: r.undoId ? { label: "Undo", onClick: () => restore.mutate(r.undoId as string) } : undefined,
+              });
+            },
+          })
+        }
       />
     </div>
   );

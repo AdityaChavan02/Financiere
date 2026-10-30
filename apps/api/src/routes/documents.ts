@@ -15,6 +15,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
+import { withTransaction } from "../db.js";
 import { badRequest, forbidden, HttpError, notFound } from "../errors.js";
 import { canSeeDetails, type PersonLinks, viewerPersonId, visiblePersonIds } from "../people-access.js";
 
@@ -306,9 +307,56 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string } }>("/:id", async (request) => {
     const a = requireWriter(request);
     const doc = await load(request, Uuid.parse(request.params.id));
-    await pool.query("DELETE FROM documents WHERE id = $1 AND household_id = $2", [doc.id, a.householdId]);
-    await rm(join(config.STORAGE_DIR, a.householdId, doc.storage_key), { force: true });
+    // the row is kept for 30 days (the file stays where it is) so a delete can be undone
+    const expired = await pool.query<{ storage_key: string }>(
+      "DELETE FROM document_trash WHERE household_id = $1 AND deleted_at < now() - interval '30 days' RETURNING storage_key",
+      [a.householdId],
+    );
+    for (const e of expired.rows) await rm(join(config.STORAGE_DIR, a.householdId, e.storage_key), { force: true });
+    const undoId = await withTransaction(pool, async (db) => {
+      const row = await db.query<{ payload: unknown }>(
+        "DELETE FROM documents WHERE id = $1 AND household_id = $2 RETURNING to_jsonb(documents) AS payload",
+        [doc.id, a.householdId],
+      );
+      if (!row.rows[0]) return null;
+      const t = await db.query<{ id: string }>(
+        "INSERT INTO document_trash (household_id, user_id, storage_key, payload) VALUES ($1,$2,$3,$4::jsonb) RETURNING id",
+        [a.householdId, a.userId, doc.storage_key, JSON.stringify(row.rows[0].payload)],
+      );
+      return t.rows[0]?.id ?? null;
+    });
     await audit(pool, request, "document.delete", "document", doc.id);
-    return { ok: true };
+    return { ok: true, undoId };
+  });
+
+  /** Put a deleted document back, exactly as it was, within 30 days. */
+  app.post("/undo-delete", async (request) => {
+    const a = requireWriter(request);
+    const { undoId } = z.object({ undoId: Uuid }).parse(request.body);
+    const restored = await withTransaction(pool, async (db) => {
+      const t = await db.query<{ payload: Record<string, unknown>; storage_key: string }>(
+        "SELECT payload, storage_key FROM document_trash WHERE id = $1 AND household_id = $2 AND deleted_at > now() - interval '30 days' FOR UPDATE",
+        [undoId, a.householdId],
+      );
+      const row = t.rows[0];
+      if (!row) return null;
+      // a person or property removed since then no longer exists: the document comes back without that link
+      const p = row.payload;
+      const gone = async (table: string, key: string) => {
+        const id = p[key];
+        if (typeof id !== "string") return;
+        const found = await db.query(`SELECT 1 FROM ${table} WHERE id = $1 AND household_id = $2`, [id, a.householdId]);
+        if (!found.rowCount) p[key] = null;
+      };
+      await gone("people", "person_id");
+      await gone("properties", "property_id");
+      await gone("accounts", "account_id");
+      await db.query("INSERT INTO documents SELECT * FROM jsonb_populate_record(NULL::documents, $1::jsonb)", [JSON.stringify(p)]);
+      await db.query("DELETE FROM document_trash WHERE id = $1", [undoId]);
+      return p.id as string;
+    });
+    if (!restored) throw notFound("That document can no longer be put back");
+    await audit(pool, request, "document.undo_delete", "document", restored);
+    return { ok: true, id: restored };
   });
 }

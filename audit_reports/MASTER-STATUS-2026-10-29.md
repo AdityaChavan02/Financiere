@@ -161,3 +161,13 @@ Checked, already handled (no change): other sheets of a workbook (the reader pic
 Decision for the owner: automatic transfer pairing (at import and nightly) writes a **pending** proposal that is already kept out of spending and can be confirmed or rejected (a rejection is remembered). O8 asks for pairing "only after the person confirms"; making a pending pair count as spending until confirmed would double count. Left as is until you say otherwise.
 
 Still open in G-P1b: layout memory, mutation tests for the gate, tombstones with a wider duplicate window, PDF wrapped-row browser proof, and the browser click-throughs (Import, Transactions, Dr/Cr choice).
+
+## Update 30/10/2026 (night, third batch)
+
+- A6.2: the shipped decision-model file is 1.67 MB (was 3.27 MB). Word-reader weights below 0.12 are dropped and the rest rounded to one place; the same exams give the same numbers (gold4 97.4% raw, gold3 93.2%, gold 94.8%, Hinglish 67.5% and 88.0%; none acted on 0 of 40 on gold4). `PRUNE` and `PRUNE_DEC` in `train.mjs` set it.
+- A6.1: already true: a confident model reading of a write intent replaces a read reading from the old rules (`local-intent.ts`).
+- G-P4 document soft-delete: migration 045 `document_trash`. Deleting a document removes the row at once and keeps its encrypted file for 30 days; Undo (message after delete) puts it back byte for byte; links to a person, property or account that no longer exists are dropped on the way back; the next delete clears expired ones; household erasure covers the trash. `document-trash.test.ts`; the old test that expected the file to vanish at once now states the 30-day rule.
+- G-P2 provenance: a category set by a rule says "by a rule", one the person chose says "you chose" (with a tooltip on what that protects).
+- G-P4 price age: Investments says how many days old a price is when it is over 7 days. Unit-tested helper `daysOld`.
+- H-R10: tests now cover a revoked invitation and an expired one (both refused).
+- Full API run before the document and head changes: 634 of 635; the one failure was the old document test, now rewritten.

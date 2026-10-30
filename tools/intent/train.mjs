@@ -90,7 +90,9 @@ const probsOf = (m, d) => {
   return a.map((x, i) => (x + b[i]) / 2);
 };
 // what is shipped is rounded and pruned, so the exam is taken on that
-const prune = (m) => { m.words.W.forEach((row) => row.forEach((w, i) => { row[i] = Math.abs(w) >= 0.03 ? Math.round(w * 100) / 100 : 0; })); return m; };
+// words weights below PRUNE are dropped and the rest rounded to PRUNE_DEC places (A6.2: the shipped file is mostly these weights); the exam is taken on the pruned model
+const PRUNE = Number(process.env.PRUNE ?? 0.03), PRUNE_DEC = 10 ** Number(process.env.PRUNE_DEC ?? 2);
+const prune = (m) => { m.words.W.forEach((row) => row.forEach((w, i) => { row[i] = Math.abs(w) >= PRUNE ? Math.round(w * PRUNE_DEC) / PRUNE_DEC : 0; })); return m; };
 const fitModel = (rows) => prune({ enc: H.train(rows), words: W.train(rows), vocab: vocabOf(rows) });
 const argmax = (p) => p.indexOf(Math.max(...p));
 
@@ -153,7 +155,7 @@ console.log("\nwrongest intents on the exam:\n" + weak.map(([k, v]) => `  ${v.le
 if (FAST) { console.log("--fast: nothing written (the shipped model is only written by a full run)"); process.exit(0); }
 // 3. write the head: encoder layer dense, word layer sparse (small weights dropped)
 const r3 = (x) => Math.round(x * 1e3) / 1e3, r4 = (x) => Math.round(x * 1e4) / 1e4;
-const sparse = final.words.W.map((row) => { const o = []; row.forEach((w, i) => { if (Math.abs(w) >= 0.03) o.push(i, w); }); return o; });
+const sparse = final.words.W.map((row) => { const o = []; row.forEach((w, i) => { if (w !== 0) o.push(i, w); }); return o; });
 writeFileSync(OUT, JSON.stringify({
   version: 2, encoder: "multilingual-e5-small", scale: 20, bar, ambiguousFloor: 0.2, classes,
   b: Array.from(final.enc.b, r4), W: final.enc.W.map((w) => Array.from(w, r4)),

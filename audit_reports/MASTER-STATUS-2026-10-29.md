@@ -65,3 +65,27 @@ A real browser signed up, imported a statement through the new setup, visited al
 | Tour offer on phones | Covered about a third of a phone screen | Screenshot at 390 px |
 
 Still not done from section 1: document soft-delete (files are still removed for good); OS notifications for due bills; the money-core merges (migration 033); layout memory; duplicate model; transfer pairing after confirmation; category by full path; the decision model, voices, recipes, family invites and languages; everything in section 3.
+
+## Update 30/10/2026 (what changed and what is measured)
+
+Decisions: option B for model downloads at setup, with consent and SHA-256 per file; development downloads and the repo and models folder on D: (`docs/DECISIONS-LOG.md`).
+
+Done and tested:
+- Speech out (D1): own English and Hindi text-to-sound, Kokoro round trip measured (English 0%, Hindi 4.7% word errors on 12 sentences each), tap to stop, "Speak replies" off by default. `audit_reports/TTS-KOKORO.md`.
+- Voices for 13 languages (D2): vits_rasa_13 exported to ONNX; export matches PyTorch across four lengths; Marathi 2.5% word errors. Not shipped. `audit_reports/TTS-VITS-RASA.md`.
+- Intent data (B2): Hindi and Marathi batch 1 (510 phrasings each, separate exams of 425 and 425, no overlap). Native review sheets written, not yet ticked. Hinglish not started.
+- Intent gate (A5): `tools/intent/gate.mjs`, planted-regression tests. Not yet in the release check.
+- Exams (A2): gold3 written after gold2 was used; the guard covers all three; `docs/DATA-QUALITY.md` has the rule.
+- Intent accuracy (A1), measured on the fast run of the current model: gold 93.3% raw; gold2 94.1% (now biased); gold3 86.4% raw, 91.8% right on answered, 0 of 41 out-of-scope acted on. **The 95% target is not met.**
+- Safety (A6c): 100 manipulative or out-of-scope requests; none changes money or data.
+- Licence scan (I2): reads shipped and built engine copies; the stale sherpa copies were deleted with approval; 905 packages clean.
+- Screen strings (F1): `tools/i18n-extract.mjs` fails on an unregistered string; 1194 registered; per-language coverage reported.
+- Model packs (option B): download with consent and SHA-256; 12 tests; the encoder and English speech packs have verified hashes.
+- Docker: the stack builds and runs; web 200, API health ok, model-pack list served.
+
+Open (measured, not done):
+- E2: home 649 ms and insights 486 ms against a 400 ms budget. Cause: the analytics view re-reads every transaction and refund link on each query.
+- A1: 95% raw accuracy not met (see above). Next: more phrasings for weak intents, then the GPU fine-tune.
+- Hinglish intent data; per-language slot lists and per-language gates.
+- Speech: first audio about 1 s per sentence (target 400 ms); Indian-language speech pack not published (owner decision on hosting).
+- Owner and lawyer items: `audit_reports/LAWYER-PACK.md`, native reviews, consent for recordings.

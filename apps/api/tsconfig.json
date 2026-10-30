@@ -16,6 +16,7 @@
   "exclude": [
     "test/intent-data-batch1.test.ts",
     "test/licence-notice.test.ts",
-    "test/voice-phrases.test.ts"
+    "test/voice-phrases.test.ts",
+    "test/i18n-extract.test.ts"
   ]
 }

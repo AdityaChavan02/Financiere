@@ -180,3 +180,8 @@ Still open in G-P1b: layout memory, mutation tests for the gate, tombstones with
 - E4.2: the model-pack routes need a signed-in writer (they did not).
 - I2: the licence scan now also reads every in-product, in-code and training-data row of the licence register (models, fonts, datasets, code): 921 items, all allowed. `docs/third-party/SCAN-2026-10-30.md`.
 - The new import tests are in `import-fixes.test.ts` because the staging route allows 20 uploads a minute per client.
+
+## Update 30/10/2026 (night, fifth batch)
+
+- Full API run on its own database: 639 of 639 in 85 files (611 s), with migrations 045 and 046, the slimmer decision-model file and the new tests.
+- F2: Hindi and Marathi screen text is complete (all 1,211 strings; 28 each were missing, hand-translated and not yet reviewed). `tools/i18n-review.mjs` writes a review sheet per language (`audit_reports/UI-REVIEW-hi.md`, `UI-REVIEW-mr.md`); `REVIEWED_LANGUAGES` in `i18n.ts` is empty until a native speaker signs a sheet, and the picker says "draft translation" for every language not in it.

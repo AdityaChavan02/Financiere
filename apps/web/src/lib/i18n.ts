@@ -33,6 +33,9 @@ export const LANGUAGES: readonly Language[] = [
   { code: "ne", native: "नेपाली", english: "Nepali", where: "Sikkim" },
 ];
 
+/** Languages whose screen text a native speaker has signed off (audit_reports/UI-REVIEW-<code>.md ticked). Until a code is here the picker says "draft translation". */
+export const REVIEWED_LANGUAGES: ReadonlySet<string> = new Set<string>();
+
 const STORE = "financiere.language";
 const EVENT = "financiere:language";
 const known = (c: string | null): c is string => !!c && LANGUAGES.some((l) => l.code === c);

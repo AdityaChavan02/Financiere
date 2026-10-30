@@ -1,5 +1,5 @@
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { LANGUAGES, setLanguage, useLanguage, trl } from "@/lib/i18n";
+import { LANGUAGES, REVIEWED_LANGUAGES, setLanguage, useLanguage, trl } from "@/lib/i18n";
 
 /** Pick the language the screens are shown in. Kept on this device; English is the fallback for anything not yet translated. */
 export function LanguageSettings() {
@@ -27,7 +27,7 @@ export function LanguageSettings() {
               <span className="text-base font-medium">{l.native}</span>
               <span className="text-xs text-muted-foreground">
                 {l.english}
-                {l.code === "en" ? "" : " · draft translation"}
+                {l.code === "en" || REVIEWED_LANGUAGES.has(l.code) ? "" : " · draft translation"}
               </span>
             </button>
           ))}

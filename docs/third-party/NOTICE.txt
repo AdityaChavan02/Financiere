@@ -47,5 +47,8 @@ This product includes the components listed below. Each is used under the licenc
 - BANKING77 (CC BY 4.0)
   Casanueva et al., "Efficient Intent Detection with Dual Sentence Encoders", 2020. CC BY 4.0.
 
+- vits_rasa_13 (AI4Bharat) (CC BY 4.0)
+  VITS TTS for Indian Languages (ai4bharat/vits_rasa_13), by Ashwin Sankar, 2024, CC BY 4.0. Rasa dataset: Varadhan, Sankar, Raju and Khapra, INTERSPEECH 2024.
+
 - IndicTrans2 (MIT)
   IndicTrans2 by AI4Bharat, MIT licence. Used to translate our training sentences into Indian languages (Gala et al., IndicTrans2, 2023).

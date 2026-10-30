@@ -82,6 +82,11 @@ export const CREDITS: readonly Credit[] = [
     "credit": "Casanueva et al., \"Efficient Intent Detection with Dual Sentence Encoders\", 2020. CC BY 4.0."
   },
   {
+    "name": "vits_rasa_13 (AI4Bharat)",
+    "licence": "CC BY 4.0",
+    "credit": "VITS TTS for Indian Languages (ai4bharat/vits_rasa_13), by Ashwin Sankar, 2024, CC BY 4.0. Rasa dataset: Varadhan, Sankar, Raju and Khapra, INTERSPEECH 2024."
+  },
+  {
     "name": "IndicTrans2",
     "licence": "MIT",
     "credit": "IndicTrans2 by AI4Bharat, MIT licence. Used to translate our training sentences into Indian languages (Gala et al., IndicTrans2, 2023)."

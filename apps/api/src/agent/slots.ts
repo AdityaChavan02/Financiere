@@ -4,6 +4,7 @@
  * the caller asks for it. Amounts go through the one money reader (`parseMinor`) so a number is read the same everywhere.
  */
 import { parseMinor } from "@financer/core";
+import { asciiDigits, hindiAmountIn } from "./numbers-hi.js";
 
 const MULT: Record<string, bigint> = {
   k: 1000n, thousand: 1000n, lakh: 100000n, lakhs: 100000n, lac: 100000n, lacs: 100000n, crore: 10000000n, crores: 10000000n, cr: 10000000n,
@@ -50,7 +51,7 @@ export interface Amount {
  * years written alone. "450", "Rs 450", "₹1,299", "rs. 90/-", "2k", "1.5 lakh", "four hundred and fifty rupees".
  */
 export function extractAmount(text: string, currency = "INR"): Amount | null {
-  const t = text.normalize("NFKC");
+  const t = asciiDigits(text.normalize("NFKC"));
   const re = /(?:(?:₹|rs\.?|inr)\s*)?(\d[\d,]*(?:\.\d+)?)(?:\/-)?\s*(k|thousand|lakhs?|lacs?|crores?|cr)?(?![\w%]|\.\d)/gi;
   let m: RegExpExecArray | null = re.exec(t);
   while (m !== null) {
@@ -80,7 +81,10 @@ export function extractAmount(text: string, currency = "INR"): Amount | null {
     }
     if (best) break;
   }
-  return best ? { minor: BigInt(best.n) * 100n, span: best.span } : null;
+  if (best) return { minor: BigInt(best.n) * 100n, span: best.span };
+  // spoken Hindi or Hinglish: "चार सौ पचास", "char sau pachas", "ek lakh", "dedh sau rupaye"
+  const hi = hindiAmountIn(t);
+  return hi ? { minor: BigInt(hi.rupees) * 100n, span: hi.span } : null;
 }
 
 /** A number that is not money (an exchange rate, a rate of interest): the first decimal in the sentence. */

@@ -193,3 +193,10 @@ Still open in G-P1b: layout memory, mutation tests for the gate, tombstones with
 - Screens: guides card replaces the old checklist (H-R4); board cards say when their amount was copied (P-092); plurals and named parameters in the translator (F1.2); data-quality note on home and insights.
 - Recipes (H-R9) and loans (rate change keeps payment, prepayments) are in; see the fourth and fifth batches.
 - `docs/OWNER-DECISIONS.md` lists every decision, download and approval only the owner can give.
+
+## Update 30/10/2026 (night, seventh batch)
+
+- C4 step 4 for Hindi and Hinglish: spoken amounts become digits. `apps/api/src/agent/numbers-hi.ts` knows the irregular words 1 to 99 (Devanagari and Roman spellings), सौ/हज़ार/लाख/करोड़, डेढ़, ढाई, सवा and साढ़े. "चार सौ पचास" and "char sau pachas" are 450, "एक लाख बीस हज़ार" is 120000, "साढ़े तीन सौ" is 350. A run counts as an amount only with a scale word or a rupee word after it ("दो चाय" is never money), a word it does not know makes the run "not a number", and Devanagari digits are read. It goes through the same amount reader (`extractAmount`, then `parseMinor`) as everything else; the one-money-reader guard still passes. Tests: `numbers-hi.test.ts` (6). Marathi number words and an amount-exact measurement on recorded speech are still open.
+- E3: API latency measured on the demo household (`docs/audits/PERFORMANCE-AND-LOCAL-FIRST.md`): every endpoint under 61 ms at the median.
+- A private benchmark API I started on port 3341 (its own database `financer_a1`) is still running: stopping it was refused by the permission check, so it needs your word or a restart of the computer.
+- Disclosure: my first attempt to seed the demo household went to port 3200 (the seed script's default) before my own server was up, and the Docker stack answered there, so a fictitious demo household ("Rao family (demo)") may now exist in that Docker stack. It holds only invented data. I have not touched it further.

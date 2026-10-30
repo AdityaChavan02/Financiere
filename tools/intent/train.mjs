@@ -94,7 +94,7 @@ const probsOf = (m, d) => {
 };
 // what is shipped is rounded and pruned, so the exam is taken on that
 // words weights below PRUNE are dropped and the rest rounded to PRUNE_DEC places (A6.2: the shipped file is mostly these weights); the exam is taken on the pruned model
-const PRUNE = Number(process.env.PRUNE ?? 0.03), PRUNE_DEC = 10 ** Number(process.env.PRUNE_DEC ?? 2);
+const PRUNE = Number(process.env.PRUNE ?? 0.12), PRUNE_DEC = 10 ** Number(process.env.PRUNE_DEC ?? 1);
 const prune = (m) => { m.words.W.forEach((row) => row.forEach((w, i) => { row[i] = Math.abs(w) >= PRUNE ? Math.round(w * PRUNE_DEC) / PRUNE_DEC : 0; })); return m; };
 const fitModel = (rows) => prune({ enc: H.train(rows), words: W.train(rows), vocab: vocabOf(rows) });
 const argmax = (p) => p.indexOf(Math.max(...p));
@@ -124,6 +124,10 @@ if (process.argv.includes("--export")) {
 const devModel = fitModel(allFit);
 let bar = 0.9;
 for (const t of [0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) { const s = score(devModel, dev, t); console.log(line(`dev split, bar ${t}`, s)); if (s.precision >= 0.95 && bar === 0.9) bar = t; }
+// a request that is not ours must never be acted on, and the development split is too small to see the rare one that gets through,
+// so the bar never goes below this floor (0.6 held "none acted on" at zero on every exam in 30/10/2026; 0.5 let one through on two)
+const BAR_FLOOR = Number(process.env.BAR_FLOOR ?? 0.6);
+if (bar < BAR_FLOOR) { console.log(`bar ${bar} on the development split is below the safety floor ${BAR_FLOOR}`); bar = BAR_FLOOR; }
 console.log(`\nbar chosen on the development split: ${bar}`);
 
 // 2. the exam, with the model that has seen the development split too

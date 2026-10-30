@@ -42,6 +42,11 @@ const NodeData = z
       .string()
       .regex(/^[A-Z]{3}$/)
       .optional(),
+    /** the day the amount was copied from the record, so a card never shows an old figure as if it were live (P-092) */
+    amountOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     link: InAppPath.optional(),
   })
   .strict();

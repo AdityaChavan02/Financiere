@@ -762,10 +762,10 @@ test("home: left to spend, coming up, insights; plan tabs; simple mode; print", 
   await expect(page.getByText(/Based on:/).first()).toBeVisible();
   await expectNoA11yViolations(page, "home");
 
-  // getting started can be closed and stays closed
+  // the guides card can be closed and stays closed
   const gs = page.locator('[data-section="getting-started"]');
   if (await gs.count()) {
-    await page.getByRole("button", { name: "Hide the getting started list" }).click();
+    await page.getByRole("button", { name: "Hide the guides" }).click();
     await page.reload();
     await expect(page.locator('[data-section="getting-started"]')).toHaveCount(0);
   }

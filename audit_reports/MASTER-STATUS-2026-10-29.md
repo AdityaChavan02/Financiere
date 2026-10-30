@@ -185,3 +185,11 @@ Still open in G-P1b: layout memory, mutation tests for the gate, tombstones with
 
 - Full API run on its own database: 639 of 639 in 85 files (611 s), with migrations 045 and 046, the slimmer decision-model file and the new tests.
 - F2: Hindi and Marathi screen text is complete (all 1,211 strings; 28 each were missing, hand-translated and not yet reviewed). `tools/i18n-review.mjs` writes a review sheet per language (`audit_reports/UI-REVIEW-hi.md`, `UI-REVIEW-mr.md`); `REVIEWED_LANGUAGES` in `i18n.ts` is empty until a native speaker signs a sheet, and the picker says "draft translation" for every language not in it.
+
+## Update 30/10/2026 (night, sixth batch)
+
+- Browser pass, one spec at a time on its own database: delete-undo, language, help-feedback, walkthroughs, setup-statements, licence-banner, model-packs, design, scan-plan, app: all pass (the earlier mass failures came from a filter that matched every spec at once). Fixed on the way: guide note text under 12px, language-button contrast on the github theme, and a stale plan spec that expected seven templates and a removed one by name.
+- Decision model: gold5 (hardest voice) written first, batch 9 (indirect phrasings) trained; gold5 91.5% raw at bar 0.6, gold4 97.4%, gold3 93.4%; trainer bar floor 0.6 so out-of-scope stays at zero. `docs/DATA-QUALITY.md` has the table.
+- Screens: guides card replaces the old checklist (H-R4); board cards say when their amount was copied (P-092); plurals and named parameters in the translator (F1.2); data-quality note on home and insights.
+- Recipes (H-R9) and loans (rate change keeps payment, prepayments) are in; see the fourth and fifth batches.
+- `docs/OWNER-DECISIONS.md` lists every decision, download and approval only the owner can give.

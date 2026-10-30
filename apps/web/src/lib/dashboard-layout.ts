@@ -18,8 +18,8 @@ export const WIDGETS: WidgetDef[] = [
   // numbers, lists and notes
   {
     id: "getting-started",
-    title: "Getting started",
-    description: "A short checklist until you are set up.",
+    title: "Guides",
+    description: "Short guides that tick themselves as you go, until you have done them all.",
     group: "numbers",
     defaultSize: "l",
     defaultOn: true,

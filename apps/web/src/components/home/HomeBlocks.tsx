@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, CircleAlert, Lightbulb, ThumbsUp, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { MoneyText } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
 import { dateLabel } from "@/lib/money";
 import { homeQuery } from "@/lib/queries";
+import { getWalk, startGuide, useWalk } from "@/lib/walkthrough-store";
+import { WALKTHROUGHS } from "@/lib/walkthroughs";
 import { cn } from "@/lib/utils";
 
 import { trl } from "@/lib/i18n";
@@ -339,18 +341,25 @@ export function Insights({ home }: { home: Home }) {
 
 const DISMISS_KEY = "financer.gettingStarted.dismissed";
 
-/** A short checklist for a new household. Goes away when done, or when you close it. */
-/** Whether the getting-started list has anything to show: some required step is open and it has not been dismissed. */
-export function gettingStartedVisible(home: Home): boolean {
+/** Whether the guides card has anything to show: some guide is not finished yet and the card has not been closed. */
+export function gettingStartedVisible(_home?: Home): boolean {
   try {
     if (localStorage.getItem(DISMISS_KEY) === "1") return false;
   } catch {
-    /* storage unavailable: the list is simply shown */
+    /* storage unavailable: the card is simply shown */
   }
-  return !home.setup.steps.filter((s) => !s.optional).every((s) => s.done);
+  const done = getWalk().done;
+  return !WALKTHROUGHS.every((w) => done.includes(w.id));
 }
 
-export function GettingStarted({ home }: { home: Home }) {
+/**
+ * The guides, on the home screen: short walk-throughs that each take a minute or two and tick themselves when the thing is
+ * really done. They replace the old setup checklist. The card goes away when every guide is done or when it is closed, and the
+ * guides stay in Help, under Guides.
+ */
+export function GettingStarted(_props: { home?: Home }) {
+  const walk = useWalk();
+  const navigate = useNavigate();
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(DISMISS_KEY) === "1";
@@ -358,21 +367,19 @@ export function GettingStarted({ home }: { home: Home }) {
       return false;
     }
   });
-  const required = home.setup.steps.filter((s) => !s.optional);
-  const doneCount = home.setup.steps.filter((s) => s.done).length;
-  const allDone = required.every((s) => s.done);
-  if (hidden || allDone) return null;
-  const next = home.setup.steps.find((s) => !s.done);
+  const doneCount = WALKTHROUGHS.filter((w) => walk.done.includes(w.id)).length;
+  if (hidden || doneCount === WALKTHROUGHS.length) return null;
+  const next = WALKTHROUGHS.find((w) => !walk.done.includes(w.id));
   return (
     <Card data-section="getting-started" className="mb-4">
       <CardHeader
-        title={trl("Getting started")}
-        description={`${doneCount} of ${home.setup.steps.length} done. Each step takes about a minute.`}
+        title={trl("Guides")}
+        description={`${doneCount} of ${WALKTHROUGHS.length} done. Each takes about a minute, and ticks itself when the thing is really done.`}
         action={
           <Button
             variant="ghost"
             size="icon"
-            aria-label={trl("Hide the getting started list")}
+            aria-label={trl("Hide the guides")}
             onClick={() => {
               setHidden(true);
               try {
@@ -387,40 +394,47 @@ export function GettingStarted({ home }: { home: Home }) {
         }
       />
       <CardBody>
-        <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {home.setup.steps.map((s) => (
-            <li key={s.id}>
-              <Link
-                to={s.link}
-                className={cn(
-                  "flex min-h-12 items-center gap-3 rounded-md border px-3 text-sm transition-colors hover:bg-accent",
-                  s.done ? "border-border text-muted-foreground" : "border-input font-medium",
-                  next?.id === s.id && "border-primary",
-                )}
-              >
-                <span
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {WALKTHROUGHS.map((w) => {
+            const done = walk.done.includes(w.id);
+            return (
+              <li key={w.id}>
+                <button
+                  type="button"
                   className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                    s.done ? "border-success bg-success-soft text-success" : "border-input",
+                    "flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-accent",
+                    done ? "border-border text-muted-foreground" : "border-input",
+                    next?.id === w.id && "border-primary",
                   )}
+                  onClick={() => {
+                    startGuide(w.id);
+                    const first = w.steps[0]?.goTo;
+                    if (first) navigate(first);
+                  }}
                 >
-                  {s.done ? <Check className="size-3" aria-hidden="true" /> : null}
-                </span>
-                <span className={cn(s.done && "line-through")}>{s.title}</span>
-                {s.done ? <span className="sr-only">{trl("(done)")}</span> : null}
-                {s.optional && !s.done ? (
-                  <span className="ml-auto text-xs text-muted-foreground">{trl("optional")}</span>
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ol>
+                  <span
+                    className={cn(
+                      "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border",
+                      done ? "border-success bg-success-soft text-success" : "border-input",
+                    )}
+                  >
+                    {done ? <Check className="size-3" aria-hidden="true" /> : null}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={cn("block font-medium", done && "line-through")}>{trl(w.title)}</span>
+                    <span className="block text-xs text-muted-foreground">{trl(w.promise)}</span>
+                    {done ? <span className="sr-only">{trl("(done)")}</span> : null}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </CardBody>
     </Card>
   );
 }
 
-/** Money owed to the household and by it, in one glance. Hidden when there is none. */
 export function PendingBlock({ home }: { home: Home }) {
   const p = home.pending;
   if (p.count === 0) return null;

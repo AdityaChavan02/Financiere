@@ -100,6 +100,23 @@ describe("boards", () => {
     ).toBe(400);
   });
 
+  it("a record card carries the day its amount was copied, and only a real date (P-092)", async () => {
+    const card = (amountOn: string) => ({
+      id: "x",
+      type: "entity",
+      position: { x: 0, y: 0 },
+      data: { entityType: "account", entityId: "a", title: "Savings", amountMinor: "100000", currency: "INR", amountOn, link: "/accounts" },
+    });
+    const save = (node: Record<string, unknown>) =>
+      owner.req("PUT", `/api/boards/${id}`, { baseVersion: 2, doc: { nodes: [node], edges: [] } });
+    expect((await save(card("tomorrow"))).statusCode).toBe(400);
+    expect((await save(card("2026-10-30"))).statusCode).toBe(200);
+    // that save was version 3: put the board back as the next test expects it
+    const got = owner.json<{ version: number; doc: { nodes: { data: { amountOn?: string } }[] } }>(await owner.req("GET", `/api/boards/${id}`));
+    expect(got.doc.nodes[0]?.data.amountOn).toBe("2026-10-30");
+    expect((await owner.req("PUT", `/api/boards/${id}`, { baseVersion: got.version, doc })).statusCode).toBe(200);
+  });
+
   it("caps how many nodes a board holds", async () => {
     const nodes = Array.from({ length: 501 }, (_, i) => ({
       id: `n${i}`,

@@ -51,3 +51,17 @@ English was written first and is what the gate measures today. Hindi, Marathi an
 
 - **How far to trust this.** The 95% raw target is met on gold4 only. About 1.3 points of that is sampling noise (544 sentences), and two runs of the same data differed by up to 1.6 points (gold4 95.6% on a fast run before Hinglish batch 2, 96.0% and 97.2% on the next two). gold3, written in a harder, more indirect voice, is 93.2% and does not meet it. gold4 has more plain navigation lines ("take me to X"), which the model reads easily, so it is the easier exam. A fair statement: about 93 to 97% raw depending on the voice; precision on what it answers is above 97% on every English exam; no out-of-scope sentence was acted on in any English exam at the shipped bar. gold4 has now been measured once; a later claim needs a new exam (gold5).
 - **Hinglish gate not met.** Exam 2 (88.0% raw, 98.7% right on the 70% answered) was written in the same hand as batch 2 and is optimistic; exam 1, a longer and more indirect voice, is 67.3%. Hinglish stays off until a native speaker signs `audit_reports/REVIEW-hg.md` and a third exam written by someone else passes.
+
+- **gold5 (30/10/2026), the hardest voice, first measured after batch 9.** gold5 has 544 sentences (six per intent, 40 out of scope), all indirect: a situation, a reason, a worry, a trailing-off. It was written before any model was measured on it and without copying the training frames or any older exam. Batch 9 (`frames-extra6.mjs`, five phrasings for each of the 60 free-speech intents and 16 out-of-scope requests) was written from the meaning of each intent, after gold5 was frozen and without reading its misses.
+- **Measured 30/10/2026, full run, shipped model, bar 0.6** (the trainer's bar never goes below 0.6 now: at 0.5 one out-of-scope request got through on gold5 and one on the Hinglish exam):
+
+| Exam | Raw | Answered | Right on answered | Out of scope acted on |
+|---|---|---|---|---|
+| gold5 (hardest, first measurement) | **91.5%** | 84% | 96.9% | 0 of 40 |
+| gold4 | 97.4% | 92% | 99.4% | 0 of 40 |
+| gold3 | 93.4% | 88% | 98.1% | 0 of 41 |
+| gold2 (biased) | 95.0% | 88% | 99.0% | 0 of 40 |
+| gold | 93.8% | 82% | 99.5% | 0 of 30 |
+| Hinglish exam 1 / 2 | 67.8% / 87.7% | 39% / 71% | 95.2% / 98.1% | 0 of 5 / 0 of 20 |
+
+- **Reading it plainly.** The 95% raw target is met on gold4 only. On the two harder exams it is 91.5% to 93.4%, and the hardest is the best guide to how a person who talks naturally will fare. Of what the model answers, 96.9% to 99.5% is right and no out-of-scope request was acted on in any English exam. The remaining misses are phrasings with no obvious keywords; the next step is a larger hand-written set for those intents (chosen by meaning, with a new exam, gold6, written first) or the encoder fine-tune on a GPU. gold5 has now been measured: a later claim needs a new exam.

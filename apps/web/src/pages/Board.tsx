@@ -47,6 +47,7 @@ import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 import { trl } from "@/lib/i18n";
+import { dateLabel } from "@/lib/money";
 // ------------------------------------------------------------------ document shape
 interface DocNode {
   id: string;
@@ -217,6 +218,10 @@ function EntityNodeView({ data, selected }: NodeProps<BoardNode>) {
       {data.amountMinor && data.currency ? (
         <p className="mt-1 text-sm">
           <MoneyText minor={data.amountMinor} currency={data.currency} />
+          {/* a copy of the figure as it was, so it says when; open the record for the live one */}
+          <span className="block text-xs text-muted-foreground">
+            {data.amountOn ? `${trl("as of")} ${dateLabel(data.amountOn)}` : trl("as when added")}
+          </span>
         </p>
       ) : null}
       {data.link ? (
@@ -638,7 +643,7 @@ function EntityPicker({
                     title: h.title.slice(0, 200),
                     ...(h.subtitle ? { subtitle: h.subtitle.slice(0, 200) } : {}),
                     ...(h.amountMinor && h.currency
-                      ? { amountMinor: h.amountMinor, currency: h.currency }
+                      ? { amountMinor: h.amountMinor, currency: h.currency, amountOn: new Date().toLocaleDateString("en-CA") }
                       : {}),
                     link: h.link,
                   })

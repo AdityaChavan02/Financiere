@@ -39,6 +39,7 @@ interface Result {
   batchId: string;
   transactions: number;
   duplicates: number;
+  deletedEarlier?: number;
   trades: number;
   accountsCreated: number;
   categoriesCreated: number;
@@ -217,7 +218,7 @@ export function ImportOther() {
               <p className="mt-1">
                 {done.transactions} transaction{done.transactions === 1 ? "" : "s"}
                 {done.trades ? `, ${done.trades} trade${done.trades === 1 ? "" : "s"}` : ""}
-                {done.duplicates ? `, ${done.duplicates} already there` : ""}
+                {done.duplicates ? `, ${done.duplicates} already there` : ""}{done.deletedEarlier ? `, ${done.deletedEarlier} you deleted earlier were left out` : ""}
                 {done.promoted
                   ? `, ${done.promoted} pending payment${done.promoted === 1 ? "" : "s"} posted`
                   : ""}

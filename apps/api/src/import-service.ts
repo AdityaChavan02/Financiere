@@ -212,6 +212,8 @@ export interface CommitResult {
   batchId: string;
   transactions: number;
   duplicates: number;
+  /** rows left out because the person deleted them earlier (a re-import does not bring them back) */
+  deletedEarlier: number;
   /** pending purchases the statement has now posted (updated in place, not added again) */
   promoted: number;
   trades: number;
@@ -235,6 +237,7 @@ export async function commitStaged(
     batchId: "",
     transactions: 0,
     duplicates: 0,
+    deletedEarlier: 0,
     promoted: 0,
     trades: 0,
     accountsCreated: 0,
@@ -448,7 +451,19 @@ export async function commitStaged(
       o.pendingMatchDays ?? 4,
     );
     result.promoted += absorbed.size;
-    const live = allTxs.map((_, i) => i).filter((i) => !absorbed.has(allKeys[i] as string));
+    const gone = await db.query<{ external_key: string }>(
+      "SELECT external_key FROM transaction_tombstones WHERE account_id = $1 AND external_key = ANY($2::text[])",
+      [acct.id, allKeys],
+    );
+    const deleted = new Set(gone.rows.map((r) => r.external_key));
+    const live = allTxs
+      .map((_, i) => i)
+      .filter((i) => !absorbed.has(allKeys[i] as string))
+      .filter((i) => {
+        if (!deleted.has(allKeys[i] as string)) return true;
+        result.deletedEarlier++;
+        return false;
+      });
     const txs = live.map((i) => allTxs[i] as StagedTransaction);
     const keys = live.map((i) => allKeys[i] as string);
 

@@ -67,6 +67,7 @@ export function ImportPage() {
     imported: number;
     skipped: number;
     batchId: string;
+    deletedEarlier?: number;
     promoted?: number;
     possibleDuplicates?: number;
     refundsFound?: number;
@@ -721,7 +722,11 @@ export function ImportPage() {
             <CheckCircle2 className="size-10 text-success" aria-hidden="true" />
             <h2 className="text-xl font-semibold">{trl("Import complete")}</h2>
             <p className="text-muted-foreground">
-              {result.imported} added{result.skipped > 0 ? `, ${result.skipped} already in your books` : ""}.
+              {result.imported} added
+              {result.skipped - (result.deletedEarlier ?? 0) > 0
+                ? `, ${result.skipped - (result.deletedEarlier ?? 0)} already in your books`
+                : ""}
+              {result.deletedEarlier ? `, ${result.deletedEarlier} you deleted earlier were left out` : ""}.
             </p>
             {(result.promoted ?? 0) > 0 ? (
               <p className="text-muted-foreground">

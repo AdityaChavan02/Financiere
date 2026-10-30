@@ -171,3 +171,12 @@ Still open in G-P1b: layout memory, mutation tests for the gate, tombstones with
 - G-P4 price age: Investments says how many days old a price is when it is over 7 days. Unit-tested helper `daysOld`.
 - H-R10: tests now cover a revoked invitation and an expired one (both refused).
 - Full API run before the document and head changes: 634 of 635; the one failure was the old document test, now rewritten.
+
+## Update 30/10/2026 (night, fourth batch)
+
+- G-P1b tombstones: a transaction deleted from a file-imported row remembers its file key (migration 046 `transaction_tombstones`); importing the same statement again leaves it out and says "N you deleted earlier were left out" (both import paths); undoing the delete forgets the key. Test in `import-fixes.test.ts` (delete, re-import, undo, re-import).
+- G-P1b mutation tests for the gate: `gate.mutation.test.ts` changes a verified statement one way (an amount off by a paisa, a flipped sign, a slipped decimal, a printed balance off, a missing row, a repeated row, two neighbours swapped, money in and out swapped) at every row of 20 seeded statements; the gate must never call any of them verified. With the chain checks switched off on purpose, the tests fail, so they do catch a weakened gate.
+- E2.1: `POST /api/analytics/rebuild` refills a household's rollup; tested on a deliberately damaged rollup.
+- E4.2: the model-pack routes need a signed-in writer (they did not).
+- I2: the licence scan now also reads every in-product, in-code and training-data row of the licence register (models, fonts, datasets, code): 921 items, all allowed. `docs/third-party/SCAN-2026-10-30.md`.
+- The new import tests are in `import-fixes.test.ts` because the staging route allows 20 uploads a minute per client.

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client, freshApp } from "./helpers.js";
@@ -409,60 +407,6 @@ describe("PDF statements", () => {
     expect(s.json().summary.format).toBe("pdf");
     expect(s.json().summary.counts.transactions).toBe(3);
     expect(s.json().summary.warnings.join(" ")).toMatch(/check every row/i);
-  });
-});
-
-describe("undoing an import (G-P1b)", () => {
-  it("keeps a row the person corrected since the import, and removes the rest", async () => {
-    const acct = c.json<{ account: { id: string } }>(
-      await c.req("POST", "/api/accounts", { name: "Undo keep", kind: "bank", currency: "INR", openingBalanceMinor: "0", openingDate: "2026-01-01" }),
-    ).account.id;
-    const st = await stage(c, "undo.ofx", `<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>INR<BANKACCTFROM><ACCTID>7766554433<ACCTTYPE>SAVINGS</BANKACCTFROM>
-<BANKTRANLIST>
-<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260210<TRNAMT>-100.00<FITID>U-1<NAME>SHOP ONE</STMTTRN>
-<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260211<TRNAMT>-200.00<FITID>U-2<NAME>SHOP TWO</STMTTRN>
-</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`);
-    const name = st.json().summary.accountNames[0]?.name ?? "";
-    const done = await commit(c, st.json().sessionId, { accountMap: { [name]: { accountId: acct } } });
-    const batch = c.json<{ batchId: string }>(done).batchId;
-    const rows = await app.pool.query("SELECT id, payee FROM transactions WHERE import_batch_id = $1 ORDER BY payee", [batch]);
-    expect(rows.rowCount).toBe(2);
-    const edited = await c.req("PATCH", `/api/transactions/${rows.rows[0]?.id}`, { notes: "my own note" });
-    expect(edited.statusCode).toBe(200);
-    const undone = c.json<{ removed: number; kept: number }>(await c.req("DELETE", `/api/import/batches/${batch}`));
-    expect(undone).toEqual({ removed: 1, kept: 1 });
-    const left = await app.pool.query("SELECT payee, notes FROM transactions WHERE account_id = $1", [acct]);
-    expect(left.rows).toEqual([{ payee: "SHOP ONE", notes: "my own note" }]);
-  });
-});
-
-describe("category paths (G-P1b)", () => {
-  it("finds a category by its place in the tree: two categories with the same last name under different parents stay two", async () => {
-    const csv = [
-      "Date,Description,Original Description,Amount,Transaction Type,Category,Account Name,Labels,Notes",
-      "2/15/2026,Lens,LENS SHOP,900.00,debit,Hobby:Gear,Path Bank,,",
-      "2/16/2026,Laptop bag,BAG SHOP,700.00,debit,Job:Gear,Path Bank,,",
-      "2/17/2026,Tripod,TRIPOD SHOP,300.00,debit,Hobby:Gear,Path Bank,,",
-    ].join("\n");
-    const s = await stage(c, "paths.csv", csv);
-    const r = await commit(c, s.json().sessionId, { accountMap: { "Path Bank": { create: true } } });
-    expect(r.statusCode).toBe(201);
-    const gear = await app.pool.query(
-      "SELECT p.name AS parent, count(t.id)::int AS n FROM categories c JOIN categories p ON p.id = c.parent_id LEFT JOIN transactions t ON t.category_id = c.id WHERE c.name = 'Gear' GROUP BY p.name ORDER BY p.name",
-    );
-    expect(gear.rows).toEqual([
-      { parent: "Hobby", n: 2 },
-      { parent: "Job", n: 1 },
-    ]);
-  });
-});
-
-describe("a locked PDF (G-P1b)", () => {
-  it("says the PDF is password-protected instead of calling it unreadable", async () => {
-    const locked = readFileSync(fileURLToPath(new URL("./fixtures/locked-statement.pdf", import.meta.url)));
-    const s = await stage(c, "locked.pdf", locked);
-    expect(s.res.statusCode).toBe(400);
-    expect(s.res.body).toMatch(/password-protected/i);
   });
 });
 

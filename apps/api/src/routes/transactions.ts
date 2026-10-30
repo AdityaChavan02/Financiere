@@ -518,6 +518,14 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
         );
         undoId = kept.rows[0]?.id ?? null;
       }
+      // remember the file key of what was deleted, so importing the same statement again does not bring it back (G-P1b, O7)
+      await client.query(
+        `INSERT INTO transaction_tombstones (household_id, account_id, external_key)
+         SELECT household_id, account_id, external_key FROM transactions
+          WHERE household_id = $1 AND id = ANY($2::uuid[]) AND external_key IS NOT NULL
+         ON CONFLICT DO NOTHING`,
+        [a.householdId, ids],
+      );
       const res = await client.query("DELETE FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[])", [a.householdId, ids]);
       return { removed: res.rowCount ?? 0, undoId, hadFile: Boolean(attached.rowCount) };
     });
@@ -558,6 +566,12 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
           throw err;
         }
       }
+      // a delete that is undone is no longer a decision to keep it out
+      await client.query(
+        `DELETE FROM transaction_tombstones t USING jsonb_to_recordset($1::jsonb) AS x(account_id uuid, external_key text)
+          WHERE t.account_id = x.account_id AND t.external_key = x.external_key`,
+        [JSON.stringify(p.transactions)],
+      );
       await client.query("DELETE FROM transaction_trash WHERE id = $1", [undoId]);
       return p.transactions.length;
     });

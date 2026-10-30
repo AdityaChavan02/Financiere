@@ -262,12 +262,19 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           by.push(toCategorizedBy(chosen?.provenance ?? null));
           extKeys.push(keys[i] as string);
         });
+        // rows the person deleted on purpose earlier stay deleted (their keys are kept in transaction_tombstones)
+        const tomb = await client.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM transaction_tombstones WHERE account_id = $1 AND external_key = ANY($2::text[])",
+          [input.accountId, extKeys],
+        );
+        const deletedEarlier = tomb.rows[0]?.n ?? 0;
         const ins = await client.query(
           `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, category_id,
                                    categorized_by, external_key, import_batch_id, created_by)
          SELECT $1, $2, d, a::bigint, left(p, 200), left(m, 500), c, b, k, $9, $10
            FROM unnest($3::date[], $4::text[], $5::text[], $6::text[], $7::uuid[], $8::text[], $11::text[])
                 AS t(d, a, p, m, c, b, k)
+          WHERE NOT EXISTS (SELECT 1 FROM transaction_tombstones z WHERE z.account_id = $2 AND z.external_key = t.k)
          ON CONFLICT (account_id, external_key) WHERE external_key IS NOT NULL DO NOTHING`,
           [
             a.householdId,
@@ -289,7 +296,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           "UPDATE import_batches SET imported_count = $1, skipped_count = $2 WHERE id = $3",
           [imported + promoted, input.rows.length - imported - promoted, batchId],
         );
-        return { batchId, imported, promoted, skipped: input.rows.length - imported - promoted };
+        return { batchId, imported, promoted, deletedEarlier, skipped: input.rows.length - imported - promoted };
       });
       // everything else the rules can do (tags, merchants, exclusions...) for the freshly imported rows
       await runRules(pool, a.householdId, { importBatchId: result.batchId, record: "import" });

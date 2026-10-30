@@ -19,12 +19,14 @@ import { EXTRA5 } from "./data/frames-extra5.mjs";
 import { GOLD } from "./data/gold-en.mjs";
 import { GOLD2 } from "./data/gold2-en.mjs";
 import { GOLD3 } from "./data/gold3-en.mjs";
+import { GOLD_HG } from "./data/gold-hg.mjs";
+import { HG } from "./data/frames-hg.mjs";
 import { expand } from "./data/slots.mjs";
 
 const merge = (...sets) => { const o = {}; for (const s of sets) for (const [k, v] of Object.entries(s)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, HG);
 const norm = (t) => t.toLowerCase().replace(/\s+/g, " ").trim();
-const exams = { gold: GOLD, gold2: GOLD2, gold3: GOLD3 };
+const exams = { gold: GOLD, gold2: GOLD2, gold3: GOLD3, goldHg: GOLD_HG };
 let bad = 0;
 
 for (const [name, exam] of Object.entries(exams)) {

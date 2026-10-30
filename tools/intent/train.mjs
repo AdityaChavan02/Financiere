@@ -22,6 +22,8 @@ import { GOLD3 } from "./data/gold3-en.mjs";
 import { EXTRA3 } from "./data/frames-extra3.mjs";
 import { EXTRA4 } from "./data/frames-extra4.mjs";
 import { EXTRA5 } from "./data/frames-extra5.mjs";
+import { HG } from "./data/frames-hg.mjs";
+import { GOLD_HG } from "./data/gold-hg.mjs";
 import { expand, rng } from "./data/slots.mjs";
 import { makeHead } from "./head.mjs";
 import { features, makeWords } from "./words.mjs";
@@ -30,7 +32,7 @@ const [modelsDir, cache, clincPath, nonePath] = process.argv.slice(2).filter((a)
 const STRICT = process.argv.includes("--strict");
 const OUT = fileURLToPath(new URL("../../apps/api/src/agent/intent-head.json", import.meta.url));
 const merge = (...sets) => { const o = {}; for (const set of sets) for (const [k, v] of Object.entries(set)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, HG);
 const FAST = process.argv.includes("--fast"); // train once and take the exam with that model: for trying changes
 const PUBLIC_NONE_WEIGHT = 0.4; // public "not ours" sets are plentiful and generic: they must not crowd out real requests
 const CLINC_MAP = { spending_history: "spent_on", balance: "account_balance", bill_due: "upcoming_bills", bill_balance: "bills_summary", transfer: "transfer_money" };
@@ -40,8 +42,9 @@ const GATE = { precision: 0.95, noneActed: 0 };
 const gold = Object.entries(GOLD).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 const gold2 = Object.entries(GOLD2).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 const gold3 = Object.entries(GOLD3).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
+const goldHg = Object.entries(GOLD_HG).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 // nothing in either exam may be trained on, whatever the frames and slots produce
-const goldSet = new Set([...gold, ...gold2, ...gold3].map((g) => g.text.toLowerCase()));
+const goldSet = new Set([...gold, ...gold2, ...gold3, ...goldHg].map((g) => g.text.toLowerCase()));
 let train = expand(FRAMES, 3).filter((d) => !goldSet.has(d.text.toLowerCase()));
 // development split: every 10th sentence of an intent is held back to choose the confidence bar
 const seen = {}; const dev = []; const fit = [];
@@ -60,7 +63,7 @@ const allFit = [...fit, ...clincRows, ...extRows];
 const allTrain = [...train, ...clincRows, ...extRows];
 
 const embed = await embedder(modelsDir, cache);
-for (const set of [allTrain, gold, gold2, gold3]) for (const d of set) { d.v ??= await embed(d.text); d.f = features(d.text); }
+for (const set of [allTrain, gold, gold2, gold3, goldHg]) for (const d of set) { d.v ??= await embed(d.text); d.f = features(d.text); }
 embed.flush();
 const classes = [...new Set(Object.keys(FRAMES))].sort();
 if (!classes.includes("none")) throw new Error("no none class");
@@ -125,6 +128,9 @@ console.log("\nGOLD 2 EXAM (fresh, aggregate only)");
 console.log(line(`all intents, bar ${bar}`, exam2));
 for (const t of [0.5, 0.7, 0.9]) console.log(line(`bar ${t}`, score(final, gold2, t)));
 // the third exam (gold3, written after gold2 was used): aggregate only, for the next claim
+const examHg = score(final, goldHg, bar);
+console.log("\nHINGLISH EXAM (never trained on; batch 1)");
+console.log(line(`all intents, bar ${bar}`, examHg));
 const exam3 = score(final, gold3, bar);
 console.log("\nGOLD 3 EXAM (fresh, after the A2 rule; aggregate only)");
 console.log(line(`all intents, bar ${bar}`, exam3));

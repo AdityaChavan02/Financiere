@@ -16,10 +16,12 @@ import { EXTRA2 } from "./data/frames-extra2.mjs";
 import { EXTRA3 } from "./data/frames-extra3.mjs";
 import { EXTRA4 } from "./data/frames-extra4.mjs";
 import { EXTRA5 } from "./data/frames-extra5.mjs";
+import { EXTRA6 } from "./data/frames-extra6.mjs";
 import { GOLD } from "./data/gold-en.mjs";
 import { GOLD2 } from "./data/gold2-en.mjs";
 import { GOLD3 } from "./data/gold3-en.mjs";
 import { GOLD4 } from "./data/gold4-en.mjs";
+import { GOLD5 } from "./data/gold5-en.mjs";
 import { GOLD_HG } from "./data/gold-hg.mjs";
 import { HG } from "./data/frames-hg.mjs";
 import { HG2 } from "./data/frames-hg2.mjs";
@@ -27,9 +29,9 @@ import { GOLD_HG2 } from "./data/gold-hg2.mjs";
 import { expand } from "./data/slots.mjs";
 
 const merge = (...sets) => { const o = {}; for (const s of sets) for (const [k, v] of Object.entries(s)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, HG, HG2);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, EXTRA6, HG, HG2);
 const norm = (t) => t.toLowerCase().replace(/\s+/g, " ").trim();
-const exams = { gold: GOLD, gold2: GOLD2, gold3: GOLD3, gold4: GOLD4, goldHg: GOLD_HG, goldHg2: GOLD_HG2 };
+const exams = { gold: GOLD, gold2: GOLD2, gold3: GOLD3, gold4: GOLD4, gold5: GOLD5, goldHg: GOLD_HG, goldHg2: GOLD_HG2 };
 let bad = 0;
 
 for (const [name, exam] of Object.entries(exams)) {

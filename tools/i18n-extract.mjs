@@ -15,6 +15,8 @@ const CATALOGUES = join(SRC, "lib", "locales-data");
 /** Text inside a double-quoted literal, with the escapes undone. */
 const LITERAL = /(?<![\w.])(?:trl|t)\(\s*"((?:[^"\\\n]|\\.)*)"/g;
 
+const PLURAL = /(?<![\w.])tn\(\s*[^,"]+,\s*"((?:[^"\\\n]|\\.)*)"\s*,\s*"((?:[^"\\\n]|\\.)*)"/g;
+
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -29,11 +31,17 @@ export function screenStrings(srcDir = SRC) {
   const found = new Map();
   for (const file of walk(srcDir)) {
     const text = readFileSync(file, "utf8");
-    for (const m of text.matchAll(LITERAL)) {
-      const s = m[1].replace(/\\(.)/g, "$1");
-      if (!s.trim()) continue;
+    const add = (raw) => {
+      const s = raw.replace(/\\(.)/g, "$1");
+      if (!s.trim()) return;
       if (!found.has(s)) found.set(s, new Set());
       found.get(s).add(relative(srcDir, file).replace(/\\/g, "/"));
+    };
+    for (const m of text.matchAll(LITERAL)) add(m[1]);
+    // a count with its noun, tn(n, "{n} bill due", "{n} bills due"): both forms are screen strings
+    for (const m of text.matchAll(PLURAL)) {
+      add(m[1]);
+      add(m[2]);
     }
   }
   return found;

@@ -25,7 +25,7 @@ export function LanguageSettings() {
               }`}
             >
               <span className="text-base font-medium">{l.native}</span>
-              <span className="text-xs text-muted-foreground">
+              <span className={`text-xs ${current === l.code ? "text-primary-text" : "text-muted-foreground"}`}>
                 {l.english}
                 {l.code === "en" || REVIEWED_LANGUAGES.has(l.code) ? "" : " · draft translation"}
               </span>

@@ -125,7 +125,7 @@ export function WalkthroughCard({ onGo }: { onGo: (path: string) => void }) {
             {trl("Not now")}
           </Button>
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">{trl("They are always in Help, under Guides.")}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{trl("They are always in Help, under Guides.")}</p>
       </section>,
     );
   }

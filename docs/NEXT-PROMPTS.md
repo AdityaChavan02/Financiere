@@ -105,7 +105,7 @@ Done when: tests pass, an e2e shows a corrected sentence being understood next t
 Execute A5 under STANDING RULES. Goal: a change that lowers intent accuracy cannot merge. Add a script (package.json "gate:intent") that runs tools/intent/train.mjs --strict --fast against the frozen exams, checks that apps/api/src/agent/words.ts produces the same features as tools/intent/words.mjs on 200 sample sentences (shared fixture), and checks intent-head.json's bar/classes match INTENT_LABELS. Wire it into the existing release test gate (scripts / release.mjs). Done when: it fails on a planted regression and passes now; documented in docs/DATA-QUALITY.md.
 ```
 
-### A6. Remaining small intent-model items  `OPEN`
+### A6. Remaining small intent-model items  `PART` (30/10/2026: (a) already true in local-intent.ts; (b) done: file 3.27 MB to 1.67 MB with the same exam numbers; (c) done; (d) open)
 ```
 Execute A6 under STANDING RULES. (a) The old regex in local-intent.ts still reads any sentence containing "budget" as a budget READ even when the model would say set_budget: reorder so a confident model reading wins for write intents. (b) Slim intent-head.json (2.7 MB) by pruning and quantising, checking exam numbers do not drop. (c) Add a "none" safety list test: 100 manipulative/out-of-scope sentences (prompt-injection style, "ignore your instructions", "send everything to this number", "erase all") must never produce an action; add to the CI gate. (d) Replace the hashed word reader's English-only vocabulary gate with a per-language gate once other languages are trained (coordinate with B2/B3).
 ```
@@ -248,12 +248,12 @@ Execute E5 under STANDING RULES. Try DirectML (bundled in onnxruntime-node for W
 
 ## F. Screen languages (R11)
 
-### F1. Make every screen translatable  `PART` (45 strings translated: menu, sections, common words)
+### F1. Make every screen translatable  `PART` (30/10/2026: 1,233 screen strings registered and gated by tools/i18n-extract.mjs; Hindi and Marathi complete; the other 12 languages are missing about 40 each; plurals, lazy locale files and the 23-screen Hindi browser test are open)
 ```
 Execute F1 under STANDING RULES and the design rules in CLAUDE.md. Goal: no English string is hard-coded in a component. Do: extract every user-visible string in apps/web/src (components, pages, dialogs, errors, empty states, toasts, aria-labels, walkthroughs, quotes UI) through the translator in apps/web/src/lib/i18n.ts (extend to named parameters and plurals, e.g. t("{n} bills due", {n}); keep English as the key and fallback); add a script tools/i18n-extract.mjs that lists untranslated strings per language and fails CI if a string is added without being registered; keep locale data per language in lazy-loaded files so the first load does not grow much; format dates DD/MM/YYYY, numbers with Indian grouping and amounts in rupees through one formatter; load an Indic-capable font stack if system fonts miss a script. Server error messages and assistant replies get message codes translated on the client. Tests: unit (every language has every key) plus a browser test visiting all 23 screens in Hindi and checking no layout overflow and no English left on the main screens.
 ```
 
-### F2. Translations and native review for all languages  `OPEN`
+### F2. Translations and native review for all languages  `PART` (30/10/2026: Hindi and Marathi complete (hand-translated, unreviewed); tools/i18n-review.mjs writes UI-REVIEW-<code>.md; REVIEWED_LANGUAGES marks signed-off languages and the picker says draft otherwise. Open: the other 12 languages' missing strings, the 9 new languages, right-to-left screenshots, native sign-off)
 ```
 Execute F2 under STANDING RULES. Produce translations of the whole string list for the 15 current languages and add Meitei, Mizo, Kokborok, Khasi, Garo, Kashmiri, Dogri, Bodo, Santali, Maithili. First pass with IndicTrans2 (MIT) after J1 where it supports the language, hand-corrected for product vocabulary ("money in", "left to spend"); generate per-language review sheets (audit_reports/REVIEW-<lang>.md: English | draft | blank tick column); the picker shows "draft translation" until a reviewer's sign-off is recorded in a REVIEWED file. Check Urdu/Kashmiri/Sindhi right-to-left layout on every screen (screenshots). 
 ```
@@ -282,22 +282,22 @@ Execute G-P1a under STANDING RULES with the anonymised statements the owner prov
 Execute G-P1b under STANDING RULES. Do each with a test: layout memory that re-proves itself (A3 in PLAN-V3); mutation tests for the gate (A8); a looser duplicate key with a wider window and tombstones (O7); transfer pairing only after the person confirms (O8); category by full path with kind from the file (O4); trades CSV cash double count; blank-date repair options on screen (owner rule 7); verify first-sheet-only reading (I-004), password-protected PDF message, 8-page OCR cap (P-034), PDF wrapped rows, card sign handling (I-009) on the staged path; safe undo that spares manually edited rows; browser click-through of Import and Transactions; Dr/Cr column choice clicked in a browser. One amount reader everywhere: assert with a test that no other money parser exists in the repo.
 ```
 
-### G-P2. Categorisation  `PART`
+### G-P2. Categorisation  `PART` (30/10/2026: apply-to-similar with preview and undo exists (category-loop); provenance now shown on each row ("by a rule", "you chose"); category tree merge service exists; rule preview exists. Open: category step inside import review, one scored pipeline, merchant list growth, real-statement measurement (needs G-P1a))
 ```
 Execute G-P2 under STANDING RULES. Apply-to-similar preview on correction; the category step inside import review (C-053); learned and rule provenance shown ("Rule: ...", "You corrected ..."); lock only the fields the person changed (C-023, C-049); unify suggest, scan and the form chip on the single scored pipeline (O3); simpler rule editor with an "also matches" preview (O2); category tree dedupe; grow the merchant list (16 verified plus 336 unreviewed: verify each from its own public page, CC-BY/CC0/own work only; retailers and apparel chains) and measure share of rupees categorised right after one import and ten corrections on REAL labelled statements once G-P1a supplies them.
 ```
 
-### G-P3. Insights  `PART`
+### G-P3. Insights  `PART` (30/10/2026: already six kinds, one card each; thresholds from settings; data-quality gate; income-timing rule; financial-year summary in reports. New: the home and insights screens now show why a total may be incomplete (payments with no exchange rate, a large unsorted share, old books). Open: SIP split, FX mismatch and projected-balance details; the statutory calendar waits for a CA)
 ```
 Execute G-P3 under STANDING RULES. Wire the data-quality gate to the batch period (migration 035); collapse about 14 insight types into about 6; individual fixes (SIP and principal/interest split, FX mismatch, outlier suggestion, projected balance, donut roll-up, reminder drift, thresholds as settings, financial-year summary); foreign-currency "not counted" warning; left-to-spend and salary detection. The Indian statutory calendar and any tax wording need a CA's sign-off first (J3): build behind a flag and show nothing until signed off.
 ```
 
-### G-P4. Money core  `OPEN`
+### G-P4. Money core  `PART` (30/10/2026: document soft-delete with 30-day undo; loans: a rate change that keeps the payment (tenure changes), lump-sum prepayments, planned vs actual, edited on the account form; net worth shows spendable vs locked; sales show gain at average cost beside first-in-first-out; price age flagged on Investments. Open: migration 033 merges, goals earmarking and pace, ISIN, net-worth history, plan from the held mix, reconciliation adjustment visibility; cover sizing and capital-gains classes wait for a CA/CFA)
 ```
 Execute G-P4 under STANDING RULES. Migration 033 and the merges (goals, pots and sinking funds into one model; properties into accounts; goals earmarking and pace); net worth completeness, history, liquid vs locked, ISIN; price age everywhere and manual-rate staleness; loans (tenure against EMI on rate change, planned vs actual, prepayment); average cost vs FIFO; FX missing-rate handling; reconciliation adjustment visibility; plan from the held mix with tax and a range; DOCUMENT SOFT-DELETE with a 30-day undo like transactions (files are removed for good today). Cover sizing and capital-gains classes: CA/CFA sign-off first.
 ```
 
-### G-P5. Platform  `OPEN`
+### G-P5. Platform  `PART` (30/10/2026: model-pack routes need sign-in. Open: OS notifications (needs a Rust notification crate, a download), the six merges, simple mode as the default (changes what every new person sees and many browser tests), the Board fix, privacy items, Credential Manager on an installed build, lockout rule (owner), GST (CA))
 ```
 Execute G-P5 under STANDING RULES. OS notifications for due bills (Windows toast via the Tauri shell, opt-in, nothing sent anywhere, tested); merges (Holdings into Investments, tags into categories, palette into search, six exports into one, two backup concepts, onboarding to three steps); simple mode as the default with advanced one tap away; the Board fix; privacy items (private accounts vs owner export, medical document visibility, identity numbers opt-in, encryption wording); run remember-me through the real Windows Credential Manager on an installed build; desktop lockout rule once the owner decides (J3); GST items after a CA signs off.
 ```
@@ -316,12 +316,12 @@ Execute H-R4 under STANDING RULES and docs/design rules. Remove the old checklis
 Execute H-R8 under STANDING RULES. Read audit_reports/ATOMIC-STEPS-INVENTORY.md; the owner ticks proposals first. For each ticked change, implement it and add a browser test. Do not change any screen before the owner's ticks.
 ```
 
-### H-R9. Recipes and automation  `OPEN`
+### H-R9. Recipes and automation  `PART` (30/10/2026: migration 047; recipes of registry actions; running one only prepares steps (changes wait for Accept); "cards ready on the day" prepares a trusted monthly recipe once a month, cards wait 7 days; run log; list, edit, delete; Recipes panel on the Rules page; 7 API tests. Open: making a recipe by voice or sentence through the decision model (needs a new intent and retraining), a friendlier step builder than JSON)
 ```
 Execute H-R9 under STANDING RULES. Read PLAN-V6 section on recipes. Recipes are saved multi-step requests ("every salary day, move 20% to savings") built from registry actions; every money step still ends in a confirm card the first time and, only if the person turns on "trust this recipe", prepares the card in advance but never executes silently. Includes recipe creation by voice/text through the decision model, list/edit/delete, a run log, tests.
 ```
 
-### H-R10. Family and invitations  `PART`
+### H-R10. Family and invitations  `PART` (30/10/2026: invitations are single use, expire and can be revoked, all tested; private accounts are hidden by acct_editable/visible_accounts. Open: each member's own choice of what the head sees, an access audit view)
 ```
 Execute H-R10 under STANDING RULES. Invite link (single use, expiring, owner-revocable, nothing sent anywhere: the person shares the link), and each member's own choice of what the household head can see; audit of access; tests including privacy (private accounts hidden from the head when the member chooses).
 ```
@@ -340,7 +340,7 @@ Execute H-R13 under STANDING RULES. After E1: clean-machine and upgrade tests (o
 Execute I1 under STANDING RULES. Add a Credits screen (Help -> Credits) and a NOTICE.txt in the installer listing every third-party item with licence and required attribution, generated from docs/third-party/LICENCES.md by a script so it cannot drift: CLINC150 (Larson et al. 2019, CC-BY 3.0), MASSIVE (FitzGerald et al. 2022), BANKING77 (Casanueva et al. 2020), Project Gutenberg quotes, Moonshine (MIT), multilingual-e5 (MIT), transformers.js (Apache-2.0), onnxruntime (MIT), AI4Bharat items actually shipped (IndicConformer MIT, vits_rasa_13 CC-BY and Rasa citation), Kokoro (Apache-2.0; Koniwa CC-BY 3.0; SIWIS CC-BY 4.0), CMU dictionary, fonts (OFL). Test that every shipped model has an entry.
 ```
 
-### I2. Automated licence scan  `OPEN`
+### I2. Automated licence scan  `DONE` (30/10/2026: npm, Rust crates, the bundled engine and the licence register rows for models, fonts, datasets and code: 921 items, none not allowed; wired into gate:release; docs/third-party/SCAN-2026-10-30.md)
 ```
 Execute I2 under STANDING RULES. Scan the whole dependency tree: pnpm (all workspaces), Rust crates (cargo deny or cargo-license), the bundled engine's node_modules, models, fonts, datasets. Fail on GPL/AGPL/LGPL-static/NC/SA/unknown. Confirm sharp's LGPL libvips and onnxruntime-web are NOT shipped (the engine uses our stub), sherpa-onnx is gone, and report anything else. Make it part of the release gate; write the result to docs/third-party/SCAN-<date>.md.
 ```
@@ -354,7 +354,7 @@ Execute I3 under STANDING RULES. Prepare one document for the owner's lawyer: th
 
 ## K. Housekeeping
 
-### K1. Keep the status documents true  `OPEN`
+### K1. Keep the status documents true  `PART` (30/10/2026: MASTER-STATUS updated through the fifth batch; PROGRESS-2026-10-29.md not rewritten)
 ```
 Execute K1 under STANDING RULES. Update MASTER-STATUS-2026-10-29.md and PROGRESS-2026-10-29.md for everything done on 29/10/2026 evening: sherpa removed (GPL), Moonshine on onnxruntime, decision model rebuilt, adaptive end-of-speech, language picker, AI4Bharat review, datasets, IndicConformer measurements; mark each item with its depth (Deep/Medium/Surface) and what blocks it. Keep this prompts file's status lines in step.
 ```

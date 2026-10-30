@@ -20,9 +20,11 @@ import { GOLD } from "./data/gold-en.mjs";
 import { GOLD2 } from "./data/gold2-en.mjs";
 import { GOLD3 } from "./data/gold3-en.mjs";
 import { GOLD4 } from "./data/gold4-en.mjs";
+import { GOLD5 } from "./data/gold5-en.mjs";
 import { EXTRA3 } from "./data/frames-extra3.mjs";
 import { EXTRA4 } from "./data/frames-extra4.mjs";
 import { EXTRA5 } from "./data/frames-extra5.mjs";
+import { EXTRA6 } from "./data/frames-extra6.mjs";
 import { HG } from "./data/frames-hg.mjs";
 import { HG2 } from "./data/frames-hg2.mjs";
 import { GOLD_HG2 } from "./data/gold-hg2.mjs";
@@ -35,7 +37,7 @@ const [modelsDir, cache, clincPath, nonePath] = process.argv.slice(2).filter((a)
 const STRICT = process.argv.includes("--strict");
 const OUT = fileURLToPath(new URL("../../apps/api/src/agent/intent-head.json", import.meta.url));
 const merge = (...sets) => { const o = {}; for (const set of sets) for (const [k, v] of Object.entries(set)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, HG, HG2);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, EXTRA6, HG, HG2);
 const FAST = process.argv.includes("--fast"); // train once and take the exam with that model: for trying changes
 const PUBLIC_NONE_WEIGHT = 0.4; // public "not ours" sets are plentiful and generic: they must not crowd out real requests
 const CLINC_MAP = { spending_history: "spent_on", balance: "account_balance", bill_due: "upcoming_bills", bill_balance: "bills_summary", transfer: "transfer_money" };
@@ -46,10 +48,11 @@ const gold = Object.entries(GOLD).flatMap(([intent, list]) => list.map((text) =>
 const gold2 = Object.entries(GOLD2).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 const gold3 = Object.entries(GOLD3).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 const gold4 = Object.entries(GOLD4).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
+const gold5 = Object.entries(GOLD5).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 const goldHg2 = Object.entries(GOLD_HG2).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 const goldHg = Object.entries(GOLD_HG).flatMap(([intent, list]) => list.map((text) => ({ text, intent })));
 // nothing in either exam may be trained on, whatever the frames and slots produce
-const goldSet = new Set([...gold, ...gold2, ...gold3, ...gold4, ...goldHg, ...goldHg2].map((g) => g.text.toLowerCase()));
+const goldSet = new Set([...gold, ...gold2, ...gold3, ...gold4, ...gold5, ...goldHg, ...goldHg2].map((g) => g.text.toLowerCase()));
 let train = expand(FRAMES, 3).filter((d) => !goldSet.has(d.text.toLowerCase()));
 // development split: every 10th sentence of an intent is held back to choose the confidence bar
 const seen = {}; const dev = []; const fit = [];
@@ -68,7 +71,7 @@ const allFit = [...fit, ...clincRows, ...extRows];
 const allTrain = [...train, ...clincRows, ...extRows];
 
 const embed = await embedder(modelsDir, cache);
-for (const set of [allTrain, gold, gold2, gold3, gold4, goldHg, goldHg2]) for (const d of set) { d.v ??= await embed(d.text); d.f = features(d.text); }
+for (const set of [allTrain, gold, gold2, gold3, gold4, gold5, goldHg, goldHg2]) for (const d of set) { d.v ??= await embed(d.text); d.f = features(d.text); }
 embed.flush();
 const classes = [...new Set(Object.keys(FRAMES))].sort();
 if (!classes.includes("none")) throw new Error("no none class");
@@ -149,6 +152,10 @@ const exam4 = score(final, gold4, bar);
 console.log("\nGOLD 4 EXAM (fresh, written before any claim; aggregate only)");
 console.log(line(`all intents, bar ${bar}`, exam4));
 for (const t of [0.5, 0.7, 0.9]) console.log(line(`bar ${t}`, score(final, gold4, t)));
+const exam5 = score(final, gold5, bar);
+console.log("\nGOLD 5 EXAM (hardest voice, written before it was measured; aggregate only)");
+console.log(line(`all intents, bar ${bar}`, exam5));
+for (const t of [0.5, 0.7, 0.9]) console.log(line(`bar ${t}`, score(final, gold5, t)));
 const weak = Object.entries(exam.wrong).sort((a, b) => b[1].length - a[1].length).slice(0, 12);
 console.log("\nwrongest intents on the exam:\n" + weak.map(([k, v]) => `  ${v.length}  ${k}\n      ${v.slice(0, 2).join("\n      ")}`).join("\n"));
 

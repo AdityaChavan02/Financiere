@@ -79,8 +79,27 @@ export function translate(code: string, text: string): string {
 }
 
 /** The translator for code that is not a React component (and for components, since the screen is rebuilt when the language changes). */
-export function t(text: string): string {
-  return translate(currentLanguage(), text);
+export function t(text: string, params?: Record<string, string | number>): string {
+  const out = translate(currentLanguage(), text);
+  // named parameters: "{n} bills due" with { n: 3 }; a name that is not given is left as it is
+  return params ? out.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m)) : out;
+}
+
+/** Languages whose singular also covers zero (Unicode CLDR: "one" is 0 or 1). The others use the singular for exactly 1. */
+const ZERO_IS_ONE = new Set(["hi", "bn", "gu", "kn", "as", "pa"]);
+
+/** Whether the singular form is the right one for n in this language. */
+export function isSingular(code: string, n: number): boolean {
+  if (code === "ur") return n === 1;
+  return n === 1 || (n === 0 && ZERO_IS_ONE.has(code)) || (code === "pa" && n === 1);
+}
+
+/**
+ * A count with its noun: tn(count, one, other) picks the form for the current language and fills {n}.
+ * Both forms are registered screen strings, so each language translates the pair as two sentences.
+ */
+export function tn(n: number, one: string, other: string, params: Record<string, string | number> = {}): string {
+  return t(isSingular(currentLanguage(), n) ? one : other, { n, ...params });
 }
 
 /** The same translator under the name the automatic rewrite uses: nothing in a component is called `trl`, so it cannot be shadowed. */

@@ -32,3 +32,31 @@ describe("screen languages", () => {
     }
   });
 });
+
+describe("named parameters and plurals (F1.2)", () => {
+  it("fills {name} placeholders and leaves an unknown one alone", async () => {
+    const { t } = await import("./i18n");
+    expect(t("{n} bills due", { n: 3 })).toBe("3 bills due");
+    expect(t("Hello {name}, {missing}", { name: "Asha" })).toBe("Hello Asha, {missing}");
+    expect(t("no placeholders")).toBe("no placeholders");
+  });
+
+  it("picks the singular by each language's rule: 0 is singular in Hindi and Bengali, not in English or Tamil", async () => {
+    const { isSingular } = await import("./i18n");
+    expect(isSingular("en", 1)).toBe(true);
+    expect(isSingular("en", 0)).toBe(false);
+    expect(isSingular("hi", 0)).toBe(true);
+    expect(isSingular("hi", 1)).toBe(true);
+    expect(isSingular("hi", 2)).toBe(false);
+    expect(isSingular("bn", 0)).toBe(true);
+    expect(isSingular("ta", 0)).toBe(false);
+    expect(isSingular("mr", 1)).toBe(true);
+    expect(isSingular("ur", 1)).toBe(true);
+  });
+
+  it("tn writes a count with its noun", async () => {
+    const { tn } = await import("./i18n");
+    expect(tn(1, "{n} bill due", "{n} bills due")).toBe("1 bill due");
+    expect(tn(4, "{n} bill due", "{n} bills due")).toBe("4 bills due");
+  });
+});

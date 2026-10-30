@@ -130,7 +130,7 @@ test("plan: strategy templates in a right-hand panel, one in use, read about ano
   await page.goto("/plan");
   const panel = page.getByRole("region", { name: "Ways to manage money" });
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole("button")).toHaveCount(8); // seven ready-made, and "Make your own"
+  await expect(panel.getByRole("button")).toHaveCount(5); // three ready-made, "Make your own", and the panel's own fold button
   await expect(panel.getByText("In use", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Life-stage plan" })).toBeVisible();
   await expectNoA11yViolations(page, "plan strategy (light)");
@@ -139,21 +139,20 @@ test("plan: strategy templates in a right-hand panel, one in use, read about ano
   await setTheme(page, "light");
 
   // read about one without choosing it
-  await panel.getByRole("button", { name: /Fortress balance sheet/ }).click();
-  await expect(page.getByRole("heading", { name: "Fortress balance sheet" })).toBeVisible();
-  await expect(page.getByText("Inspired by the phrase")).toBeVisible();
+  await panel.getByRole("button", { name: /Patient compounder/ }).click();
+  await expect(page.getByRole("heading", { name: "Patient compounder" })).toBeVisible();
   await expect(page.getByText("The mind-set behind it")).toBeVisible();
   await expect(page.getByText("Who it suits")).toBeVisible();
   await expect(panel.getByText("In use", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: /Use this template/ }).click();
   await expect(page.getByText("Your plan now follows this template")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Fortress balance sheet" }).locator("..").getByText("In use"),
+    page.getByRole("heading", { name: "Patient compounder" }).locator("..").getByText("In use"),
   ).toBeVisible();
 
   // the roadmap follows the chosen strategy
   await page.getByRole("tab", { name: "Roadmap" }).click();
-  await expect(page.getByText(/Following\s+Fortress balance sheet/)).toBeVisible();
+  await expect(page.getByText(/Following\s+Patient compounder/)).toBeVisible();
   await page.getByRole("tab", { name: "Strategy" }).click();
 
   // make your own: the panel asks, the page previews, then it is saved and in use

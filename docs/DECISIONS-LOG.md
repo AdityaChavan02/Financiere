@@ -17,3 +17,7 @@ The models folder (`Financiere-models`) and then the repository are copied to `D
 ## 30/10/2026: old installer and stale build removed
 
 The 0.2.7 installer and its stale build folder, which held the GPL sherpa copies, were deleted with the owner's approval.
+
+## 30/10/2026: move of the models folder completed
+
+`Financiere-models` (82,972 files, 23.354 GB) now lives at `D:\HARDDRIVE\WORK\Financiere-models` (a Seagate USB drive). The original on C: was deleted after the owner's yes, and a junction at `C:\Users\Aditya\Desktop\Financiere-models` points to the copy, so every tool and test path still works. Caveat: the models only load while the USB drive is connected. The one file that changed after the copy (`intent-embeddings.json`) was brought up to date and matches by SHA-256.

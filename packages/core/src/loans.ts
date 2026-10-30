@@ -18,6 +18,16 @@ export interface LoanTerms {
   startDate: string;
   /** Later rate changes (variable-rate loans). The payment is recomputed over the remaining term. */
   rateChanges?: readonly { from: string; rateBp: number }[];
+  /**
+   * What a rate change does. "keep-term" (the default) re-levels the payment so the loan still ends on time. "keep-payment" is what
+   * most Indian lenders do on a floating-rate loan: the EMI stays and the tenure grows (rate up) or shrinks (rate down).
+   */
+  onRateChange?: "keep-term" | "keep-payment";
+  /**
+   * Lump sums paid on top of the instalments. A prepayment is taken off the balance after the first instalment on or after its
+   * date. "shorter-term" (the default) keeps the payment and finishes sooner; "lower-payment" keeps the end date and pays less.
+   */
+  prepayments?: readonly { on: string; amountMinor: bigint; effect?: "shorter-term" | "lower-payment" }[];
 }
 
 export interface Instalment {
@@ -28,6 +38,8 @@ export interface Instalment {
   principalMinor: bigint;
   balanceMinor: bigint;
   rateBp: number;
+  /** A lump sum paid with this instalment, already taken off balanceMinor (0 when none). */
+  prepaymentMinor: bigint;
 }
 
 export interface LoanSchedule {
@@ -85,6 +97,12 @@ export function amortize(terms: LoanTerms): LoanSchedule {
     throw new RangeError("rate must be 0..100%");
   }
   const changes = [...(terms.rateChanges ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+  const keepPayment = terms.onRateChange === "keep-payment";
+  const prepayments = [...(terms.prepayments ?? [])].sort((a, b) => a.on.localeCompare(b.on));
+  for (const p of prepayments) if (p.amountMinor <= 0n) throw new RangeError("a prepayment must be positive");
+  let nextPrepayment = 0;
+  // with the payment kept, the tenure is whatever it takes; the cap stops a payment that no longer covers the interest
+  const horizon = keepPayment ? MAX_TERM_MONTHS : termMonths;
 
   const instalments: Instalment[] = [];
   let balance = principalMinor;
@@ -93,7 +111,7 @@ export function amortize(terms: LoanTerms): LoanSchedule {
   let payment = firstPayment;
   let interestTotal = 0n;
 
-  for (let n = 1; n <= termMonths && balance > 0n; n++) {
+  for (let n = 1; n <= horizon && balance > 0n; n++) {
     const date = addMonths(startDate, n);
     // a rate change that has come into force: re-level the payment over what is left
     let changed = false;
@@ -103,16 +121,30 @@ export function amortize(terms: LoanTerms): LoanSchedule {
         changed = true;
       }
     }
-    if (changed) payment = levelPayment(balance, rateBp, termMonths - n + 1);
+    if (changed && !keepPayment) payment = levelPayment(balance, rateBp, Math.max(1, termMonths - n + 1));
 
     const interest = rateBp <= 0 ? 0n : divRound(balance * monthlyRate(rateBp), SCALE);
-    const last = n === termMonths;
+    const last = !keepPayment && n === termMonths;
+    if (keepPayment && payment <= interest && balance > 0n) {
+      throw new RangeError("the payment no longer covers the interest at this rate, so the loan would never end");
+    }
     let principal = payment - interest;
     if (last || principal >= balance) principal = balance; // the final instalment clears the balance exactly
     if (principal < 0n) principal = 0n; // payment below interest: negative amortisation is not modelled
     const paid = principal + interest;
     balance -= principal;
     interestTotal += interest;
+    // lump sums due by now come off the balance; the payment is then kept or re-levelled over what is left
+    let prepaid = 0n;
+    while (nextPrepayment < prepayments.length && (prepayments[nextPrepayment] as (typeof prepayments)[number]).on <= date) {
+      const p = prepayments[nextPrepayment++] as (typeof prepayments)[number];
+      const take = p.amountMinor > balance ? balance : p.amountMinor;
+      balance -= take;
+      prepaid += take;
+      if (p.effect === "lower-payment" && balance > 0n && !keepPayment) {
+        payment = levelPayment(balance, rateBp, Math.max(1, termMonths - n));
+      }
+    }
     instalments.push({
       n,
       date,
@@ -121,10 +153,11 @@ export function amortize(terms: LoanTerms): LoanSchedule {
       principalMinor: principal,
       balanceMinor: balance,
       rateBp,
+      prepaymentMinor: prepaid,
     });
   }
 
-  const totalPaid = instalments.reduce((s, i) => s + i.paymentMinor, 0n);
+  const totalPaid = instalments.reduce((s, i) => s + i.paymentMinor + i.prepaymentMinor, 0n);
   return {
     instalments,
     firstPaymentMinor: firstPayment,

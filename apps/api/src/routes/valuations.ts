@@ -156,6 +156,8 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
       startDate?: string;
       originalPrincipalMinor?: string;
       rateChanges?: { from: string; rateBp: number }[];
+      onRateChange?: "keep-term" | "keep-payment";
+      prepayments?: { on: string; amountMinor: string; effect?: "shorter-term" | "lower-payment" }[];
     };
     const bal = await pool.query<{ b: string }>(
       "SELECT balance_minor::text AS b FROM account_balances WHERE account_id = $1",
@@ -173,6 +175,8 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
       termMonths: d.termMonths,
       startDate,
       rateChanges: d.rateChanges,
+      onRateChange: d.onRateChange,
+      prepayments: (d.prepayments ?? []).map((p) => ({ on: p.on, amountMinor: BigInt(p.amountMinor), effect: p.effect })),
     });
     const today = todayIn(a.settings.timezone);
     const planned = [...s.instalments].reverse().find((i) => i.date <= today);
@@ -185,6 +189,8 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
       payoffDate: s.payoffDate,
       outstandingMinor: outstanding > 0n ? outstanding.toString() : "0",
       plannedBalanceMinor: (planned ? planned.balanceMinor : principal).toString(),
+      // planned against actual: positive means more is still owed than the schedule says there should be
+      behindByMinor: (outstanding - (planned ? planned.balanceMinor : principal)).toString(),
       instalmentsPaid: planned?.n ?? 0,
       instalments: s.instalments.map((i) => ({
         n: i.n,
@@ -193,6 +199,7 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
         interestMinor: i.interestMinor.toString(),
         principalMinor: i.principalMinor.toString(),
         balanceMinor: i.balanceMinor.toString(),
+        prepaymentMinor: i.prepaymentMinor.toString(),
       })),
     };
   });

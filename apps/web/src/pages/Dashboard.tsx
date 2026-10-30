@@ -25,6 +25,7 @@ import {
   useHome,
 } from "@/components/home/HomeBlocks";
 import { MoneyText } from "@/components/money";
+import { DataQualityNote } from "@/components/home/DataQualityNote";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
@@ -493,6 +494,8 @@ export function DashboardPage() {
           </>
         }
       />
+
+      <DataQualityNote quality={h?.dataQuality} asOf={d.asOf} />
 
       {shown.length === 0 ? (
         <Card>

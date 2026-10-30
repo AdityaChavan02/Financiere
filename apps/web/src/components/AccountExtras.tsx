@@ -14,10 +14,11 @@ import { MoneyInput } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, Skeleton } from "@/components/ui/card";
 import { DialogClose } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { dateLabel, fmt, minorToInputText, parseAmountText } from "@/lib/money";
+import { type Prepayment, parsePrepayments, prepaymentsToText } from "@/lib/loan-facts";
 import { errorMessage, invalidateMoney } from "@/lib/queries";
 import type { Account } from "@/lib/types";
 
@@ -47,6 +48,8 @@ export function factsFromDetails(kind: string, d: Record<string, unknown>, curre
         term: str(d.termMonths),
         start: str(d.startDate),
         principal: money(d.originalPrincipalMinor),
+        rateMode: d.onRateChange === "keep-payment" ? "keep-payment" : "keep-term",
+        prepayments: prepaymentsToText(d.prepayments as Prepayment[] | undefined, currency),
       };
     case "credit_card":
       return {
@@ -95,6 +98,10 @@ export function detailsFromFacts(
       }
       if (f.start) out.startDate = f.start;
       set("originalPrincipalMinor", money(f.principal, "Original loan amount"));
+      out.onRateChange = f.rateMode === "keep-payment" ? "keep-payment" : "keep-term";
+      const extra = parsePrepayments(f.prepayments ?? "", currency);
+      if ("error" in extra) return { error: extra.error };
+      out.prepayments = extra.list;
     } else if (kind === "credit_card") {
       set("creditLimitMinor", money(f.limit, "Credit limit"));
       set("minimumPaymentMinor", money(f.minimum, "Minimum payment"));
@@ -199,7 +206,33 @@ export function TypeFields({
           <Field label={trl("First instalment month starts after")}>
             {(p) => <Input {...p} type="date" value={facts.start ?? ""} onChange={set("start")} />}
           </Field>
+          <Field label={trl("When the bank changes the rate")}>
+            {(p) => (
+              <Select
+                {...p}
+                value={facts.rateMode ?? "keep-term"}
+                onValueChange={(v) => setFacts({ ...facts, rateMode: v })}
+                options={[
+                  { value: "keep-term", label: trl("The payment changes, the end date stays") },
+                  { value: "keep-payment", label: trl("The payment stays, the loan gets longer or shorter") },
+                ]}
+              />
+            )}
+          </Field>
         </div>
+        <Field label={trl("Extra payments (one per line: 15/03/2027 200000)")}>
+          {(p) => (
+            <Textarea
+              {...p}
+              rows={3}
+              value={facts.prepayments ?? ""}
+              onChange={(e) => setFacts({ ...facts, prepayments: e.target.value })}
+            />
+          )}
+        </Field>
+        <p className="text-xs text-muted-foreground">
+          {trl("Add the word lower at the end of a line if the extra payment should lower the payment instead of ending the loan sooner.")}
+        </p>
       </fieldset>
     );
   }

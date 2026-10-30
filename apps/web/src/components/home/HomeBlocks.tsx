@@ -74,6 +74,8 @@ export interface Home {
     link: string;
   }[];
   pending: { receivableMinor: string; payableMinor: string; count: number; overdue: number };
+  /** how far to trust the totals (payments left out, unsorted share, how recent the books are) */
+  dataQuality?: import("@/lib/data-quality").DataQualityInfo;
   sinkingFunds: {
     id: string;
     name: string;

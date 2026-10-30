@@ -81,6 +81,28 @@ describe("typed accounts", () => {
   });
 });
 
+describe("loan prepayments and rate changes (G-P4)", () => {
+  it("a lump sum shortens the loan, a rate rise with the payment kept lengthens it, and planned against actual is reported", async () => {
+    const make = async (name: string, details: Record<string, unknown>) =>
+      c.json<{ account: { id: string } }>(
+        await account({ name, kind: "loan", subtype: "mortgage", openingBalanceMinor: "-100000000", details: { rateBp: 800, termMonths: 240, startDate: "2026-01-01", originalPrincipalMinor: "100000000", ...details } }),
+      ).account.id;
+    type Loan = { complete: boolean; instalments: { prepaymentMinor: string; balanceMinor: string }[]; behindByMinor: string; totalInterestMinor: string };
+    const get = async (id: string) => c.json<Loan>(await c.req("GET", `/api/accounts/${id}/loan`));
+
+    const plain = await get(await make("Plain loan", {}));
+    const prepaid = await get(await make("Prepaid loan", { prepayments: [{ on: "2027-01-01", amountMinor: "20000000" }] }));
+    expect(prepaid.instalments.length).toBeLessThan(plain.instalments.length);
+    expect(prepaid.instalments.some((i) => i.prepaymentMinor === "20000000")).toBe(true);
+    expect(BigInt(prepaid.totalInterestMinor)).toBeLessThan(BigInt(plain.totalInterestMinor));
+
+    const rise = await get(await make("Rate rise loan", { onRateChange: "keep-payment", rateChanges: [{ from: "2028-01-01", rateBp: 1000 }] }));
+    expect(rise.instalments.length).toBeGreaterThan(240);
+    expect(rise.instalments.at(-1)?.balanceMinor).toBe("0");
+    expect(typeof plain.behindByMinor).toBe("string");
+  });
+});
+
 describe("valuations", () => {
   it("a property is worth its latest valuation, and a liability valuation counts as debt", async () => {
     const prop = c.json<{ account: { id: string } }>(

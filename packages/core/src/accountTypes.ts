@@ -101,6 +101,13 @@ const LoanDetails = z.object({
     .array(z.object({ from: IsoDate, rateBp: Bp }))
     .max(60)
     .default([]),
+  /** What a rate change does: keep the end date (the payment moves) or keep the payment (the tenure moves). */
+  onRateChange: z.enum(["keep-term", "keep-payment"]).default("keep-term"),
+  /** Lump sums paid on top of the instalments, and whether they shorten the loan or lower the payment. */
+  prepayments: z
+    .array(z.object({ on: IsoDate, amountMinor: Minor, effect: z.enum(["shorter-term", "lower-payment"]).default("shorter-term") }))
+    .max(120)
+    .default([]),
 });
 
 const CreditCardDetails = z.object({

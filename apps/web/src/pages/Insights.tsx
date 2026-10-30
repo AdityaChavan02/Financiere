@@ -10,7 +10,9 @@ import {
 } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { DataQualityNote } from "@/components/home/DataQualityNote";
 import { PageHeader } from "@/components/PageHeader";
+import type { DataQualityInfo } from "@/lib/data-quality";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
 import { api } from "@/lib/api";
@@ -46,6 +48,7 @@ export function InsightsPage() {
       api<{
         insights: Insight[];
         asOf: string;
+        dataQuality?: DataQualityInfo;
         kinds: Record<string, { label: string; formula: string; minData: string }>;
       }>("/api/insights"),
   });
@@ -108,6 +111,8 @@ export function InsightsPage() {
           </Button>
         }
       />
+
+      <DataQualityNote quality={q.data?.dataQuality} asOf={q.data?.asOf ?? ""} />
 
       {q.isPending ? (
         <Skeleton className="h-64" />

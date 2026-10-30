@@ -1,0 +1,48 @@
+Financiere: third-party notices
+
+This product includes the components listed below. Each is used under the licence named.
+
+- Wikidata (CC0 1.0)
+  Brand and merchant names from Wikidata, released under CC0 1.0 (public domain dedication).
+
+- Merchant names typed by us (Own work)
+  Merchant names typed by us from each brand's own public page.
+
+- @e965/xlsx (Apache-2.0)
+  @e965/xlsx, a fork of SheetJS, reads Excel statements. Apache License 2.0. The exact fork licence is re-checked at release.
+
+- Moonshine tiny (English speech to text) (MIT)
+  Moonshine speech model by Useful Sensors, MIT licence. ONNX copy from onnx-community.
+
+- Project Gutenberg texts (Public domain)
+  Sayings taken from public-domain texts on Project Gutenberg: Franklin, Bacon, Marcus Aurelius, Epictetus, Confucius (Legge), Kabir (Tagore), Tagore, Thoreau, Smiles, Adam Smith, Emerson, Aesop and the King James Proverbs. Each quote links to its text on Project Gutenberg.
+
+- multilingual-e5-small (MIT)
+  multilingual-e5-small by intfloat, MIT licence (Wang et al., Multilingual E5 Text Embeddings, 2024). ONNX copy from Xenova.
+
+- transformers.js (Apache-2.0)
+  @huggingface/transformers by Hugging Face, Apache License 2.0.
+
+- ONNX Runtime (MIT)
+  ONNX Runtime by Microsoft, MIT licence.
+
+- Kokoro-82M (Apache-2.0)
+  Kokoro-82M text-to-speech model by hexgrad, Apache License 2.0. Training-data credits: Koniwa (CC BY 3.0) and SIWIS (CC BY 4.0).
+
+- Kokoro voices (Apache-2.0)
+  Kokoro voices af_heart, af_bella, am_michael, bf_emma, hf_alpha, hf_beta, hm_omega and hm_psi, distributed with Kokoro-82M under Apache License 2.0.
+
+- CMU Pronouncing Dictionary (BSD-style)
+  The CMU Pronouncing Dictionary, Carnegie Mellon University, BSD-style licence. Used for English pronunciations.
+
+- Text-to-sound code (Own work)
+  English and Hindi text-to-sound rules written for this product. No GPL code is used.
+
+- CLINC150 (CC BY 3.0)
+  Larson et al., "An Evaluation Dataset for Intent Classification and Out-of-Scope Prediction", 2019. CC BY 3.0.
+
+- MASSIVE (CC BY 4.0)
+  FitzGerald et al., "MASSIVE: A 1M-Example Multilingual Natural Language Understanding Dataset with 51 Typologically-Diverse Languages", 2022. CC BY 4.0.
+
+- BANKING77 (CC BY 4.0)
+  Casanueva et al., "Efficient Intent Detection with Dual Sentence Encoders", 2020. CC BY 4.0.

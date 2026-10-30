@@ -32,6 +32,8 @@ type Ort = typeof import("onnxruntime-node");
 export interface KokoroOptions {
   /** onnxruntime intra-op threads; the default lets onnxruntime choose. */
   threads?: number;
+  /** The model file in <dir>/onnx. The 8-bit file is the default. */
+  model?: string;
 }
 
 export interface Kokoro {
@@ -45,7 +47,7 @@ export interface Kokoro {
 
 export async function loadKokoro(dir: string, dictPath: string, opts: KokoroOptions = {}): Promise<Kokoro> {
   const ort: Ort = await import("onnxruntime-node");
-  const session = await ort.InferenceSession.create(join(dir, "onnx", "model_quantized.onnx"), {
+  const session = await ort.InferenceSession.create(join(dir, "onnx", opts.model ?? "model_quantized.onnx"), {
     executionProviders: ["cpu"],
     ...(opts.threads ? { intraOpNumThreads: opts.threads } : {}),
   });

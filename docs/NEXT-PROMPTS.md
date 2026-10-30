@@ -335,7 +335,7 @@ Execute H-R13 under STANDING RULES. After E1: clean-machine and upgrade tests (o
 
 ## I. Commercial and legal
 
-### I1. Credits screen and NOTICE file  `OPEN`
+### I1. Credits screen and NOTICE file  `PART` (30/10/2026: Credits pane in Help, NOTICE generator, drift test; packaging into the installer is E1)
 ```
 Execute I1 under STANDING RULES. Add a Credits screen (Help -> Credits) and a NOTICE.txt in the installer listing every third-party item with licence and required attribution, generated from docs/third-party/LICENCES.md by a script so it cannot drift: CLINC150 (Larson et al. 2019, CC-BY 3.0), MASSIVE (FitzGerald et al. 2022), BANKING77 (Casanueva et al. 2020), Project Gutenberg quotes, Moonshine (MIT), multilingual-e5 (MIT), transformers.js (Apache-2.0), onnxruntime (MIT), AI4Bharat items actually shipped (IndicConformer MIT, vits_rasa_13 CC-BY and Rasa citation), Kokoro (Apache-2.0; Koniwa CC-BY 3.0; SIWIS CC-BY 4.0), CMU dictionary, fonts (OFL). Test that every shipped model has an entry.
 ```

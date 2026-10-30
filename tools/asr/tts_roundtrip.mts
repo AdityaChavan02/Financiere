@@ -98,7 +98,8 @@ function to16k(x: Float32Array): Float32Array {
   return y;
 }
 
-const k = await loadKokoro(join(models, "kokoro"), join(models, "tts-data", "cmudict.dict"));
+// KOKORO_MODEL picks the model file in <models>/kokoro/onnx (default: the 8-bit file)
+const k = await loadKokoro(join(models, "kokoro"), join(models, "tts-data", "cmudict.dict"), { model: process.env.KOKORO_MODEL });
 const ear = await loadSpeech(models);
 const outDir = join(models, "tts-roundtrip");
 mkdirSync(outDir, { recursive: true });

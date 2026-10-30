@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { AssistantPage } from "@/pages/Assistant";
 
 import { trl } from "@/lib/i18n";
+import { CREDITS } from "@/lib/credits-data";
 const TOPICS = [
   {
     id: "start",
@@ -235,6 +236,29 @@ function ProductPreview({ id, label }: { id: string; label: string }) {
   );
 }
 
+/** The components this product is built on, with the licence and credit line of each (generated from docs/third-party/credits.json). */
+function CreditsPanel() {
+  return (
+    <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label={trl("Credits")}>
+      <p className="text-xs font-medium uppercase tracking-wide text-primary-text">{trl("Credits")}</p>
+      <h2 className="mt-2 text-xl font-semibold">{trl("Built on free and open components")}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        {trl("Each component below is used under the licence named.")}
+      </p>
+      <ul className="mt-4 space-y-3">
+        {CREDITS.map((c) => (
+          <li key={c.name} className="rounded-lg border border-border p-3">
+            <p className="text-sm font-medium">
+              {c.name} <span className="text-xs text-muted-foreground">({c.licence})</span>
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{c.credit}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function HelpCenter({
   open,
   onOpenChange,
@@ -253,10 +277,12 @@ export function HelpCenter({
   // the "write to us" form takes the middle panel when it is chosen
   const [writing, setWriting] = useState(false);
   const [guides, setGuides] = useState(false);
+  const [credits, setCredits] = useState(false);
   useEffect(() => {
     if (!open || !section) return;
     setWriting(section === "write");
     setGuides(section === "guides");
+    setCredits(false);
   }, [open, section]);
   const walk = useWalk();
   const topic = TOPICS.find((item) => item.id === selected) ?? TOPICS[0]!;
@@ -287,6 +313,7 @@ export function HelpCenter({
               onClick={() => {
                 setWriting(false);
                 setGuides(false);
+                setCredits(false);
                 moveTour(0);
               }}
             >
@@ -299,20 +326,34 @@ export function HelpCenter({
               onClick={() => {
                 setWriting(false);
                 setGuides(true);
+                setCredits(false);
               }}
             >
               {trl("Guides")}
             </Button>
             <Button
               variant="secondary"
-              className="mb-3 w-full"
+              className="mb-2 w-full"
               aria-pressed={writing}
               onClick={() => {
                 setGuides(false);
+                setCredits(false);
                 setWriting(true);
               }}
             >
               {trl("Write to us")}
+            </Button>
+            <Button
+              variant="secondary"
+              className="mb-3 w-full"
+              aria-pressed={credits}
+              onClick={() => {
+                setGuides(false);
+                setWriting(false);
+                setCredits(true);
+              }}
+            >
+              {trl("Credits")}
             </Button>
             <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
               {TOPICS.map((item, index) => (
@@ -323,6 +364,7 @@ export function HelpCenter({
                     onClick={() => {
                       setWriting(false);
                       setGuides(false);
+                      setCredits(false);
                       setTourIndex(null);
                       setSelected(item.id);
                       setFaqOpen(false);
@@ -379,6 +421,8 @@ export function HelpCenter({
                 })}
               </ul>
             </section>
+          ) : credits ? (
+            <CreditsPanel />
           ) : writing ? (
             <section className="min-w-0 overflow-y-auto rounded-xl border border-border p-4" aria-label={trl("Write to us")}>
               <FeedbackForm />

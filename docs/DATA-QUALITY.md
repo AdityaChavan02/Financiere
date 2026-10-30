@@ -24,3 +24,12 @@ The model's job is to find the **intent** behind whatever a person says or types
 ## Languages
 
 English was written first and is what the gate measures today. Hindi, Marathi and the other languages follow the same eight rules: native-speaker-reviewed hand-written frames, a separate gold exam per language, and the same gate. Public sets add "not our job" examples (MASSIVE in Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Urdu). Translations of the English frames are used only as extra training sentences, never as the exam.
+
+## Keeping the exams honest (A2)
+
+- **The exam guard** (`tools/intent/exam-guard.mjs`) fails when an exam sentence of four words or more is written word for word as a training frame, or when training would still use an exam sentence. It runs first in `tools/intent/gate.mjs`, so the release gate cannot pass with a leak.
+- **The rule for expanding intents:** the frames for an intent may be chosen from an exam's wrong answers only after a *new* exam is written, before the next claim. Writing new phrasings from what an intent means is allowed at any time; copying an exam sentence is not (the guard caught one such copy in batch 7 on 30/10/2026, and it was replaced). **Batch 7 chose its twelve intents from the misses on `gold2`**, which this rule does not allow for a claim: so `gold2` can no longer show an unbiased number, and the next claim needs a new exam (`gold3`).
+- **Dates of first measurement** are kept by the guard's output and here: `gold` (534 sentences) was first measured on 29/10/2026 (intent head v2); `gold2` (544 sentences, the fresh exam) was first measured on 29/10/2026 as the A1 baseline. **`gold2` has now been read by the engineering side and used to choose batch 7**, so a claim made on it after 30/10/2026 is not an unbiased test. The next claim needs `gold3`, written before it is measured.
+- **Per-language exams** (`gold-hi`, `gold-mr`, batch 1, 30/10/2026) follow the same rules and are checked by `apps/api/test/intent-data-batch1.test.ts` (no overlap with the training frames).
+
+- **Measured 30/10/2026 (fast run, current model, batch 7 included):** gold 93.3% raw (answered 89% at 97.9% right), gold2 94.1% raw (biased, see above), **gold3 86.4% raw (answered 88% at 91.8% right; none acted on 0 of 41)**. The 95% gate is **not met**. gold3 is the number to report.

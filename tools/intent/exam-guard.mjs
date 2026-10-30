@@ -14,14 +14,16 @@ import { MORE } from "./data/frames-more.mjs";
 import { EXTRA } from "./data/frames-extra.mjs";
 import { EXTRA2 } from "./data/frames-extra2.mjs";
 import { EXTRA3 } from "./data/frames-extra3.mjs";
+import { EXTRA4 } from "./data/frames-extra4.mjs";
 import { GOLD } from "./data/gold-en.mjs";
 import { GOLD2 } from "./data/gold2-en.mjs";
+import { GOLD3 } from "./data/gold3-en.mjs";
 import { expand } from "./data/slots.mjs";
 
 const merge = (...sets) => { const o = {}; for (const s of sets) for (const [k, v] of Object.entries(s)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4);
 const norm = (t) => t.toLowerCase().replace(/\s+/g, " ").trim();
-const exams = { gold: GOLD, gold2: GOLD2 };
+const exams = { gold: GOLD, gold2: GOLD2, gold3: GOLD3 };
 let bad = 0;
 
 for (const [name, exam] of Object.entries(exams)) {
@@ -45,6 +47,6 @@ for (const [name, exam] of Object.entries(exams)) {
 }
 const overlap = Object.values(GOLD2).flat().filter((s) => Object.values(GOLD).flat().some((g) => norm(g) === norm(s)));
 console.log(`gold and gold2 share ${overlap.length} sentences (short navigation lines); both are never trained on.`);
-console.log("first measured: gold 2026-10-29 (intent head v2), gold2 2026-10-29 (A1 baseline)");
+console.log("first measured: gold 2026-10-29 (intent head v2), gold2 2026-10-29 (A1 baseline; used to choose batch 7, so biased from 30/10/2026), gold3 2026-10-30 (raw 86.4%, precision on answers 91.8%, none acted on 0 of 41: the first unbiased number after the A2 rule)");
 if (bad) { console.log("EXAM GUARD FAILED"); process.exit(1); }
 console.log("exam guard passed");

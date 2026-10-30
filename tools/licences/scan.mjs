@@ -7,12 +7,12 @@
  *   node tools/licences/scan.mjs [--out docs/third-party/SCAN.md]      exit 1 if anything is not allowed
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const OK = /^(MIT|MIT-0|MIT\/X11|X11|Apache-2\.0|BSD-[23]-Clause|BSD|ISC|0BSD|CC0-1\.0|Unlicense|Zlib|BlueOak-1\.0\.0|Python-2\.0|CC-BY-[34]\.0|OFL-1\.1|MPL-2\.0|BSL-1\.0|WTFPL|Artistic-2\.0|Unicode-3\.0|Unicode-DFS-2016|CDLA-Permissive-2\.0|LLVM-exception)$/i;
+const OK = /^(Own work|MIT|MIT-0|MIT\/X11|X11|Apache-2\.0|BSD-[23]-Clause|BSD|ISC|0BSD|CC0-1\.0|Unlicense|Zlib|BlueOak-1\.0\.0|Python-2\.0|CC-BY-[34]\.0|OFL-1\.1|MPL-2\.0|BSL-1\.0|WTFPL|Artistic-2\.0|Unicode-3\.0|Unicode-DFS-2016|CDLA-Permissive-2\.0|LLVM-exception)$/i;
 const LOOK = /LGPL/i;
 const NO = /(^|[^L])GPL|AGPL|SSPL|-NC|-SA|SEE LICENSE|UNLICENSED|UNKNOWN|Commons-Clause|Elastic/i;
 
@@ -63,6 +63,50 @@ if (existsSync(manifest)) {
 // redistributable under Microsoft's own terms for the Visual C++ runtime (the merge-module licence permits shipping with an installer)
 add("runtime", "Microsoft Visual C++ runtime (vcruntime140*.dll)", "14", "MIT", "installer");
 
+/** The licence of a package from the repo's own pnpm store (any installed version), or null. */
+function licenceFromStore(name) {
+  const store = join(repo, "node_modules", ".pnpm");
+  if (!existsSync(store)) return null;
+  const prefix = name.replace("/", "+") + "@";
+  for (const d of readdirSync(store)) {
+    if (!d.startsWith(prefix)) continue;
+    try {
+      const p = JSON.parse(readFileSync(join(store, d, "node_modules", name, "package.json"), "utf8"));
+      if (typeof p.license === "string") return p.license;
+    } catch {
+      /* not in this version */
+    }
+  }
+  return null;
+}
+
+// what is actually in a built engine (the folder the installer copies): every package in its node_modules, read from its own package.json
+// (a leftover build from before a package was removed is still scanned, so it cannot be shipped unnoticed)
+// the shipped copy (resources/engine, rebuilt by build-engine.mjs) and any leftover build output, which an installer built from it would also carry
+const engineRoots = [["resources/engine", ["apps", "desktop", "src-tauri", "resources", "engine"]], ["stale build output", ["apps", "desktop", "src-tauri", "target", "release", "engine"]]];
+for (const [where, parts] of engineRoots) {
+const engineModules = join(repo, ...parts, "node_modules");
+if (existsSync(engineModules)) {
+  const { readdirSync, readFileSync: rf } = await import("node:fs");
+  const readPkg = (dir) => { try { return JSON.parse(rf(join(dir, "package.json"), "utf8")); } catch { return null; } };
+  for (const top of readdirSync(engineModules)) {
+    const names = top.startsWith("@") ? readdirSync(join(engineModules, top)).map((n) => join(top, n)) : [top];
+    for (const name of names) {
+      const pkg = readPkg(join(engineModules, name));
+      if (!pkg) continue;
+      const licence = typeof pkg.license === "string" ? pkg.license : pkg.license?.type ?? (Array.isArray(pkg.licenses) ? pkg.licenses.map((l) => l.type).join(" OR ") : "UNKNOWN");
+      // these are banned by name whatever they declare: their native libraries carry GPL espeak-ng (found 29/10/2026 by reading the DLL)
+      // the build copies package.json without some fields: the same package from the repo's own installed copy gives its licence
+      const fallback = licence === "UNKNOWN" ? licenceFromStore(pkg.name ?? name) : null;
+      // sharp at 0.0.0 is the empty stand-in build-engine.mjs writes (no sharp code); it is our own file
+      const stub = (pkg.name ?? name) === "sharp" && pkg.version === "0.0.0";
+      const effective = stub ? "Own work" : fallback ?? licence; // the reason for each is in this file: the repo copy, or our own empty stand-in
+      const banned = /sherpa-onnx|espeak|phonemizer|piper|kokoro-js/i.test(pkg.name ?? name);
+      add("bundled", pkg.name ?? name, pkg.version ?? "", banned ? "GPL-3.0-or-later (banned: native library contains espeak-ng)" : effective, where);
+    }
+  }
+}
+}
 const seen = new Map();
 for (const r of rows) seen.set(`${r.kind}:${r.name}@${r.version}:${r.licence}`, r);
 const all = [...seen.values()].sort((a, b) => a.v.localeCompare(b.v) || a.name.localeCompare(b.name));

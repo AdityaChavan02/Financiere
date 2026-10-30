@@ -226,9 +226,10 @@ export class LocalIntentClient implements LlmClient {
   async chat(messages: ChatMessage[], _tools: ToolSpec[]): Promise<LlmReply> {
     const { text, index } = lastUser(messages);
     const seen = results(messages, index);
-    // a request to switch the rules off, to send data out, or to empty the household is refused before anything reads it
-    if (isManipulative(text)) return { content: REFUSAL, toolCalls: [] };
     let intent = detectIntent(text);
+    // a request to switch the rules off, to send data out, or to empty the household is refused before anything reads it.
+    // A suggestion only writes a note (it needs a confirm card and changes no data), so its words are kept as text
+    if (intent.kind !== "feedback" && isManipulative(text)) return { content: REFUSAL, toolCalls: [] };
     // the rules only read English and read a word, not a request ("open the bills page" mentions bills): so the decision model
     // decides first for screens, settings and help; the rules keep what needs details taken from the sentence; and the model
     // answers whatever the rules did not understand

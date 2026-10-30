@@ -1,10 +1,10 @@
 # Native review: Hindi training phrasings (B2)
 
-Written 31/10/2026. Source: `tools/intent/data/frames-hi.mjs` (510 phrasings, 85 intents, written by the engineering side). A random sample of 100, seeded (20261031).
+Source: `tools/intent/data/frames-hi.mjs` (510 phrasings, 85 intents, written by the engineering side). A random sample of 100, seeded (20261031).
 
 For the reviewer: tick the Ok column when the Hindi reads naturally to a native speaker and means the intent named. Write a correction in the last column if not. Mark a line 'no' if it is not how people speak. Hindi stays marked **unreviewed** in the language picker until the whole sample is ticked and this file is signed.
 
-| # | Intent | Hindi phrasing | Ok | Correction or note |
+| # | Intent | Phrasing | Ok | Correction or note |
 |---|---|---|---|---|
 | 1 | account_balance | मेरा बैलेंस बताओ | | |
 | 2 | add_bill | मेरा इंटरनेट बिल लिस्ट में डाल दो | | |

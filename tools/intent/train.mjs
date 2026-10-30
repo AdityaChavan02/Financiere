@@ -21,6 +21,7 @@ import { GOLD2 } from "./data/gold2-en.mjs";
 import { GOLD3 } from "./data/gold3-en.mjs";
 import { EXTRA3 } from "./data/frames-extra3.mjs";
 import { EXTRA4 } from "./data/frames-extra4.mjs";
+import { EXTRA5 } from "./data/frames-extra5.mjs";
 import { expand, rng } from "./data/slots.mjs";
 import { makeHead } from "./head.mjs";
 import { features, makeWords } from "./words.mjs";
@@ -29,7 +30,7 @@ const [modelsDir, cache, clincPath, nonePath] = process.argv.slice(2).filter((a)
 const STRICT = process.argv.includes("--strict");
 const OUT = fileURLToPath(new URL("../../apps/api/src/agent/intent-head.json", import.meta.url));
 const merge = (...sets) => { const o = {}; for (const set of sets) for (const [k, v] of Object.entries(set)) o[k] = [...(o[k] ?? []), ...v]; return o; };
-const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4);
+const FRAMES = merge(READS, WRITES, MORE, EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5);
 const FAST = process.argv.includes("--fast"); // train once and take the exam with that model: for trying changes
 const PUBLIC_NONE_WEIGHT = 0.4; // public "not ours" sets are plentiful and generic: they must not crowd out real requests
 const CLINC_MAP = { spending_history: "spent_on", balance: "account_balance", bill_due: "upcoming_bills", bill_balance: "bills_summary", transfer: "transfer_money" };

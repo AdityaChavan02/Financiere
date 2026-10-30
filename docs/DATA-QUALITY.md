@@ -33,3 +33,5 @@ English was written first and is what the gate measures today. Hindi, Marathi an
 - **Per-language exams** (`gold-hi`, `gold-mr`, batch 1, 30/10/2026) follow the same rules and are checked by `apps/api/test/intent-data-batch1.test.ts` (no overlap with the training frames).
 
 - **Measured 30/10/2026 (fast run, current model, batch 7 included):** gold 93.3% raw (answered 89% at 97.9% right), gold2 94.1% raw (biased, see above), **gold3 86.4% raw (answered 88% at 91.8% right; none acted on 0 of 41)**. The 95% gate is **not met**. gold3 is the number to report.
+
+- **Measured 30/10/2026 after batch 8** (six phrasings for every intent, written from the meaning of each intent, not from any exam's misses): gold 93.6% raw; gold2 94.5% (biased); **gold3 90.1% raw (up from 86.4%; answered 91% at 94.3% right; none acted on 0 of 41)**. Still below the 95% gate. A gold4 exam is needed before the next claim, because gold3 has now been read.

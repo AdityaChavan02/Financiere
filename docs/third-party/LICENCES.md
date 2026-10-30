@@ -49,7 +49,7 @@ Every row marked **candidate** or **chosen** needs, on the day it is added: the 
 | onnxruntime-node 1.30.0 | Neural-network runtime | MIT | in product | Only the Windows x64 binaries are bundled |
 | sharp (libvips) | (not shipped) | Apache-2.0 for sharp, LGPL-3.0 for the bundled libvips | **excluded** | Never copied into the installer |
 | Moonshine tiny ONNX (onnx-community/moonshine-tiny-ONNX) | English speech to text, full-precision files | MIT (model card read 29/10/2026) | in product | 100% on the 40-phrase test; the int8 files scored 80% and are not used |
-| Kokoro-82M (hexgrad) | Voices, English and Hindi | Apache-2.0 (model card read 29/10/2026); trained on permissive data, CC-BY attribution for Koniwa and SIWIS sets | candidate | Only with our own text-to-sound code: its usual phonemizers use espeak-ng (GPL) |
+| Kokoro-82M (hexgrad) | Voices, English and Hindi | Apache-2.0 (model card read 29/10/2026; folder README read 30/10/2026); trained on permissive data, CC-BY attribution for Koniwa and SIWIS sets | in code, not shipped (D1) | Only with our own text-to-sound code: its usual phonemizers use espeak-ng (GPL). Round trip measured 30/10/2026 (`audit_reports/TTS-KOKORO.md`) |
 | IndicConformer 600M (ai4bharat) | Hindi and Marathi speech to text | MIT (model card read 29/10/2026) | candidate, blocked | Gated: owner must accept terms on Hugging Face |
 | Indic Parler-TTS, IndicF5 (ai4bharat) | Hindi and Marathi voices | Apache-2.0 / MIT tags | rejected for size | 0.9B and 0.4B parameters, gated |
 | MarathiNaad-TTS | Marathi voice | Apache-2.0 claimed, card inconsistent | **not used** | Provenance cannot be verified |
@@ -63,3 +63,11 @@ Every row marked **candidate** or **chosen** needs, on the day it is added: the 
 | vits_rasa_13, Rasa (ai4bharat) | Voices in 13 Indian languages | CC-BY 4.0 (cards read 29/10/2026); cite Varadhan, Sankar, Raju, Khapra, INTERSPEECH 2024 | candidate, gated | Owner must accept terms |
 | BPCC (ai4bharat) | Parallel English and Indian-language text | CC0 for mined and most human subsets, CC-BY 4.0 for Wiki and Daily (page read) | candidate, gated | Samanantar provenance note in the AI4Bharat doc |
 | IndicVoices, Kathbath, Shrutilipi (ai4bharat) | Speech data | CC-BY 4.0 (cards read) | candidate, gated | Large; download by language |
+
+## Added 30/10/2026 (speech out, prompt D1)
+
+| Item | Used for | Licence | Status | Notes |
+|------|----------|---------|--------|-------|
+| CMU Pronouncing Dictionary (cmudict.dict, 135,166 entries) | English pronunciations for the voice | BSD-style: Copyright (C) Carnegie Mellon University, redistribution in source or binary form with the notice and disclaimer (licence file read 30/10/2026; no non-commercial clause) | in code, not shipped | `apps/api/src/tts/phonemize-en.ts`; a word it lacks is spelt by letter rules |
+| Kokoro voice files, 8 (af_heart, af_bella, am_michael, bf_emma; hf_alpha, hf_beta, hm_omega, hm_psi) | Voices for `kokoro.ts` | Apache-2.0 with the model (folder README read 30/10/2026: `license: apache-2.0`) | in code, not shipped | Credit required for the training data: Koniwa (CC-BY 3.0) and SIWIS (CC-BY 4.0), as listed on the 29/10/2026 model-card reading; re-read before release (I1 credits) |
+| Our own English and Hindi text-to-sound code (`apps/api/src/tts/phonemize-en.ts`, `phonemize-hi.ts`) | Turning text into sounds for Kokoro | Own work | in code | No espeak-ng, phonemizer or other GPL code used |

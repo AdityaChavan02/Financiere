@@ -201,3 +201,83 @@ export function setVoiceAutoSend(on: boolean): void {
   }
   window.dispatchEvent(new Event(VOICE_SETTINGS_EVENT));
 }
+
+const SPEAK_REPLIES_KEY = "financiere.voice.speakReplies";
+
+/** Replies are read aloud only when the person turns it on. Off by default. Kept on this device. */
+export function speakReplies(): boolean {
+  try {
+    return localStorage.getItem(SPEAK_REPLIES_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setSpeakReplies(on: boolean): void {
+  try {
+    localStorage.setItem(SPEAK_REPLIES_KEY, on ? "1" : "0");
+  } catch {
+    /* it holds for this session only */
+  }
+  window.dispatchEvent(new Event(VOICE_SETTINGS_EVENT));
+}
+
+/** The voice for a screen language: Hindi and English have voices now; other screens' replies are not read aloud yet. */
+export function replyVoiceLanguage(screen: string): "en" | "hi" | null {
+  return screen === "hi" || screen === "en" ? screen : null;
+}
+
+const REPLY_VOICE_KEY = "financiere.voice.replyVoice.";
+
+/** The voice the person picked for a language, or null for the default. Kept on this device. */
+export function replyVoice(lang: "en" | "hi"): string | null {
+  try {
+    return localStorage.getItem(REPLY_VOICE_KEY + lang);
+  } catch {
+    return null;
+  }
+}
+
+/** Picks a voice; its language follows from its name (hf_alpha is Hindi, af_heart is English). */
+export function setReplyVoice(voice: string): void {
+  const lang = voice.startsWith("h") ? "hi" : "en";
+  try {
+    localStorage.setItem(REPLY_VOICE_KEY + lang, voice);
+  } catch {
+    /* it holds for this session only */
+  }
+  window.dispatchEvent(new Event(VOICE_SETTINGS_EVENT));
+}
+
+let playing: HTMLAudioElement | null = null;
+
+/** Stops a reply that is being read aloud. */
+export function stopSpeaking(): void {
+  playing?.pause();
+  playing = null;
+}
+
+/**
+ * Reads a reply aloud with the voice on this computer (POST /api/speech/speak). The text is sent to this computer's own
+ * server only, and the server leaves out any sentence with masked or account numbers. Nothing is played if the server has
+ * nothing to say (it answers 204) or the voice is not installed (it answers 503).
+ */
+export async function speakReply(text: string, lang: "en" | "hi"): Promise<void> {
+  stopSpeaking();
+  const voice = replyVoice(lang);
+  const res = await fetch("/api/speech/speak", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "audio/wav", "X-Financer-CSRF": "1" },
+    credentials: "same-origin",
+    body: JSON.stringify({ text, lang, ...(voice ? { voice } : {}) }),
+  });
+  if (!res.ok || res.status === 204) return;
+  const url = URL.createObjectURL(await res.blob());
+  const audio = new Audio(url);
+  playing = audio;
+  audio.onended = () => {
+    URL.revokeObjectURL(url);
+    if (playing === audio) playing = null;
+  };
+  await audio.play().catch(() => undefined);
+}

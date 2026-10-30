@@ -21,6 +21,9 @@ import {
   microphoneProblem,
   rmsLevel,
   languageToHear,
+  replyVoiceLanguage,
+  speakReplies,
+  speakReply,
   speechLanguage,
   VOICE_SETTINGS_EVENT,
   voiceAutoSend,
@@ -304,7 +307,10 @@ export function VoicePill() {
       });
       setChoices(choicesOf(r.commands));
       setConversationId(r.conversationId);
-      setReply(r.reply || "I did not have anything to add.");
+      const answer = r.reply || "I did not have anything to add.";
+      setReply(answer);
+      const voiceLanguage = replyVoiceLanguage(screenLanguage);
+      if (speakReplies() && voiceLanguage) void speakReply(answer, voiceLanguage).catch(() => undefined);
       setProposals(r.proposals);
       setText("");
       runUiCommands(r.commands, { navigate: goTo, setTheme: theme.setChoice, setSimple: simple.setSimple });

@@ -5,7 +5,25 @@ import { useQuery } from "@tanstack/react-query";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { LANGUAGES, trl } from "@/lib/i18n";
-import { setSpeechLanguage, setVoiceAutoSend, setVoiceEnabled, speechLanguage, VOICE_SETTINGS_EVENT, voiceAutoSend, voiceEnabled } from "@/lib/voice";
+import {
+  replyVoice,
+  setReplyVoice,
+  setSpeakReplies,
+  setSpeechLanguage,
+  setVoiceAutoSend,
+  setVoiceEnabled,
+  speakReplies,
+  speechLanguage,
+  VOICE_SETTINGS_EVENT,
+  voiceAutoSend,
+  voiceEnabled,
+} from "@/lib/voice";
+
+/** What the server has installed: whether the reply voice is there, and its voice names by language. */
+interface VoiceList {
+  available: boolean;
+  voices?: { en: string[]; hi: string[] };
+}
 
 const subscribe = (fn: () => void) => {
   window.addEventListener(VOICE_SETTINGS_EVENT, fn);
@@ -17,9 +35,16 @@ export function VoiceSettings() {
   const on = useSyncExternalStore(subscribe, voiceEnabled, () => true);
   const auto = useSyncExternalStore(subscribe, voiceAutoSend, () => true);
   const spoken = useSyncExternalStore(subscribe, speechLanguage, () => "auto");
+  const replies = useSyncExternalStore(subscribe, speakReplies, () => false);
+  const enVoice = useSyncExternalStore(subscribe, () => replyVoice("en"), () => null);
+  const hiVoice = useSyncExternalStore(subscribe, () => replyVoice("hi"), () => null);
   const status = useQuery({
     queryKey: ["speech-status"],
     queryFn: () => api<{ available: boolean; languages?: string[] }>("/api/speech/status").catch(() => ({ available: false, languages: [] as string[] })),
+  });
+  const voices = useQuery({
+    queryKey: ["speech-voices"],
+    queryFn: () => api<VoiceList>("/api/speech/voices").catch((): VoiceList => ({ available: false })),
   });
   const heard = LANGUAGES.filter((l) => status.data?.languages?.includes(l.code));
   return (
@@ -68,6 +93,56 @@ export function VoiceSettings() {
             options={[{ value: "auto", label: "Same as the screen" }, ...heard.map((l) => ({ value: l.code, label: `${l.native} (${l.english})` }))]}
           />
         </div>
+        <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+          <div>
+            <p id="voice-replies-label" className="text-sm font-medium">
+              {trl("Speak replies")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {voices.data?.available
+                ? trl("Off by default. When on, Warren reads each reply aloud with a voice on this computer, in English or Hindi. Nothing is sent anywhere, and a sentence with a masked or account number is never read out.")
+                : trl("No reply voice is installed on this computer, so replies are shown as text only.")}
+            </p>
+          </div>
+          <Switch
+            aria-labelledby="voice-replies-label"
+            checked={replies}
+            disabled={!voices.data?.available}
+            onCheckedChange={setSpeakReplies}
+          />
+        </div>
+        {voices.data?.available && voices.data.voices ? (
+          <>
+            <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+              <div>
+                <p id="voice-en-reply-label" className="text-sm font-medium">
+                  {trl("English reply voice")}
+                </p>
+              </div>
+              <Select
+                aria-labelledby="voice-en-reply-label"
+                aria-label={trl("English reply voice")}
+                value={enVoice ?? voices.data.voices.en[0] ?? ""}
+                onValueChange={setReplyVoice}
+                options={voices.data.voices.en.map((v) => ({ value: v, label: v }))}
+              />
+            </div>
+            <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+              <div>
+                <p id="voice-hi-reply-label" className="text-sm font-medium">
+                  {trl("Hindi reply voice")}
+                </p>
+              </div>
+              <Select
+                aria-labelledby="voice-hi-reply-label"
+                aria-label={trl("Hindi reply voice")}
+                value={hiVoice ?? voices.data.voices.hi[0] ?? ""}
+                onValueChange={setReplyVoice}
+                options={voices.data.voices.hi.map((v) => ({ value: v, label: v }))}
+              />
+            </div>
+          </>
+        ) : null}
       </CardBody>
     </Card>
   );

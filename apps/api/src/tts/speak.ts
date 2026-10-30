@@ -1,0 +1,60 @@
+/**
+ * The "Speak replies" route (prompt D1). Text goes in, a WAV comes out, both on this computer: nothing is sent anywhere.
+ * The text is never logged, and sentences that carry masked or account-like numbers are left out before anything is spoken.
+ */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { KOKORO_RATE, loadKokoro, type Kokoro, type Lang, VOICES } from "./kokoro.js";
+import { wavBytes } from "./wav.js";
+
+const MAX_CHARS = 2000;
+
+/** The part of a reply that may be read aloud: sentences with masked or account-like numbers are left out. */
+export function speakable(text: string): string {
+  return text
+    .split(/(?<=[.!?।])\s+/)
+    .filter((s) => !/(x{2,}|\*{2,}|•{2,})/i.test(s) && !/\d{8,}/.test(s))
+    .join(" ")
+    .trim();
+}
+
+const body = z.object({
+  text: z.string().max(MAX_CHARS),
+  lang: z.enum(["en", "hi"]),
+  voice: z.string().max(40).optional(),
+});
+
+export function registerSpeaker(app: FastifyInstance, opts: { modelsDir: string; prefix?: string }): void {
+  const dir = join(opts.modelsDir, "kokoro");
+  const dict = join(opts.modelsDir, "tts-data", "cmudict.dict");
+  const available = existsSync(join(dir, "onnx", "model_quantized.onnx")) && existsSync(dict);
+  let loading: Promise<Kokoro> | null = null;
+  const speaker = () => (loading ??= loadKokoro(dir, dict));
+  // one reply at a time: the model is not safe to run twice at once
+  let queue: Promise<unknown> = Promise.resolve();
+
+  app.register(
+    async (r) => {
+      r.get("/voices", async () => ({ available, voices: available ? VOICES : { en: [], hi: [] } }));
+
+      r.post("/speak", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request, reply) => {
+        if (!available) return reply.code(503).send({ error: "voice not installed" });
+        const parsed = body.safeParse(request.body);
+        if (!parsed.success) return reply.code(400).send({ error: "text and lang are needed" });
+        const lang: Lang = parsed.data.lang;
+        const voice = parsed.data.voice ?? VOICES[lang][0];
+        if (!(VOICES[lang] as readonly string[]).includes(voice)) return reply.code(400).send({ error: "unknown voice for this language" });
+        const text = speakable(parsed.data.text);
+        if (!text) return reply.code(204).send();
+
+        const run = queue.then(async () => (await speaker()).speak(text, lang, voice));
+        queue = run.catch(() => undefined);
+        const pcm = await run;
+        return reply.header("content-type", "audio/wav").header("cache-control", "no-store").send(wavBytes(pcm, KOKORO_RATE));
+      });
+    },
+    { prefix: opts.prefix ?? "/api/speech" },
+  );
+}

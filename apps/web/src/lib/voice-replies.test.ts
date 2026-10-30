@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { replyVoice, replyVoiceLanguage, setReplyVoice, setSpeakReplies, speakReplies, speakReply, stopSpeaking } from "./voice";
+
+describe("Speak replies is off until the person turns it on", () => {
+  // this test runtime's own localStorage is not usable, so the store is an in-memory stand-in with the same methods
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is off on a new device", () => {
+    expect(speakReplies()).toBe(false);
+  });
+
+  it("stays on or off as the person last chose, on this device", () => {
+    setSpeakReplies(true);
+    expect(speakReplies()).toBe(true);
+    setSpeakReplies(false);
+    expect(speakReplies()).toBe(false);
+  });
+});
+
+describe("the reply voice is chosen per language", () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("takes the language from the voice name, and keeps the default when none was picked", () => {
+    expect(replyVoice("en")).toBeNull();
+    setReplyVoice("hf_alpha");
+    expect(replyVoice("hi")).toBe("hf_alpha");
+    expect(replyVoice("en")).toBeNull();
+    setReplyVoice("am_michael");
+    expect(replyVoice("en")).toBe("am_michael");
+    expect(replyVoice("hi")).toBe("hf_alpha");
+  });
+});
+
+describe("which voice reads a reply", () => {
+  it("uses the Hindi or English voice for those screens and none for the rest", () => {
+    expect(replyVoiceLanguage("hi")).toBe("hi");
+    expect(replyVoiceLanguage("en")).toBe("en");
+    expect(replyVoiceLanguage("mr")).toBeNull();
+  });
+});
+
+describe("speakReply", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    stopSpeaking();
+  });
+
+  it("sends the reply to this computer's own server with the CSRF header, and plays nothing when there is nothing to say", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const createObjectURL = vi.fn(() => "blob:unused");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+
+    await speakReply("Card ••1234", "en");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/speech/speak");
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("same-origin");
+    expect((init.headers as Record<string, string>)["X-Financer-CSRF"]).toBe("1");
+    expect(JSON.parse(init.body as string)).toEqual({ text: "Card ••1234", lang: "en" });
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("plays nothing and does not fail when the voice is not installed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    await expect(speakReply("Hello", "en")).resolves.toBeUndefined();
+  });
+});

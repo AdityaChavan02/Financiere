@@ -27,7 +27,7 @@ Written 30/10/2026 at the end of the long run. Everything else that could be don
 | B6 | AI4Bharat sets with no licence tag (IndicSentiment, IndicXNLI, indic-instruct, Svarah) for negatives and names | GB-scale | B4 |
 | B7 | `Financiere-models\hf-token.txt`: delete it now that downloads are done | one file | security |
 | B8 | Clear regenerable output (`test-results`, `playwright-report`, old `target` folders) | frees disk | K3 |
-| B9 | Translating the other 12 languages' missing screen strings with IndicTrans2 (already on D:, CPU, about 20 minutes) | no download | F2 |
+| B9 | Translating the other 12 languages' missing screen strings (about 45 each) with IndicTrans2. The model is on D:, but the Python environment that ran it before (`venv-gpu`) is gone: this needs `pip install transformers IndicTransToolkit` (MIT, a download of a few hundred MB) into a venv | download, then about 20 minutes on the CPU | F2 |
 
 ## C. People, machines and paperwork
 

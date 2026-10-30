@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 const base = process.argv[2] ?? "http://127.0.0.1:3200";
 const runs = Number(process.argv[3] ?? 15);
 const seed = readFileSync(new URL("../apps/api/src/demo/demo-seed.ts", import.meta.url), "utf8");
-const email = /email: "([^"]+)"/.exec(seed)?.[1];
-const password = /password: "([^"]+)"/.exec(seed)?.[1];
+const email = /DEMO_LOGIN = \{\s*email: "([^"]+)"/.exec(seed)?.[1];
+const password = /DEMO_LOGIN = \{[^}]*?password: "([^"]+)"/s.exec(seed)?.[1];
 
 const headers = { "Content-Type": "application/json", "X-Financer-CSRF": "1", "Accept-Encoding": "gzip, br" };
 const login = await fetch(`${base}/api/auth/login`, {

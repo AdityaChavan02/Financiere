@@ -182,3 +182,21 @@ node tools/bench-nav.mjs   http://127.0.0.1:3200         # click-to-content insi
 ```
 
 The PGlite experiment became the desktop app's engine, `apps/desktop/engine`. Its first form, the spike scripts, is in git history (commit dc3faf2, `tools/spikes/pglite`).
+
+## Update 30/10/2026 (E3): API latency on the demo household
+
+`node tools/bench-api.mjs <url> 15` against a private API on its own database, seeded with the demo family (`demo-seed-cli.ts`), 15 runs per endpoint, same machine as the rest of the work (about 45% loaded by other apps). Median (p50) and 95th percentile, milliseconds:
+
+| Endpoint | p50 | p95 |
+|---|---|---|
+| /api/home | 60.3 | 169.5 |
+| /api/insights | 46.0 | 55.8 |
+| /api/goals | 32.1 | 47.3 |
+| /api/notifications | 29.3 | 33.6 |
+| /api/plan | 29.1 | 34.5 |
+| /api/ledger/properties | 22.1 | 33.6 |
+| every other endpoint tried (accounts, categories, transactions, recurring, bills, investments, settings, search, exchange rates) | 10 to 16 | 16 to 44 |
+
+All 22 working endpoints answer in under 61 ms at the median; the sum of the 22 medians is 448 ms. Home and insights are the slowest and still inside the 100 ms click budget at the median (home's 95th percentile is 170 ms, one slow run in 15). Two paths the script lists, `/api/budgets` (needs a month) and `/api/reports/summary`, answer 400 and 404 and should be updated in the script. The script's login lookup was also fixed (it read the first `email:` in the seed file, not the demo login).
+
+Not measured in this run: engine cold start, in-browser click-to-content time (`bench-nav.mjs`), first voice phrase, first assistant answer. They need the built app and a second server kept running, and the voice figures need the speech models; they remain open under E3.1.

@@ -6,6 +6,21 @@ import { expect, test } from "@playwright/test";
  */
 test.describe.configure({ mode: "serial" });
 
+test("the first screen offers the language before anyone registers", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByLabel(/Household name/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Language" }).click();
+  await page.getByRole("option", { name: "हिन्दी" }).click();
+  await expect(page.getByLabel(/घर का नाम/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe("hi");
+  // the choice is kept on this device
+  await page.reload();
+  await expect(page.getByLabel(/घर का नाम/)).toBeVisible();
+  await page.getByRole("combobox", { name: "भाषा" }).click();
+  await page.getByRole("option", { name: "English" }).click();
+  await expect(page.getByLabel(/Household name/)).toBeVisible();
+});
+
 test("a household registers and skips setup", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel(/Household name/).fill("Bhasha Home");
@@ -23,7 +38,7 @@ test("a household registers and skips setup", async ({ page }) => {
 });
 
 test.beforeEach(async ({ page }, testInfo) => {
-  if (testInfo.title.startsWith("a household")) return;
+  if (testInfo.title.startsWith("a household") || testInfo.title.startsWith("the first screen")) return;
   const res = await page.request.post("/api/auth/login", {
     headers: { "X-Financer-CSRF": "1" },
     data: { email: "asha.language@example.com", password: "a-very-long-passphrase" },
@@ -34,23 +49,24 @@ test.beforeEach(async ({ page }, testInfo) => {
 test("choosing Hindi changes the menu, English brings it back, and the choice is remembered", async ({ page }) => {
   await page.goto("/settings");
   await page.locator("main").getByText("Appearance", { exact: true }).first().click();
-  const nav = page.locator('[aria-label="Sidebar"]');
+  const nav = page.getByRole("complementary");
   await expect(nav.getByText("Transactions", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /हिन्दी/ }).click();
   await expect(nav.getByText("लेनदेन", { exact: true })).toBeVisible();
   await expect(nav.getByText("Transactions", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("hi");
   await page.reload();
-  await expect(page.locator('[aria-label="Sidebar"]').getByText("लेनदेन", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("लेनदेन", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /English/ }).click();
-  await expect(page.locator('[aria-label="Sidebar"]').getByText("Transactions", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("Transactions", { exact: true })).toBeVisible();
 });
 
 test("Urdu is shown right to left", async ({ page }) => {
   await page.goto("/settings");
   await page.locator("main").getByText("Appearance", { exact: true }).first().click();
   await page.getByRole("radio", { name: /اردو/ }).click();
-  expect(await page.evaluate(() => document.documentElement.dir)).toBe("rtl");
+  // the language words load first, then the page switches, so wait for it
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await page.getByRole("radio", { name: /English/ }).click();
-  expect(await page.evaluate(() => document.documentElement.dir)).toBe("ltr");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });

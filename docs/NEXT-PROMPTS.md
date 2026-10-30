@@ -234,7 +234,7 @@ Execute E2 under STANDING RULES. Profile (EXPLAIN ANALYZE; each monthly aggregat
 Execute E3 under STANDING RULES. Use tools/bench-api.mjs, bench-nav.mjs, bench-web.mjs: record engine cold start to first screen, screen-to-screen click latency (target: content within 100 ms of a click, per CLAUDE.md), first voice phrase, first assistant answer. Find and fix the slowest items without removing features (lazy-load heavy chunks: pdf 366 KB, charts 342 KB, the 23 MB onnxruntime-web wasm only when the in-browser reader is used; prefetch next likely screens; keep DB indexes). Report before/after in docs/audits/PERFORMANCE-AND-LOCAL-FIRST.md.
 ```
 
-### E4. Installer size  `OPEN`
+### E4. Installer size  `PART` (30/10/2026: option B mechanism and its consent screen are done and tested: Settings, Shortcuts has a "Language and speech files" card that names size, source and licence and downloads only after "Yes, download"; an end-to-end test proves "Not now" sends no install request. Open: the first-run step that offers the packs after setup; the Indian-language speech pack and the voices have no published source yet, an owner decision; the install route needs no sign-in, only the CSRF header and consent, which is acceptable on a local-only install but worth tightening before any hosted use.)
 ```
 Execute E4 under STANDING RULES. Engine bundle is about 556 MB (models 248 MB, web 240 MB including a 23 MB wasm). Reduce without losing accuracy: drop unused locales/fonts/maps from the web bundle, share one onnxruntime between speech and decision model, quantise the e5 encoder only if the exam does not move, compress model files at rest (and verify load time), install optional language packs on demand FROM A LOCAL FILE or later offline pack (no network by default). Report sizes before and after.
 ```
@@ -258,7 +258,7 @@ Execute F1 under STANDING RULES and the design rules in CLAUDE.md. Goal: no Engl
 Execute F2 under STANDING RULES. Produce translations of the whole string list for the 15 current languages and add Meitei, Mizo, Kokborok, Khasi, Garo, Kashmiri, Dogri, Bodo, Santali, Maithili. First pass with IndicTrans2 (MIT) after J1 where it supports the language, hand-corrected for product vocabulary ("money in", "left to spend"); generate per-language review sheets (audit_reports/REVIEW-<lang>.md: English | draft | blank tick column); the picker shows "draft translation" until a reviewer's sign-off is recorded in a REVIEWED file. Check Urdu/Kashmiri/Sindhi right-to-left layout on every screen (screenshots). 
 ```
 
-### F3. First-run language choice and assistant language
+### F3. First-run language choice and assistant language  `PART` (30/10/2026: a language selector, each language in its own script, is in the header of the sign-in, register, join and reset screens, so it is offered before anyone registers and kept per device; end-to-end tested. Open: remember it per person on the server so it follows them to another device; Warren's reply language and the voice language following the choice.)
 ```
 Execute F3 under STANDING RULES. Offer the language at the very first screen (before registration) with native names, remember it per device and per person, make Warren answer in the chosen language (reply templates per language from A3/B2, never machine-translated numbers), and keep the voice language in step (C2).
 ```

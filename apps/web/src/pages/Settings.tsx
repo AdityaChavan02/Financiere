@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { MembersCard } from "@/components/Members";
 import { LanguageSettings } from "@/components/LanguageSettings";
 import { LearnedCard } from "@/components/LearnedCard";
+import { ModelPacks } from "@/components/ModelPacks";
 import { VoiceSettings } from "@/components/VoiceSettings";
 import { PageHeader } from "@/components/PageHeader";
 import { RememberThisComputer } from "@/components/RememberThisComputer";
@@ -765,6 +766,7 @@ export function SettingsPage() {
           {selectedSection === "shortcuts" ? (
             <section id="shortcuts" aria-labelledby="settings-section-title">
               <VoiceSettings />
+              <ModelPacks />
               <ShortcutsSettings />
             </section>
           ) : null}

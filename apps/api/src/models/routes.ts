@@ -18,6 +18,8 @@ export function registerModelPacks(app: FastifyInstance, opts: { modelsDir: stri
           title: p.title,
           purpose: p.purpose,
           licence: p.licence,
+          // where the files come from, so the consent screen can name it
+          source: p.files?.[0] ? new URL(p.files[0].url).hostname : null,
           bytes: totalBytes(p),
           available: p.files !== null,
           unavailable: p.unavailable ?? null,

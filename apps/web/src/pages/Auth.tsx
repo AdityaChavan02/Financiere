@@ -5,6 +5,7 @@ import { Eye, EyeOff, Fingerprint, KeyRound, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Logo, ThemeMenu } from "@/components/AppShell";
+import { AuthLanguage } from "@/components/AuthLanguage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
@@ -32,7 +33,10 @@ function AuthFrame({
           <Logo />
           <span className="text-lg font-semibold tracking-tight">{product}</span>
         </div>
-        <ThemeMenu />
+        <div className="flex items-center gap-2">
+          <AuthLanguage />
+          <ThemeMenu />
+        </div>
       </header>
       <main id="main" className="mx-auto grid w-full max-w-md place-items-center px-5 py-8">
         <div className="w-full">
@@ -43,7 +47,7 @@ function AuthFrame({
       </main>
       <footer className="flex items-center justify-center gap-2 px-5 py-5 text-sm text-muted-foreground">
         <ShieldCheck className="size-4" aria-hidden="true" />
-        Your records are private to your household.
+        {trl("Your records are private to your household.")}
       </footer>
     </div>
   );

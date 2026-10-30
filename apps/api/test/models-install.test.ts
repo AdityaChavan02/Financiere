@@ -107,11 +107,14 @@ describe("the pack list and the consent rule", () => {
     const app = Fastify();
     registerModelPacks(app, { modelsDir: mkdtempSync(join(tmpdir(), "models-list-")) });
     const r = await app.inject({ method: "GET", url: "/api/models/packs" });
-    const list = r.json() as { id: string; available: boolean; installed: boolean }[];
+    const list = r.json() as { id: string; available: boolean; installed: boolean; source: string | null }[];
     expect(list.map((p) => p.id)).toEqual(PACKS.map((p) => p.id));
     expect(list.find((p) => p.id === "decision-model")?.available).toBe(true);
     expect(list.find((p) => p.id === "speech-indian")?.available).toBe(false);
     expect(list.every((p) => p.installed === false)).toBe(true);
+    // an available pack names where it is fetched from; an unpublished one has no source yet
+    expect(list.find((p) => p.id === "decision-model")?.source).toBe("huggingface.co");
+    expect(list.find((p) => p.id === "speech-indian")?.source).toBeNull();
     await app.close();
   });
 

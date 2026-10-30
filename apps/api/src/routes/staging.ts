@@ -120,6 +120,11 @@ export async function stagingRoutes(app: FastifyInstance): Promise<void> {
         text = await pdfText(file);
       } catch (err) {
         request.log.warn({ err }, "pdf read failed");
+        // a locked PDF is a different problem from a scanned one, and the fix is different
+        if (/password/i.test(`${(err as Error)?.name ?? ""} ${(err as Error)?.message ?? ""}`))
+          throw badRequest(
+            "This PDF is password-protected, so it cannot be read. Open it, remove the password (or print it to a new PDF), and upload it again.",
+          );
         throw badRequest("That PDF could not be read. Is it a bank statement with selectable text?");
       }
       staged = parsePdfStatementText(text, { currency, dateOrder: opts.dateOrder ?? "dmy" });

@@ -203,7 +203,7 @@ export function ScanPage() {
     setError(undefined);
     const doc = documentFromText(paste);
     setFiles([]);
-    setOutcome({ doc, pages: 1, method: "pdf-text", ms: 0, provider: "", rotated: 0 });
+    setOutcome({ doc, pages: 1, totalPages: 1, method: "pdf-text", ms: 0, provider: "", rotated: 0 });
     await analyse(doc, undefined);
   }
 
@@ -449,7 +449,7 @@ export function ScanPage() {
                 ? "You chose this type."
                 : `Because: ${understood.classification.reasons.slice(0, 3).join(", ") || "nothing stood out"}.`}
               {outcome
-                ? ` Read ${outcome.pages} page${outcome.pages === 1 ? "" : "s"} ${outcome.method === "pdf-text" ? "from the text in the file" : "on this device"}${outcome.ms ? ` in ${(outcome.ms / 1000).toFixed(1)} s` : ""}.`
+                ? ` Read ${outcome.pages} page${outcome.pages === 1 ? "" : "s"} ${outcome.method === "pdf-text" ? "from the text in the file" : "on this device"}${outcome.ms ? ` in ${(outcome.ms / 1000).toFixed(1)} s` : ""}.${outcome.totalPages > outcome.pages ? ` The file has ${outcome.totalPages} pages and only the first ${outcome.pages} were read, so rows on the rest are missing.` : ""}`
                 : ""}
             </p>
           </Card>

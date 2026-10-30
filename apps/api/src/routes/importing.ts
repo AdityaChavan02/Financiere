@@ -431,10 +431,16 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       [id, a.userId],
     );
     if (blocked.rowCount) throw notFound("Import not found");
+    // a row the person has corrected since the import is theirs now: undoing the import must not throw their work away
     const del = await pool.query(
-      "DELETE FROM transactions WHERE import_batch_id = $1 AND household_id = $2",
+      "DELETE FROM transactions WHERE import_batch_id = $1 AND household_id = $2 AND NOT user_modified",
       [id, a.householdId],
     );
+    const kept = await pool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM transactions WHERE import_batch_id = $1 AND household_id = $2",
+      [id, a.householdId],
+    );
+    const keptRows = kept.rows[0]?.n ?? 0;
     const trades = await pool.query<{ account_id: string }>(
       "DELETE FROM trades WHERE import_batch_id = $1 AND household_id = $2 RETURNING account_id",
       [id, a.householdId],
@@ -443,7 +449,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       await refreshHoldings(pool, a.householdId, accountId, todayIn(a.settings.timezone));
     }
     await pool.query("DELETE FROM import_batches WHERE id = $1 AND household_id = $2", [id, a.householdId]);
-    await audit(pool, request, "import.undo", "import_batch", id, { removed: del.rowCount });
-    return { removed: del.rowCount };
+    await audit(pool, request, "import.undo", "import_batch", id, { removed: del.rowCount, kept: keptRows });
+    return { removed: del.rowCount, kept: keptRows };
   });
 }

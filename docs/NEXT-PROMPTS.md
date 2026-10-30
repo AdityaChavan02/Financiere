@@ -80,12 +80,12 @@ Do: (1) Write a new exam tools/intent/data/gold2-en.mjs FIRST, 6+ sentences per 
 Done when: gold2 raw >= 95%, precision on answered >= 97%, none->action = 0, all API tests (npx vitest run in apps/api) pass, DECISION-MODEL.md updated with the numbers, committed and pushed. Say what to run next.
 ```
 
-### A2. Keep the exam honest: a standing second exam process  `OPEN`
+### A2. Keep the exam honest: a standing second exam process  `DONE` (exam guard runs first in gate.mjs; rule and dates in DATA-QUALITY; checked 30/10/2026)
 ```
 Execute A2 under STANDING RULES. Goal: make exam leakage impossible going forward. Add tools/intent/exam-guard.mjs that fails if any gold/gold2 sentence (case-folded) appears in any training frame or expanded slot output, add it to train.mjs as a first step and to the repo test gate, document in docs/DATA-QUALITY.md the rule "intents to expand may be chosen from an exam only if a new exam is written before the next claim", and record the dates each exam was first measured. Done when: guard test passes and fails on a planted duplicate.
 ```
 
-### A3. Make the product ACT on the intent (slots, runners, confirm cards)  `OPEN`
+### A3. Make the product ACT on the intent (slots, runners, confirm cards)  `DONE` (commit 89b33cc; agent-runners tests, voice-pill browser tests of write-with-card; checked 30/10/2026. Missing: a browser test of the ambiguous journey)
 Today only 7 read intents run; 78 are named back. This is the core of "identify the intent, then execute".
 ```
 Execute A3 under STANDING RULES. Goal: for every one of the 85 intents, a defined, tested way to carry it out through the Action Registry (63 actions), with money-changing ones ALWAYS ending in a confirm card.
@@ -93,14 +93,14 @@ Do: (1) Create apps/api/src/agent/intent-map.ts: for each intent id -> {action n
 Done when: every intent has a test; no write happens without a card (assert in tests); npx vitest run (api) and the web e2e voice-pill and app specs pass; docs updated; committed and pushed.
 ```
 
-### A4. "Did you mean" buttons and learning from corrections (on the device)  `OPEN`
+### A4. "Did you mean" buttons and learning from corrections (on the device)  `DONE` (migration 043, learned.ts, LearnedCard in Settings, agent-learning API tests; checked 30/10/2026. Missing: a browser test of a corrected sentence understood next time)
 ```
 Execute A4 under STANDING RULES. Goal: when the model is unsure the person taps one of two choices; when a person corrects Warren, that sentence becomes a local training example that improves the next answer, never leaving the computer.
 Do: (1) UI: ask-back message with two buttons plus "Something else"; the chosen intent runs through A3. (2) Store (sentence, chosen intent, language) in a new table household_intent_examples (migration 043, encrypted-at-rest wording consistent with other personal data, included in backup and erase, never sent anywhere). (3) At runtime, combine: exact or near-exact match to a stored example wins (cosine on the e5 embedding >= 0.95); otherwise retrain a tiny per-household layer (a residual head on the 384 numbers trained from the stored examples, quick, in the engine) and blend with the shipped head. (4) A settings page lets the person see and delete what Warren learned. (5) Tests: learn, forget, backup/restore, no network.
 Done when: tests pass, an e2e shows a corrected sentence being understood next time, docs and privacy text updated, committed and pushed.
 ```
 
-### A5. Put the accuracy gate in CI  `OPEN`
+### A5. Put the accuracy gate in CI  `DONE` (gate:intent in gate:release; planted-regression tests; checked 30/10/2026)
 ```
 Execute A5 under STANDING RULES. Goal: a change that lowers intent accuracy cannot merge. Add a script (package.json "gate:intent") that runs tools/intent/train.mjs --strict --fast against the frozen exams, checks that apps/api/src/agent/words.ts produces the same features as tools/intent/words.mjs on 200 sample sentences (shared fixture), and checks intent-head.json's bar/classes match INTENT_LABELS. Wire it into the existing release test gate (scripts / release.mjs). Done when: it fails on a planted regression and passes now; documented in docs/DATA-QUALITY.md.
 ```

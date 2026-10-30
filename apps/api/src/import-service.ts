@@ -315,11 +315,14 @@ export async function commitStaged(
 
   // ---- categories (hierarchical paths "Food:Dining")
   const catIds = new Map<string, string>(); // lowercase name -> id
-  const loadCats = await db.query<{ id: string; name: string }>(
-    "SELECT id, name FROM categories WHERE household_id = $1",
+  const loadCats = await db.query<{ id: string; name: string; parent_id: string | null }>(
+    "SELECT id, name, parent_id FROM categories WHERE household_id = $1",
     [householdId],
   );
   for (const c of loadCats.rows) catIds.set(c.name.toLowerCase(), c.id);
+  // a category is found by its place in the tree, so "Work:Dining" is not taken for an existing "Food:Dining" (O4)
+  const pathKey = (parent: string | null, name: string) => `${parent ?? ""}/${name.toLowerCase()}`;
+  const byPath = new Map<string, string>(loadCats.rows.map((c) => [pathKey(c.parent_id, c.name), c.id]));
   const ensureCategory = async (path: string, kind: "income" | "expense"): Promise<string | null> => {
     const parts = path
       .split(":")
@@ -330,7 +333,8 @@ export async function commitStaged(
     let id: string | null = null;
     for (const part of parts) {
       const key = part.toLowerCase();
-      id = catIds.get(key) ?? null;
+      // a bare name still finds an existing category wherever it sits; a path is followed branch by branch
+      id = byPath.get(pathKey(parentId, part)) ?? (parts.length === 1 ? (catIds.get(key) ?? null) : null);
       if (!id) {
         if (!o.createCategories) return null;
         const ins: { rows: { id: string }[] } = await db.query(
@@ -338,7 +342,8 @@ export async function commitStaged(
           [householdId, part.slice(0, 60), kind, parentId],
         );
         id = ins.rows[0]?.id as string;
-        catIds.set(key, id);
+        byPath.set(pathKey(parentId, part), id);
+        if (!catIds.has(key)) catIds.set(key, id);
         result.categoriesCreated++;
       }
       parentId = id;
@@ -362,6 +367,7 @@ export async function commitStaged(
         [householdId, c.name.slice(0, 60), c.kind, parent ?? null, c.color],
       );
       catIds.set(c.name.toLowerCase(), ins.rows[0]?.id as string);
+      byPath.set(pathKey(parent ?? null, c.name), ins.rows[0]?.id as string);
       result.categoriesCreated++;
       pending.splice(i, 1);
     }

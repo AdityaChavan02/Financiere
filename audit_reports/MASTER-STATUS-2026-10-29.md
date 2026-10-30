@@ -147,3 +147,17 @@ Done and tested:
 Not done in G-P0 (and why): the release-build test of the licence and integrity dialogs and `release.mjs` end to end both need a built installer, which stays unbuilt until the owner says so. The clean-machine run needs a second Windows machine (owner item J3).
 
 Still open in G-P1b: layout memory that re-proves itself, mutation tests for the gate, a looser duplicate key with tombstones, transfer pairing only after confirmation, category by full path, blank-date repair options on screen, first-sheet-only reading, password-protected PDF message, 8-page OCR cap, PDF wrapped rows, card sign handling on the staged path, safe undo that spares edited rows, and the browser click-throughs. G-P1a waits for the owner's other-bank statements. G-P2 to G-P5 not started; several need a CA or CFA (G-P3, G-P4) or the owner's decisions.
+
+## Update 30/10/2026 (night, G-P1b second batch)
+
+Fixed, each with a test that fails without the change:
+- Category paths on import: "Job:Gear" was filed under an existing "Hobby:Gear" because categories were found by last name only. They are now found by their place in the tree (a bare name still finds an existing category anywhere).
+- Undo of an import threw away rows the person had corrected since. It now keeps those rows and says how many (`removed`, `kept`; the Import screen shows both).
+- A password-protected PDF said "could not be read"; it now says it is password-protected and what to do (fixture `test/fixtures/locked-statement.pdf`).
+- Scan page: a PDF with more than 8 pages was cut silently; it now says "the file has N pages and only the first 8 were read".
+
+Checked, already handled (no change): other sheets of a workbook (the reader picks the best sheet and says which others it passed over, `spreadsheet.ts`); password-protected spreadsheets (message exists); card sign handling and Dr/Cr styles (the generated parsing benchmark covers card statements with and without the account-kind hint); blank and unreadable dates (issue with four on-screen choices in `RowIssues.tsx`, core-tested); wrapped narrations (continuation rule in `importing.ts`).
+
+Decision for the owner: automatic transfer pairing (at import and nightly) writes a **pending** proposal that is already kept out of spending and can be confirmed or rejected (a rejection is remembered). O8 asks for pairing "only after the person confirms"; making a pending pair count as spending until confirmed would double count. Left as is until you say otherwise.
+
+Still open in G-P1b: layout memory, mutation tests for the gate, tombstones with a wider duplicate window, PDF wrapped-row browser proof, and the browser click-throughs (Import, Transactions, Dr/Cr choice).

@@ -18,6 +18,8 @@ export interface ReadOutcome {
   doc: OcrDocument;
   /** how many pages were read, and by what */
   pages: number;
+  /** pages the file has, which can be more than were read (the cap is MAX_PAGES per PDF) */
+  totalPages: number;
   method: "pdf-text" | "reader" | "mixed";
   ms: number;
   provider: string;
@@ -156,6 +158,7 @@ async function pdfPages(
   return {
     doc,
     pages,
+    totalPages: pdf.numPages,
     method: usedReader && usedText ? "mixed" : usedReader ? "reader" : "pdf-text",
     ms,
     provider,
@@ -174,6 +177,7 @@ export async function readFiles(
   let provider = "";
   let rotated = 0;
   let pages = 0;
+  let totalPages = 0;
   let usedReader = false;
   let usedText = false;
   let total = files.length;
@@ -185,6 +189,7 @@ export async function readFiles(
       );
       for (const l of r.doc.lines) all.push({ ...l, index: all.length });
       pages += r.pages;
+      totalPages += r.totalPages;
       ms += r.ms;
       provider = r.provider || provider;
       if (r.method !== "pdf-text") usedReader = true;
@@ -202,6 +207,7 @@ export async function readFiles(
     rotated = r.rotated || rotated;
     usedReader = true;
     pages += 1;
+    totalPages += 1;
     done += 1;
   }
   const doc: OcrDocument = {
@@ -214,6 +220,7 @@ export async function readFiles(
   return {
     doc,
     pages,
+    totalPages,
     method: usedReader && usedText ? "mixed" : usedReader ? "reader" : "pdf-text",
     ms,
     provider,

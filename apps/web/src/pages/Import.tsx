@@ -211,8 +211,10 @@ export function ImportPage() {
 
   async function undo(batchId: string) {
     try {
-      const r = await api<{ removed: number }>(`/api/import/batches/${batchId}`, { method: "DELETE" });
-      toast.success(`Removed ${r.removed} transactions`);
+      const r = await api<{ removed: number; kept?: number }>(`/api/import/batches/${batchId}`, { method: "DELETE" });
+      toast.success(
+        `Removed ${r.removed} transactions${r.kept ? `. Kept ${r.kept} you had changed since the import` : ""}`,
+      );
       await invalidateMoney(qc);
     } catch (err) {
       toast.error(errorMessage(err));

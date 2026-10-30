@@ -899,6 +899,21 @@ export interface MerchantHit {
   alias: string;
 }
 
+// A whole-word spelling (" swiggy instamart ") can only match if its first word is a word of the text, so the
+// spellings are indexed by their first word. A prefix spelling (" pvr*") can start any word, so it is always checked.
+const BY_FIRST_WORD = new Map<string, number[]>();
+const PREFIX_SPELLINGS: number[] = [];
+COMPILED.aliases.forEach((a, i) => {
+  if (a.prefix) {
+    PREFIX_SPELLINGS.push(i);
+    return;
+  }
+  const first = a.text.trim().split(" ")[0] as string;
+  const list = BY_FIRST_WORD.get(first);
+  if (list) list.push(i);
+  else BY_FIRST_WORD.set(first, [i]);
+});
+
 /**
  * The brand a narration names, if any. `text` is anything: it is normalised here. Brands beat generic words; among
  * brands the longest spelling wins; among equals the first written wins.
@@ -906,8 +921,24 @@ export interface MerchantHit {
 export function findMerchant(text: string): MerchantHit | null {
   const hay = normaliseText(text);
   if (hay.trim() === "") return null;
+  // the same spellings in the same order as a scan of the whole table, so the same one wins a tie
+  const candidates = new Set(PREFIX_SPELLINGS);
+  for (const word of new Set(hay.trim().split(" "))) {
+    for (const i of BY_FIRST_WORD.get(word) ?? []) candidates.add(i);
+  }
+  return pick(hay, [...candidates].sort((x, y) => x - y).map((i) => COMPILED.aliases[i] as CompiledAlias));
+}
+
+/** The reference reading: every spelling in the table, in order. findMerchant must always agree with it (tested). */
+export function findMerchantByScan(text: string): MerchantHit | null {
+  const hay = normaliseText(text);
+  if (hay.trim() === "") return null;
+  return pick(hay, COMPILED.aliases);
+}
+
+function pick(hay: string, spellings: readonly CompiledAlias[]): MerchantHit | null {
   let best: { a: CompiledAlias; rank: number } | null = null;
-  for (const a of COMPILED.aliases) {
+  for (const a of spellings) {
     if (!hay.includes(a.text)) continue;
     // a spelling must start on a word boundary (the padded text guarantees it for whole words)
     const rank = (a.entry.generic ? 0 : 1000) + a.len;

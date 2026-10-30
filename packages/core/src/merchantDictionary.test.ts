@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogueNodeByName, categoriseNarration } from "./categorise.js";
-import { findMerchant, MERCHANT_ENTRIES, normaliseText } from "./merchantDictionary.js";
+import { findMerchant, findMerchantByScan, MERCHANT_ENTRIES, normaliseText } from "./merchantDictionary.js";
 
 describe("the merchant dictionary", () => {
   it("has at least 400 entries with unique keys", () => {
@@ -67,4 +67,32 @@ describe("named apparel and footwear chains are categorised from the dictionary,
       expect(card.categoryName).toBeTruthy();
     });
   }
+});
+
+describe("the indexed brand lookup agrees with a scan of the whole table", () => {
+  it("on the dictionary's own spellings, alone and joined with noise, the same brand and spelling win", () => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const spellings = MERCHANT_ENTRIES.flatMap((e) => e.aliases);
+    const noise = ["upi", "ref", "12345", "xx", "the", "park", "go", "pay", "mart", "zz", "pvrs", "cinemasx"];
+    for (let i = 0; i < 2000; i++) {
+      const parts: string[] = [];
+      const n = 1 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) {
+        const pick = spellings[Math.floor(rnd() * spellings.length)] as string;
+        const r = rnd();
+        if (r < 0.5) parts.push(pick);
+        else if (r < 0.7) parts.push(`${pick.split(" ")[0]}s`);
+        else parts.push(noise[Math.floor(rnd() * noise.length)] as string);
+      }
+      const text = parts.join(rnd() < 0.5 ? " " : " - ");
+      const fast = findMerchant(text);
+      const scan = findMerchantByScan(text);
+      expect({ text, key: fast?.entry.key ?? null, alias: fast?.alias ?? null }).toEqual({
+        text,
+        key: scan?.entry.key ?? null,
+        alias: scan?.alias ?? null,
+      });
+    }
+  });
 });

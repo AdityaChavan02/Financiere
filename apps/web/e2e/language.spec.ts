@@ -70,3 +70,34 @@ test("Urdu is shown right to left", async ({ page }) => {
   await page.getByRole("radio", { name: /English/ }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });
+
+test("the chosen language follows the person to another device", async ({ page, browser }, testInfo) => {
+  const nav = (p: typeof page) => p.getByRole("complementary");
+  await page.goto("/settings");
+  await page.locator("main").getByText("Appearance", { exact: true }).first().click();
+  await page.getByRole("radio", { name: /हिन्दी/ }).click();
+  await expect(nav(page).getByText("लेनदेन", { exact: true })).toBeVisible();
+  // it is saved on the person's profile, not only on this device
+  await expect
+    .poll(async () => ((await (await page.request.get("/api/user-preferences")).json()) as { preferences: { language: string | null } }).preferences.language)
+    .toBe("hi");
+
+  // a second device that has never chosen a language signs in as the same person
+  const other = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+  const res = await other.request.post("/api/auth/login", {
+    headers: { "X-Financer-CSRF": "1" },
+    data: { email: "asha.language@example.com", password: "a-very-long-passphrase" },
+  });
+  expect(res.ok()).toBeTruthy();
+  const second = await other.newPage();
+  await second.goto("/");
+  await expect(nav(second).getByText("लेनदेन", { exact: true })).toBeVisible();
+  await other.close();
+
+  // put English back for anything that runs after
+  await page.getByRole("radio", { name: /English/ }).click();
+  await expect(nav(page).getByText("Transactions", { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => ((await (await page.request.get("/api/user-preferences")).json()) as { preferences: { language: string | null } }).preferences.language)
+    .toBe("en");
+});

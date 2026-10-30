@@ -43,6 +43,8 @@ const Setup = z.object({
 });
 
 const Patch = z.object({
+  // the screen language this person chose (a code such as hi or mr), so it follows them to another device
+  language: z.string().regex(/^[a-z]{2,3}$/).optional(),
   assistantName: z.string().trim().min(1).max(40).optional(),
   assistantPersonality: z.string().trim().max(500).optional(),
   assistantTone: z.enum(["gentle", "balanced", "direct"]).optional(),
@@ -61,6 +63,7 @@ export async function userPreferenceRoutes(app: FastifyInstance): Promise<void> 
         assistantName: "Warren",
         assistantPersonality: "",
         assistantTone: "balanced",
+        language: null,
         setup: null,
         ...rows[0]?.preferences,
       },

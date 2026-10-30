@@ -42,6 +42,8 @@ export interface UserPreferences {
   assistantName: string;
   assistantPersonality: string;
   assistantTone: "gentle" | "balanced" | "direct";
+  /** The screen language this person chose, kept on their profile so it follows them to another device. */
+  language: string | null;
   setup: {
     banks: string[];
     bankAccounts: Record<string, string[]>;

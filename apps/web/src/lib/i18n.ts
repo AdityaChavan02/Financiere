@@ -37,6 +37,15 @@ const STORE = "financiere.language";
 const EVENT = "financiere:language";
 const known = (c: string | null): c is string => !!c && LANGUAGES.some((l) => l.code === c);
 
+/** True once the person has picked a language on this device (as opposed to the English default). */
+export function languageChosen(): boolean {
+  try {
+    return known(localStorage.getItem(STORE));
+  } catch {
+    return false;
+  }
+}
+
 export function currentLanguage(): string {
   try {
     const c = localStorage.getItem(STORE);

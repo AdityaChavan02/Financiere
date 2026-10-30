@@ -48,6 +48,7 @@ import {
 const MOBILE_PRIMARY = ["/", "/transactions", "/accounts", "/plan"];
 const AssistantDock = lazy(() => import("@/pages/Assistant").then((m) => ({ default: m.AssistantPage })));
 import { LicenseBanner } from "./LicenseBanner";
+import { LanguageSync } from "./LanguageSync";
 import { VOICE_TOGGLE_EVENT, VoicePill } from "./VoicePill";
 import { WalkthroughCard } from "./WalkthroughCard";
 import { initWalk, walkVisit } from "@/lib/walkthrough-store";
@@ -603,6 +604,7 @@ export function AppShell() {
       <Suspense fallback={null}>
         <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} section={helpSection} />
         <WalkthroughCard onGo={(path) => navigate(path)} />
+        <LanguageSync />
         <VoicePill />
       </Suspense>
     </div>

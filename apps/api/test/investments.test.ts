@@ -143,6 +143,9 @@ describe("trades, balances and gains", () => {
         qty: string;
         gainMinor: string;
         costMinor: string;
+        proceedsMinor: string;
+        costAverageMinor: string;
+        gainAverageMinor: string;
         term: string;
         heldDays: number;
       }[];
@@ -153,6 +156,9 @@ describe("trades, balances and gains", () => {
     expect(sale?.costMinor).toBe("1842000");
     // proceeds 12 x 1,800 - 15 fee = 21,585.00
     expect(BigInt(sale?.gainMinor ?? "0")).toBe(2_158_500n - 1_842_000n);
+    // the same sale at the running average cost is shown beside it: gain = proceeds less that cost
+    expect(BigInt(sale?.costAverageMinor ?? "0")).toBeGreaterThan(0n);
+    expect(BigInt(sale?.gainAverageMinor ?? "0")).toBe(BigInt(sale?.proceedsMinor ?? "0") - BigInt(sale?.costAverageMinor ?? "0"));
     expect(sale?.term).toBe("short"); // the 2 units held 55 days drag it below a year; the 100-day lot is also short
     const s = await summary();
     expect(BigInt(s.totals.realisedAllTimeMinor)).toBe(316_500n);

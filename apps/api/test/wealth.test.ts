@@ -23,6 +23,8 @@ type Dash = {
   netWorth: {
     netMinor: string;
     assetsMinor: string;
+    liquidMinor: string;
+    lockedMinor: string;
     liabilitiesMinor: string;
     breakdown: { key: string; valueMinor: string }[];
     rateAsOf: string | null;
@@ -133,6 +135,13 @@ describe("one net worth", () => {
     expect(parts.holdings).toBe("6000000");
     expect(parts.properties).toBe("250000000");
     expect(BigInt(parts.accounts ?? "0")).toBe(501100000n);
+    // what could be spent now against what is locked up in the flat, the plot and the gold
+    const liquid = BigInt(after.netWorth.liquidMinor);
+    const locked = BigInt(after.netWorth.lockedMinor);
+    expect(liquid + locked).toBe(BigInt(after.netWorth.assetsMinor));
+    expect(liquid).toBeGreaterThan(0n);
+    expect(liquid).toBeLessThanOrEqual(1100000n);
+    expect(locked).toBeGreaterThanOrEqual(500000000n + 250000000n + 6000000n);
   });
 
   it("does not count a property twice once it is linked to the account that carries its value", async () => {

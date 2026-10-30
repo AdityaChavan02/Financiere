@@ -702,6 +702,7 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
             costMinor: r.costFifoMinor.toString(),
             gainMinor: r.gainFifoMinor.toString(),
             costAverageMinor: r.costAverageMinor.toString(),
+            gainAverageMinor: r.gainAverageMinor.toString(),
             term: long ? "long" : mixed ? "mixed" : "short",
             heldDays: Math.min(...r.parts.map((x) => x.heldDays)),
           };

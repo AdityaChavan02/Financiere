@@ -241,6 +241,8 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
       })(),
       netWorth: {
         assetsMinor: wealth.assetsMinor.toString(),
+        liquidMinor: wealth.liquidMinor.toString(),
+        lockedMinor: wealth.lockedMinor.toString(),
         liabilitiesMinor: wealth.liabilitiesMinor.toString(),
         netMinor: wealth.netMinor.toString(),
         // accounts in another currency with no exchange rate yet: left out of the total, never guessed

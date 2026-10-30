@@ -67,6 +67,9 @@ export interface Wealth {
   /** property accounts plus unlinked real-estate records: the part that counts as real estate in the allocation */
   realEstateMinor: bigint;
   assetsMinor: bigint;
+  /** the part of the assets that is cash you could spend now (bank and cash accounts); the rest is locked up in investments and property */
+  liquidMinor: bigint;
+  lockedMinor: bigint;
   liabilitiesMinor: bigint;
   netMinor: bigint;
   otherCurrencyAccounts: number;
@@ -188,6 +191,9 @@ export async function computeWealth(
 
   const propertyAccounts = byKind.get("property") ?? 0n;
   const assets = accountNet.assetsMinor + holdingsValue + propertiesValue;
+  // liquid is cash in hand and in the bank, never more than the assets and never below zero (an overdraft is not negative cash to spend)
+  const liquidRaw = (byKind.get("bank") ?? 0n) + (byKind.get("cash") ?? 0n);
+  const liquid = liquidRaw < 0n ? 0n : liquidRaw > assets ? assets : liquidRaw;
   return {
     currency,
     asOf: today,
@@ -199,6 +205,8 @@ export async function computeWealth(
     propertiesValueMinor: propertiesValue,
     realEstateMinor: realEstate + (propertyAccounts > 0n ? propertyAccounts : 0n),
     assetsMinor: assets,
+    liquidMinor: liquid,
+    lockedMinor: assets - liquid,
     liabilitiesMinor: accountNet.liabilitiesMinor,
     netMinor: assets - accountNet.liabilitiesMinor,
     otherCurrencyAccounts,

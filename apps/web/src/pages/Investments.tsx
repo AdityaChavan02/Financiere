@@ -83,6 +83,8 @@ interface Sale {
   proceedsMinor: string;
   costMinor: string;
   gainMinor: string;
+  /** the same sale worked out at the running average cost, for comparison with the first-in-first-out figure */
+  gainAverageMinor?: string;
   term: "short" | "long" | "mixed";
   heldDays: number;
 }
@@ -423,6 +425,11 @@ export function InvestmentsPage() {
                                 className={`tnum py-2 pr-3 text-right ${BigInt(r.gainMinor) < 0n ? "text-danger" : "text-success"}`}
                               >
                                 {fmt(BigInt(r.gainMinor), r.currency)}
+                                {r.gainAverageMinor && r.gainAverageMinor !== r.gainMinor ? (
+                                  <span className="block text-xs font-normal text-muted-foreground">
+                                    {trl("At average cost")}: {fmt(BigInt(r.gainAverageMinor), r.currency)}
+                                  </span>
+                                ) : null}
                               </td>
                               <td className="py-2 pr-4">
                                 <Badge tone={r.term === "long" ? "success" : "neutral"}>

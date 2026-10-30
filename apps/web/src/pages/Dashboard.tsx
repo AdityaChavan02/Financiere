@@ -143,6 +143,10 @@ export function DashboardPage() {
         currency={currency}
         hint={[
           `Assets ${shortFmt(d.netWorth.assetsMinor, currency)} · Debts ${shortFmt(d.netWorth.liabilitiesMinor, currency)}`,
+          // how much of it could be spent now, and how much is locked in investments and property
+          d.netWorth.liquidMinor && d.netWorth.lockedMinor && BigInt(d.netWorth.lockedMinor) > 0n
+            ? `${shortFmt(d.netWorth.liquidMinor, currency)} spendable now · ${shortFmt(d.netWorth.lockedMinor, currency)} locked in investments and property`
+            : "",
           // a figure that leans on an old exchange rate says so
           d.netWorth.rateAsOf && d.netWorth.rateAsOf < d.asOf
             ? `rates from ${dateLabel(d.netWorth.rateAsOf)}`

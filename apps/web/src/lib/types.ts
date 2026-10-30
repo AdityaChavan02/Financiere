@@ -158,6 +158,9 @@ export interface Dashboard {
   spendingOtherMinor: string;
   netWorth: {
     assetsMinor: string;
+    /** cash you could spend now, and the rest of the assets (investments, property) that is locked up */
+    liquidMinor?: string;
+    lockedMinor?: string;
     liabilitiesMinor: string;
     netMinor: string;
     otherCurrencyAccounts: number;

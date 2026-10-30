@@ -281,7 +281,7 @@ export async function buildApp(deps: {
   await app.register(feedbackRoutes, { prefix: "/api/feedback" });
   registerSpeech(app, { modelsDir: config.SPEECH_MODELS_DIR });
   registerSpeaker(app, { modelsDir: config.SPEECH_MODELS_DIR });
-  registerModelPacks(app, { modelsDir: config.SPEECH_MODELS_DIR });
+  registerModelPacks(app, { modelsDir: config.SPEECH_MODELS_DIR, requireSignIn: (request) => void requireWriter(request) });
   const intentModel = deps.intentModel !== undefined ? deps.intentModel : loadIntentModel(config.SPEECH_MODELS_DIR);
   // read one sentence shortly after start so the first real question does not pay for loading the model
   if (intentModel && config.NODE_ENV !== "test")

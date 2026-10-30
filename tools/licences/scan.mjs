@@ -107,6 +107,23 @@ if (existsSync(engineModules)) {
   }
 }
 }
+// models, fonts, datasets and code that are not packages: the register (docs/third-party/LICENCES.md) is where they are read and logged,
+// so every row that ships or is trained on must name an allowed licence (I2: models, fonts, datasets)
+{
+  const reg = join(repo, "docs", "third-party", "LICENCES.md");
+  if (existsSync(reg)) {
+    const SPDX = /(Own work|public domain|MIT-0|MIT|Apache-2\.0|BSD-[23]-Clause|ISC|CC0(?:-1\.0)?|CC-BY(?:-[\d.]+)?|OFL(?:-1\.1)?|Zlib|Unlicense|0BSD)/i;
+    for (const line of readFileSync(reg, "utf8").split("\n")) {
+      if (!line.startsWith("|") || /^\|[-\s|]+\|$/.test(line) || /^\| Item \|/.test(line)) continue;
+      const c = line.split("|").slice(1, -1).map((x) => x.trim());
+      if (c.length < 4 || !/^(\*\*)?(in product|in code|training data)/i.test(c[3])) continue;
+      const m = SPDX.exec(c[2]);
+      // "CC-BY 3.0" reads as CC-BY-3.0; a row that names no allowed licence at all is reported as it is written
+      const name = m ? m[1].replace(/^CC-BY (\d)/i, "CC-BY-$1").replace(/^CC0$/i, "CC0-1.0").replace(/^public domain$/i, "Unlicense").replace(/^OFL$/i, "OFL-1.1").replace(/^CC-BY$/i, "CC-BY-4.0") : c[2].slice(0, 60);
+      add("register", c[0].replace(/`/g, "").slice(0, 80), "", name, "LICENCES.md");
+    }
+  }
+}
 const seen = new Map();
 for (const r of rows) seen.set(`${r.kind}:${r.name}@${r.version}:${r.licence}`, r);
 const all = [...seen.values()].sort((a, b) => a.v.localeCompare(b.v) || a.name.localeCompare(b.name));

@@ -8,11 +8,11 @@
 import { keptMinor, todayIn } from "@financer/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { requireAuth } from "../app.js";
+import { requireAuth, requireWriter } from "../app.js";
 import { computeBudgetMonth } from "../budget-service.js";
 import { dataQuality } from "../data-quality.js";
 import { dueItems, PAY_KINDS } from "../due-service.js";
-import { FLOW_ROLLUP_FROM, refreshAnalyticsRollup, rollupFlow } from "../flow-sql.js";
+import { FLOW_ROLLUP_FROM, rebuildAnalyticsRollup, refreshAnalyticsRollup, rollupFlow } from "../flow-sql.js";
 import { computeInsights } from "../insights-service.js";
 
 const Query = z.object({
@@ -35,6 +35,14 @@ const pct = (part: bigint, whole: bigint) => (whole > 0n ? Number((part * 1000n)
 
 export async function homeRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
+
+  /** Refills the stored rollup from the live data. Normally unnecessary (writes keep it right); this is the repair. */
+  app.post("/api/analytics/rebuild", async (request) => {
+    const a = requireWriter(request);
+    await rebuildAnalyticsRollup(pool, a.householdId);
+    const n = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM analytics_rollup WHERE household_id = $1", [a.householdId]);
+    return { ok: true, lines: n.rows[0]?.n ?? 0 };
+  });
 
   app.get("/api/home", async (request) => {
     const a = requireAuth(request);

@@ -136,3 +136,22 @@ describe("the pack list and the consent rule", () => {
     await app.close();
   });
 });
+
+describe("the install route in the real app (E4.2)", () => {
+  it("refuses a person who is not signed in, for the list and for an install", async () => {
+    const { freshApp } = await import("./helpers.js");
+    const { app, close } = await freshApp();
+    try {
+      expect((await app.inject({ method: "GET", url: "/api/models/packs" })).statusCode).toBe(401);
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/models/install",
+        headers: { "x-financer-csrf": "1", "content-type": "application/json" },
+        payload: { pack: "stt-english", consent: true },
+      });
+      expect(res.statusCode).toBe(401);
+    } finally {
+      await close();
+    }
+  });
+});

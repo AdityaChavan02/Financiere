@@ -221,3 +221,32 @@ describe("the analytics rollup equals the live view after any history of writes"
     expect(linesSeen).toBeGreaterThan(50);
   }, 120_000);
 });
+
+describe("rebuilding the rollup (E2.1)", () => {
+  it("refills a damaged rollup so it equals the live view again", async () => {
+    const f = await freshApp();
+    try {
+      const c = new Client(f.app);
+      const reg = await c.req("POST", "/api/auth/register", { householdName: "Rebuild", name: "Owner", email: "rebuild@example.com", password: "a long test password", currency: "INR" });
+      expect(reg.statusCode).toBe(201);
+      const hh = (await f.app.pool.query("SELECT id FROM households LIMIT 1")).rows[0]?.id as string;
+      const acct = c.json<{ account: { id: string } }>(
+        await c.req("POST", "/api/accounts", { name: "Main", kind: "bank", currency: "INR", openingBalanceMinor: "0", openingDate: "2026-01-01" }),
+      ).account.id;
+      for (const [d, amt] of [["2026-10-01", -45000], ["2026-10-02", -12000], ["2026-10-03", 500000]] as const) {
+        await f.app.pool.query("INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee) VALUES ($1,$2,$3,$4,'x')", [hh, acct, d, amt]);
+      }
+      await refreshAnalyticsRollup(f.app.pool, hh);
+      expect((await f.app.pool.query(MISMATCHES, [hh])).rowCount).toBe(0);
+      // damage it the way a bug or a restore could: drop some lines and change another
+      await f.app.pool.query("DELETE FROM analytics_rollup WHERE household_id = $1 AND amount_minor < 0", [hh]);
+      await f.app.pool.query("UPDATE analytics_rollup SET amount_minor = amount_minor + 7 WHERE household_id = $1", [hh]);
+      expect((await f.app.pool.query(MISMATCHES, [hh])).rowCount).toBeGreaterThan(0);
+      const r = await c.req("POST", "/api/analytics/rebuild", {});
+      expect(r.statusCode).toBe(200);
+      expect((await f.app.pool.query(MISMATCHES, [hh])).rowCount).toBe(0);
+    } finally {
+      await f.close();
+    }
+  });
+});

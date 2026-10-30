@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { installPack, packInstalled, totalBytes } from "./install.js";
 import { PACKS, findPack } from "./packs.js";
@@ -6,12 +6,14 @@ import { PACKS, findPack } from "./packs.js";
 type JobState = { state: "downloading" | "installed" | "failed"; file?: string; error?: string };
 
 /** Model packs at setup: list what is installed, and install one only when the person says yes (option B). */
-export function registerModelPacks(app: FastifyInstance, opts: { modelsDir: string; prefix?: string; fetchImpl?: typeof fetch }): void {
+export function registerModelPacks(app: FastifyInstance, opts: { modelsDir: string; prefix?: string; fetchImpl?: typeof fetch; requireSignIn?: (request: FastifyRequest) => void }): void {
   const jobs = new Map<string, JobState>();
   const installBody = z.object({ pack: z.string().max(60), consent: z.literal(true) });
 
   app.register(
     async (r) => {
+      // the app passes its own sign-in check: a download starts only for a signed-in person who said yes (E4.2)
+      if (opts.requireSignIn) r.addHook("preHandler", async (request) => opts.requireSignIn?.(request));
       r.get("/packs", async () =>
         PACKS.map((p) => ({
           id: p.id,

@@ -45,6 +45,12 @@ export function rollupFlow(extra = "TRUE") {
  * Brings the household's rollup up to date before a screen reads it. Cheap when nothing has changed; the database
  * takes the same lock the writers take, so the read never sees a half-written change.
  */
+/** Throws the household's stored rollup away and refills it from the live view (a whole-household mark, then a refresh). */
+export async function rebuildAnalyticsRollup(db: Pick<pg.Pool, "query">, householdId: string): Promise<void> {
+  await db.query("SELECT analytics_mark_household($1)", [householdId]);
+  await db.query("SELECT analytics_rollup_refresh($1)", [householdId]);
+}
+
 export async function refreshAnalyticsRollup(db: Pick<pg.Pool, "query">, householdId: string): Promise<void> {
   await db.query("SELECT analytics_rollup_refresh($1)", [householdId]);
 }

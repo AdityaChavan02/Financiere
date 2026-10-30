@@ -13,7 +13,7 @@ import { type Plan, planFor } from "./intent-map.js";
 import { isManipulative, REFUSAL } from "./guard.js";
 import { type Learned, matchLearned } from "./learned.js";
 import { type Lookups, runWrite } from "./runners.js";
-import { addDays, DEFAULT_CURRENCY, endOfMonth, startOfMonth, todayIn } from "@financer/core";
+import { addDays, DEFAULT_CURRENCY, endOfMonth, parseMinor, startOfMonth, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
 
 type Json = Record<string, unknown>;
@@ -136,9 +136,9 @@ export function detectIntent(raw: string): Intent {
       t,
     );
   if (add?.[1]) {
-    const amt = Number(add[1].replace(/,/g, ""));
-    if (Number.isFinite(amt) && amt > 0)
-      return { kind: "add", amountMinor: BigInt(Math.round(amt * 100)), term: (add[2] ?? "").trim() };
+    // the one money reader: an amount it would refuse ("1,23") is not guessed
+    const amt = parseMinor(add[1], DEFAULT_CURRENCY);
+    if (amt !== null && amt > 0n) return { kind: "add", amountMinor: amt, term: (add[2] ?? "").trim() };
   }
   const spent = /(?:spend|spent|spending)\b.*?\b(?:on|for|at)\s+([a-z][a-z &'-]{1,40})/.exec(t);
   if (spent?.[1]) {

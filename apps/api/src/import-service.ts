@@ -280,10 +280,18 @@ export async function commitStaged(
         o.householdCurrency
       ).toUpperCase();
       const opening = s.openingBalances.find((b) => b.account === name || (name === "" && b.account === ""));
-      const balance = opening?.amountMinor ?? meta?.balanceMinor ?? 0n;
       const earliest = [...s.transactions.filter((t) => t.account === name).map((t) => t.date)].sort()[0];
+      // an OFX balance is the CLOSING balance on the statement date (I-028); the account view adds every transaction to the
+      // opening balance, so the opening is the closing minus the file's own movement up to that date
+      const closing = !opening && s.format === "ofx" && meta?.balanceDate ? meta : null;
+      const balance = closing
+        ? closing.balanceMinor -
+          s.transactions
+            .filter((t) => t.account === name && t.date <= (closing.balanceDate as string))
+            .reduce((sum, t) => sum + t.amountMinor, 0n)
+        : (opening?.amountMinor ?? meta?.balanceMinor ?? 0n);
       // opening balance sits the day before the first transaction so running balances line up
-      const openingDate = opening?.date ?? meta?.balanceDate ?? (earliest ? earliest : o.today);
+      const openingDate = opening?.date ?? (closing ? undefined : meta?.balanceDate) ?? (earliest ? earliest : (meta?.balanceDate ?? o.today));
       const ins = await db.query<{ id: string }>(
         `INSERT INTO accounts (household_id, name, kind, currency, institution, opening_balance_minor, opening_date,
                                owner_user_id)

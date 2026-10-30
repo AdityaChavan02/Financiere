@@ -134,3 +134,16 @@ Open: the first-run step that offers the model packs after setup; Warren's repli
 - Hinglish: batch 2 and a second exam written. Exam 1 67.3% raw, exam 2 88.0% raw (written in the same hand as the training, optimistic). Gate not met; Hinglish stays off pending native review and a third exam.
 - Tests: the two stand-in-encoder tests in intent-model.test.ts needed fixture sentences the word reader agrees with (no assertion loosened). Intent and agent tests 59 of 59, intent gate checks pass. Full API run on its own database (financer_a1): 626 of 626 in 82 files (765 s).
 - Own test database for this session: financer_a1 (created; nothing dropped elsewhere).
+
+## Update 30/10/2026 (night, G series): G-P0 and the first part of G-P1b
+
+Done and tested:
+- I-028 (OFX double count) was real, not just derived from the SQL: a new account made from an OFX statement with a closing balance of 10,000.00 and 1,501.00 of movement showed 11,501.00. The opening balance is now the statement's closing balance minus the file's own movement up to the statement date (`import-service.ts`); the account shows 10,000.00. Test in `formats-backup.test.ts` failed before the change and passes after.
+- One money reader: the assistant's "add 450 for coffee" read its amount with a float (`Math.round(x * 100)`), a second reader. It now uses `parseMinor`, so an amount the reader refuses ("1,2,3") is not turned into money. `one-money-reader.test.ts` also fails if any server or core code (outside tests, seed data and the spreadsheet-cell formatter) multiplies a float by 100 into minor units.
+- Trades CSV cash: checked, no bug. A purchase of 10 units at 3,500 with a 25 fee on a 50,000.00 account leaves it worth 49,975.00 (the cash goes out, the holding comes in). Test added; it also undoes its import.
+- Full API run on its own database: 630 of 630 in 83 files (759 s).
+- G-P0: `cargo test` 16 of 16 again. Clean-machine and upgrade test plan: `docs/CLEAN-MACHINE-TEST.md`, with a read-only check script `apps/desktop/scripts/clean-machine-check.ps1` (syntax-checked, not run; it needs an installed build).
+
+Not done in G-P0 (and why): the release-build test of the licence and integrity dialogs and `release.mjs` end to end both need a built installer, which stays unbuilt until the owner says so. The clean-machine run needs a second Windows machine (owner item J3).
+
+Still open in G-P1b: layout memory that re-proves itself, mutation tests for the gate, a looser duplicate key with tombstones, transfer pairing only after confirmation, category by full path, blank-date repair options on screen, first-sheet-only reading, password-protected PDF message, 8-page OCR cap, PDF wrapped rows, card sign handling on the staged path, safe undo that spares edited rows, and the browser click-throughs. G-P1a waits for the owner's other-bank statements. G-P2 to G-P5 not started; several need a CA or CFA (G-P3, G-P4) or the owner's decisions.

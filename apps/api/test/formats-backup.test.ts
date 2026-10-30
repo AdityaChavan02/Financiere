@@ -231,6 +231,26 @@ describe("OFX", () => {
   });
 });
 
+describe("OFX new account (I-028)", () => {
+  const withBalance = `<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>INR<BANKACCTFROM><ACCTID>1122334455<ACCTTYPE>SAVINGS</BANKACCTFROM>
+<BANKTRANLIST>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260110<TRNAMT>-999.00<FITID>B-1<NAME>AMAZON</STMTTRN>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20260120<TRNAMT>2500.00<FITID>B-2<NAME>REFUND</STMTTRN>
+</BANKTRANLIST><LEDGERBAL><BALAMT>10000.00<DTASOF>20260131</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+
+  it("a new account made from a statement shows the statement's closing balance, not closing plus its own movement", async () => {
+    const st = await stage(c, "closing.ofx", withBalance);
+    const name = st.json().summary.accountNames[0]?.name ?? "";
+    const r = await commit(c, st.json().sessionId, { accountMap: { [name]: { create: true } } });
+    expect(c.json<{ transactions: number }>(r).transactions).toBe(2);
+    const bal = await app.pool.query(
+      "SELECT balance_minor::text AS b FROM account_balances WHERE account_id = (SELECT id FROM accounts WHERE name = $1)",
+      [name || "Imported account"],
+    );
+    expect(bal.rows[0]?.b).toBe("1000000");
+  });
+});
+
 describe("other tools' CSVs", () => {
   it("detects Mint and imports with tags and category creation", async () => {
     const csv = [
@@ -271,6 +291,22 @@ describe("other tools' CSVs", () => {
     );
     expect(s.res.statusCode).toBe(400);
     expect(s.json().error.message).toMatch(/Import statement/);
+  });
+});
+
+describe("trades CSV and the account's worth (G-P1b)", () => {
+  it("a purchase moves money from cash into the holding: the account is worth less only by the fee, not by the price twice", async () => {
+    const demat = c.json<{ account: { id: string } }>(
+      await c.req("POST", "/api/accounts", { name: "Demat cash check", kind: "investment", currency: "INR", openingBalanceMinor: "5000000", openingDate: "2026-01-01" }),
+    ).account.id;
+    const st = await stage(c, "buy.csv", ["date,ticker,qty,price,fee,side", "2026-02-01,INFY,10,3500,25,buy"].join("\n"));
+    const done = await commit(c, st.json().sessionId, { accountMap: { "": { accountId: demat } } });
+    expect(done.statusCode).toBe(201);
+    const w = await app.pool.query("SELECT balance_minor::text AS b FROM account_balances WHERE account_id = $1", [demat]);
+    // 50,000.00 opening - 35,025.00 cash out + 35,000.00 of units held = 49,975.00
+    expect(w.rows[0]?.b).toBe("4997500");
+    // the trade tests below start from an empty trades table
+    expect((await c.req("DELETE", `/api/import/batches/${c.json<{ batchId: string }>(done).batchId}`)).statusCode).toBe(200);
   });
 });
 

@@ -267,7 +267,7 @@ Execute F3 under STANDING RULES. Offer the language at the very first screen (be
 
 ## G. The original product phases (from PLAN-V2 to V6, REMAINING-WORK-AUDIT, MASTER-STATUS)
 
-### G-P0. Safety net and installer proof  `PART`
+### G-P0. Safety net and installer proof  `PART` (30/10/2026: cargo test 16 of 16; I-028 confirmed real and fixed with a test; clean-machine plan and check script written, not run. Open: release-build dialog test and release.mjs run need an installer (not until the owner says), clean-machine run needs the second machine)
 ```
 Execute G-P0 under STANDING RULES. (a) Keep an automated release-build test of the licence and integrity dialogs. (b) Run cargo test in apps/desktop/src-tauri (not run this session) and fix. (c) Clean-machine and upgrade-over-old-data installer tests: write the test plan and scripts; the second Windows machine or a VM is the owner's (J3). (d) Check proof test I-028 (OFX double count) and run release.mjs end to end once (--no-publish).
 ```
@@ -277,7 +277,7 @@ Execute G-P0 under STANDING RULES. (a) Keep an automated release-build test of t
 Execute G-P1a under STANDING RULES with the anonymised statements the owner provides (savings and credit card: HDFC, SBI, Axis, Kotak, others). Add each as a fixture (anonymised, no real numbers kept that identify anyone), make the reader prove balances, add bank-layout detection to packages/core/src/import/bank.ts, and add them to apps/api/test/parsing-benchmark.test.ts. Print only labels or shapes when examining owner files, never contents.
 ```
 
-### G-P1b. Import gaps and unverified items  `OPEN`
+### G-P1b. Import gaps and unverified items  `PART` (30/10/2026: one money reader enforced by a test and the assistant's float reader replaced; trades CSV cash checked, no bug; the other items are still open, see MASTER-STATUS)
 ```
 Execute G-P1b under STANDING RULES. Do each with a test: layout memory that re-proves itself (A3 in PLAN-V3); mutation tests for the gate (A8); a looser duplicate key with a wider window and tombstones (O7); transfer pairing only after the person confirms (O8); category by full path with kind from the file (O4); trades CSV cash double count; blank-date repair options on screen (owner rule 7); verify first-sheet-only reading (I-004), password-protected PDF message, 8-page OCR cap (P-034), PDF wrapped rows, card sign handling (I-009) on the staged path; safe undo that spares manually edited rows; browser click-through of Import and Transactions; Dr/Cr column choice clicked in a browser. One amount reader everywhere: assert with a test that no other money parser exists in the repo.
 ```

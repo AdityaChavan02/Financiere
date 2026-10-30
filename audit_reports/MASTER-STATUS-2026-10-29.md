@@ -111,3 +111,19 @@ Tests:
 Shared-tree note: while this work ran, another session committed E2 and E4/F3 onto the same branch and edited the same rollup files. Its design replaced the one written here, and only its version is in the repository. The consistency test in the repository is its version. This session's own version of that test was run against three broken copies of the migration (refund-link, transaction-edit and settings marks removed); each one failed the test. The repository's version has not been put through those copies.
 
 Still open after E2: no separate rebuild command (a whole-household mark refills everything); `findMerchantByHandle` still scans the merchant list on each call (not measured as a cost); K2 `cargo test` for the desktop crate not yet run in this session.
+## Update 30/10/2026 (late afternoon): a clean full run, and E4, F3, D4 and K2
+
+Clean full API run: 621 of 621 tests pass in 81 files (718 s), on its own database (`financer_scale`) so no other session could touch it, with the rollup that keeps credits and debits in separate rows. The rollup, home and worked-example tests also pass on the desktop's PGlite (19 of 19). An earlier run of mine failed four tests for one real reason: the rollup added a day's credits and debits for the same account and category into one line, so uncategorised income and spending came out 1,000 short in the CA worked example. The consistency test now compares credits and debits separately and would have caught it.
+
+Measured on the scale household (40,000 rows, single call after warm-up): home 130 ms, insights 70 ms, categories 34 ms, search 37 ms; budgets 400, 400, 200, 80.
+
+Done and tested since the last update:
+- E4 consent screen: Settings, Shortcuts, "Language and speech files". Size, source and licence are named; nothing is fetched until "Yes, download"; "Not now" sends no install request (browser-tested). The pack list now carries its source host.
+- F3: a language selector in the header of the sign-in, register, join and reset screens (each language in its own script), and the choice is saved on the person's profile so it follows them to another device (browser-tested across two devices). Two existing language tests were repaired (the sidebar is now found by landmark role; the right-to-left check waits for the language words to load).
+- D4: a card waiting for a tap is read out as a question when Speak replies is on ("Record 450 rupees spent at Coffee. Accept?"), English only until the Hindi wording is reviewed.
+- K2: `pnpm gate:release` runs the licence scan and the intent gate. The intent gate could never pass on this machine (it split `C:\Program Files\nodejs\node.exe` at the space); fixed.
+- Totals: web 128, core 532, desktop 14, `cargo test` 16, language spec 5, model-packs spec 2, voice-pill spec 9 (2 skip by design, they need a recorded voice).
+
+Working with two sessions on one tree: the dev Postgres on port 55433 has the default `financer` database, which another session's test runs reset (`DROP SCHEMA public CASCADE`), and one run of mine deadlocked with it. Use a separate database per session (`financer_scale` and `financer_dbg` exist) by setting `DATABASE_URL` for the test command.
+
+Open: the first-run step that offers the model packs after setup; Warren's replies in other languages (templates need native review); the Hindi spoken confirmation; the model install route needs no sign-in (CSRF header and consent only: fine on a local install, tighten before hosted use); no separate rebuild command for the rollup.

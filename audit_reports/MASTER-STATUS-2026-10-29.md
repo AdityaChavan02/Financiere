@@ -89,3 +89,25 @@ Open (measured, not done):
 - Hinglish intent data; per-language slot lists and per-language gates.
 - Speech: first audio about 1 s per sentence (target 400 ms); Indian-language speech pack not published (owner decision on hosting).
 - Owner and lawyer items: `audit_reports/LAWYER-PACK.md`, native reviews, consent for recordings.
+
+## Update 30/10/2026 (evening): E2 speed, and what the shared branch looks like now
+
+Two commits on `accuracy-import-gate` answer E2. `9e341a7` (another session) adds the stored rollup (migration 044) with credits and debits kept apart. `9e13e56` (this session) fixes the brand lookup that the insights rules run for every payment.
+
+Measured on the same 40,000-row household, seven requests each, median wall time, machine about 45% loaded by other apps:
+- `/api/home` 489 ms before the change, 427 ms with the rollup only, 79 ms with the brand lookup fixed too.
+- `/api/insights` 533 ms before, 470 ms with the rollup only, 56 ms with both.
+- The full JSON of `/api/home`, `/api/insights`, `/api/budgets?month=2026-10` and `/api/categories` is identical before and after (no difference).
+- Where the time went (CPU profile): `findMerchant` in `packages/core` scanned every spelling in the merchant dictionary for every payment the insights rules looked at, about 1.1 s of CPU across the profiled requests. The rollup removed the full-history view scans, but not this.
+
+Tests:
+- `scale.test.ts`: 4 of 4 pass in both full API runs below.
+- `packages/core`: 532 pass in 34 files, including a new check that the indexed brand lookup and the whole-table reference scan agree on 2,000 generated narrations.
+- `tools/intent/exam-guard.mjs` passes; `tools/licences/scan.mjs`: 905 packages, all fine.
+- Full API suite, run 1 (621 tests): 620 pass; `insights-income` "still warns once..." failed once. It passed on three reruns and in a six-file group run. Run 1 overlapped with another session's activity on the same test database.
+- Full API suite, run 2: 620 pass; `i18n-extract` "every string registered" failed because a commit landed mid-run (`6c92424`). It passes when run alone.
+- No single clean full run yet. The suite should be run once more when no other session is using the test database.
+
+Shared-tree note: while this work ran, another session committed E2 and E4/F3 onto the same branch and edited the same rollup files. Its design replaced the one written here, and only its version is in the repository. The consistency test in the repository is its version. This session's own version of that test was run against three broken copies of the migration (refund-link, transaction-edit and settings marks removed); each one failed the test. The repository's version has not been put through those copies.
+
+Still open after E2: no separate rebuild command (a whole-household mark refills everything); `findMerchantByHandle` still scans the merchant list on each call (not measured as a cost); K2 `cargo test` for the desktop crate not yet run in this session.

@@ -3,7 +3,7 @@
 Kept by hand. Newest entries at the top of each section. Every number here is copied from a log or a test run, with the
 run named. An item moves to "Fixed" only when a test or a measurement shows it. Owner actions are in the last section.
 
-Last updated: 30/10/2026 (D1 speech out, committed in `29cb2c3`; then the fp16 check, the credits and notice work (I1), and the recording lists, which are not yet committed at the time of writing).
+Last updated: 30/10/2026 (evening): E2 closed (O-08 moved to F-20; the brand lookup is F-21). Before that: 30/10/2026 (D1 speech out, committed in `29cb2c3`; then the fp16 check, the credits and notice work (I1), and the recording lists, which are not yet committed at the time of writing).
 
 ## A. Open: errors not solved
 
@@ -16,7 +16,6 @@ Last updated: 30/10/2026 (D1 speech out, committed in `29cb2c3`; then the fp16 c
 | O-05 | Speed | First audio under 400 ms not met: 8-bit model takes about 5.3 s for 2.8 s of audio | Probe, 30/10, warm, 3 runs | A faster model that keeps quality (see O-06) or shorter first chunks |
 | O-06 | Speed, fp16 model | fp16 model (163 MB) is fast (1.5 s for 3.2 s audio) but wrong: English word errors 26.7%, Hindi 62.4%, and the Hindi clip for sentence 0 is completely silent | Round trip with `KOKORO_MODEL=model_fp16.onnx`, 30/10 | Unknown cause (probably fp16 arithmetic on the CPU). Not fixed. fp16 rejected for now |
 | O-07 | Tests | `feedback.test.ts`: "suggestion: ..." message is not routed to feedback.submit. It also fails with my speech route removed, so it was already failing | API suite, 30/10 | Owner's agent routing is affected; to investigate |
-| O-08 | Tests | `scale.test.ts`: home answers in 1324 ms and insights in 1120 ms against a 400 ms guard, on a loaded machine | API suite, 30/10 | Known item E2 |
 | O-09 | Measurement | The round trip has 12 sentences per language, about 70 words. One word is about 1.4 points, so small gaps are noise | `audit_reports/TTS-KOKORO.md` | A larger set: the recording lists in `docs/voice-recording/` |
 | O-10 | Measurement | The listener is not a perfect reference. Its own word error on real Hindi speech is 5.1% (FLEURS), so part of any round-trip error is the listener's | `docs/INDIC-SPEECH-AND-VOICES.md` | Real recordings from native speakers (J2) |
 | O-11 | Measurement | "तनख्वाह" heard as "तन्ख्वाह" is scored as an error, though it is a legal spelling | Round trip, 30/10 | Spelling-variant table in the scorer |
@@ -26,6 +25,8 @@ Last updated: 30/10/2026 (D1 speech out, committed in `29cb2c3`; then the fp16 c
 | O-19 | Recording lists | The Hindi and Marathi sentences were written by me, not by a native speaker | `docs/voice-recording/phrases.json` | Native review of all 102 lines per language before anyone reads them aloud |
 | O-20 | Recording lists | Consent wording is a draft; it has not been checked by a lawyer or translated | `docs/voice-recording/consent-draft.md` | Lawyer (I3) and native translation before the first recording |
 | O-15 | Docs | Fixed on 30/10: the docs said B1 and D2 were blocked on the terms. The owner had accepted them, the model files were already in place, and the translations had been run on 29/10 | `docs/NEXT-PROMPTS.md`, `docs/third-party/LICENCES.md` | Closed: both rows corrected |
+| F-20 | `scale.test.ts`: home and insights each over the 400 ms guard for a 40,000-row household (was O-08, 1324 ms and 1120 ms on a loaded machine) | Stored rollup (migration 044, `9e341a7`), then a brand lookup that scanned every spelling for every payment (`9e13e56`). Median wall time: home 489 → 79 ms, insights 533 → 56 ms; full JSON identical before and after | `scale.test.ts` passes in both full API runs; `analytics-rollup.test.ts`; `MASTER-STATUS` update 30/10 (evening) |
+| F-21 | Insights rules spent most of their CPU in `findMerchant` (about 1.1 s across the profiled requests) | Spellings indexed by first word; prefix spellings always checked; ties resolved in the original order | `merchantDictionary.test.ts`: 2,000 generated narrations agree with the whole-table scan; core suite 532 pass |
 | F-18 | D2 voices could not be used: the model was not in ONNX form and had not been measured | Exported with `tools/tts/export_vits_onnx.py`; checked against PyTorch with all random draws zeroed at four lengths (`tools/tts/check_vits_onnx.py`, PASS); Marathi round trip with `tools/asr/vits_roundtrip.mts`: 2.5% word errors for both speakers | `TTS-VITS-RASA.md` |
 | F-19 | Toolkit licence unread (O-23) | MIT, read from the installed package; dependency MIT | `LICENCES.md` |
 | F-17 | B1 provenance (was O-21) | The input builder is in the repo (`tools/intent/export-for-translation.mjs`, commit 8ef886f). Rebuilt with 30 per intent, the output is byte-identical to the input used on 29/10 | `cmp` check, 30/10 | Closed. Command: `node tools/intent/export-for-translation.mjs <out.json> 30` |

@@ -365,3 +365,19 @@ describe("PDF statement text", () => {
     expect(parsePdfStatementText("", { currency: "INR" }).warnings.join(" ")).toMatch(/scan or a photo/);
   });
 });
+
+describe("ISIN in a trades file", () => {
+  it("keeps a valid ISIN, and drops a mistyped one with a warning instead of trusting it", () => {
+    const t = parseTradesTable(
+      [
+        ["Date", "Account", "Ticker", "ISIN", "Qty", "Price"],
+        ["2026-01-02", "Demat", "RELIANCE", "ine002a01018", "5", "2900"],
+        ["2026-01-03", "Demat", "RELIANCE", "INE002A01019", "5", "2900"],
+        ["2026-01-04", "Demat", "TCS", "", "1", "4000"],
+      ],
+      { currency: "INR" },
+    );
+    expect(t.trades.map((x) => x.isin)).toEqual(["INE002A01018", "", ""]);
+    expect(t.warnings.join(" ")).toMatch(/INE002A01019.*not a valid ISIN/);
+  });
+});

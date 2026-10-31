@@ -285,3 +285,30 @@ describe("search reaches the family ledger", () => {
     for (const t of ["property", "holding", "policy", "fund", "pending"]) expect(types.has(t), t).toBe(true);
   });
 });
+
+describe("net worth history", () => {
+  type History = { currency: string; since: string; points: { month: string; date: string; netMinor: string }[] };
+  it("ends at today's figure from the dashboard, keeps the last recorded day of each month, and never invents the months in between", async () => {
+    const me = owner.json<{ user: { id: string } }>(await owner.req("GET", "/api/auth/me")).user.id;
+    await app.pool.query(
+      `INSERT INTO net_worth_snapshots (user_id, household_id, snapshot_date, currency, net_minor, assets_minor, liabilities_minor, liquid_minor, locked_minor)
+       SELECT $1, household_id, d::date, trim(currency), n, n, 0, n, 0 FROM users u JOIN households h ON h.id = u.household_id,
+              (VALUES ('2026-01-10', 100000), ('2026-01-28', 150000), ('2026-03-05', 300000)) AS v(d, n) WHERE u.id = $1`,
+      [me],
+    );
+    const hist = owner.json<History>(await owner.req("GET", "/api/reports/net-worth-history"));
+    const dash = owner.json<Dash>(await owner.req("GET", "/api/reports/dashboard"));
+    const months = hist.points.map((p) => p.month);
+    expect(months.slice(0, 2)).toEqual(["2026-01", "2026-03"]);
+    expect(hist.points[0]).toMatchObject({ date: "2026-01-28", netMinor: "150000" });
+    expect(months).not.toContain("2026-02");
+    expect(hist.points[hist.points.length - 1]?.netMinor).toBe(dash.netWorth.netMinor);
+    expect(hist.since).toBe("2026-01-10");
+  });
+  it("is private to the person: another member's history is their own", async () => {
+    const mine = owner.json<History>(await owner.req("GET", "/api/reports/net-worth-history"));
+    const theirs = member.json<History>(await member.req("GET", "/api/reports/net-worth-history"));
+    expect(theirs.points.map((p) => p.month)).not.toContain("2026-01");
+    expect(mine.points.length).toBeGreaterThan(theirs.points.length);
+  });
+});

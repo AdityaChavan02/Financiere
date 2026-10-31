@@ -165,3 +165,103 @@ describe("a locked PDF (G-P1b)", () => {
   });
 });
 
+
+describe("layout memory (G-P1b)", () => {
+  const mapping = { date: 0, description: 1, debit: 2, credit: 3, balance: 4 };
+  const rows = [
+    { date: "2026-04-01", description: "TEA", amountMinor: "-45000", balanceMinor: "955000" },
+    { date: "2026-04-02", description: "SALARY", amountMinor: "5000000", balanceMinor: "5955000" },
+  ];
+  const sig = "txn date|narration|withdrawal amt.|deposit amt.|closing balance";
+  const newAccount = async (name: string) =>
+    c.json<{ account: { id: string } }>(
+      await c.req("POST", "/api/accounts", { name, kind: "bank", currency: "INR", openingBalanceMinor: "0", openingDate: "2026-01-01" }),
+    ).account.id;
+
+  it("remembers the column match of a statement that added up, and gives it back for the same headings", async () => {
+    const accountId = await newAccount("Layout one");
+    const res = await c.req("POST", "/api/import/commit", { accountId, rows, filename: "apr.csv", layout: { signature: sig, mapping } });
+    expect(res.statusCode).toBe(201);
+    const got = c.json<{ mapping: typeof mapping | null }>(await c.req("GET", `/api/import/layouts?signature=${encodeURIComponent(sig)}`));
+    expect(got.mapping).toEqual(mapping);
+    const other = c.json<{ mapping: unknown }>(await c.req("GET", `/api/import/layouts?signature=${encodeURIComponent("date|details|amount")}`));
+    expect(other.mapping).toBeNull();
+  });
+
+  it("does not remember a layout from a statement that has no balances to prove it", async () => {
+    const accountId = await newAccount("Layout two");
+    const bare = rows.map((r) => ({ ...r, balanceMinor: null }));
+    const sig2 = "date|memo|amount";
+    const res = await c.req("POST", "/api/import/commit", { accountId, rows: bare, filename: "bare.csv", layout: { signature: sig2, mapping: { date: 0, description: 1, amount: 2 } } });
+    expect(res.statusCode).toBe(201);
+    const got = c.json<{ mapping: unknown }>(await c.req("GET", `/api/import/layouts?signature=${encodeURIComponent(sig2)}`));
+    expect(got.mapping).toBeNull();
+  });
+
+  it("does not remember a layout when the statement is refused as not adding up", async () => {
+    const accountId = await newAccount("Layout three");
+    const wrong = [rows[0], { ...rows[1], balanceMinor: "1" }];
+    const res = await c.req("POST", "/api/import/commit", { accountId, rows: wrong, filename: "bad.csv", layout: { signature: "bad|sig", mapping } });
+    expect(res.statusCode).toBe(422);
+    const got = c.json<{ mapping: unknown }>(await c.req("GET", `/api/import/layouts?signature=${encodeURIComponent("bad|sig")}`));
+    expect(got.mapping).toBeNull();
+  });
+});
+
+describe("category step of the import review (G-P2)", () => {
+  const rows = [
+    { date: "2026-05-01", description: "ZZ UNKNOWN SHOP", amountMinor: "-10000", balanceMinor: "990000" },
+    { date: "2026-05-02", description: "ZZ UNKNOWN SHOP", amountMinor: "-20000", balanceMinor: "970000" },
+    { date: "2026-05-03", description: "QQ OTHER PLACE", amountMinor: "-5000", balanceMinor: "965000" },
+  ];
+  const account = async (name: string) =>
+    c.json<{ account: { id: string } }>(
+      await c.req("POST", "/api/accounts", { name, kind: "bank", currency: "INR", openingBalanceMinor: "1000000", openingDate: "2026-01-01" }),
+    ).account.id;
+  const category = async () => {
+    const list = c.json<{ categories: { id: string; name: string }[] }>(await c.req("GET", "/api/categories")).categories;
+    return list[0]?.id as string;
+  };
+
+  it("groups the rows by payee and lists the ones with no category first", async () => {
+    const accountId = await account("Cat preview");
+    const res = c.json<{ groups: { payee: string; rows: number; totalMinor: string; categoryId: string | null }[]; payees: number }>(
+      await c.req("POST", "/api/import/category-preview", { accountId, rows: rows.map(({ balanceMinor: _b, ...r }) => r) }),
+    );
+    expect(res.payees).toBe(2);
+    expect(res.groups[0]).toMatchObject({ payee: "ZZ UNKNOWN SHOP", rows: 2, totalMinor: "-30000", categoryId: null });
+  });
+
+  it("applies a category chosen in the review to every row of that payee, and remembers it for the next import", async () => {
+    const accountId = await account("Cat commit");
+    const categoryId = await category();
+    const res = await c.req("POST", "/api/import/commit", {
+      accountId,
+      rows,
+      filename: "may.csv",
+      categoryChoices: [{ payee: "ZZ UNKNOWN SHOP", categoryId }],
+    });
+    expect(res.statusCode).toBe(201);
+    const t = await app.pool.query("SELECT payee, category_id, categorized_by FROM transactions WHERE account_id = $1 ORDER BY payee", [accountId]);
+    const shop = t.rows.filter((r) => r.payee === "ZZ UNKNOWN SHOP");
+    expect(shop).toHaveLength(2);
+    expect(shop.every((r) => r.category_id === categoryId && r.categorized_by === "user")).toBe(true);
+    expect(t.rows.find((r) => r.payee === "QQ OTHER PLACE")?.category_id).toBeNull();
+    // the next preview of the same payee already carries the choice
+    const again = c.json<{ groups: { payee: string; categoryId: string | null; by: string }[] }>(
+      await c.req("POST", "/api/import/category-preview", { accountId, rows: rows.map(({ balanceMinor: _b, ...r }) => r) }),
+    );
+    expect(again.groups.find((g) => g.payee === "ZZ UNKNOWN SHOP")).toMatchObject({ categoryId, by: "learned" });
+  });
+
+  it("refuses a category that is not the household's", async () => {
+    const accountId = await account("Cat bad");
+    const res = await c.req("POST", "/api/import/commit", {
+      accountId,
+      rows,
+      filename: "bad.csv",
+      categoryChoices: [{ payee: "ZZ UNKNOWN SHOP", categoryId: "11111111-1111-4111-8111-111111111111" }],
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});

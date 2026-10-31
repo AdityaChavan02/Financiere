@@ -81,6 +81,19 @@ describe("securities", () => {
   });
 });
 
+describe("ISIN", () => {
+  it("checks the check digit, refuses the same ISIN twice and keeps a valid one", async () => {
+    const bad = await c.req("POST", "/api/securities", { ticker: "RELX", isin: "INE002A01019" });
+    expect(bad.statusCode).toBe(400);
+    const ok = await c.req("POST", "/api/securities", { ticker: "RELIANCE", exchange: "NSE", isin: "ine002a01018" });
+    expect(ok.statusCode).toBe(201);
+    const again = await c.req("POST", "/api/securities", { ticker: "RIL2", exchange: "BSE", isin: "INE002A01018" });
+    expect(again.statusCode).toBe(409);
+    const list = c.json<{ securities: { ticker: string; isin: string }[] }>(await c.req("GET", "/api/securities"));
+    expect(list.securities.find((s) => s.ticker === "RELIANCE")?.isin).toBe("INE002A01018");
+  });
+});
+
 describe("trades, balances and gains", () => {
   it("a buy moves cash into holdings, so the account is worth the same until the price moves", async () => {
     const before = await balance(demat);

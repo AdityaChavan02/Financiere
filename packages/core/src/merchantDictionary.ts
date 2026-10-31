@@ -800,6 +800,26 @@ cab2: cabs india, taxi stand, ola outstation, uber go, uber moto
 
 # Pet supplies
 pet2: pets world, petcare, the pet store
+
+# Cafes & coffee
+thirdwave2: third wave, third wave roasters
+sleepyowl: sleepy owl, sleepy owl coffee
+
+# Fast food
+ovenstory: ovenstory
+
+# Maid & cleaning
+housejoy: housejoy, house joy
+
+# Cloud, software & apps
+truecaller: truecaller
+
+# Home & kitchen goods
+kitchen2: milton, tupperware, cello world, cello, borosil, signoraware, nayasa
+
+# Gadgets & accessories
+noisewear: gonoise, nexxbase, noise smartwatch
+dyson: dyson india, dyson technology
 `;
 
 /** Categories of the transfer kind: money moves, nothing is earned or spent, so both directions stay there. */

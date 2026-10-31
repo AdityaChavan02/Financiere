@@ -60,8 +60,10 @@ export async function valuationRoutes(app: FastifyInstance): Promise<void> {
     const id = Uuid.parse(request.params.id);
     await ownAccount(a.householdId, id, a.userId);
     const { rows } = await pool.query(
-      `SELECT id, to_char(valued_on,'YYYY-MM-DD') AS "valuedOn", amount_minor::text AS "amountMinor", note
-         FROM account_valuations WHERE account_id = $1 ORDER BY valued_on DESC LIMIT 500`,
+      `SELECT v.id, to_char(v.valued_on,'YYYY-MM-DD') AS "valuedOn", v.amount_minor::text AS "amountMinor", v.note,
+              (SELECT sum(t.amount_minor)::text FROM transactions t
+                WHERE t.account_id = v.account_id AND t.posted_on = v.valued_on AND t.kind = 'reconciliation') AS "adjustmentMinor"
+         FROM account_valuations v WHERE v.account_id = $1 ORDER BY v.valued_on DESC LIMIT 500`,
       [id],
     );
     return { valuations: rows };

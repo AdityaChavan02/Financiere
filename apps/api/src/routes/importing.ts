@@ -15,6 +15,7 @@ import {
   extractStatementDetails,
   gateStatement,
   groupStatements,
+  CategoryPreview,
   ImportCommit,
   type ImportRow,
   rowKeys,
@@ -23,7 +24,7 @@ import {
   Uuid,
 } from "@financer/core";
 import type { FastifyInstance } from "fastify";
-import { categoriseRows, toCategorizedBy } from "../categorise-service.js";
+import { categoriseRows, learnChoice, toCategorizedBy } from "../categorise-service.js";
 import { requireAuth, requireWriter } from "../app.js";
 import { recordAccountDetails } from "../account-details-service.js";
 import { audit } from "../audit.js";
@@ -209,6 +210,18 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         })),
         { hintSecret: app.config.FIELD_ENCRYPTION_KEY ?? "", rules },
       );
+      // categories the person chose in the review step win over every automatic choice, for every row of that payee
+      const chosen = new Map(input.categoryChoices.map((c) => [c.payee, c.categoryId]));
+      if (chosen.size > 0) {
+        const mine = await pool.query<{ id: string }>("SELECT id FROM categories WHERE household_id = $1 AND id = ANY($2::uuid[])", [
+          a.householdId,
+          [...new Set(chosen.values())],
+        ]);
+        const ok = new Set(mine.rows.map((r) => r.id));
+        for (const [payee, id] of chosen) if (!ok.has(id)) throw badRequest(`Unknown category for ${payee}`);
+        for (const [payee, id] of chosen)
+          await learnChoice(pool, a.userId, a.householdId, payee, id, app.config.FIELD_ENCRYPTION_KEY ?? "");
+      }
 
       const result = await withTransaction(pool, async (client) => {
         const batch = await client.query<{ id: string }>(
@@ -253,13 +266,14 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
         );
         input.rows.forEach((r, i) => {
           if (absorbed.has(keys[i] as string)) return;
-          const chosen = categorised[i];
+          const auto = categorised[i];
+          const picked = chosen.get(r.description);
           dates.push(r.date);
           amounts.push(r.amountMinor);
           payees.push(r.description);
           memos.push(r.reference);
-          cats.push(chosen?.categoryId ?? null);
-          by.push(toCategorizedBy(chosen?.provenance ?? null));
+          cats.push(picked ?? auto?.categoryId ?? null);
+          by.push(picked ? "user" : toCategorizedBy(auto?.provenance ?? null));
           extKeys.push(keys[i] as string);
         });
         // rows the person deleted on purpose earlier stay deleted (their keys are kept in transaction_tombstones)
@@ -324,6 +338,13 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           source: input.filename,
         });
       }
+      // only a layout whose balances added up is remembered, so the memory never holds an unproven guess
+      if (verified && input.layout)
+        await pool.query(
+          `INSERT INTO import_layouts (household_id, signature, mapping) VALUES ($1,$2,$3)
+           ON CONFLICT (household_id, signature) DO UPDATE SET mapping = $3, used = import_layouts.used + 1, updated_at = now()`,
+          [a.householdId, input.layout.signature, JSON.stringify(input.layout.mapping)],
+        );
       await audit(pool, request, "import.commit", "import_batch", result.batchId, {
         imported: result.imported,
         skipped: result.skipped,
@@ -331,6 +352,70 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(201).send({ ...result, verification: verified ? "verified" : "unverified", possibleDuplicates, refundsFound });
     },
   );
+
+  /**
+   * The category step of the review: the rows about to be imported grouped by payee, each with the category the one
+   * categoriser would give it and how it chose. Nothing is written; the person's changes come back with the commit.
+   */
+  app.post("/category-preview", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request) => {
+    const a = requireWriter(request);
+    const input = CategoryPreview.parse(request.body);
+    const own = await pool.query("SELECT 1 FROM accounts WHERE id = $1 AND household_id = $2 AND acct_editable(id, $3)", [
+      input.accountId,
+      a.householdId,
+      a.userId,
+    ]);
+    if (!own.rowCount) throw badRequest("That account does not exist");
+    const done = await categoriseRows(
+      pool,
+      a.householdId,
+      a.userId,
+      input.rows.map((r) => ({
+        narration: `${r.description} ${r.reference}`.trim(),
+        payee: r.description,
+        memo: r.reference,
+        amountMinor: BigInt(r.amountMinor),
+        postedOn: r.date,
+        accountId: input.accountId,
+      })),
+      { hintSecret: app.config.FIELD_ENCRYPTION_KEY ?? "", rules: await loadRules(pool, a.householdId) },
+    );
+    const groups = new Map<string, { payee: string; rows: number; totalMinor: bigint; votes: Map<string, number>; by: string; why: string }>();
+    input.rows.forEach((r, i) => {
+      const g = groups.get(r.description) ?? { payee: r.description, rows: 0, totalMinor: 0n, votes: new Map(), by: "", why: "" };
+      g.rows += 1;
+      g.totalMinor += BigInt(r.amountMinor);
+      const c = done[i];
+      const id = c?.categoryId ?? "";
+      g.votes.set(id, (g.votes.get(id) ?? 0) + 1);
+      if (c?.categoryId && !g.by) {
+        g.by = c.provenance ?? "";
+        g.why = c.why;
+      }
+      groups.set(r.description, g);
+    });
+    const list = [...groups.values()]
+      .map((g) => {
+        const top = [...g.votes.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? "";
+        return { payee: g.payee, rows: g.rows, totalMinor: g.totalMinor.toString(), categoryId: top || null, by: top ? g.by : "", why: top ? g.why : "" };
+      })
+      // the ones with no category first, then by how many rows they cover
+      .sort((x, y) => Number(x.categoryId !== null) - Number(y.categoryId !== null) || y.rows - x.rows)
+      .slice(0, 200);
+    return { groups: list, payees: groups.size };
+  });
+
+  /** The column match remembered for a statement's headings, or null. The browser proves it again before using it. */
+  app.get<{ Querystring: { signature?: string } }>("/layouts", async (request) => {
+    const a = requireAuth(request);
+    const signature = (request.query.signature ?? "").slice(0, 600);
+    if (!signature) throw badRequest("Give the statement's headings");
+    const r = await pool.query<{ mapping: unknown }>(
+      "SELECT mapping FROM import_layouts WHERE household_id = $1 AND signature = $2",
+      [a.householdId, signature],
+    );
+    return { mapping: r.rows[0]?.mapping ?? null };
+  });
 
   app.get("/batches", async (request) => {
     const a = requireWriter(request);

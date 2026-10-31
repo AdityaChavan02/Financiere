@@ -219,3 +219,34 @@ export async function computeWealth(
     ],
   };
 }
+
+/**
+ * Records what the person could see as their net worth today (one row per person per day, replaced if recorded again). The
+ * history is only what was recorded: a day nobody recorded is absent, never worked out afterwards.
+ */
+export async function recordNetWorth(
+  pool: Pick<pg.Pool, "query">,
+  input: { householdId: string; userId: string; currency: string; today: string; fxLookbackDays: number },
+): Promise<Wealth> {
+  const w = await computeWealth(pool, input);
+  await pool.query(
+    `INSERT INTO net_worth_snapshots (user_id, household_id, snapshot_date, currency, net_minor, assets_minor, liabilities_minor,
+                                      liquid_minor, locked_minor, not_counted)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+     ON CONFLICT (user_id, snapshot_date) DO UPDATE
+       SET currency = $4, net_minor = $5, assets_minor = $6, liabilities_minor = $7, liquid_minor = $8, locked_minor = $9, not_counted = $10`,
+    [
+      input.userId,
+      input.householdId,
+      input.today,
+      input.currency,
+      w.netMinor.toString(),
+      w.assetsMinor.toString(),
+      w.liabilitiesMinor.toString(),
+      w.liquidMinor.toString(),
+      w.lockedMinor.toString(),
+      w.otherCurrencyAccounts + w.otherCurrencyItems,
+    ],
+  );
+  return w;
+}

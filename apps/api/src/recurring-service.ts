@@ -489,6 +489,21 @@ export const recurringMaintainHandler: import("./jobs.js").JobHandler = async (_
     const cfg = await loadHouseholdSettings(pool, h.id);
     await prepareDueRecipes(pool, registry, todayIn(cfg.timezone), h.id);
   }
+  // each person's net worth for the day is recorded, so the history line has a point for every day the app ran
+  const { recordNetWorth } = await import("./wealth-service.js");
+  for (const h of hh.rows) {
+    const cfg = await loadHouseholdSettings(pool, h.id);
+    const info = await pool.query<{ currency: string }>("SELECT trim(currency) AS currency FROM households WHERE id = $1", [h.id]);
+    const people = await pool.query<{ id: string }>("SELECT id FROM users WHERE household_id = $1 AND NOT disabled", [h.id]);
+    for (const p of people.rows)
+      await recordNetWorth(pool, {
+        householdId: h.id,
+        userId: p.id,
+        currency: info.rows[0]?.currency ?? "INR",
+        today: todayIn(cfg.timezone),
+        fxLookbackDays: cfg.fxLookbackDays,
+      }).catch(() => undefined);
+  }
   const { enqueue } = await import("./jobs.js");
   await enqueue(
     pool,

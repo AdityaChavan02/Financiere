@@ -9,6 +9,7 @@ import {
   gainByTerm,
   IsoDateString,
   isLongTerm,
+  isValidIsin,
   parseDecimal,
   todayIn,
   Uuid,
@@ -69,6 +70,7 @@ const SecurityInput = z.object({
     .trim()
     .toUpperCase()
     .regex(/^([A-Z]{2}[A-Z0-9]{9}[0-9])?$/, "An ISIN is 12 characters")
+    .refine((s) => s === "" || isValidIsin(s), "That ISIN does not pass its check digit. Check it for a typing mistake")
     .default(""),
 });
 
@@ -111,6 +113,10 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
     sec.post("/", async (request, reply) => {
       const a = requireWriter(request);
       const i = SecurityInput.parse(request.body);
+      if (i.isin) {
+        const dup = await pool.query<{ ticker: string }>("SELECT ticker FROM securities WHERE household_id = $1 AND isin = $2 LIMIT 1", [a.householdId, i.isin]);
+        if (dup.rowCount) throw conflict(`That ISIN is already ${dup.rows[0]?.ticker}`);
+      }
       try {
         const { rows } = await pool.query<{ id: string }>(
           `INSERT INTO securities (household_id, ticker, name, currency, asset_class, sub_class, exchange, isin)
@@ -139,6 +145,10 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       const a = requireWriter(request);
       const id = Uuid.parse(request.params.id);
       const i = SecurityInput.partial().extend({ archived: z.boolean().optional() }).parse(request.body);
+      if (i.isin) {
+        const dup = await pool.query<{ ticker: string }>("SELECT ticker FROM securities WHERE household_id = $1 AND isin = $2 AND id <> $3 LIMIT 1", [a.householdId, i.isin, id]);
+        if (dup.rowCount) throw conflict(`That ISIN is already ${dup.rows[0]?.ticker}`);
+      }
       const used = await pool.query("SELECT 1 FROM trades WHERE security_id = $1 LIMIT 1", [id]);
       if (i.currency !== undefined && used.rowCount)
         throw conflict("The currency cannot change once there are trades");

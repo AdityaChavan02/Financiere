@@ -168,6 +168,11 @@ describe("valuations", () => {
       await c.req("POST", `/api/accounts/${acc}/valuations`, { valuedOn: today, amountMinor: "65000" }),
     );
     expect(r2.adjustmentMinor).toBe("-5000"); // replaced, not stacked
+    // the list says what each reconciliation changed, so an adjustment is never silent
+    const seen = c.json<{ valuations: { valuedOn: string; adjustmentMinor: string | null }[] }>(
+      await c.req("GET", `/api/accounts/${acc}/valuations`),
+    );
+    expect(seen.valuations.find((v) => v.valuedOn === today)?.adjustmentMinor).toBe("-5000");
 
     const adj = await app.pool.query(
       "SELECT count(*)::int AS n FROM transactions WHERE account_id=$1 AND kind='reconciliation'",

@@ -170,6 +170,14 @@ export const WIDGETS: WidgetDef[] = [
     defaultOn: true,
   },
   {
+    id: "networth-history",
+    title: "Net worth over time",
+    description: "What you were worth at the end of each month.",
+    group: "charts",
+    defaultSize: "m",
+    defaultOn: true,
+  },
+  {
     id: "flow-sankey",
     title: "Where the money flowed",
     description: "What came in and where it went or stayed.",
@@ -206,6 +214,7 @@ export const DEFAULT_ORDER = [
   "cashflow-chart",
   "spending-donut",
   "networth-mix",
+  "networth-history",
   "flow-sankey",
   "accounts",
   "latest-activity",

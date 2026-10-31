@@ -7,7 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
 import { FLOW_FROM, flow } from "../flow-sql.js";
-import { computeWealth } from "../wealth-service.js";
+import { computeWealth, recordNetWorth } from "../wealth-service.js";
 
 const Range = z.object({
   months: z.coerce.number().int().min(1).max(36).default(6),
@@ -138,6 +138,56 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
           kept: sumOf(sameMonthsPrev, (r) => r.kept),
         }),
       },
+    };
+  });
+
+  /**
+   * Net worth over time: the last day recorded in each month for this person's own view, newest last. Today is recorded
+   * first, so the line always ends at the figure the dashboard shows. Months nobody recorded are not in the list.
+   */
+  app.get("/net-worth-history", async (request) => {
+    const a = requireAuth(request);
+    const today = todayIn(a.settings.timezone);
+    await recordNetWorth(pool, {
+      householdId: a.householdId,
+      userId: a.userId,
+      currency: a.currency,
+      today,
+      fxLookbackDays: a.settings.fxLookbackDays,
+    });
+    const { rows } = await pool.query<{
+      month: string;
+      day: string;
+      net: string;
+      assets: string;
+      liabilities: string;
+      liquid: string;
+      not_counted: number;
+    }>(
+      `SELECT DISTINCT ON (to_char(snapshot_date,'YYYY-MM')) to_char(snapshot_date,'YYYY-MM') AS month,
+              to_char(snapshot_date,'YYYY-MM-DD') AS day, net_minor::text AS net, assets_minor::text AS assets,
+              liabilities_minor::text AS liabilities, liquid_minor::text AS liquid, not_counted
+         FROM net_worth_snapshots
+        WHERE user_id = $1 AND currency = $2 AND snapshot_date > ($3::date - interval '25 months')
+        ORDER BY to_char(snapshot_date,'YYYY-MM'), snapshot_date DESC`,
+      [a.userId, a.currency, today],
+    );
+    const first = await pool.query<{ day: string }>(
+      "SELECT to_char(min(snapshot_date),'YYYY-MM-DD') AS day FROM net_worth_snapshots WHERE user_id = $1 AND currency = $2",
+      [a.userId, a.currency],
+    );
+    return {
+      currency: a.currency,
+      since: first.rows[0]?.day ?? today,
+      points: rows.map((r) => ({
+        month: r.month,
+        date: r.day,
+        netMinor: r.net,
+        assetsMinor: r.assets,
+        liabilitiesMinor: r.liabilities,
+        liquidMinor: r.liquid,
+        notCounted: r.not_counted,
+      })),
     };
   });
 

@@ -67,6 +67,10 @@ export interface PlanAssumptions {
   /** health cover wanted, in months of household spending */
   healthCoverMonths: number;
   riskProfile: RiskProfile;
+  /** how far either way, in percentage points a year, the range around the held-mix projection reaches */
+  rangePct: number;
+  /** the person's own estimate of tax on growth, in percent; 0 shows the projection before tax only */
+  taxOnGrowthPct: number;
 }
 
 export const DEFAULT_ASSUMPTIONS: PlanAssumptions = {
@@ -78,6 +82,8 @@ export const DEFAULT_ASSUMPTIONS: PlanAssumptions = {
   termCoverMultiple: 12,
   healthCoverMonths: 12,
   riskProfile: "balanced",
+  rangePct: 2,
+  taxOnGrowthPct: 0,
 };
 
 export interface PlanInputs {
@@ -157,6 +163,19 @@ export interface Plan {
   };
   allocation: Allocation;
   blendedReturnPct: number;
+  /**
+   * What the money looks like at the horizon if nothing is moved: grown at the return of the mix actually held today, with a
+   * range either side. Null when nothing is invested yet. The tax figure is only the person's own estimate and is null at 0.
+   */
+  heldMix: {
+    returnPct: number;
+    rangePct: number;
+    lowMinor: bigint;
+    midMinor: bigint;
+    highMinor: bigint;
+    taxOnGrowthPct: number;
+    afterTaxMidMinor: bigint | null;
+  } | null;
   atHorizon: {
     nominalMinor: bigint;
     realMinor: bigint;
@@ -346,6 +365,24 @@ export function buildPlan(
   });
   const nominal = end.value;
   const real = nominal / (1 + a.inflationPct / 100) ** years;
+
+  // ---- the same savings left in the mix that is held today, with a range either side and the person's own tax estimate
+  let heldMix: Plan["heldMix"] = null;
+  if (poolToday > 0n) {
+    const heldReturn = blendedReturn(current, a.returns);
+    const at = (r: number) => simulate(start, saving0, months, r, a.incomeGrowthPct);
+    const mid = at(heldReturn);
+    const growth = Math.max(0, mid.value - start - mid.contributed);
+    heldMix = {
+      returnPct: pct(heldReturn),
+      rangePct: a.rangePct,
+      lowMinor: big(at(heldReturn - a.rangePct).value),
+      midMinor: big(mid.value),
+      highMinor: big(at(heldReturn + a.rangePct).value),
+      taxOnGrowthPct: a.taxOnGrowthPct,
+      afterTaxMidMinor: a.taxOnGrowthPct > 0 ? big(mid.value - (growth * a.taxOnGrowthPct) / 100) : null,
+    };
+  }
 
   // ---- independence: the pot that could pay for the household's spending, in the money of that day
   const numberToday = fiAt(0);
@@ -560,6 +597,7 @@ export function buildPlan(
     },
     allocation,
     blendedReturnPct: pct(blended),
+    heldMix,
     atHorizon: {
       nominalMinor: big(nominal),
       realMinor: big(real),
@@ -603,5 +641,7 @@ export function normaliseAssumptions(raw: unknown): PlanAssumptions {
     healthCoverMonths: Math.round(clampNum(r.healthCoverMonths, 0, 60, d.healthCoverMonths)),
     riskProfile:
       profile === "conservative" || profile === "growth" || profile === "balanced" ? profile : d.riskProfile,
+    rangePct: clampNum(r.rangePct, 0.5, 5, d.rangePct),
+    taxOnGrowthPct: clampNum(r.taxOnGrowthPct, 0, 40, d.taxOnGrowthPct),
   };
 }

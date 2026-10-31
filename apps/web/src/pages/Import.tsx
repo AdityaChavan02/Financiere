@@ -6,7 +6,9 @@ import {
   applyRepair,
   type ChosenFix,
   findRepair,
+  chooseMapping,
   gateStatement,
+  layoutSignature,
   type Repair,
   detectHeaderRow,
   formatLocale,
@@ -22,6 +24,7 @@ import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { DuplicateReview } from "@/components/DuplicateReview";
+import { ImportCategories } from "@/components/ImportCategories";
 import { ImportOther } from "@/components/ImportOther";
 import { RowIssuesPanel } from "@/components/RowIssues";
 import { MoneyText } from "@/components/money";
@@ -73,6 +76,9 @@ export function ImportPage() {
     refundsFound?: number;
   } | null>(null);
   const [error, setError] = useState<string | undefined>();
+  const [layoutNote, setLayoutNote] = useState<"remembered" | "dropped" | null>(null);
+  // categories chosen in the review step, by payee
+  const [categoryChoices, setCategoryChoices] = useState<Record<string, string>>({});
   const [dragOver, setDragOver] = useState(false);
   const [repairs, setRepairs] = useState<Repair[]>([]);
   const [fixes, setFixes] = useState<ChosenFix[]>([]);
@@ -123,11 +129,19 @@ export function ImportPage() {
         file,
       );
       const h = detectHeaderRow(res.rows);
+      // a layout remembered from an earlier statement with the same headings, proved again on this file before it is used
+      const sig = layoutSignature(res.rows[h] ?? []);
+      const stored = sig
+        ? await api<{ mapping: Partial<ColumnMapping> | null }>(`/api/import/layouts?signature=${encodeURIComponent(sig)}`).catch(() => null)
+        : null;
+      const choice = chooseMapping(res.rows, h, suggestMapping(res.rows[h] ?? []), stored?.mapping ?? null, currency);
+      setLayoutNote(choice.note === null ? null : choice.source === "remembered" ? "remembered" : "dropped");
+      setCategoryChoices({});
       setParsed({ filename: res.filename || file.name, rows: res.rows, truncated: res.truncated });
       setHeaderRow(h);
       setRepairs([]);
       setFixes([]);
-      setMapping(suggestMapping(res.rows[h] ?? []));
+      setMapping(choice.mapping);
       setStep("map");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "That file could not be read.");
@@ -187,6 +201,11 @@ export function ImportPage() {
         accountId: account.id,
         filename: parsed.filename,
         repairsApplied: repairs.length,
+        // kept by the server only when the statement's balances add up
+        layout: { signature: layoutSignature(parsed.rows[headerRow] ?? []), mapping },
+        categoryChoices: Object.entries(categoryChoices)
+          .filter(([payee]) => normalized.rows.some((r) => r.description === payee))
+          .map(([payee, categoryId]) => ({ payee, categoryId })),
         rows: normalized.rows.map((r: ImportRow) => ({
           line: r.line,
           date: r.date,
@@ -393,7 +412,11 @@ export function ImportPage() {
           />
           <CardBody className="space-y-5">
             <p className="text-sm text-muted-foreground">
-              {trl("We guessed these from the header row. Fix any that look wrong.")}
+              {layoutNote === "remembered"
+                ? trl("The columns were matched the way they were the last time this layout was imported and checked. Fix any that look wrong.")
+                : layoutNote === "dropped"
+                  ? trl("A layout remembered from an earlier import no longer fits this file, so the columns were guessed afresh from the header row. Fix any that look wrong.")
+                  : trl("We guessed these from the header row. Fix any that look wrong.")}
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={trl("Header row")} help="The row that names the columns.">
@@ -690,6 +713,15 @@ export function ImportPage() {
             </div>
             {normalized.rows.length > 15 ? (
               <p className="text-sm text-muted-foreground">…and {normalized.rows.length - 15} more.</p>
+            ) : null}
+            {normalized.rows.length > 0 && normalized.proof.status !== "broken" ? (
+              <ImportCategories
+                accountId={account.id}
+                rows={normalized.rows}
+                currency={currency}
+                choices={categoryChoices}
+                onChoose={(payee, id) => setCategoryChoices((c) => ({ ...c, [payee]: id }))}
+              />
             ) : null}
             <p className="text-sm text-muted-foreground">
               {trl("Importing the same file again is safe: rows already in your books are skipped.")}

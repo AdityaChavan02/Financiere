@@ -4,6 +4,7 @@
  * exact, deterministic and testable on its own.
  */
 import { type IsoDate, parseDate, toIso } from "./dates.js";
+import { readIsin } from "./isin.js";
 import { exponentOf } from "./money.js";
 
 export interface StagedSplit {
@@ -43,6 +44,8 @@ export interface StagedTrade {
   feeMinor: bigint;
   currency: string;
   name: string;
+  /** A valid ISIN from the file, or "" (a bad one is dropped with a warning); it identifies the security before the ticker does. */
+  isin?: string;
 }
 
 export interface StagedAccount {
@@ -684,10 +687,14 @@ export function parseTradesTable(table: (string | number | null | undefined)[][]
     }
     if (/^sell|^s$/.test(side) && !qty.startsWith("-")) qty = `-${qty}`;
     const cur = pick(r, headers, "currency") || o.currency;
+    const isinCell = pick(r, headers, "isin");
+    const isin = readIsin(isinCell);
+    if (isinCell && !isin) out.warnings.push(`Row ${line}: "${isinCell}" is not a valid ISIN, so it was ignored and the ticker was used.`);
     out.trades.push({
       line,
       date,
       account: pick(r, headers, "account"),
+      isin,
       ticker,
       qty,
       price,

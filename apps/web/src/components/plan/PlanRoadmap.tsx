@@ -46,6 +46,8 @@ export interface Assumptions {
   termCoverMultiple: number;
   healthCoverMonths: number;
   riskProfile: Profile;
+  rangePct: number;
+  taxOnGrowthPct: number;
 }
 export interface PlanData {
   currency: string;
@@ -101,6 +103,15 @@ export interface PlanData {
       investedMinor: string;
     };
     blendedReturnPct: number;
+    heldMix: {
+      returnPct: number;
+      rangePct: number;
+      lowMinor: string;
+      midMinor: string;
+      highMinor: string;
+      taxOnGrowthPct: number;
+      afterTaxMidMinor: string | null;
+    } | null;
     atHorizon: { nominalMinor: string; realMinor: string; contributedMinor: string; growthMinor: string };
     independence: {
       annualExpenseTodayMinor: string;
@@ -359,6 +370,36 @@ export function PlanRoadmap() {
           </p>
         </Card>
       </section>
+
+      {p.heldMix ? (
+        <Card className="p-5">
+          <h3 className="text-sm font-semibold">{trl("If you change nothing")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {trl("Your savings left in the mix you hold today grow at about {rate}% a year. In {horizon} that is between {low} and {high}, most likely about {mid}.", {
+              rate: p.heldMix.returnPct,
+              horizon: p.horizonLabel,
+              low: fmtCompact(p.heldMix.lowMinor, cur),
+              high: fmtCompact(p.heldMix.highMinor, cur),
+              mid: fmtCompact(p.heldMix.midMinor, cur),
+            })}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {trl("The range is {range} points a year either side of that growth. It is a range, not a promise.", { range: p.heldMix.rangePct })}
+          </p>
+          {p.heldMix.afterTaxMidMinor ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {trl("After the {tax}% tax on growth you set, the middle figure is about {value}.", {
+                tax: p.heldMix.taxOnGrowthPct,
+                value: fmtCompact(p.heldMix.afterTaxMidMinor, cur),
+              })}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {trl("These figures are before tax. Set your own tax estimate under the assumptions to see them after tax.")}
+            </p>
+          )}
+        </Card>
+      ) : null}
 
       {BigInt(p.dueInHorizon.dueMinor) > 0n ? (
         <Card
@@ -955,6 +996,20 @@ function AssumptionsDialog({
               draft.withdrawalRatePct,
               (n) => setDraft({ ...draft, withdrawalRatePct: n }),
               "Lower is safer. 3 to 4% is common.",
+            )}
+            {field(
+              "Range around the projection",
+              draft.rangePct,
+              (n) => setDraft({ ...draft, rangePct: n }),
+              "Points a year either side of the expected growth.",
+              "points",
+            )}
+            {field(
+              "Tax on growth (your estimate)",
+              draft.taxOnGrowthPct,
+              (n) => setDraft({ ...draft, taxOnGrowthPct: n }),
+              "Leave at 0 to see everything before tax. Ask an adviser for the right figure.",
+              "%",
             )}
             {field(
               "Emergency fund",

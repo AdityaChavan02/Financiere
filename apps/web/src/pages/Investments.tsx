@@ -761,6 +761,7 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
   const [subClass, setSubClass] = useState("stock");
   const [exchange, setExchange] = useState("");
+  const [isin, setIsin] = useState("");
   const [currency, setCurrency] = useState(me.data?.household.currency ?? DEFAULT_CURRENCY);
   const [error, setError] = useState<string | undefined>();
   const save = useMutation({
@@ -785,6 +786,7 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
           subClass,
           assetClass: ASSET_OF[subClass] ?? "equity",
           exchange,
+          isin: isin.replace(/\s+/g, ""),
           currency,
         });
       }}
@@ -803,6 +805,9 @@ function SecurityForm({ onDone }: { onDone: () => void }) {
       </Field>
       <Field label={trl("Full name")}>
         {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />}
+      </Field>
+      <Field label={trl("ISIN (optional)")} help={trl("The 12-character code on your contract note or statement, like INE002A01018. It lets imports find this security however a broker spells it.")}>
+        {(p) => <Input {...p} value={isin} onChange={(e) => setIsin(e.target.value.toUpperCase())} maxLength={14} className="tnum" />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label={trl("Kind")}>

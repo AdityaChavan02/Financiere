@@ -209,10 +209,49 @@ export const ImportCommit = z.object({
     })
     .optional(),
   filename: z.string().max(200).default(""),
+  /** Categories chosen in the review step, for every row whose description is that payee. They win over automatic choices. */
+  categoryChoices: z.array(z.object({ payee: z.string().max(500), categoryId: Uuid })).max(500).default([]),
+  /** The column match used, kept for the next statement with the same headings once this one is verified. */
+  layout: z
+    .object({
+      signature: z.string().min(1).max(600),
+      mapping: z.object({
+        date: z.number().int().min(0).max(200),
+        description: z.number().int().min(0).max(200),
+        reference: z.number().int().min(0).max(200).optional(),
+        amount: z.number().int().min(0).max(200).optional(),
+        debit: z.number().int().min(0).max(200).optional(),
+        credit: z.number().int().min(0).max(200).optional(),
+        balance: z.number().int().min(0).max(200).optional(),
+        flag: z.number().int().min(0).max(200).optional(),
+        flagDebit: z.array(z.string().max(30)).max(20).optional(),
+        flagCredit: z.array(z.string().max(30)).max(20).optional(),
+        dateOrder: z.enum(["dmy", "mdy"]).optional(),
+        invertSign: z.boolean().optional(),
+      }),
+    })
+    .optional(),
   /** Details the bank printed on the statement (customer ID, holder, branch...). Only the known fields are kept. */
   details: z.record(z.enum(DETAIL_FIELDS), z.string().max(400)).optional(),
 });
 export type ImportCommit = z.infer<typeof ImportCommit>;
+
+/** The rows of a statement about to be imported, for the category step of the review (nothing is written). */
+export const CategoryPreview = z.object({
+  accountId: Uuid,
+  rows: z
+    .array(
+      z.object({
+        date: IsoDateString,
+        description: z.string().max(500),
+        reference: z.string().max(200).default(""),
+        amountMinor: MinorString,
+      }),
+    )
+    .min(1)
+    .max(20000),
+});
+export type CategoryPreview = z.infer<typeof CategoryPreview>;
 
 // ---------------------------------------------------------------- organise: tags, merchants, splits
 export const TagInput = z.object({

@@ -550,15 +550,25 @@ export async function commitStaged(
       }
       let secId = secIds.get(t.ticker.toUpperCase());
       if (!secId) {
-        const found = await db.query<{ id: string }>(
-          "SELECT id FROM securities WHERE household_id = $1 AND upper(ticker) = upper($2) ORDER BY exchange LIMIT 1",
-          [householdId, t.ticker],
-        );
+        // the ISIN names a security exactly; the ticker is only what one broker calls it
+        const isin = t.isin ?? "";
+        const byIsin = isin
+          ? await db.query<{ id: string }>("SELECT id FROM securities WHERE household_id = $1 AND isin = $2 LIMIT 1", [householdId, isin])
+          : null;
+        const found =
+          byIsin && byIsin.rows.length > 0
+            ? byIsin
+            : await db.query<{ id: string }>(
+                "SELECT id FROM securities WHERE household_id = $1 AND upper(ticker) = upper($2) ORDER BY exchange LIMIT 1",
+                [householdId, t.ticker],
+              );
         secId = found.rows[0]?.id;
+        if (secId && isin)
+          await db.query("UPDATE securities SET isin = $2 WHERE id = $1 AND isin = ''", [secId, isin]);
         if (!secId) {
           const ins = await db.query<{ id: string }>(
-            "INSERT INTO securities (household_id, ticker, name, currency) VALUES ($1,$2,$3,$4) RETURNING id",
-            [householdId, t.ticker.slice(0, 30), t.name.slice(0, 100), acct.currency],
+            "INSERT INTO securities (household_id, ticker, name, currency, isin) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+            [householdId, t.ticker.slice(0, 30), t.name.slice(0, 100), acct.currency, isin],
           );
           secId = ins.rows[0]?.id as string;
         }

@@ -338,6 +338,8 @@ interface Valuation {
   valuedOn: string;
   amountMinor: string;
   note: string;
+  /** the adjusting entry this reconciliation made, when the recorded balance differed (signed), else null */
+  adjustmentMinor: string | null;
 }
 
 export function ValueDialogBody({ account, onDone }: { account: Account; onDone: () => void }) {
@@ -356,11 +358,19 @@ export function ValueDialogBody({ account, onDone }: { account: Account; onDone:
       (await api<{ valuations: Valuation[] }>(`/api/accounts/${account.id}/valuations`)).valuations,
   });
   const save = useMutation({
-    mutationFn: (body: object) => api(`/api/accounts/${account.id}/valuations`, { method: "POST", body }),
-    onSuccess: async () => {
+    mutationFn: (body: object) =>
+      api<{ adjustmentMinor?: string }>(`/api/accounts/${account.id}/valuations`, { method: "POST", body }),
+    onSuccess: async (res) => {
       await invalidateMoney(qc);
       await qc.invalidateQueries({ queryKey: ["valuations", account.id] });
-      toast.success(hasRegister ? "Balance reconciled" : "Value updated");
+      const gap = BigInt(res.adjustmentMinor ?? "0");
+      toast.success(
+        !hasRegister
+          ? trl("Value updated")
+          : gap === 0n
+            ? trl("Balance reconciled. It already matched.")
+            : trl("Balance reconciled. One adjusting entry of {amount} closed the gap.", { amount: fmt(gap < 0n ? -gap : gap, account.currency) }),
+      );
       onDone();
     },
     onError: (e) => setError(errorMessage(e)),
@@ -426,6 +436,13 @@ export function ValueDialogBody({ account, onDone }: { account: Account; onDone:
                 <span className="text-muted-foreground">{dateLabel(v.valuedOn)}</span>
                 <span className="tnum">
                   {fmt(liability ? -BigInt(v.amountMinor) : BigInt(v.amountMinor), account.currency)}
+                  {v.adjustmentMinor ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {BigInt(v.adjustmentMinor) > 0n
+                        ? trl("Adjusted up by {amount} to match", { amount: fmt(BigInt(v.adjustmentMinor), account.currency) })
+                        : trl("Adjusted down by {amount} to match", { amount: fmt(-BigInt(v.adjustmentMinor), account.currency) })}
+                    </span>
+                  ) : null}
                 </span>
                 <Button
                   size="icon"

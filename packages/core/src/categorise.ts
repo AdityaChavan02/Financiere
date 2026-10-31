@@ -155,7 +155,7 @@ export function categoriseNarration(
     const target = amountMinor < 0n ? hit.entry.category : hit.entry.credit;
     const node = target ? catalogueNodeByName(target) : undefined;
     if (!target || !node || !kindFits(node.kind, amountMinor)) continue;
-    return {
+    const found: CategoriseResult = {
       categoryName: target,
       categoryId: null,
       source: "dictionary",
@@ -165,6 +165,20 @@ export function categoriseNarration(
         : `${title(hit.alias)} is usually ${target}.`,
       info,
     };
+    // scored: a generic word ("fuel", "rent") is weaker than a household model that is sure; a brand is not
+    if (hit.entry.generic && info.kind !== "person") {
+      const m = ctx.model?.({ narration, amountMinor, info });
+      if (m && safe(m.categoryId) && m.confidence > found.confidence)
+        return {
+          categoryName: null,
+          categoryId: m.categoryId,
+          source: "model",
+          confidence: m.confidence,
+          why: "Lines like this one went under this category before. It is a guess: check it.",
+          info,
+        };
+    }
+    return found;
   }
 
   // a person on the other end: the line cannot say what it was for

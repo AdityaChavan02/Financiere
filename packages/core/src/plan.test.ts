@@ -4,6 +4,7 @@ import {
   buildPlan,
   DEFAULT_ASSUMPTIONS,
   HORIZONS,
+  normaliseAssumptions,
   type PlanInputs,
   targetAllocation,
 } from "./plan.js";
@@ -182,5 +183,47 @@ describe("buildPlan protection and steps", () => {
     expect(plan.dueInHorizon.canSaveMinor).toBe(12_000_000n);
     expect(plan.dueInHorizon.gapMinor).toBe(18_000_000n);
     expect(plan.steps.some((s) => s.id === "due")).toBe(true);
+  });
+});
+
+describe("the plan from the mix actually held", () => {
+  const held = {
+    monthlyIncomeMinor: 10_000_000n,
+    monthlyExpenseMinor: 6_000_000n,
+    liquidMinor: 36_000_000n,
+    holdingsByClass: { cash: 0n, debt: 5_000_000n, gold: 2_000_000n, silver: 0n, equity: 3_000_000n, property: 0n },
+    liabilitiesMinor: 0n,
+    monthlyDebtServiceMinor: 0n,
+    termCoverMinor: 0n,
+    healthCoverMinor: 0n,
+    activePolicies: 0,
+    policiesWithoutNominee: 0,
+    dependants: 0,
+    hasWill: false,
+    goalsExtraPerMonthMinor: 0n,
+    goalsDueInHorizonMinor: 0n,
+  };
+  it("grows what is held at the return of that mix, with a low and a high either side of the middle", () => {
+    const p = buildPlan(held, DEFAULT_ASSUMPTIONS, 120);
+    const h = p.heldMix;
+    expect(h).not.toBeNull();
+    // 50% debt at 7.5, 20% gold at 8, 30% equity at 12
+    expect(h?.returnPct).toBe(9); // 8.95 shown to one decimal
+    expect((h?.lowMinor ?? 0n) < (h?.midMinor ?? 0n)).toBe(true);
+    expect((h?.midMinor ?? 0n) < (h?.highMinor ?? 0n)).toBe(true);
+    expect(h?.afterTaxMidMinor).toBeNull();
+  });
+  it("shows an after-tax figure only when the person has set a tax estimate, and it is below the middle", () => {
+    const p = buildPlan(held, { ...DEFAULT_ASSUMPTIONS, taxOnGrowthPct: 12.5 }, 120);
+    const h = p.heldMix;
+    expect(h?.afterTaxMidMinor).not.toBeNull();
+    expect((h?.afterTaxMidMinor ?? 0n) < (h?.midMinor ?? 0n)).toBe(true);
+  });
+  it("has nothing to project when nothing is invested, and keeps the assumptions inside safe limits", () => {
+    const empty = { ...held, liquidMinor: 0n, holdingsByClass: { cash: 0n, debt: 0n, gold: 0n, silver: 0n, equity: 0n, property: 0n } };
+    expect(buildPlan(empty, DEFAULT_ASSUMPTIONS, 120).heldMix).toBeNull();
+    const n = normaliseAssumptions({ rangePct: 99, taxOnGrowthPct: -4 });
+    expect(n.rangePct).toBe(5);
+    expect(n.taxOnGrowthPct).toBe(0);
   });
 });

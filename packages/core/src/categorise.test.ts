@@ -563,6 +563,18 @@ describe("precedence", () => {
       expect(categoriseNarration(text, amount, { learned }).categoryId).toBe("cat-mine");
   });
 
+  it("a sure household model beats a generic word like 'restaurant', but never a brand, and an unsure one loses", () => {
+    const sure = { model: () => ({ categoryId: "cat-mine", confidence: 0.93 }) };
+    const unsure = { model: () => ({ categoryId: "cat-mine", confidence: 0.6 }) };
+    const generic = "POS 437551XXXXXX1234 SOME RESTAURANT PUNE";
+    expect(categoriseNarration(generic, amount, sure)).toMatchObject({ source: "model", categoryId: "cat-mine" });
+    expect(categoriseNarration(generic, amount, unsure)).toMatchObject({ source: "dictionary", categoryName: "Restaurants" });
+    expect(categoriseNarration("UPI-SWIGGY-swiggy@ybl-412300000001-UPI", amount, sure)).toMatchObject({
+      source: "dictionary",
+      categoryName: "Food delivery",
+    });
+  });
+
   it("says why, in a sentence", () => {
     expect(categoriseNarration("UPI-SWIGGY-swiggy@ybl-412300000001-UPI", amount).why).toMatch(
       /Swiggy is usually Food delivery/,

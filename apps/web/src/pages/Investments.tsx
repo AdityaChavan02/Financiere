@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LineChart as LineChartIcon, Plus, Scissors, Tag } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { TaxEstimate, type TaxEstimateData } from "@/components/investments/TaxEstimate";
 import { MoneyInput } from "@/components/money";
+import { HoldingsPage } from "@/pages/Holdings";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
@@ -32,6 +34,7 @@ interface Summary {
     annualReturnBp: number | null;
     financialYearStart: string;
   };
+  taxEstimate: TaxEstimateData | null;
   accounts: {
     id: string;
     name: string;
@@ -242,6 +245,7 @@ export function InvestmentsPage() {
               <TabsTrigger value="holdings">{trl("Holdings")}</TabsTrigger>
               <TabsTrigger value="sales">{trl("Sales and gains")}</TabsTrigger>
               <TabsTrigger value="securities">{trl("Securities and prices")}</TabsTrigger>
+              <TabsTrigger value="physical">{trl("Gold, bonds and deposits")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="holdings" className="mt-5 space-y-5 outline-none">
@@ -371,7 +375,8 @@ export function InvestmentsPage() {
               ) : null}
             </TabsContent>
 
-            <TabsContent value="sales" className="mt-5 outline-none">
+            <TabsContent value="sales" className="mt-5 space-y-5 outline-none">
+              {s?.taxEstimate ? <TaxEstimate data={s.taxEstimate} currency={cur} /> : null}
               <Card>
                 {(sales.data?.rows ?? []).length === 0 ? (
                   <EmptyState
@@ -504,6 +509,9 @@ export function InvestmentsPage() {
                   </ul>
                 )}
               </Card>
+            </TabsContent>
+            <TabsContent value="physical" className="mt-5 outline-none">
+              <HoldingsPage embedded />
             </TabsContent>
           </Tabs>
         </>

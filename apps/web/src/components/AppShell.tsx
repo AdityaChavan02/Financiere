@@ -30,7 +30,6 @@ import { SideSlotProvider } from "@/lib/side-slot";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { CommandPalette } from "./CommandPalette";
 import { GlobalSearch, type GlobalSearchHandle } from "./GlobalSearch";
 import { Notifications } from "./Notifications";
 import { Button } from "./ui/button";
@@ -157,7 +156,6 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpSection, setHelpSection] = useState<"guides" | "write" | undefined>(undefined);
@@ -208,7 +206,8 @@ export function AppShell() {
           searchRef.current?.focus();
           break;
         case "palette":
-          setPaletteOpen((open) => !open);
+          // the old command palette is the search bar now: same keys, same list, plus the actions
+          searchRef.current?.focus();
           break;
         case "assistant":
           setAssistantOpen((open) => !open);
@@ -436,7 +435,7 @@ export function AppShell() {
             </nav>
           ) : null}
           <div className="flex min-w-0 flex-1 justify-center">
-            <GlobalSearch ref={searchRef} />
+            <GlobalSearch ref={searchRef} onLogout={logout} />
           </div>
           <div className="flex items-center gap-0.5">
             <Tooltip content={trl("Assistant (Ctrl Shift A)")}>
@@ -602,7 +601,6 @@ export function AppShell() {
         </DropdownMenu>
       </nav>
 
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onLogout={logout} />
       <Suspense fallback={null}>
         <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} section={helpSection} />
         <WalkthroughCard onGo={(path) => navigate(path)} />

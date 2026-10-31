@@ -119,9 +119,10 @@ export async function loadGoals(
     currency: string;
     balance_minor: string;
     kind: string;
+    goal_state: string;
   }>(
     `SELECT ga.goal_id, ga.account_id, ga.allocated_minor::text, a.name, trim(a.currency) AS currency,
-            b.balance_minor::text, a.kind
+            b.balance_minor::text, a.kind, g.state AS goal_state
        FROM goal_accounts ga
        JOIN goals g ON g.id = ga.goal_id
        JOIN accounts a ON a.id = ga.account_id
@@ -174,6 +175,15 @@ export async function loadGoals(
     [householdId],
   );
 
+  // goals still counting on an account: the unallocated ones share what the earmarks leave, and all of them share its inflow
+  const onAccount = (accountId: string, unallocatedOnly: boolean) =>
+    links.rows.filter(
+      (l) =>
+        l.account_id === accountId &&
+        !RELEASED.has(l.goal_state) &&
+        (!unallocatedOnly || l.allocated_minor === null),
+    );
+
   const median = goals.rows.some((g) => g.target_mode === "months_of_expenses")
     ? await medianMonthlyExpense(db, householdId, today, cfg.budgetHistoryMonths)
     : 0n;
@@ -202,14 +212,20 @@ export async function loadGoals(
       const backing =
         released || l.currency !== g.currency
           ? 0n
-          : backingShare({ baseMinor: base, mineMinor: allocated, othersFixedMinor: othersFixed });
+          : backingShare({
+              baseMinor: base,
+              mineMinor: allocated,
+              othersFixedMinor: othersFixed,
+              unallocatedPeers: onAccount(l.account_id, true).filter((o) => o.goal_id !== g.id).length,
+            });
       return {
         accountId: l.account_id,
         name: l.name,
         allocatedMinor: l.allocated_minor,
         backingMinor: backing.toString(),
         _backing: backing,
-        _net: netByAccount.get(l.account_id) ?? 0n,
+        _net:
+          (netByAccount.get(l.account_id) ?? 0n) / BigInt(Math.max(1, onAccount(l.account_id, false).length)),
       };
     });
 

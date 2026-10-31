@@ -261,7 +261,7 @@ test("dashboard shows figures; export works; theme persists across reload", asyn
   void request;
 });
 
-test("keyboard: skip link, command palette, and focus returns to the page on navigation", async ({
+test("keyboard: skip link, search by keyboard, and focus returns to the page on navigation", async ({
   page,
 }) => {
   await page.goto("/");
@@ -269,8 +269,8 @@ test("keyboard: skip link, command palette, and focus returns to the page on nav
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
   await page.keyboard.press("Control+Shift+K");
-  const palette = page.getByRole("dialog", { name: "Quick actions" });
-  await expect(palette).toBeVisible();
+  // the same keys now land in the search bar, which also lists the actions
+  await expect(page.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("plan");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/plan$/);

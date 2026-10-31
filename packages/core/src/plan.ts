@@ -411,7 +411,13 @@ export function buildPlan(
 
   // ---- protection of the family
   const annualIncome = income * 12n;
-  const termNeed = (annualIncome * BigInt(Math.round(a.termCoverMultiple * 10))) / 10n;
+  // life cover is for the people who depend on the income: a multiple of yearly income stands in for the value of the earning
+  // years, loans are added (they fall on the family), and savings and investments already held are taken off. With nobody
+  // depending on the income only the loans need covering.
+  const financialAssets = inputs.liquidMinor + investedTotal;
+  const incomeNeed = (annualIncome * BigInt(Math.round(a.termCoverMultiple * 10))) / 10n;
+  const wanted = inputs.dependants === 0 ? 0n : incomeNeed - financialAssets;
+  const termNeed = (wanted > 0n ? wanted : 0n) + inputs.liabilitiesMinor;
   const healthNeed = expense * BigInt(Math.round(a.healthCoverMonths));
   const protection: ProtectionCheck[] = [
     {
@@ -431,7 +437,10 @@ export function buildPlan(
       status: income === 0n ? "info" : inputs.termCoverMinor * 10n >= termNeed * 9n ? "ok" : "gap",
       haveMinor: inputs.termCoverMinor,
       needMinor: termNeed,
-      detail: `About ${a.termCoverMultiple} times a year's income, so the family could carry on if it stopped.`,
+      detail:
+        inputs.dependants === 0
+          ? "Nobody depends on the income, so only loans need covering."
+          : `About ${a.termCoverMultiple} times a year's income plus loans, less the savings and investments you hold, so the family could carry on if the income stopped.`,
     },
     {
       id: "health",

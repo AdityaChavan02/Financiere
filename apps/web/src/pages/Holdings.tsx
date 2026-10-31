@@ -106,7 +106,8 @@ const FIELDS: FieldDef[] = [
   { key: "notes", label: "Notes", type: "textarea", more: true },
 ];
 
-export function HoldingsPage() {
+/** `embedded` is the same screen as a tab inside Investments: no page heading of its own, the add button sits above the list. */
+export function HoldingsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const me = useMe();
   const canWrite = me.data?.user.role !== "viewer";
   const currency = me.data?.household.currency ?? DEFAULT_CURRENCY;
@@ -199,17 +200,30 @@ export function HoldingsPage() {
 
   return (
     <>
-      <PageHeader
-        title={trl("Holdings")}
-        description={trl("Gold, silver, bonds and deposits, valued at today's rate.")}
-        actions={
-          canWrite ? (
+      {embedded ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">
+            {trl("Gold, silver, bonds and deposits, valued at today's rate.")}
+          </p>
+          {canWrite ? (
             <Button variant="primary" onClick={() => setEditing("new")}>
               <Plus aria-hidden="true" /> Add a holding
             </Button>
-          ) : undefined
-        }
-      />
+          ) : null}
+        </div>
+      ) : (
+        <PageHeader
+          title={trl("Holdings")}
+          description={trl("Gold, silver, bonds and deposits, valued at today's rate.")}
+          actions={
+            canWrite ? (
+              <Button variant="primary" onClick={() => setEditing("new")}>
+                <Plus aria-hidden="true" /> Add a holding
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
       {list.isPending ? (
         <Skeleton className="h-48" />
       ) : all.length === 0 ? (

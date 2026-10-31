@@ -117,3 +117,8 @@ export function safeEqual(a: string, b: string): boolean {
   const bb = Buffer.from(b);
   return ab.length === bb.length && timingSafeEqual(ab, bb);
 }
+
+/** Seconds to wait after this many wrong passwords in a row: none for four, then 30, 60, 120 ... up to 15 minutes. Nothing is ever wiped. */
+export function loginWaitSeconds(wrongInARow: number): number {
+  return wrongInARow < 5 ? 0 : Math.min(900, 30 * 2 ** (wrongInARow - 5));
+}

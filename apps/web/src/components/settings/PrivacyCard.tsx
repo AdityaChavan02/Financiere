@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -146,9 +147,9 @@ export function PrivacyCard() {
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button asChild variant="secondary">
-              <a href="/api/export/transactions.xlsx">
-                <Download aria-hidden="true" /> Transactions (spreadsheet)
-              </a>
+              <Link to="/settings#export">
+                <Download aria-hidden="true" /> {trl("Export and backup")}
+              </Link>
             </Button>
           </div>
         </section>

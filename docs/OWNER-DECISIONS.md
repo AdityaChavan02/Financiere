@@ -72,3 +72,10 @@ You said "you have yes from my side, I will follow your recommendation" and "kee
 | D8, B9 | Your yes covered the notifications crate and the Python packages for the 12 languages. | **Done.** B9: 12 languages translated (all but 4 to 8 strings each), draft until reviewed. D8: done without a crate, through the browser notification (opt-in, app open); closed-app reminders still need the desktop shell. |
 | B1 to B6 | Model and dataset downloads | Not done in this run. |
 | E | The three leftover test processes | Stopped with your yes. |
+
+## G. 31/10/2026 evening: what the "do everything" run did and did not do
+
+- D7 lockout: built as recommended (5 wrong in a row, 30 s doubling to 15 min, never wipes). Say if you want other numbers.
+- D5 merges: palette into search, exports into one place, one backup, Holdings as a tab: done. Onboarding to three steps, migration 033 and the three data merges: not done (see MASTER-STATUS).
+- Tax estimate, statutory calendar rows and cover sizing: done as Claude's desk review (`audit_reports/PROFESSIONAL-REVIEWS-2026-10-31.md`). **The tax estimate is off by default.** Turning it on for everyone is your call, ideally after a CA reads `capitalGains.ts`.
+- Still only you: native reviewers, recorded phrases, real bank statements, a second Windows machine, certificate and accounts, lawyer hour, the Hinglish exam by someone else, the deletions (B7, B8, old installer) and the word "release".

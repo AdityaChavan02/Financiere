@@ -12,14 +12,22 @@ export interface BackingInput {
   mineMinor: bigint | null;
   /** Fixed earmarks other active goals hold on the same account. */
   othersFixedMinor: bigint;
+  /** Other active goals on the same account that also claim "whatever is left"; the rest is shared equally with them. */
+  unallocatedPeers?: number;
 }
 
 /**
  * How much of an account backs one goal.
  *  - an earmarked goal gets its earmark, scaled down pro rata when all earmarks together exceed the balance;
- *  - an unallocated goal gets the remainder after everyone else's earmarks.
+ *  - an unallocated goal gets the remainder after everyone else's earmarks, shared equally with the other unallocated goals
+ *    on the account (so two goals never both claim the same rupee).
  */
-export function backingShare({ baseMinor, mineMinor, othersFixedMinor }: BackingInput): bigint {
+export function backingShare({
+  baseMinor,
+  mineMinor,
+  othersFixedMinor,
+  unallocatedPeers = 0,
+}: BackingInput): bigint {
   if (baseMinor <= 0n) return 0n;
   if (mineMinor !== null) {
     const total = othersFixedMinor + mineMinor;
@@ -27,7 +35,7 @@ export function backingShare({ baseMinor, mineMinor, othersFixedMinor }: Backing
     return mineMinor;
   }
   const rest = baseMinor - othersFixedMinor;
-  return rest > 0n ? rest : 0n;
+  return rest > 0n ? rest / BigInt(1 + Math.max(0, unallocatedPeers)) : 0n;
 }
 
 export interface Progress {

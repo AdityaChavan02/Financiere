@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Printer } from "lucide-react";
 import { useState } from "react";
@@ -218,29 +219,13 @@ export function ReportsPage() {
         </Card>
       ) : null}
 
-      <Card className="mt-6">
-        <CardHeader
-          title={trl("Export your data")}
-          description={trl("Your data is yours. Take it any time, in a standard format.")}
-        />
-        <CardBody className="flex flex-wrap gap-2">
-          {(
-            [
-              ["Transactions (CSV)", "/api/export/transactions.csv", "financer-transactions.csv"],
-              ["Transactions (Excel)", "/api/export/transactions.xlsx", "financer-transactions.xlsx"],
-              ["Full backup (JSON)", "/api/export/backup.json", "financer-backup.json"],
-            ] as const
-          ).map(([label, url, name]) => (
-            <Button
-              key={url}
-              variant="secondary"
-              onClick={() => void download(url, name).catch((e) => toast.error(errorMessage(e)))}
-            >
-              <Download aria-hidden="true" /> {label}
-            </Button>
-          ))}
-        </CardBody>
-      </Card>
+      <p className="mt-6 text-sm text-muted-foreground">
+        {trl("To take your data out, or to back it up, open")}{" "}
+        <Link className="underline" to="/settings#export">
+          {trl("Settings, Export")}
+        </Link>
+        .
+      </p>
     </>
   );
 }

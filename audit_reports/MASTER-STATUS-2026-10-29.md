@@ -229,3 +229,29 @@ Done in one run, each with a test (checked: API 680 of 682 in the full run, then
 - **B9 done.** The Python environment (`venv-gpu`, outside the repo, on D:) was rebuilt with torch 2.11 (CUDA), transformers 4.46.3 and IndicTransToolkit 1.1.1 (MIT). The 131 screen strings the other 12 languages lacked were machine-translated with IndicTrans2 on the GPU, placeholders hidden as numbers and put back, anything that lost one dropped. Two passes (greedy, then beam 4): each language now has all but 4 to 8 strings (the rest show in English), `tools/i18n-merge-translated.mjs`. These are machine translations, unreviewed: the picker still marks the languages draft until a native speaker signs off (`audit_reports/UI-REVIEW-<code>.md` via `tools/i18n-review.mjs`).
 - **D8 done a different way.** Bill reminders use the computer's own notification through the browser API (opt-in switch in Settings, one a day, a count only, while the app is open), so no Rust crate had to be downloaded. A reminder with the app closed would need the desktop shell and is not built. Not yet seen on the installed app (needs the installer).
 - The three leftover test processes were stopped with your yes.
+
+## 31/10/2026, evening: testing pass, lockout, goals pace, tax estimate, cover sizing, three merges
+
+**Tests on the final tree (own database for each run).** Core 571/571. Web unit 144/144. Full API suite 685/686: the one miss was
+the screen-text registry, missing one tab label; after registering it the file passes alone (3/3), and nothing else changed
+the API since. Browser specs, one at a time on Edge: app 29, design 4, hindi-screens 3, walkthroughs 5, setup-statements 4,
+language 5, scan-plan 8, delete-undo 2, help-feedback 4, licence-banner 5, model-packs 2, voice-pill 9 (2 skipped), ocr-photo 5:
+**76 passed, 2 skipped, 0 failed**. `tsc` clean in api and web. Design audit ran with no failure.
+
+**Built.**
+- Sign-in wait (D7, the owner's recommended rule): from the fifth wrong password in a row for one email, 30 s, doubling to 15 minutes; a right
+  password restarts the count; nothing is ever wiped. Applies to servers too (a stranger can make a known email wait; that is the cost).
+- Goals: goals on one account share its recent saving, and goals that claim "whatever is left" share it equally, so no rupee is judged twice.
+- Tax estimate on Investments, Sales and gains (`capitalGains.ts`): switched off until the household turns on `showTaxEstimates`; rupees only; states its date.
+- Statutory calendar: TDS deposit and return rows; advance-tax shares.
+- Life cover sized from income, loans and what is already held; nobody depending on the income means loans only.
+- Merges done: command palette into the search bar (same keys, actions typed or listed); exports gathered in Settings, Export (Reports and
+  Privacy now link there); the JSON "full backup" button removed so the sealed backup is the one backup; Holdings is a tab of Investments (its route and search link still work).
+- Screen text: 28 new strings; Hindi and Marathi written, the other 12 machine-translated (4 to 9 strings per language remain English).
+- Professional-style reviews: `audit_reports/PROFESSIONAL-REVIEWS-2026-10-31.md`. These are Claude's desk reviews, **not licensed sign-offs**.
+
+**Not done, and why.** Onboarding to three steps: the screens are a two-pane layout per step, so merging them is a layout decision, not a move.
+Migration 033 and properties into accounts, tags into categories, goals/pots/sinking funds into one model: data-shape changes best made
+from a green baseline and with a design chosen first. Voice-made recipes (D6): needs a new intent, new phrasings, a new exam and a retrain, and the
+frozen exams must not be touched. The multi-GB speech and voice downloads (B2 to B6) and their evaluations: days of compute; nothing was fetched. Hinglish: unchanged (67.8% / 88.2%).
+Deleting the old installer, `hf-token.txt` and old output: left alone, they are deletions.

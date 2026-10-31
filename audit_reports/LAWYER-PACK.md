@@ -84,7 +84,8 @@ component marked as shipped, in code or used as training data has no credit (`ap
 | Rewrite pushed history to remove the Qwen-generated file | Ask the lawyer first | Destructive; shared history |
 | Publish or sell the recordings | No, unless a separate consent is signed | Section 4 |
 | Brand logo | Counsel to decide | Owner's brand question (I3) |
-| Expert sign-offs: statutory calendar, GST, capital gains, cover sizing | A CA or CFA signs off before the feature is on | G-P3, G-P4, G-P5 in `docs/NEXT-PROMPTS.md` |
+| Expert sign-offs: statutory calendar, GST, capital gains, cover sizing | A CA or CFA signs off before the feature is on. Claude's desk review, sources and the one-sitting checklist for the CA are in `audit_reports/PROFESSIONAL-REVIEWS-2026-10-31.md`; the tax estimate ships switched off | G-P3, G-P4, G-P5 in `docs/NEXT-PROMPTS.md` |
+| Counsel's positions on sections 3 and 4 | Claude's proposed positions, for the lawyer to confirm or reject, are in section B of `audit_reports/PROFESSIONAL-REVIEWS-2026-10-31.md` | I3 |
 
 ## 7. What the lawyer does not need to read
 

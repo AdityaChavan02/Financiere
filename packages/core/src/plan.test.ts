@@ -191,7 +191,14 @@ describe("the plan from the mix actually held", () => {
     monthlyIncomeMinor: 10_000_000n,
     monthlyExpenseMinor: 6_000_000n,
     liquidMinor: 36_000_000n,
-    holdingsByClass: { cash: 0n, debt: 5_000_000n, gold: 2_000_000n, silver: 0n, equity: 3_000_000n, property: 0n },
+    holdingsByClass: {
+      cash: 0n,
+      debt: 5_000_000n,
+      gold: 2_000_000n,
+      silver: 0n,
+      equity: 3_000_000n,
+      property: 0n,
+    },
     liabilitiesMinor: 0n,
     monthlyDebtServiceMinor: 0n,
     termCoverMinor: 0n,
@@ -220,10 +227,31 @@ describe("the plan from the mix actually held", () => {
     expect((h?.afterTaxMidMinor ?? 0n) < (h?.midMinor ?? 0n)).toBe(true);
   });
   it("has nothing to project when nothing is invested, and keeps the assumptions inside safe limits", () => {
-    const empty = { ...held, liquidMinor: 0n, holdingsByClass: { cash: 0n, debt: 0n, gold: 0n, silver: 0n, equity: 0n, property: 0n } };
+    const empty = {
+      ...held,
+      liquidMinor: 0n,
+      holdingsByClass: { cash: 0n, debt: 0n, gold: 0n, silver: 0n, equity: 0n, property: 0n },
+    };
     expect(buildPlan(empty, DEFAULT_ASSUMPTIONS, 120).heldMix).toBeNull();
     const n = normaliseAssumptions({ rangePct: 99, taxOnGrowthPct: -4 });
     expect(n.rangePct).toBe(5);
     expect(n.taxOnGrowthPct).toBe(0);
+  });
+});
+
+describe("life cover sizing", () => {
+  const need = (o: Partial<PlanInputs>) =>
+    buildPlan({ ...base, monthlyIncomeMinor: 100_000_00n, ...o }, DEFAULT_ASSUMPTIONS, 120).protection.find(
+      (c) => c.id === "term",
+    )?.needMinor;
+  it("adds loans and takes off savings and investments already held", () => {
+    // 12 x yearly income of 12,00,000 = 1,44,00,000
+    expect(need({ liquidMinor: 0n, holdingsByClass: none, liabilitiesMinor: 0n })).toBe(1_440_000_000n);
+    expect(need({ liquidMinor: 40_000_000n, holdingsByClass: none, liabilitiesMinor: 10_000_000n })).toBe(
+      1_400_000_000n + 10_000_000n,
+    );
+  });
+  it("is only the loans when nobody depends on the income", () => {
+    expect(need({ dependants: 0, liabilitiesMinor: 5_000_000n })).toBe(5_000_000n);
   });
 });

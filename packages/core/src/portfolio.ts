@@ -5,6 +5,7 @@
  * fraction of a mutual-fund unit or a satoshi is exact). Money values are minor units of the account's
  * currency. Nothing here uses floating point.
  */
+import type { GainLot } from "./capitalGains.js";
 import { exponentOf } from "./money.js";
 
 export const DEC_DIGITS = 8;
@@ -407,4 +408,19 @@ export function xirr(flows: readonly CashFlow[]): number | null {
     }
   }
   return (lo + hi) / 2;
+}
+
+/** The lots a sale used, each with its own acquisition date and gain (proceeds shared by units, less that lot's own cost). */
+export function saleLots(sale: RealizedSale, subClass: string, assetClass: string): GainLot[] {
+  let proceedsLeft = sale.proceedsMinor;
+  return sale.parts.map((part, i) => {
+    const last = i === sale.parts.length - 1;
+    const proceeds = last
+      ? proceedsLeft
+      : sale.qty === 0n
+        ? 0n
+        : divRound(sale.proceedsMinor * part.qty, sale.qty);
+    proceedsLeft -= proceeds;
+    return { subClass, assetClass, acquired: part.acquired, sold: sale.date, gainMinor: proceeds - part.costMinor };
+  });
 }

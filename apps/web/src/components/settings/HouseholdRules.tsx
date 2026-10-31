@@ -255,6 +255,12 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
         kind: "boolean",
       },
       {
+        key: "showTaxEstimates",
+        label: "Show an estimate of the tax on my investment sales",
+        help: "On the Investments page, under Sales and gains. An estimate from public rules, not a tax return: check it with your accountant.",
+        kind: "boolean",
+      },
+      {
         key: "statutoryAudiences",
         label: "Which apply to you",
         help: "Businesses with books in the app are always shown the GST and audit dates.",

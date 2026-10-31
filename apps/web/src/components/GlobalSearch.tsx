@@ -20,11 +20,12 @@ import {
 } from "lucide-react";
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { api } from "@/lib/api";
+import { api, download } from "@/lib/api";
 import { WIDGETS } from "@/lib/dashboard-layout";
 import { NAV } from "@/lib/nav";
 import { SETTINGS_SEARCH_TERMS, SETTINGS_SECTIONS } from "@/lib/settings-sections";
 import { useSimpleMode } from "@/lib/simple-mode";
+import { useTheme } from "@/lib/theme";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 import { MoneyText } from "./money";
@@ -38,6 +39,8 @@ interface Hit {
   amountMinor?: string;
   currency?: string;
   link: string;
+  /** an action that is not a page: run it instead of going to `link` */
+  run?: () => void;
 }
 
 const TYPE: Record<string, { label: string; icon: LucideIcon }> = {
@@ -71,8 +74,12 @@ export interface GlobalSearchHandle {
  * people, documents, payees, categories). A real combobox: arrow keys move, Enter opens, Escape closes.
  * Results come from the server already filtered to what this person may see.
  */
-export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch(_, ref) {
+export const GlobalSearch = forwardRef<GlobalSearchHandle, { onLogout: () => void }>(function GlobalSearch(
+  { onLogout },
+  ref,
+) {
   const navigate = useNavigate();
+  const { setChoice, resolved } = useTheme();
   const { simple } = useSimpleMode();
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -167,13 +174,31 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
           },
         ]
       : [];
+  // things to do rather than places to go; typed words narrow them, like the pages
+  const doers: Hit[] = [
+    {
+      type: "action",
+      id: "export",
+      title: "Export transactions (CSV)",
+      link: "",
+      run: () => void download("/api/export/transactions.csv", "financer-transactions.csv"),
+    },
+    {
+      type: "action",
+      id: "theme",
+      title: resolved === "dark" ? "Switch to light mode" : "Switch to dark mode",
+      link: "",
+      run: () => setChoice(resolved === "dark" ? "light" : "dark"),
+    },
+    { type: "action", id: "signout", title: "Sign out", link: "", run: onLogout },
+  ].filter((h) => (lower ? h.title.toLowerCase().includes(lower) : false));
   const data = term.length >= 2 ? (remote.data?.results ?? []) : [];
   const seen = new Set(data.map((d) => d.id));
   const meaning: Hit[] =
     term.length >= 3
       ? (similar.data?.results ?? []).filter((h) => !seen.has(h.id)).map((h) => ({ ...h, type: "similar" }))
       : [];
-  const rows = [...shortcuts, ...pages, ...settings, ...metrics, ...data, ...meaning];
+  const rows = [...shortcuts, ...pages, ...doers, ...settings, ...metrics, ...data, ...meaning];
 
   // keep the highlighted row valid as results change
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on each new result set on purpose
@@ -183,7 +208,8 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
     setOpen(false);
     setQ("");
     inputRef.current?.blur();
-    navigate(hit.link);
+    if (hit.run) hit.run();
+    else navigate(hit.link);
   }
 
   function onKeyDown(e: React.KeyboardEvent) {

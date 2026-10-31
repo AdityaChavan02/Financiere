@@ -141,7 +141,7 @@ export async function refreshAccountsHolding(
 export interface AccountPortfolio {
   account: AccountMeta;
   holdings: (HoldingLine & { ticker: string; name: string; assetClass: string; subClass: string })[];
-  realized: (RealizedSale & { ticker: string; subClass: string })[];
+  realized: (RealizedSale & { ticker: string; subClass: string; assetClass: string })[];
   cashMinor: bigint;
   holdingsValueMinor: bigint;
   costMinor: bigint;
@@ -193,6 +193,7 @@ export async function loadPortfolio(
       ...r,
       ticker: sec.get(r.securityId)?.ticker ?? "?",
       subClass: sec.get(r.securityId)?.sub_class ?? "stock",
+      assetClass: sec.get(r.securityId)?.asset_class ?? "equity",
     }));
     const cash =
       BigInt(a.opening) +

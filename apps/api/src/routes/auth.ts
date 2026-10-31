@@ -12,7 +12,7 @@ import { audit } from "../audit.js";
 import { withTransaction } from "../db.js";
 import { badRequest, forbidden, HttpError } from "../errors.js";
 import { checkSecondFactor } from "../second-factor.js";
-import { hashPassword, hashToken, newSessionToken, verifyPassword } from "../security.js";
+import { hashPassword, hashToken, loginWaitSeconds, newSessionToken, verifyPassword } from "../security.js";
 import { seedDefaultCategories } from "../seed.js";
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
@@ -128,6 +128,27 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           `Too many wrong passwords for this email. Wait ${config.LOGIN_FAILURE_WINDOW_MINUTES} minutes and try again.`,
         );
       }
+      // a growing wait, never a wipe: from the fifth wrong password in a row, 30 s, then double, up to 15 minutes
+      const streak = await pool.query<{ n: number; secs: number | null }>(
+        `SELECT count(*)::int AS n, extract(epoch FROM now() - max(f.at))::float AS secs
+           FROM audit_events f
+          WHERE f.action = 'auth.login_failed' AND lower(f.detail->>'email') = $1
+            AND f.at > now() - interval '24 hours'
+            AND f.at > coalesce((SELECT max(s.at) FROM audit_events s WHERE s.action = 'auth.login'
+                                  AND s.entity_id = (SELECT id::text FROM users WHERE lower(email) = $1)), '-infinity')`,
+        [input.email],
+      );
+      const wait = loginWaitSeconds(streak.rows[0]?.n ?? 0);
+      const left = Math.ceil(wait - (streak.rows[0]?.secs ?? Infinity));
+      if (wait > 0 && left > 0)
+        throw new HttpError(
+          429,
+          "too_many_attempts",
+          `Too many wrong passwords. Try again in ${left} seconds.`,
+          {
+            retryAfterSeconds: left,
+          },
+        );
       const { rows } = await pool.query<{
         id: string;
         password_hash: string | null;

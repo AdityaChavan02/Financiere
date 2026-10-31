@@ -85,11 +85,21 @@ describe("ISIN", () => {
   it("checks the check digit, refuses the same ISIN twice and keeps a valid one", async () => {
     const bad = await c.req("POST", "/api/securities", { ticker: "RELX", isin: "INE002A01019" });
     expect(bad.statusCode).toBe(400);
-    const ok = await c.req("POST", "/api/securities", { ticker: "RELIANCE", exchange: "NSE", isin: "ine002a01018" });
+    const ok = await c.req("POST", "/api/securities", {
+      ticker: "RELIANCE",
+      exchange: "NSE",
+      isin: "ine002a01018",
+    });
     expect(ok.statusCode).toBe(201);
-    const again = await c.req("POST", "/api/securities", { ticker: "RIL2", exchange: "BSE", isin: "INE002A01018" });
+    const again = await c.req("POST", "/api/securities", {
+      ticker: "RIL2",
+      exchange: "BSE",
+      isin: "INE002A01018",
+    });
     expect(again.statusCode).toBe(409);
-    const list = c.json<{ securities: { ticker: string; isin: string }[] }>(await c.req("GET", "/api/securities"));
+    const list = c.json<{ securities: { ticker: string; isin: string }[] }>(
+      await c.req("GET", "/api/securities"),
+    );
     expect(list.securities.find((s) => s.ticker === "RELIANCE")?.isin).toBe("INE002A01018");
   });
 });
@@ -171,7 +181,9 @@ describe("trades, balances and gains", () => {
     expect(BigInt(sale?.gainMinor ?? "0")).toBe(2_158_500n - 1_842_000n);
     // the same sale at the running average cost is shown beside it: gain = proceeds less that cost
     expect(BigInt(sale?.costAverageMinor ?? "0")).toBeGreaterThan(0n);
-    expect(BigInt(sale?.gainAverageMinor ?? "0")).toBe(BigInt(sale?.proceedsMinor ?? "0") - BigInt(sale?.costAverageMinor ?? "0"));
+    expect(BigInt(sale?.gainAverageMinor ?? "0")).toBe(
+      BigInt(sale?.proceedsMinor ?? "0") - BigInt(sale?.costAverageMinor ?? "0"),
+    );
     expect(sale?.term).toBe("short"); // the 2 units held 55 days drag it below a year; the 100-day lot is also short
     const s = await summary();
     expect(BigInt(s.totals.realisedAllTimeMinor)).toBe(316_500n);
@@ -241,5 +253,25 @@ describe("reconciling and goals", () => {
       await c.req("GET", `/api/goals/${contrib}`),
     ).goal.backingMinor;
     expect(BigInt(contribGoal)).toBeLessThan(BigInt(balanceGoal));
+  });
+});
+
+describe("tax estimate", () => {
+  it("is hidden until switched on, then taxes a short-term share gain at 20%", async () => {
+    const tcs = c.json<{ id: string }>(
+      await c.req("POST", "/api/securities", { ticker: "TCSX", name: "Tata test", exchange: "NSE" }),
+    ).id;
+    await trade({ securityId: tcs, date: iso(-30), side: "buy", qty: "10", price: "100" });
+    await trade({ securityId: tcs, date: iso(0), side: "sell", qty: "10", price: "200" });
+    const read = async () =>
+      c.json<{ taxEstimate: null | { taxMinor: string; equityShortMinor: string } }>(
+        await c.req("GET", "/api/investments"),
+      ).taxEstimate;
+    expect(await read()).toBeNull();
+    await c.req("PATCH", "/api/settings", { set: { showTaxEstimates: true } });
+    const est = await read();
+    // the year's other test sales may add short-term gain, so only the shape and the 20% rule are fixed
+    expect(BigInt(est?.equityShortMinor ?? "0")).toBeGreaterThanOrEqual(100000n);
+    expect(BigInt(est?.taxMinor ?? "0")).toBeGreaterThanOrEqual(20000n);
   });
 });

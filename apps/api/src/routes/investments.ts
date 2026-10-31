@@ -3,7 +3,9 @@
  * accounts, and the portfolio views built from them. All quantities and prices are exact decimals.
  */
 import {
+  CAPITAL_GAINS_RULES,
   CurrencyCode,
+  estimateCapitalGains,
   firstNegativePosition,
   formatDecimal,
   gainByTerm,
@@ -11,6 +13,7 @@ import {
   isLongTerm,
   isValidIsin,
   parseDecimal,
+  saleLots,
   todayIn,
   Uuid,
   valueMinor,
@@ -70,7 +73,10 @@ const SecurityInput = z.object({
     .trim()
     .toUpperCase()
     .regex(/^([A-Z]{2}[A-Z0-9]{9}[0-9])?$/, "An ISIN is 12 characters")
-    .refine((s) => s === "" || isValidIsin(s), "That ISIN does not pass its check digit. Check it for a typing mistake")
+    .refine(
+      (s) => s === "" || isValidIsin(s),
+      "That ISIN does not pass its check digit. Check it for a typing mistake",
+    )
     .default(""),
 });
 
@@ -114,7 +120,10 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       const a = requireWriter(request);
       const i = SecurityInput.parse(request.body);
       if (i.isin) {
-        const dup = await pool.query<{ ticker: string }>("SELECT ticker FROM securities WHERE household_id = $1 AND isin = $2 LIMIT 1", [a.householdId, i.isin]);
+        const dup = await pool.query<{ ticker: string }>(
+          "SELECT ticker FROM securities WHERE household_id = $1 AND isin = $2 LIMIT 1",
+          [a.householdId, i.isin],
+        );
         if (dup.rowCount) throw conflict(`That ISIN is already ${dup.rows[0]?.ticker}`);
       }
       try {
@@ -146,7 +155,10 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       const id = Uuid.parse(request.params.id);
       const i = SecurityInput.partial().extend({ archived: z.boolean().optional() }).parse(request.body);
       if (i.isin) {
-        const dup = await pool.query<{ ticker: string }>("SELECT ticker FROM securities WHERE household_id = $1 AND isin = $2 AND id <> $3 LIMIT 1", [a.householdId, i.isin, id]);
+        const dup = await pool.query<{ ticker: string }>(
+          "SELECT ticker FROM securities WHERE household_id = $1 AND isin = $2 AND id <> $3 LIMIT 1",
+          [a.householdId, i.isin, id],
+        );
         if (dup.rowCount) throw conflict(`That ISIN is already ${dup.rows[0]?.ticker}`);
       }
       const used = await pool.query("SELECT 1 FROM trades WHERE security_id = $1 LIMIT 1", [id]);
@@ -583,6 +595,13 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
       longTerm += g.longMinor;
     }
 
+    // an estimate of the tax on this year's sales, only for rupee accounts and only when the household has switched it on
+    const lots = thisFy.flatMap((r) => saleLots(r, r.subClass, r.assetClass));
+    const est =
+      a.settings.showTaxEstimates && a.currency === "INR"
+        ? estimateCapitalGains(lots, BigInt(CAPITAL_GAINS_RULES.equityLongExemptRupees) * 100n)
+        : null;
+
     const income = await pool.query<{ n: string }>(
       `SELECT COALESCE(sum(t.amount_minor),0)::text AS n FROM transactions t
          JOIN accounts x ON x.id = t.account_id
@@ -633,6 +652,18 @@ export async function investmentRoutes(app: FastifyInstance): Promise<void> {
         incomeThisYearMinor: income.rows[0]?.n ?? "0",
         annualReturnBp: returnBp,
         financialYearStart: fy,
+      },
+      taxEstimate: est && {
+        asOf: CAPITAL_GAINS_RULES.asOf,
+        equityShortMinor: est.equityShortMinor.toString(),
+        equityLongMinor: est.equityLongMinor.toString(),
+        otherLongMinor: est.otherLongMinor.toString(),
+        slabMinor: est.slabMinor.toString(),
+        vdaMinor: est.vdaMinor.toString(),
+        exemptMinor: est.exemptMinor.toString(),
+        taxMinor: est.taxMinor.toString(),
+        carriedLossMinor: est.carriedLossMinor.toString(),
+        stepUpLots: est.stepUpLots,
       },
       accounts,
       holdings,

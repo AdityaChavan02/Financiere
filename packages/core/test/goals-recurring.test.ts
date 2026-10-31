@@ -275,3 +275,25 @@ describe("spotting recurring payments", () => {
     expect(addDays("2026-01-31", 1)).toBe("2026-02-01");
   });
 });
+
+describe("two goals on one account with no earmark", () => {
+  it("share what is left instead of each claiming all of it", () => {
+    const half = backingShare({
+      baseMinor: 100_000n,
+      mineMinor: null,
+      othersFixedMinor: 0n,
+      unallocatedPeers: 1,
+    });
+    expect(half).toBe(50_000n);
+    // an earmark of 30,000 on a third goal leaves 70,000 to share between the other two
+    const rest = backingShare({
+      baseMinor: 100_000n,
+      mineMinor: null,
+      othersFixedMinor: 30_000n,
+      unallocatedPeers: 1,
+    });
+    expect(rest).toBe(35_000n);
+    // alone it still gets the whole remainder
+    expect(backingShare({ baseMinor: 100_000n, mineMinor: null, othersFixedMinor: 0n })).toBe(100_000n);
+  });
+});

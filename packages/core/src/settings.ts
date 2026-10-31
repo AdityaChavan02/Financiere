@@ -78,6 +78,8 @@ export const HouseholdSettingsSchema = z.object({
   insightMinHistoryMonths: int(1, 12, 3),
   /** Show general Indian tax and GST dates as reminders (they need your accountant's confirmation; see statutoryCalendar.ts). */
   statutoryReminders: z.boolean().default(true),
+  /** Shows an estimate of the tax on this year's investment sales. Off until the owner decides to ship it on. */
+  showTaxEstimates: z.boolean().default(false),
   /** Which statutory dates apply to the household: advance tax and 80C (taxpayer), Form 16 (salaried), GST and audit returns (business). */
   statutoryAudiences: z
     .array(z.enum(["taxpayer", "salaried", "business"]))

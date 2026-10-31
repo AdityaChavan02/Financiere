@@ -93,6 +93,29 @@ describe("goals", () => {
     expect(BigInt(ga.backingMinor) + BigInt(gb.backingMinor)).toBeLessThanOrEqual(100000n);
   });
 
+  it("splits one account's recent saving between the goals on it, so none is judged on all of it", async () => {
+    const acc = await account("Pair", "0");
+    const mk = async (name: string) =>
+      c.json<{ id: string }>(
+        await c.req("POST", "/api/goals", {
+          name,
+          targetMinor: "900000",
+          accounts: [{ accountId: acc, allocatedMinor: "10000" }],
+        }),
+      ).id;
+    const a = await mk("Pair A");
+    const b = await mk("Pair B");
+    await c.req("POST", "/api/transactions", {
+      accountId: acc,
+      postedOn: today,
+      amountMinor: "60000",
+      payee: "Saved",
+    });
+    // 60,000 over 90 days is 20,000 a month for the account, 10,000 each
+    expect((await goal(a)).paceMinor).toBe("10000");
+    expect((await goal(b)).paceMinor).toBe("10000");
+  });
+
   it("reports progress, a required monthly amount, and whether the pace reaches the date", async () => {
     const acc = await account("Fund", "20000");
     const date = new Date(Date.now() + 100 * 86_400_000).toLocaleDateString("en-CA");

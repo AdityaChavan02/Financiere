@@ -5,6 +5,9 @@
  * changed by the Finance Act and by CBDT/GSTN notifications (extensions are common), and who a date applies to
  * depends on a person's facts. The app shows these as general reminders and says so (`needsCaReview`).
  *
+ * Section numbers cited are those of the Income-tax Act 1961; the Income-tax Act 2025 (in force from 1 April 2026) renumbers
+ * them, and the dates below were not changed by it.
+ *
  * Rules are either a date that falls every year (`yearly`), or a day of every month (`monthly`). Nothing here is
  * computed from a person's figures: no tax is worked out, nothing is "advised".
  */
@@ -36,7 +39,8 @@ export const STATUTORY_CALENDAR: readonly StatutoryEntry[] = [
     title: "Advance tax: first instalment",
     applies: "taxpayer",
     rule: { type: "yearly", month: 6, day: 15 },
-    wording: "First advance-tax instalment date (15 June), for those whose tax after TDS is above the limit.",
+    wording:
+      "First advance-tax instalment date (15 June; 15% of the year's tax), for those whose tax after TDS is ₹10,000 or more.",
     source: "Income-tax Act s.211 (instalments 15 Jun, 15 Sep, 15 Dec, 15 Mar)",
     needsCaReview: true,
   },
@@ -45,7 +49,7 @@ export const STATUTORY_CALENDAR: readonly StatutoryEntry[] = [
     title: "Advance tax: second instalment",
     applies: "taxpayer",
     rule: { type: "yearly", month: 9, day: 15 },
-    wording: "Second advance-tax instalment date (15 September).",
+    wording: "Second advance-tax instalment date (15 September; 45% of the year's tax in all so far).",
     source: "Income-tax Act s.211",
     needsCaReview: true,
   },
@@ -54,7 +58,7 @@ export const STATUTORY_CALENDAR: readonly StatutoryEntry[] = [
     title: "Advance tax: third instalment",
     applies: "taxpayer",
     rule: { type: "yearly", month: 12, day: 15 },
-    wording: "Third advance-tax instalment date (15 December).",
+    wording: "Third advance-tax instalment date (15 December; 75% in all so far).",
     source: "Income-tax Act s.211",
     needsCaReview: true,
   },
@@ -63,7 +67,7 @@ export const STATUTORY_CALENDAR: readonly StatutoryEntry[] = [
     title: "Advance tax: last instalment",
     applies: "taxpayer",
     rule: { type: "yearly", month: 3, day: 15 },
-    wording: "Last advance-tax instalment date (15 March).",
+    wording: "Last advance-tax instalment date (15 March; the whole year's tax).",
     source: "Income-tax Act s.211",
     needsCaReview: true,
   },
@@ -124,6 +128,52 @@ export const STATUTORY_CALENDAR: readonly StatutoryEntry[] = [
     rule: { type: "monthly", day: 20 },
     wording: "GSTR-3B and the tax payable are due on the 20th of each month for those filing monthly.",
     source: "CGST Rules r.61",
+    needsCaReview: true,
+  },
+  {
+    id: "tds-deposit",
+    title: "TDS: deposit what you deducted",
+    applies: "business",
+    rule: { type: "monthly", day: 7 },
+    wording:
+      "Tax deducted at source in a month is deposited by the 7th of the next month (for March, by 30 April).",
+    source: "Income-tax Rules r.30",
+    needsCaReview: true,
+  },
+  {
+    id: "tds-return-q1",
+    title: "TDS return: April to June",
+    applies: "business",
+    rule: { type: "yearly", month: 7, day: 31 },
+    wording: "Quarterly TDS return for April to June.",
+    source: "Income-tax Rules r.31A",
+    needsCaReview: true,
+  },
+  {
+    id: "tds-return-q2",
+    title: "TDS return: July to September",
+    applies: "business",
+    rule: { type: "yearly", month: 10, day: 31 },
+    wording: "Quarterly TDS return for July to September.",
+    source: "Income-tax Rules r.31A",
+    needsCaReview: true,
+  },
+  {
+    id: "tds-return-q3",
+    title: "TDS return: October to December",
+    applies: "business",
+    rule: { type: "yearly", month: 1, day: 31 },
+    wording: "Quarterly TDS return for October to December.",
+    source: "Income-tax Rules r.31A",
+    needsCaReview: true,
+  },
+  {
+    id: "tds-return-q4",
+    title: "TDS return: January to March",
+    applies: "business",
+    rule: { type: "yearly", month: 5, day: 31 },
+    wording: "Quarterly TDS return for January to March.",
+    source: "Income-tax Rules r.31A",
     needsCaReview: true,
   },
 ];

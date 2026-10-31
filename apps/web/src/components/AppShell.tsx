@@ -52,6 +52,7 @@ import { LanguageSync } from "./LanguageSync";
 import { VOICE_TOGGLE_EVENT, VoicePill } from "./VoicePill";
 import { WalkthroughCard } from "./WalkthroughCard";
 import { initWalk, walkVisit } from "@/lib/walkthrough-store";
+import { DueNotifier } from "./DueNotifier";
 
 const HelpCenter = lazy(() => import("./HelpCenter").then((m) => ({ default: m.HelpCenter })));
 
@@ -537,6 +538,7 @@ export function AppShell() {
               ) : (
                 <Outlet />
               )}
+              <DueNotifier />
             </main>
             <aside
               ref={setSlot}

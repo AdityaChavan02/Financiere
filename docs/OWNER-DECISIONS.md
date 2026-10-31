@@ -69,6 +69,6 @@ You said "you have yes from my side, I will follow your recommendation" and "kee
 | D5 | My recommendation: do the merges **after** the full testing pass, not before. They change the data shape for every household. | Not started. Order when you say go: palette into search, six exports into one, two backups into one, onboarding to three steps (screens only); then migration 033 (goals/pots/sinking funds, properties into accounts, holdings into investments, tags into categories), each on its own with a data-migration test. |
 | D6 | My recommendation: yes, later. A recipe made by saying a sentence needs a new intent and a retrain. | Not started. The recipe step builder (no JSON) is done. |
 | D7 | My recommendation for the lockout rule: after 5 wrong passwords wait 30 seconds, doubling each time up to 15 minutes; never wipe data. | Not built: it needs your yes on the rule itself. |
-| D8, B9 | Your yes covers the notifications crate and the Python packages for the 12 languages. | **Not done in this run** (both are downloads and the longest jobs); they come next, before the installer. |
+| D8, B9 | Your yes covered the notifications crate and the Python packages for the 12 languages. | **Done.** B9: 12 languages translated (all but 4 to 8 strings each), draft until reviewed. D8: done without a crate, through the browser notification (opt-in, app open); closed-app reminders still need the desktop shell. |
 | B1 to B6 | Model and dataset downloads | Not done in this run. |
-| E | The three leftover test processes | Still running. I did not stop them. Say "stop them" before the installer step. |
+| E | The three leftover test processes | Stopped with your yes. |

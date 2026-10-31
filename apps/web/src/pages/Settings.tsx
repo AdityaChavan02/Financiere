@@ -29,6 +29,7 @@ import {
   saveShortcutBinding,
   shortcutForEvent,
 } from "@/lib/shortcuts";
+import { notifyEnabled, setNotifyEnabled, turnOnReminders } from "@/lib/due-notify";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { POT_NAMES, useTerms } from "@/lib/terms";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
@@ -442,6 +443,48 @@ function AssistantMemoryCard() {
   );
 }
 
+/** Opt-in reminders on this computer for bills due today or overdue: one toast a day with a count, nothing sent anywhere. */
+function DueReminders() {
+  const [on, setOn] = useState(notifyEnabled);
+  const [note, setNote] = useState("");
+  async function change(want: boolean) {
+    setNote("");
+    if (!want) {
+      setNotifyEnabled(false);
+      setOn(false);
+      return;
+    }
+    const result = await turnOnReminders();
+    if (result === "on") setOn(true);
+    else
+      setNote(
+        result === "denied"
+          ? trl("This computer did not allow notifications. Allow them for Financiere in the computer's notification settings, then try again.")
+          : trl("This computer's browser cannot show notifications."),
+      );
+  }
+  return (
+    <div className="rounded-lg border border-border p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p id="due-reminders-label" className="text-sm font-medium">
+            {trl("Remind me about bills")}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {trl("Shows one notification a day on this computer when bills are due today or overdue, while Financiere is open. It says how many, never which or how much. Nothing is sent anywhere.")}
+          </p>
+        </div>
+        <Switch aria-labelledby="due-reminders-label" checked={on} onCheckedChange={change} />
+      </div>
+      {note ? (
+        <p role="status" className="mt-2 text-sm text-muted-foreground">
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const me = useMe();
   const navigate = useNavigate();
@@ -746,6 +789,7 @@ export function SettingsPage() {
                       onCheckedChange={setSimple}
                     />
                   </div>
+                  <DueReminders />
                 </CardBody>
               </Card>
             </section>

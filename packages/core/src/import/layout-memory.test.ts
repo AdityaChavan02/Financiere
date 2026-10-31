@@ -15,7 +15,9 @@ const swapped: Partial<ColumnMapping> = { date: 0, description: 1, debit: 3, cre
 
 describe("layoutSignature", () => {
   it("is the same for the same headings however they are cased or spaced, and ignores trailing blanks", () => {
-    expect(layoutSignature(header)).toBe(layoutSignature(header.map((h) => `  ${h.toUpperCase()} `).concat("", "")));
+    expect(layoutSignature(header)).toBe(
+      layoutSignature(header.map((h) => `  ${h.toUpperCase()} `).concat("", "")),
+    );
   });
   it("differs when the columns differ", () => {
     expect(layoutSignature(header)).not.toBe(layoutSignature(["Date", "Details", "Amount", "Balance"]));

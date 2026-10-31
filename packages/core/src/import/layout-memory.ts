@@ -4,7 +4,7 @@
  * holds a layout that proved itself (the server stores it from a verified commit), and it is proved again every time:
  * a remembered match whose rows no longer add up is dropped for the fresh guess, and the person is told which was used.
  */
-import { type Cell, type ColumnMapping, type ImportRow, type Table, normalizeRows } from "../importing.js";
+import { type Cell, type ColumnMapping, type ImportRow, normalizeRows, type Table } from "../importing.js";
 import { normalizeText } from "../rules.js";
 import { cellText } from "./cells.js";
 import { gateStatement } from "./gate.js";

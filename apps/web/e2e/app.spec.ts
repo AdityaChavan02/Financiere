@@ -117,6 +117,8 @@ test("import a statement: map, review (balance check), commit, re-import is safe
   await page.getByRole("button", { name: "Review rows" }).click();
   await expect(page.getByText("4 ready")).toBeVisible();
   await expect(page.getByText(/Adds up to the cent/)).toBeVisible();
+  // the category step: payees grouped, each with the category the app would give it
+  await expect(page.getByText(/^Categories: /)).toBeVisible();
   await expectNoA11yViolations(page, "import: review");
   await page.getByRole("button", { name: "Import 4 transactions" }).click();
   await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
@@ -127,6 +129,8 @@ test("import a statement: map, review (balance check), commit, re-import is safe
   await page.getByRole("combobox", { name: "Account" }).click();
   await page.getByRole("option", { name: "HDFC Savings", exact: true }).click();
   await page.locator("#statement-file").setInputFiles(file);
+  // the first import added up, so its column match is remembered and proved again on this file
+  await expect(page.getByText(/the way they were the last time this layout was imported/)).toBeVisible();
   await page.getByRole("button", { name: "Review rows" }).click();
   await page.getByRole("button", { name: "Import 4 transactions" }).click();
   await expect(page.getByText("0 added, 4 already in your books")).toBeVisible();
@@ -243,7 +247,7 @@ test("every main page passes the accessibility scan in light and dark", async ({
 test("dashboard shows figures; export works; theme persists across reload", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
-  await expect(page.getByText("Net worth")).toBeVisible();
+  await expect(page.getByText("Net worth", { exact: true })).toBeVisible();
 
   const csv = await page.evaluate(async () => (await fetch("/api/export/transactions.csv")).text());
   expect(csv).toContain("Blue Tokai Coffee");

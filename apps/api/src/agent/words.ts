@@ -18,7 +18,7 @@ export function features(text: string): [number, number][] {
   const w = text
     .toLowerCase()
     .normalize("NFC")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter(Boolean);
   const f = new Map<number, number>();
@@ -61,20 +61,35 @@ export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
     .normalize("NFC")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter(Boolean);
 }
 
-const SCRIPT_TESTS: Record<string, RegExp> = { Latin: /\p{Script=Latin}/u };
+/** The test for one script name ("Latin", "Devanagari", "Tamil"...), made once. A name that is not a plain script name matches nothing. */
+const SCRIPT_TESTS = new Map<string, RegExp | null>();
+function scriptTest(name: string): RegExp | null {
+  if (!SCRIPT_TESTS.has(name)) {
+    let re: RegExp | null = null;
+    try {
+      re = /^[A-Za-z_]{3,30}$/.test(name) ? new RegExp(`\\p{Script=${name}}`, "u") : null;
+    } catch {
+      re = null; // not a script the runtime knows
+    }
+    SCRIPT_TESTS.set(name, re);
+  }
+  return SCRIPT_TESTS.get(name) ?? null;
+}
 
+/** The language gate: the reader speaks for the scripts it was trained on, whatever they are, and is quiet on any other. */
 function scriptShare(text: string, scripts: string[]): number {
+  const tests = scripts.map(scriptTest).filter((re): re is RegExp => re !== null);
   let letters = 0;
   let inside = 0;
   for (const ch of text) {
     if (!/\p{L}/u.test(ch)) continue;
     letters++;
-    if (scripts.some((s) => SCRIPT_TESTS[s]?.test(ch))) inside++;
+    if (tests.some((re) => re.test(ch))) inside++;
   }
   return letters ? inside / letters : 0;
 }

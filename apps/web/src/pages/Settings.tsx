@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { RememberThisComputer } from "@/components/RememberThisComputer";
 import { SecurityCards } from "@/components/SecuritySettings";
 import { HouseholdRules } from "@/components/settings/HouseholdRules";
+import { AccessOverview } from "@/components/settings/AccessOverview";
 import { PrivacyCard } from "@/components/settings/PrivacyCard";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Button } from "@/components/ui/button";
@@ -682,6 +683,9 @@ export function SettingsPage() {
           {selectedSection === "privacy" ? (
             <section id="privacy" aria-labelledby="settings-section-title">
               <PrivacyCard />
+              <div className="mt-6">
+                <AccessOverview />
+              </div>
             </section>
           ) : null}
 

@@ -8,7 +8,7 @@ const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h 
 
 /** sparse features: word unigrams, word bigrams and 4-character pieces inside words (for slips and word endings) */
 export function features(text) {
-  const w = text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  const w = text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
   const f = new Map();
   const add = (k, v) => { const i = fnv(k) % HASH; f.set(i, (f.get(i) ?? 0) + v); };
   w.forEach((x, i) => { add("u" + x, 1); if (i) add("b" + w[i - 1] + " " + x, 1); if (x.length > 4) for (let j = 0; j + 4 <= x.length; j++) add("c" + x.slice(j, j + 4), 0.3); });

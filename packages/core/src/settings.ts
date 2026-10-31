@@ -85,6 +85,8 @@ export const HouseholdSettingsSchema = z.object({
     .default(["taxpayer", "salaried"]),
   /** One payment this many times the usual size of this month's payments is pointed out, so it can be marked one-time if it is. */
   insightOutlierMultiple: int(2, 1000, 10),
+  /** A transfer between currencies whose own rate is this many percent away from the rate on file is pointed out (a typing slip, or a poor exchange). */
+  insightFxMismatchPct: int(1, 50, 3),
   /** A saving rate at or above this share of income is shown as good (green). */
   goodSavingRatePct: int(0, 100, 20),
   /** A budget shows a warning once this share of what is available is spent. */

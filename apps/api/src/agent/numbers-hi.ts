@@ -34,16 +34,40 @@ const HALF = new Set(["साढ़े", "साढे", "sadhe", "saadhe"]);
 const SKIP = new Set(["और", "aur"]);
 const RUPEE = new Set(["रुपये", "रुपए", "रूपये", "रुपया", "रू", "rupaye", "rupay", "rupaiye", "rupees", "rupee", "rs", "inr", "₹"]);
 
-const norm = (w: string) => w.normalize("NFKC").toLowerCase().replace(/़/g, "").replace(/[.,!?।]/g, "");
-const table = (rows: [number, string][]) => new Map(rows.flatMap(([n, spellings]) => spellings.split(" ").map((s) => [norm(s), n] as const)));
-const unit = table(UNITS);
-const scale = table(SCALES);
-const fraction = table(FRACTIONS);
-// the nukta is dropped from both sides, so हज़ार and हजार are the same word
-for (const m of [unit, scale, fraction]) for (const k of [...m.keys()]) m.set(norm(k), m.get(k) as number);
+export const norm = (w: string) => w.normalize("NFKC").toLowerCase().replace(/़/g, "").replace(/[.,!?।]/g, "");
+export const table = (rows: [number, string][]) =>
+  new Map(rows.flatMap(([n, spellings]) => spellings.split(" ").map((s) => [norm(s), n] as const)));
+/** The words of one language's numbers; Hindi's are below, Marathi's in numbers-mr.ts. The engine is the same. */
+export interface NumberWords {
+  unit: Map<string, number>;
+  scale: Map<string, number>;
+  fraction: Map<string, number>;
+  /** a hundred written fused with its count in one word (Marathi दोनशे = 200); counts like a unit added to the run */
+  fused?: Map<string, number>;
+  half: Set<string>;
+  skip: Set<string>;
+  rupee: Set<string>;
+}
+/** The nukta is dropped from both sides, so हज़ार and हजार are the same word. */
+export function foldNukta(m: Map<string, number>): Map<string, number> {
+  for (const k of [...m.keys()]) m.set(norm(k), m.get(k) as number);
+  return m;
+}
+const unit = foldNukta(table(UNITS));
+const scale = foldNukta(table(SCALES));
+const fraction = foldNukta(table(FRACTIONS));
+const HINDI: NumberWords = { unit, scale, fraction, half: HALF, skip: SKIP, rupee: RUPEE };
 
-/** The number the words spell, or null when any of them is not a Hindi number word. Needs no money cue; see `hindiAmountIn`. */
-export function hindiWordsToNumber(tokens: readonly string[]): number | null {
+/** The number-reading engine over one language's words. `wordsToNumber` needs no money cue; `amountIn` finds an amount in a sentence. */
+export function numberReader(words: NumberWords): {
+  wordsToNumber: (tokens: readonly string[]) => number | null;
+  amountIn: (text: string) => { rupees: number; span: string } | null;
+} {
+  const { unit, scale, fraction, fused, half: HALF, skip: SKIP, rupee: RUPEE } = words;
+  return { wordsToNumber: hindiWordsToNumber, amountIn: hindiAmountIn };
+
+/** The number the words spell, or null when any of them is not a number word of this language. */
+function hindiWordsToNumber(tokens: readonly string[]): number | null {
   let total = 0;
   let current = 0;
   let frac: number | null = null;
@@ -64,6 +88,12 @@ export function hindiWordsToNumber(tokens: readonly string[]): number | null {
     }
     if (unit.has(w)) {
       current += unit.get(w) as number;
+      any = true;
+      continue;
+    }
+    if (fused?.has(w)) {
+      current += fused.get(w) as number;
+      hasScale = true;
       any = true;
       continue;
     }
@@ -94,7 +124,7 @@ export function hindiWordsToNumber(tokens: readonly string[]): number | null {
  * A spoken Hindi amount in a sentence, in rupees, or null. The longest run of number words counts, and only when it carries a scale
  * word or is followed by a rupee word: "दो चाय" or "ek chai" is never an amount.
  */
-export function hindiAmountIn(text: string): { rupees: number; span: string } | null {
+function hindiAmountIn(text: string): { rupees: number; span: string } | null {
   const tokens = text.normalize("NFKC").split(/\s+/).filter(Boolean);
   let best: { rupees: number; span: string; len: number } | null = null;
   for (let i = 0; i < tokens.length; i++) {
@@ -102,7 +132,7 @@ export function hindiAmountIn(text: string): { rupees: number; span: string } | 
       const run = tokens.slice(i, j);
       const n = hindiWordsToNumber(run);
       if (n === null || n <= 0) continue;
-      const hasScale = run.some((w) => scale.has(norm(w)));
+      const hasScale = run.some((w) => scale.has(norm(w)) || fused?.has(norm(w)));
       const cued = RUPEE.has(norm(tokens[j] ?? ""));
       if ((hasScale || cued) && (!best || run.length > best.len)) best = { rupees: n, span: run.join(" "), len: run.length };
     }
@@ -110,6 +140,12 @@ export function hindiAmountIn(text: string): { rupees: number; span: string } | 
   }
   return best ? { rupees: best.rupees, span: best.span } : null;
 }
+}
+
+const HINDI_READER = numberReader(HINDI);
+/** The number the words spell, or null when any of them is not a Hindi number word. Needs no money cue; see `hindiAmountIn`. */
+export const hindiWordsToNumber = HINDI_READER.wordsToNumber;
+export const hindiAmountIn = HINDI_READER.amountIn;
 
 /** Devanagari digits (४५०) to ASCII, so the one money reader can read them. */
 export const asciiDigits = (s: string): string => s.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));

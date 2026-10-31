@@ -33,6 +33,35 @@ const onePerKind = <T extends { kind: string }>(list: T[]): T[] => {
 
 const pct = (part: bigint, whole: bigint) => (whole > 0n ? Number((part * 1000n) / whole) / 10 : 0);
 
+/**
+ * The lowest the bank and cash balance gets in the next `days` days if every bill is paid and every expected income arrives on
+ * its day. On one day payments come before income (the careful order), so a tight day is never hidden. Today counts as a point.
+ */
+export function lowestPoint(
+  startMinor: bigint,
+  moves: readonly { on: string; delta: bigint }[],
+  today: string,
+  days: number,
+): { lowestMinor: string; lowestOn: string } {
+  const end = new Date(`${today}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + days);
+  const last = end.toISOString().slice(0, 10);
+  const inWindow = moves
+    .filter((m) => m.on <= last)
+    .sort((x, y) => (x.on < y.on ? -1 : x.on > y.on ? 1 : x.delta < y.delta ? -1 : x.delta > y.delta ? 1 : 0));
+  let running = startMinor;
+  let lowest = startMinor;
+  let lowestOn = today;
+  for (const m of inWindow) {
+    running += m.delta;
+    if (running < lowest) {
+      lowest = running;
+      lowestOn = m.on < today ? today : m.on;
+    }
+  }
+  return { lowestMinor: lowest.toString(), lowestOn };
+}
+
 export async function homeRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
 
@@ -166,6 +195,8 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
       d60: { payMinor: 0n, receiveMinor: 0n, count: 0, otherCurrency: 0 },
       d90: { payMinor: 0n, receiveMinor: 0n, count: 0, otherCurrency: 0 },
     };
+    // what each bill and expected income does to bank and cash on its day, to find the lowest point ahead
+    const moves: { on: string; delta: bigint }[] = [];
     const dayMs = 86_400_000;
     const daysFrom = (iso: string) =>
       Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / dayMs);
@@ -190,10 +221,15 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
             overdueMinor += amt;
           }
           stillToPay += amt; // overdue is owed now, whichever month it fell in
+          moves.push({ on: today, delta: -amt });
         }
         continue;
       }
       const d = daysFrom(r.dueOn);
+      if (home && d <= 90) {
+        if (pays) moves.push({ on: r.dueOn, delta: -amt });
+        else if (r.kind === "income") moves.push({ on: r.dueOn, delta: amt });
+      }
       if (pays && home && r.dueOn.slice(0, 7) === month) stillToPay += amt;
       for (const [key, limit] of [
         ["d7", 7],
@@ -298,6 +334,7 @@ export async function homeRoutes(app: FastifyInstance): Promise<void> {
               ...windows[key],
               payMinor: windows[key].payMinor.toString(),
               receiveMinor: windows[key].receiveMinor.toString(),
+              ...lowestPoint(BigInt(cash.rows[0]?.liquid ?? "0"), moves, today, { d7: 7, d30: 30, d60: 60, d90: 90 }[key]),
               // what would be left in bank and cash after these, if everything arrives and is paid as set up
               projectedMinor: (
                 BigInt(cash.rows[0]?.liquid ?? "0") -

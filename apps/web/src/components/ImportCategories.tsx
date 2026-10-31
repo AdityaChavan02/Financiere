@@ -49,7 +49,14 @@ export function ImportCategories({
   choices: Record<string, string>;
   onChoose: (payee: string, categoryId: string) => void;
 }) {
-  const key = ["import-category-preview", accountId, rows.length, rows[0]?.line, rows[rows.length - 1]?.line, rows[0]?.amountMinor.toString()];
+  const key = [
+    "import-category-preview",
+    accountId,
+    rows.length,
+    rows[0]?.line,
+    rows[rows.length - 1]?.line,
+    rows[0]?.amountMinor.toString(),
+  ];
   const preview = useQuery({
     queryKey: key,
     queryFn: () =>
@@ -67,9 +74,20 @@ export function ImportCategories({
       }),
     staleTime: 60_000,
   });
-  if (preview.isPending) return <div className="h-16 animate-pulse rounded-md bg-muted" aria-label={trl("Loading categories")} />;
+  if (preview.isPending)
+    return (
+      <div
+        className="h-16 animate-pulse rounded-md bg-muted"
+        role="status"
+        aria-label={trl("Loading categories")}
+      />
+    );
   if (preview.isError)
-    return <p className="text-sm text-muted-foreground">{trl("Categories could not be suggested now. They are still chosen automatically when you import.")}</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {trl("Categories could not be suggested now. They are still chosen automatically when you import.")}
+      </p>
+    );
   const { groups, payees } = preview.data;
   const open = groups.filter((g) => !g.categoryId && !choices[g.payee]).length;
   return (
@@ -81,7 +99,9 @@ export function ImportCategories({
       </summary>
       <div className="space-y-2 border-t border-border p-3">
         <p className="text-xs text-muted-foreground">
-          {trl("A category you pick applies to every row from that payee and is remembered for your next import.")}
+          {trl(
+            "A category you pick applies to every row from that payee and is remembered for your next import.",
+          )}
         </p>
         <ul className="divide-y divide-border">
           {groups.map((g) => (
@@ -90,7 +110,8 @@ export function ImportCategories({
                 {g.payee}
               </span>
               <span className="text-xs text-muted-foreground">
-                {trl("{n} rows", { n: g.rows })} · <MoneyText minor={g.totalMinor} currency={currency} tone="plain" showIcon={false} />
+                {trl("{n} rows", { n: g.rows })} ·{" "}
+                <MoneyText minor={g.totalMinor} currency={currency} tone="plain" showIcon={false} />
               </span>
               <div className="space-y-1">
                 <CategorySelect
@@ -108,7 +129,10 @@ export function ImportCategories({
         </ul>
         {payees > groups.length ? (
           <p className="text-xs text-muted-foreground">
-            {trl("Showing {shown} of {total} payees. The rest are categorised automatically.", { shown: groups.length, total: payees })}
+            {trl("Showing {shown} of {total} payees. The rest are categorised automatically.", {
+              shown: groups.length,
+              total: payees,
+            })}
           </p>
         ) : null}
       </div>

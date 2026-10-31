@@ -6,7 +6,7 @@ import { MoneyText } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
-import { dateLabel } from "@/lib/money";
+import { dateLabel, fmt } from "@/lib/money";
 import { homeQuery } from "@/lib/queries";
 import { getWalk, startGuide, useWalk } from "@/lib/walkthrough-store";
 import { WALKTHROUGHS } from "@/lib/walkthroughs";
@@ -55,6 +55,9 @@ export interface Home {
         otherCurrency?: number;
         /** what would be left in bank and cash after these */
         projectedMinor?: string;
+        /** the lowest bank and cash gets before the end of the window, and the day, if every bill is paid and income arrives on its day */
+        lowestMinor?: string;
+        lowestOn?: string;
       }
     >;
     items: {
@@ -254,6 +257,23 @@ export function ComingUp({ home }: { home: Home }) {
                 </div>
               ) : null}
             </dl>
+            {w.lowestMinor !== undefined && w.lowestOn ? (
+              BigInt(w.lowestMinor) < 0n ? (
+                <p className="mt-2 flex items-start gap-1.5 text-sm text-danger-ink" role="status">
+                  <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {trl("You may be short on {date}: bank and cash could go down to {amount} before money arrives.", {
+                      date: dateLabel(w.lowestOn),
+                      amount: fmt(w.lowestMinor, home.currency),
+                    })}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {trl("The lowest it gets is {amount}, on {date}.", { amount: fmt(w.lowestMinor, home.currency), date: dateLabel(w.lowestOn) })}
+                </p>
+              )
+            ) : null}
             {(w.otherCurrency ?? 0) > 0 ? (
               <p className="mt-2 text-xs text-muted-foreground">
                 {w.otherCurrency} of these {w.otherCurrency === 1 ? "is" : "are"} in another currency and not

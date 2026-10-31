@@ -210,9 +210,9 @@ describe("layout memory (G-P1b)", () => {
 
 describe("category step of the import review (G-P2)", () => {
   const rows = [
-    { date: "2026-05-01", description: "ZZ UNKNOWN SHOP", amountMinor: "-10000", balanceMinor: "990000" },
-    { date: "2026-05-02", description: "ZZ UNKNOWN SHOP", amountMinor: "-20000", balanceMinor: "970000" },
-    { date: "2026-05-03", description: "QQ OTHER PLACE", amountMinor: "-5000", balanceMinor: "965000" },
+    { date: "2026-05-01", description: "ZQXV KLMN", amountMinor: "-10000", balanceMinor: "990000" },
+    { date: "2026-05-02", description: "ZQXV KLMN", amountMinor: "-20000", balanceMinor: "970000" },
+    { date: "2026-05-03", description: "WJRT PLMK", amountMinor: "-5000", balanceMinor: "965000" },
   ];
   const account = async (name: string) =>
     c.json<{ account: { id: string } }>(
@@ -229,7 +229,7 @@ describe("category step of the import review (G-P2)", () => {
       await c.req("POST", "/api/import/category-preview", { accountId, rows: rows.map(({ balanceMinor: _b, ...r }) => r) }),
     );
     expect(res.payees).toBe(2);
-    expect(res.groups[0]).toMatchObject({ payee: "ZZ UNKNOWN SHOP", rows: 2, totalMinor: "-30000", categoryId: null });
+    expect(res.groups[0]).toMatchObject({ payee: "ZQXV KLMN", rows: 2, totalMinor: "-30000", categoryId: null });
   });
 
   it("applies a category chosen in the review to every row of that payee, and remembers it for the next import", async () => {
@@ -239,19 +239,19 @@ describe("category step of the import review (G-P2)", () => {
       accountId,
       rows,
       filename: "may.csv",
-      categoryChoices: [{ payee: "ZZ UNKNOWN SHOP", categoryId }],
+      categoryChoices: [{ payee: "ZQXV KLMN", categoryId }],
     });
     expect(res.statusCode).toBe(201);
     const t = await app.pool.query("SELECT payee, category_id, categorized_by FROM transactions WHERE account_id = $1 ORDER BY payee", [accountId]);
-    const shop = t.rows.filter((r) => r.payee === "ZZ UNKNOWN SHOP");
+    const shop = t.rows.filter((r) => r.payee === "ZQXV KLMN");
     expect(shop).toHaveLength(2);
     expect(shop.every((r) => r.category_id === categoryId && r.categorized_by === "user")).toBe(true);
-    expect(t.rows.find((r) => r.payee === "QQ OTHER PLACE")?.category_id).toBeNull();
+    expect(t.rows.find((r) => r.payee === "WJRT PLMK")?.category_id).toBeNull();
     // the next preview of the same payee already carries the choice
     const again = c.json<{ groups: { payee: string; categoryId: string | null; by: string }[] }>(
       await c.req("POST", "/api/import/category-preview", { accountId, rows: rows.map(({ balanceMinor: _b, ...r }) => r) }),
     );
-    expect(again.groups.find((g) => g.payee === "ZZ UNKNOWN SHOP")).toMatchObject({ categoryId, by: "learned" });
+    expect(again.groups.find((g) => g.payee === "ZQXV KLMN")).toMatchObject({ categoryId, by: "learned" });
   });
 
   it("refuses a category that is not the household's", async () => {
@@ -260,7 +260,7 @@ describe("category step of the import review (G-P2)", () => {
       accountId,
       rows,
       filename: "bad.csv",
-      categoryChoices: [{ payee: "ZZ UNKNOWN SHOP", categoryId: "11111111-1111-4111-8111-111111111111" }],
+      categoryChoices: [{ payee: "ZQXV KLMN", categoryId: "11111111-1111-4111-8111-111111111111" }],
     });
     expect(res.statusCode).toBe(400);
   });

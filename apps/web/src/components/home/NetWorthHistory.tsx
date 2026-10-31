@@ -23,7 +23,10 @@ export function NetWorthHistory() {
   });
   return (
     <Card>
-      <CardHeader title={trl("Net worth over time")} description={trl("The last day recorded in each month.")} />
+      <CardHeader
+        title={trl("Net worth over time")}
+        description={trl("The last day recorded in each month.")}
+      />
       <CardBody>
         {q.isPending ? (
           <Skeleton className="h-32 w-full" />
@@ -31,9 +34,12 @@ export function NetWorthHistory() {
           <p className="text-sm text-muted-foreground">{trl("The history could not be loaded now.")}</p>
         ) : q.data.points.length < 2 ? (
           <p className="text-sm text-muted-foreground">
-            {trl("The history starts on {date}. Each day the app is used adds a point, so the line fills in from here.", {
-              date: dateLabel(q.data.since),
-            })}
+            {trl(
+              "The history starts on {date}. Each day the app is used adds a point, so the line fills in from here.",
+              {
+                date: dateLabel(q.data.since),
+              },
+            )}
           </p>
         ) : (
           <Line data={q.data} />
@@ -51,7 +57,10 @@ function Line({ data }: { data: History }) {
   const w = 320;
   const h = 96;
   const pad = 6;
-  const xy = values.map((v, i) => [pad + (i * (w - 2 * pad)) / (values.length - 1), h - pad - ((v - lo) / span) * (h - 2 * pad)] as const);
+  const xy = values.map(
+    (v, i) =>
+      [pad + (i * (w - 2 * pad)) / (values.length - 1), h - pad - ((v - lo) / span) * (h - 2 * pad)] as const,
+  );
   const first = data.points[0];
   const last = data.points[data.points.length - 1];
   if (!first || !last) return null;
@@ -69,14 +78,26 @@ function Line({ data }: { data: History }) {
           toMonth: monthLabel(last.month),
         })}
       >
-        <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={xy.map(([x, y]) => `${x},${y}`).join(" ")} />
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          points={xy.map(([x, y]) => `${x},${y}`).join(" ")}
+        />
         {xy.map(([x, y], i) => (
           <circle key={data.points[i]?.month} cx={x} cy={y} r="2.5" fill="currentColor" />
         ))}
       </svg>
       <p className="text-sm text-muted-foreground">
         {change >= 0n ? trl("Up") : trl("Down")}{" "}
-        <MoneyText minor={(change < 0n ? -change : change).toString()} currency={data.currency} tone="plain" showIcon={false} />{" "}
+        <MoneyText
+          minor={(change < 0n ? -change : change).toString()}
+          currency={data.currency}
+          tone="plain"
+          showIcon={false}
+        />{" "}
         {trl("since {month}.", { month: monthLabel(first.month) })}
       </p>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-3">
@@ -89,7 +110,9 @@ function Line({ data }: { data: History }) {
       </ul>
       {data.points.some((p) => p.notCounted > 0) ? (
         <p className="text-xs text-muted-foreground">
-          {trl("Some months left out accounts that had no exchange rate yet, so those months may be a little low.")}
+          {trl(
+            "Some months left out accounts that had no exchange rate yet, so those months may be a little low.",
+          )}
         </p>
       ) : null}
     </div>

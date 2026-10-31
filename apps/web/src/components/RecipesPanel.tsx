@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play, Plus, Trash2, Workflow } from "lucide-react";
+import { ArrowDown, ArrowUp, Play, Plus, Trash2, Workflow } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, EmptyState, Skeleton } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
-import { Field, Input, Textarea } from "@/components/ui/form";
+import { Field, Input } from "@/components/ui/form";
 import { Switch } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { trl } from "@/lib/i18n";
-import { errorMessage } from "@/lib/queries";
+import { errorMessage, useMe } from "@/lib/queries";
+import { type ActionSchema, missingRequired, RecipeStepFields } from "@/components/RecipeStepFields";
 
 interface Recipe {
   id: string;
@@ -30,6 +31,11 @@ interface ActionInfo {
   name: string;
   description: string;
   riskClass: string;
+  inputSchema?: ActionSchema;
+}
+interface DraftStep {
+  action: string;
+  input: Record<string, unknown>;
 }
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
@@ -184,20 +190,22 @@ function NewRecipe({ onClose, onSaved }: { onClose: () => void; onSaved: () => P
   const [name, setName] = useState("");
   const [monthly, setMonthly] = useState(false);
   const [day, setDay] = useState("1");
-  const [steps, setSteps] = useState("[]");
+  const me = useMe();
+  const currency = me.data?.household.currency ?? "INR";
+  const [steps, setSteps] = useState<DraftStep[]>([]);
   const [error, setError] = useState<string | undefined>();
+  const infoOf = (name: string) => actions.data?.actions.find((x) => x.name === name);
   const save = useMutation({
     mutationFn: async () => {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(steps);
-      } catch {
-        throw new Error("The steps are not written correctly. Add a step from the list, then fill in its details.");
+      if (steps.length === 0) throw new Error("Add at least one step.");
+      for (const [i, st] of steps.entries()) {
+        const missing = missingRequired(infoOf(st.action)?.inputSchema, st.input);
+        if (missing.length > 0) throw new Error(`Step ${i + 1} (${st.action}) still needs: ${missing.join(", ")}.`);
       }
       const n = Number(day);
       return api("/api/recipes", {
         method: "POST",
-        body: { name, steps: parsed, schedule: monthly ? { kind: "monthly", day: n } : { kind: "manual" } },
+        body: { name, steps, schedule: monthly ? { kind: "monthly", day: n } : { kind: "manual" } },
       });
     },
     onSuccess: async () => {
@@ -207,14 +215,15 @@ function NewRecipe({ onClose, onSaved }: { onClose: () => void; onSaved: () => P
     },
     onError: (e) => setError(errorMessage(e)),
   });
-  const addStep = (action: string) => {
-    try {
-      const list = JSON.parse(steps) as unknown[];
-      setSteps(JSON.stringify([...list, { action, input: {} }], null, 1));
-    } catch {
-      setSteps(JSON.stringify([{ action, input: {} }], null, 1));
-    }
-  };
+  const addStep = (action: string) => setSteps((list) => [...list, { action, input: {} }]);
+  const move = (i: number, by: -1 | 1) =>
+    setSteps((list) => {
+      const j = i + by;
+      if (j < 0 || j >= list.length) return list;
+      const next = [...list];
+      [next[i], next[j]] = [next[j] as DraftStep, next[i] as DraftStep];
+      return next;
+    });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={trl("New recipe")} side="right">
@@ -236,8 +245,43 @@ function NewRecipe({ onClose, onSaved }: { onClose: () => void; onSaved: () => P
               />
             )}
           </Field>
-          <Field label={trl("Steps")}>{(p) => <Textarea {...p} rows={8} value={steps} onChange={(e) => setSteps(e.target.value)} spellCheck={false} />}</Field>
-          <p className="text-xs text-muted-foreground">{trl("Each step has an action and its details, for example the name of a budget category and the amount. A step that changes money is never done without your Accept.")}</p>
+          {steps.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{trl("No steps yet. Choose what to do above to add the first one.")}</p>
+          ) : (
+            <ol className="space-y-3">
+              {steps.map((st, i) => {
+                const info = infoOf(st.action);
+                return (
+                  <li key={`${st.action}-${i}`} className="space-y-3 rounded-lg border border-border p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">{trl("Step {n}", { n: i + 1 })}: {st.action}</p>
+                        {info ? <p className="text-xs text-muted-foreground">{info.description}</p> : null}
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <Button size="icon" variant="ghost" aria-label={trl("Move step {n} up", { n: i + 1 })} disabled={i === 0} onClick={() => move(i, -1)}>
+                          <ArrowUp />
+                        </Button>
+                        <Button size="icon" variant="ghost" aria-label={trl("Move step {n} down", { n: i + 1 })} disabled={i === steps.length - 1} onClick={() => move(i, 1)}>
+                          <ArrowDown />
+                        </Button>
+                        <Button size="icon" variant="ghost" aria-label={trl("Remove step {n}", { n: i + 1 })} onClick={() => setSteps((l) => l.filter((_, k) => k !== i))}>
+                          <Trash2 />
+                        </Button>
+                      </div>
+                    </div>
+                    <RecipeStepFields
+                      schema={info?.inputSchema}
+                      value={st.input}
+                      currency={currency}
+                      onChange={(input) => setSteps((l) => l.map((x, k) => (k === i ? { ...x, input } : x)))}
+                    />
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <p className="text-xs text-muted-foreground">{trl("Each step has its own details. A step that changes money is never done without your Accept.")}</p>
           {error ? (
             <p role="alert" className="text-sm text-danger">
               {error}

@@ -170,6 +170,15 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
         unit: "times",
       },
       {
+        key: "insightFxMismatchPct",
+        label: "Point out a currency transfer this far from the rate on file",
+        help: "A transfer between two currencies whose own rate differs from the saved exchange rate by more than this may be a typing slip or a poor exchange.",
+        kind: "number",
+        min: 1,
+        max: 50,
+        unit: "%",
+      },
+      {
         key: "insightMinHistoryMonths",
         label: "Need at least this many whole months",
         help: "Before the app says what is usual for you. A half month at the start never counts.",

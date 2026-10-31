@@ -8,11 +8,14 @@
  * data, so a household with six weeks of history is not told it is "above usual" against months it never had.
  */
 import {
+  amortize,
   cleanPayee,
   completedMonths,
   type HouseholdSettings,
   localeFor,
   monthlyEquivalentMinor,
+  pickRate,
+  RATE_SCALE_DIGITS,
   savingRatePct,
   todayIn,
   usualOf,
@@ -21,6 +24,7 @@ import type pg from "pg";
 import { computeBudgetMonth } from "./budget-service.js";
 import { dueItems, looksPaidCount, overdueSummary } from "./due-service.js";
 import { FLOW_ROLLUP_FROM, refreshAnalyticsRollup, rollupFlow } from "./flow-sql.js";
+import { loadRates } from "./fx-service.js";
 import { SERIES_COLUMNS, type SeriesRow, scheduleOf } from "./recurring-service.js";
 
 export type Tone = "good" | "watch" | "info";
@@ -70,8 +74,8 @@ export const INSIGHT_KINDS: Record<InsightKind, { label: string; formula: string
 };
 const KIND_OF: [RegExp, InsightKind][] = [
   [/^(rise-|biggest$|new-|outlier-)/, "spending"],
-  [/^(saving-rate$|income-pending$|overspending$|idle-cash$)/, "saving"],
-  [/^(price-|subscriptions$|confirm-payments$|overdue$)/, "regular"],
+  [/^(saving-rate$|income-pending$|overspending$|idle-cash$|invested-split$)/, "saving"],
+  [/^(price-|subscriptions$|confirm-payments$|overdue$|loan-interest$|fx-mismatch)/, "regular"],
   [/^dup-/, "duplicates"],
   [/^budget-over$/, "budget"],
   [/^(uncategorised$|goal-date$)/, "tidy"],
@@ -582,6 +586,119 @@ export async function computeInsights(
       link: "/transactions",
       ask: "Why have I spent more than I earned this month?",
     });
+
+  // 13. where loan payments went: interest against what reduced the debt, from each loan's own schedule, over the last 12 months
+  {
+    const loans = await pool.query<{ details: Record<string, unknown>; opening_date: string; balance: string }>(
+      `SELECT a.details, to_char(a.opening_date,'YYYY-MM-DD') AS opening_date, COALESCE(b.balance_minor, 0)::text AS balance
+         FROM accounts a LEFT JOIN account_balances b ON b.account_id = a.id
+        WHERE a.household_id = $1 AND a.kind = 'loan' AND NOT a.archived AND trim(a.currency) = $3
+          AND a.id IN (SELECT visible_accounts($2::uuid))`,
+      [h, u, cur],
+    );
+    const yearAgo = new Date(`${today}T00:00:00Z`);
+    yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
+    const from = yearAgo.toISOString().slice(0, 10);
+    let interest = 0n;
+    let principal = 0n;
+    for (const l of loans.rows) {
+      const d = l.details as {
+        rateBp?: number;
+        termMonths?: number;
+        startDate?: string;
+        originalPrincipalMinor?: string;
+        rateChanges?: { from: string; rateBp: number }[];
+        onRateChange?: "keep-term" | "keep-payment";
+        prepayments?: { on: string; amountMinor: string }[];
+      };
+      const p0 = d.originalPrincipalMinor ? BigInt(d.originalPrincipalMinor) : -BigInt(l.balance);
+      if (d.rateBp === undefined || !d.termMonths || p0 <= 0n) continue;
+      const s = amortize({
+        principalMinor: p0,
+        rateBp: d.rateBp,
+        termMonths: d.termMonths,
+        startDate: d.startDate ?? l.opening_date,
+        rateChanges: d.rateChanges,
+        onRateChange: d.onRateChange,
+        prepayments: (d.prepayments ?? []).map((p) => ({ on: p.on, amountMinor: BigInt(p.amountMinor) })),
+      });
+      for (const i of s.instalments)
+        if (i.date > from && i.date <= today) {
+          interest += i.interestMinor;
+          principal += i.principalMinor;
+        }
+    }
+    if (interest > 0n)
+      out.push({
+        id: "loan-interest",
+        tone: "info",
+        title: `About ${c2(interest)} of your loan payments in the last year was interest`,
+        detail: `The other ${c2(principal)} brought down what you owe. A lump-sum prepayment cuts the interest in the years ahead.`,
+        evidence:
+          "Each loan's own schedule (its rate, term and any prepayments you recorded), the instalments of the last 12 months.",
+        link: "/accounts",
+        ask: "How much of my loan payments is interest?",
+      });
+  }
+
+  // 14. money that went into investments this month (SIPs and the like) is kept, not spent: said once so the totals are not misread
+  if (invested > 0n)
+    out.push({
+      id: "invested-split",
+      tone: "good",
+      title: `${c2(invested)} went into investments this month`,
+      detail:
+        "SIPs and other money put into investments are counted as kept, not as spending, so your spending total leaves them out.",
+      evidence:
+        "Money moved into investment accounts this month so far, taken out of what counts as spent and added to what you kept.",
+      link: "/investments",
+      ask: "How much did I invest this month?",
+    });
+
+  // 15. a transfer between two currencies whose own rate is far from the rate on file
+  {
+    const legs = await pool.query<{
+      id: string;
+      day: string;
+      out_minor: string;
+      out_cur: string;
+      in_minor: string;
+      in_cur: string;
+    }>(
+      `SELECT t.id, to_char(o.posted_on,'YYYY-MM-DD') AS day, (-o.amount_minor)::text AS out_minor, trim(ao.currency) AS out_cur,
+              i.amount_minor::text AS in_minor, trim(ai.currency) AS in_cur
+         FROM transfers t
+         JOIN transactions o ON o.id = t.outflow_transaction_id JOIN accounts ao ON ao.id = o.account_id
+         JOIN transactions i ON i.id = t.inflow_transaction_id  JOIN accounts ai ON ai.id = i.account_id
+        WHERE t.household_id = $1 AND trim(ao.currency) <> trim(ai.currency) AND o.posted_on > $3::date - 90
+          AND o.account_id IN (SELECT visible_accounts($2::uuid)) AND i.account_id IN (SELECT visible_accounts($2::uuid))
+          AND o.amount_minor < 0 AND i.amount_minor > 0
+        ORDER BY o.posted_on DESC LIMIT 20`,
+      [h, u, today],
+    );
+    if (legs.rows.length > 0) {
+      const rates = await loadRates(pool, h, today, 120);
+      for (const l of legs.rows) {
+        const hit = pickRate(rates, l.out_cur, l.in_cur, l.day, 120);
+        if (!hit) continue;
+        const own = Number(BigInt(l.in_minor)) / Number(BigInt(l.out_minor));
+        // the rate on file is a whole number scaled by 10^RATE_SCALE_DIGITS
+        const onFile = Number(hit.rate) / 10 ** RATE_SCALE_DIGITS;
+        const diff = (Math.abs(own - onFile) / onFile) * 100;
+        if (diff < cfg.insightFxMismatchPct) continue;
+        out.push({
+          id: `fx-mismatch-${l.id}`,
+          tone: "watch",
+          title: `A ${l.out_cur} to ${l.in_cur} transfer on ${l.day} is ${Math.round(diff)}% away from the rate on file`,
+          detail: `${money(l.out_minor, l.out_cur, locale)} went out and ${money(l.in_minor, l.in_cur, locale)} came in. Check both amounts for a typing slip; if they are right, the exchange cost you the difference.`,
+          evidence: `The rate the two amounts imply against the saved ${l.out_cur} to ${l.in_cur} rate nearest that day; it is pointed out above ${cfg.insightFxMismatchPct}%.`,
+          link: "/transactions",
+          ask: "Why does this currency transfer look off?",
+        });
+        break;
+      }
+    }
+  }
 
   // the ones that need action first
   // good news first, then what is worth a look, then what is good to know; what a person already dismissed stays away

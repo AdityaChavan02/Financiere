@@ -5,6 +5,7 @@
  */
 import { parseMinor } from "@financer/core";
 import { asciiDigits, hindiAmountIn } from "./numbers-hi.js";
+import { marathiAmountIn } from "./numbers-mr.js";
 
 const MULT: Record<string, bigint> = {
   k: 1000n, thousand: 1000n, lakh: 100000n, lakhs: 100000n, lac: 100000n, lacs: 100000n, crore: 10000000n, crores: 10000000n, cr: 10000000n,
@@ -84,7 +85,10 @@ export function extractAmount(text: string, currency = "INR"): Amount | null {
   if (best) return { minor: BigInt(best.n) * 100n, span: best.span };
   // spoken Hindi or Hinglish: "चार सौ पचास", "char sau pachas", "ek lakh", "dedh sau rupaye"
   const hi = hindiAmountIn(t);
-  return hi ? { minor: BigInt(hi.rupees) * 100n, span: hi.span } : null;
+  if (hi) return { minor: BigInt(hi.rupees) * 100n, span: hi.span };
+  // spoken Marathi: "चारशे पन्नास", "charshe pannas", "दीडशे", "साडे तीनशे"
+  const mr = marathiAmountIn(t);
+  return mr ? { minor: BigInt(mr.rupees) * 100n, span: mr.span } : null;
 }
 
 /** A number that is not money (an exchange rate, a rate of interest): the first decimal in the sentence. */

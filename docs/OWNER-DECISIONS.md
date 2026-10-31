@@ -57,3 +57,18 @@ Stopping a process needs your yes, and the permission check refused me. They are
 | 49856 | a private API on port 3341 used for the latency benchmark (database `financer_a1`) |
 
 Say "stop them" and I stop exactly these three, rebuild the engine folder and finish the installer (`--no-publish`, your licence bundled, not installed anywhere). Or stop them yourself (Task Manager, or restart the computer) and tell me.
+
+## F. Your answers on 31/10/2026 and where each one stands
+
+You said "you have yes from my side, I will follow your recommendation" and "keep simple mode off by default, with a checkbox". Recorded here so nothing depends on memory:
+
+| # | Your answer | Done / what is left |
+|---|---|---|
+| D2 | Simple mode stays **off** for a new person, with a checkbox to switch it on | Already true: off by default, a switch in Settings, a checkbox in first-run setup. Nothing to change. |
+| D1, D3, D4 | My recommendation: keep (a pending pair stays out of spending; deleted rows stay deleted on re-import; documents kept 30 days) | Kept as built. |
+| D5 | My recommendation: do the merges **after** the full testing pass, not before. They change the data shape for every household. | Not started. Order when you say go: palette into search, six exports into one, two backups into one, onboarding to three steps (screens only); then migration 033 (goals/pots/sinking funds, properties into accounts, holdings into investments, tags into categories), each on its own with a data-migration test. |
+| D6 | My recommendation: yes, later. A recipe made by saying a sentence needs a new intent and a retrain. | Not started. The recipe step builder (no JSON) is done. |
+| D7 | My recommendation for the lockout rule: after 5 wrong passwords wait 30 seconds, doubling each time up to 15 minutes; never wipe data. | Not built: it needs your yes on the rule itself. |
+| D8, B9 | Your yes covers the notifications crate and the Python packages for the 12 languages. | **Not done in this run** (both are downloads and the longest jobs); they come next, before the installer. |
+| B1 to B6 | Model and dataset downloads | Not done in this run. |
+| E | The three leftover test processes | Still running. I did not stop them. Say "stop them" before the installer step. |

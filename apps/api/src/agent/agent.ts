@@ -22,6 +22,12 @@ import type { ChatMessage, LlmClient, ToolSpec } from "./llm.js";
 
 const MAX_STEPS = 6;
 
+/** One thing Warren is doing, reported as it happens so the screen can show it live. */
+export interface AgentStep {
+  action: string;
+  state: "doing" | "done" | "failed" | "waiting";
+}
+
 export interface AgentTurn {
   conversationId: string;
   reply: string;
@@ -111,6 +117,7 @@ export async function runAgentTurn(
   llm: LlmClient,
   input: { conversationId?: string; message: string },
   embedder: Embedder | null = null,
+  onStep: (step: AgentStep) => void = () => undefined,
 ): Promise<AgentTurn> {
   const a = requireAuth(request);
   const { pool } = app;
@@ -229,7 +236,9 @@ export async function runAgentTurn(
           messages.push({ role: "tool", tool_call_id: call.id, content: parsed.success ? "Done on screen." : "Not a command the screen accepts." });
           continue;
         }
+        onStep({ action: name, state: "doing" });
         result = await runAction(app, request, registry, name, args, { source: "agent", conversationId });
+        onStep({ action: name, state: result.status === "proposed" ? "waiting" : result.status === "failed" ? "failed" : "done" });
         if (result.status === "proposed" && result.proposal) {
           proposals.push({ runId: result.runId, ...result.proposal });
           feedback = "Not executed yet: waiting for the user to confirm. Tell them what you proposed.";
@@ -241,6 +250,7 @@ export async function runAgentTurn(
         actions.push({ action: name, status: result.status });
       } catch (err) {
         feedback = `Error: ${err instanceof Error ? err.message : String(err)}`;
+        onStep({ action: name, state: "failed" });
         actions.push({ action: name, status: "failed" });
       }
       messages.push({ role: "tool", tool_call_id: call.id, content: feedback });

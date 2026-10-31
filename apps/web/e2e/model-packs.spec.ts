@@ -34,6 +34,9 @@ test("the card names the size and the source, and 'Not now' downloads nothing", 
     data: { email: "asha.packs@example.com", password: "a-very-long-passphrase" },
   });
   expect(res.ok()).toBeTruthy();
+  // downloading by themselves is the default; this test is about being asked first, so that is switched off
+  const off = await page.request.patch("/api/settings", { headers: { "X-Financer-CSRF": "1" }, data: { set: { autoDownloadModels: false } } });
+  expect(off.ok()).toBeTruthy();
   const installs: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("/api/models/install")) installs.push(r.url());

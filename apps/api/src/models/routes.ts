@@ -23,8 +23,8 @@ export function registerModelPacks(app: FastifyInstance, opts: { modelsDir: stri
           // where the files come from, so the consent screen can name it
           source: p.files?.[0] ? new URL(p.files[0].url).hostname : null,
           bytes: totalBytes(p),
-          available: p.files !== null,
-          unavailable: p.unavailable ?? null,
+          available: p.files !== null && Boolean(opts.modelsDir),
+          unavailable: p.unavailable ?? (opts.modelsDir ? null : "This server has no folder set aside for model files."),
           installed: packInstalled(opts.modelsDir, p),
           job: jobs.get(p.id) ?? null,
         })),
@@ -36,6 +36,8 @@ export function registerModelPacks(app: FastifyInstance, opts: { modelsDir: stri
         if (!parsed.success) return reply.code(400).send({ error: "say yes to download this pack (consent: true)" });
         const pack = findPack(parsed.data.pack);
         if (!pack) return reply.code(404).send({ error: "no such pack" });
+        // without a folder to keep them in, files would land wherever the server happens to be running: refuse instead
+        if (!opts.modelsDir) return reply.code(409).send({ error: "This server has no folder set aside for model files." });
         if (!pack.files) return reply.code(409).send({ error: pack.unavailable ?? "not available yet" });
         if (packInstalled(opts.modelsDir, pack)) return { state: "installed" };
         if (jobs.get(pack.id)?.state === "downloading") return reply.code(202).send({ state: "downloading" });

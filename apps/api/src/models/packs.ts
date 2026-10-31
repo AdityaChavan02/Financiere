@@ -1,12 +1,14 @@
 /**
  * The model packs the app can download at setup (option B). Every file here has its exact size and SHA-256, taken from
  * the verified local copies; the large files were also checked against the hashes Hugging Face publishes for them
- * (`X-Linked-ETag`, 30/10/2026). A pack with `files: null` cannot be installed yet, and says why.
+ * (`X-Linked-ETag`, 30/10/2026; the voice files again on 31/10/2026). A pack with `files: null` cannot be installed yet, and says why.
  */
 import type { Pack } from "./install.js";
 
 const E5 = "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/";
 const MOONSHINE = "https://huggingface.co/onnx-community/moonshine-tiny-ONNX/resolve/main/";
+const KOKORO = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/";
+const CMUDICT = "https://raw.githubusercontent.com/cmusphinx/cmudict/master/";
 
 export const PACKS: Pack[] = [
   {
@@ -50,9 +52,21 @@ export const PACKS: Pack[] = [
     id: "voices",
     title: "Reply voices (Kokoro-82M)",
     purpose: "Speaks replies in English and Hindi, when the person turns on Speak replies.",
-    licence: "Apache-2.0 (model); voice credits in docs/third-party/LICENCES.md",
-    files: null,
-    unavailable: "The voice files' source is not yet confirmed on Hugging Face; they are not published in a pack yet.",
+    licence: "Apache-2.0 (Kokoro model and voices); CMUdict pronunciation list, BSD-style",
+    files: [
+      { path: "kokoro/onnx/model_quantized.onnx", url: `${KOKORO}onnx/model_quantized.onnx`, bytes: 92361116, sha256: "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478" },
+      { path: "kokoro/tokenizer.json", url: `${KOKORO}tokenizer.json`, bytes: 3497, sha256: "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34" },
+      { path: "kokoro/voices/af_bella.bin", url: `${KOKORO}voices/af_bella.bin`, bytes: 522240, sha256: "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b" },
+      { path: "kokoro/voices/af_heart.bin", url: `${KOKORO}voices/af_heart.bin`, bytes: 522240, sha256: "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b" },
+      { path: "kokoro/voices/am_michael.bin", url: `${KOKORO}voices/am_michael.bin`, bytes: 522240, sha256: "1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1" },
+      { path: "kokoro/voices/bf_emma.bin", url: `${KOKORO}voices/bf_emma.bin`, bytes: 522240, sha256: "669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73" },
+      { path: "kokoro/voices/hf_alpha.bin", url: `${KOKORO}voices/hf_alpha.bin`, bytes: 522240, sha256: "040be6a4425411cc01fda5fd06693c76bfa78572632852bc8cda9c99232ffb56" },
+      { path: "kokoro/voices/hf_beta.bin", url: `${KOKORO}voices/hf_beta.bin`, bytes: 522240, sha256: "cd83ae0bb9b2e4e4fb92b4973bd8d1822ca0036d3c498bf4fc89aa8e33917cc7" },
+      { path: "kokoro/voices/hm_omega.bin", url: `${KOKORO}voices/hm_omega.bin`, bytes: 522240, sha256: "b02d9222d9ed00ce26b302173a862c2c93f96cc40b5c422b8d14910b9ff34137" },
+      { path: "kokoro/voices/hm_psi.bin", url: `${KOKORO}voices/hm_psi.bin`, bytes: 522240, sha256: "644daf88ba8aeb7bd08950bbdcd4453bb280864e49dc4df93fabc6be32e03f37" },
+      { path: "tts-data/cmudict.dict", url: `${CMUDICT}cmudict.dict`, bytes: 3618488, sha256: "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22" },
+      { path: "tts-data/cmudict-LICENSE", url: `${CMUDICT}LICENSE`, bytes: 1754, sha256: "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a" },
+    ],
   },
 ];
 

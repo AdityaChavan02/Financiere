@@ -147,7 +147,12 @@ export function registerSpeech(
           return null;
         })
       : Promise.resolve(null);
-    return loading;
+    const pending = loading;
+    // a "not installed" answer is not kept: the files may be downloaded a minute later, and speech then starts without a restart
+    void pending.then((rec) => {
+      if (!rec && loading === pending) loading = null;
+    });
+    return pending;
   };
 
   // load the model shortly after the app is up, so the first phrase is not the one that pays for it

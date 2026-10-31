@@ -277,6 +277,20 @@ describe("rows that cannot be read, offered as choices", () => {
     expect(fixed.reconciliation.status).toBe("verified");
   });
 
+  it("a line holding only a date is the bank's own \"as on\" line, not a payment with its amount missing", () => {
+    const t: Table = [
+      ["Date", "Description", "Amount", "Balance"],
+      ["01/04/2026", "A", "-100.00", "900.00"],
+      ["10/10/2026", "10/10/2026", "", ""],
+      ["03/04/2026", "C", "-50.00", "850.00"],
+    ];
+    const a = analyzeStatement(t);
+    expect(a.issues).toEqual([]);
+    // a payment that has a description and no amount is still reported
+    const real: Table = [t[0] as Table[number], t[1] as Table[number], ["10/10/2026", "Rent", "", ""], t[3] as Table[number]];
+    expect(analyzeStatement(real).issues[0]).toMatchObject({ kind: "missing-amount", blocking: true });
+  });
+
   it("an unreadable date or amount is a blocking issue with choices, not a silent drop", () => {
     const t: Table = [
       ["Date", "Description", "Amount", "Balance"],

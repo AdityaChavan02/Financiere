@@ -7,6 +7,7 @@ import { MembersCard } from "@/components/Members";
 import { LanguageSettings } from "@/components/LanguageSettings";
 import { LearnedCard } from "@/components/LearnedCard";
 import { ModelPacks } from "@/components/ModelPacks";
+import { TextStyleCard } from "@/components/settings/TextStyleCard";
 import { VoiceSettings } from "@/components/VoiceSettings";
 import { PageHeader } from "@/components/PageHeader";
 import { RememberThisComputer } from "@/components/RememberThisComputer";
@@ -747,6 +748,7 @@ export function SettingsPage() {
           {selectedSection === "appearance" ? (
             <section id="appearance" aria-labelledby="settings-section-title">
               <LanguageSettings />
+              <TextStyleCard />
               <Card>
                 <CardHeader
                   title={trl("Appearance")}

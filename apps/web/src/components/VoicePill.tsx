@@ -1,96 +1,99 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Mic, MicOff, Send, X } from "lucide-react";
+import { Loader2, Mic, MicOff, Plus, Send, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate } from "react-router";
-import { useLanguage, trl } from "@/lib/i18n";
-import { useSimpleMode } from "@/lib/simple-mode";
-import { useTheme } from "@/lib/theme";
-import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
-import { createPortal } from "react-dom";
+import { useLocation } from "react-router";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { WarrenTurns } from "@/components/WarrenTurns";
 import { api, ApiError } from "@/lib/api";
-import { invalidateMoney, useAccounts } from "@/lib/queries";
-import { spokenConfirmation } from "@/lib/voice-confirm";
+import { trl, useLanguage } from "@/lib/i18n";
 import { getShortcutBindings } from "@/lib/shortcuts";
+import { setHeard, useWarren } from "@/lib/warren";
 import {
   createVad,
-  looksComplete,
-  type Vad,
-  describeInput,
   floatToPcm16,
-  isMoneyAction,
+  languageToHear,
+  looksComplete,
   microphoneProblem,
   rmsLevel,
-  languageToHear,
-  replyVoiceLanguage,
-  speakReplies,
-  speakReply,
-  stopSpeaking,
+  SPEAKING_EVENT,
   speechLanguage,
+  stopSpeaking,
   VOICE_SETTINGS_EVENT,
   voiceAutoSend,
   voiceEnabled,
+  type Vad,
 } from "@/lib/voice";
 
 export const VOICE_TOGGLE_EVENT = "financiere:voice-toggle";
-
-interface Proposal {
-  runId: string;
-  action: string;
-  description: string;
-  riskClass: string;
-  input: Record<string, unknown>;
-}
-type Decision = "waiting" | "done" | "skipped" | "failed";
-
-const NEON = "#39ff14";
 
 const subscribe = (fn: () => void) => {
   window.addEventListener(VOICE_SETTINGS_EVENT, fn);
   return () => window.removeEventListener(VOICE_SETTINGS_EVENT, fn);
 };
+const subscribeSpeaking = (fn: () => void) => {
+  window.addEventListener(SPEAKING_EVENT, fn);
+  return () => window.removeEventListener(SPEAKING_EVENT, fn);
+};
+
+const BARS = 15;
+/** How many docked pills (the Warren panel, the Help panel) are on screen: while one is, the floating pill leaves the key to it. */
+let dockedMounted = 0;
 
 /**
- * The voice pill: a small pill at the bottom of every screen. It shows the live microphone level as a waveform, takes
- * typed text (and, once a recogniser is installed, spoken words), and hands the text to Warren. Whatever Warren
- * prepares is shown here as cards: nothing that changes money happens until the person taps Accept on a card.
- * Nothing in here sends audio anywhere: the level is read and drawn on this computer and then thrown away.
+ * The voice pill. One small pill: a microphone, the box the words appear in as they are spoken, a "+" to add a file, and
+ * send. Ctrl+Space (or the key chosen in Settings) opens it and starts listening at once; the words show up in the box while
+ * you speak and are sent when you pause. Warren's answer is read aloud, and the steps it takes are shown as they happen.
+ * Nothing that changes money is done until you accept the card it prepares. The microphone level is drawn on this computer and
+ * thrown away; the words are read by a recogniser running on this computer.
+ *
+ * `floating` sits at the bottom of the page, centred on the main area; `docked` is the same pill inside the Warren panel.
  */
-export function VoicePill() {
+export function VoicePill({ variant = "floating" }: { variant?: "floating" | "docked" }) {
   const enabled = useSyncExternalStore(subscribe, voiceEnabled, () => true);
+  const speaking = useSyncExternalStore(
+    subscribeSpeaking,
+    () => document.documentElement.dataset.speaking === "1",
+    () => false,
+  );
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const w = useWarren(qc);
+  const location = useLocation();
+  const docked = variant === "docked";
+  const [open, setOpen] = useState(docked);
   const [text, setText] = useState("");
-  const vadRef = useRef<Vad | null>(null);
-  const goTo = useNavigate();
-  const theme = useTheme();
-  const simple = useSimpleMode();
   const [listening, setListening] = useState(false);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState("");
-  const accounts = useAccounts();
-  const [choices, setChoices] = useState<Choice[]>([]);
-  const [asked, setAsked] = useState("");
-  const [proposals, setProposals] = useState<Proposal[]>([]);
-  const [decided, setDecided] = useState<Record<string, { state: Decision; message?: string }>>({});
-  const [conversationId, setConversationId] = useState<string | undefined>();
-  // is a speech model installed? asked once the pill is opened; without one the pill still takes typing
+  const [showReply, setShowReply] = useState(true);
+  const vadRef = useRef<Vad | null>(null);
+  const wantListen = useRef(false);
+
+  // is a speech model installed? asked up front so Ctrl+Space can start listening at once; looked at again soon when it is not
   const speech = useQuery({
     queryKey: ["speech-status"],
-    queryFn: () => api<{ available: boolean; model: string; languages?: string[] }>("/api/speech/status").catch(() => ({ available: false, model: "", languages: [] as string[] })),
-    enabled: open,
-    staleTime: 5 * 60_000,
+    queryFn: () =>
+      api<{ available: boolean; model: string; languages?: string[] }>("/api/speech/status").catch(() => ({
+        available: false,
+        model: "",
+        languages: [] as string[],
+      })),
+    enabled,
+    staleTime: (q) => (q.state.data?.available ? 5 * 60_000 : 5_000),
   });
-  const speechReady = speech.data?.available === true;
-  // the phrase is heard in the language the screens are shown in when the install can hear it, and in English otherwise
   const screenLanguage = useLanguage();
   const speakRef = useRef("en");
   const chosen = useSyncExternalStore(subscribe, speechLanguage, () => "auto");
   speakRef.current = languageToHear(chosen, screenLanguage, speech.data?.languages);
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const audio = useRef<{ stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } | null>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const audio = useRef<{
+    stream: MediaStream;
+    ctx: AudioContext;
+    raf: number;
+    node?: ScriptProcessorNode;
+  } | null>(null);
+  const sendRef = useRef<(message: string, spoken: boolean) => void>(() => undefined);
 
   const stopListening = useCallback(() => {
     const a = audio.current;
@@ -108,24 +111,28 @@ export function VoicePill() {
   }, []);
 
   /**
-   * One spoken phrase, heard live. It is sent to this computer's recogniser in pieces while the person is still
+   * One spoken phrase, heard live. It is sent to this computer's recogniser in small pieces while the person is still
    * speaking, and the words so far appear in the box each time; when they pause, the whole phrase is read once more.
    */
-  const sendRef = useRef<(message: string) => void>(() => undefined);
   const beginPhrase = useCallback((first: Float32Array[]) => {
     const s = {
       pending: [...first],
-      ready: api<{ id: string }>(`/api/speech/stream?lang=${speakRef.current}`, { method: "POST" }).then((r) => r.id),
+      ready: api<{ id: string }>(`/api/speech/stream?lang=${speakRef.current}`, { method: "POST" }).then(
+        (r) => r.id,
+      ),
       chain: Promise.resolve(),
       timer: 0,
     };
     const post = (path: string, body: ArrayBuffer | undefined) =>
-      fetch(path, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Financer-CSRF": "1" }, body, credentials: "same-origin" }).then(
-        async (res) => {
-          if (!res.ok) throw new Error(String(res.status));
-          return ((await res.json()) as { text: string }).text;
-        },
-      );
+      fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-Financer-CSRF": "1" },
+        body,
+        credentials: "same-origin",
+      }).then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return ((await res.json()) as { text: string }).text;
+      });
     const join = (chunks: Float32Array[]) => {
       const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
       let at = 0;
@@ -135,6 +142,10 @@ export function VoicePill() {
       }
       return all;
     };
+    const show = (heard: string) => {
+      setText(heard);
+      setHeard(heard);
+    };
     const push = () => {
       const chunks = s.pending.splice(0);
       if (chunks.length === 0) return;
@@ -142,13 +153,13 @@ export function VoicePill() {
       s.chain = s.chain
         .then(async () => {
           const heard = await post(`/api/speech/stream/${await s.ready}/chunk`, body);
-          setText(heard);
+          show(heard);
           // a pause after words that already read as a finished sentence ends the phrase sooner
           vadRef.current?.hint(looksComplete(heard));
         })
         .catch(() => undefined);
     };
-    s.timer = window.setInterval(push, 300);
+    s.timer = window.setInterval(push, 150);
     return {
       add: (c: Float32Array) => s.pending.push(c),
       finish: () => {
@@ -161,18 +172,15 @@ export function VoicePill() {
               setNote("I did not catch that. Try again, or type it.");
               return;
             }
-            setText(heard);
+            show(heard);
             input.current?.focus();
             if (voiceAutoSend()) {
-              setNote("Sent. Nothing changes until you accept it.");
-              sendRef.current(heard);
-            } else setNote("Check the words, fix them if needed, then press Enter. Nothing happens until you do.");
+              setNote("");
+              sendRef.current(heard, true);
+            } else
+              setNote("Check the words, fix them if needed, then press Enter. Nothing happens until you do.");
           })
           .catch(() => setNote("I could not turn that into words. Please type it instead."));
-      },
-      cancel: () => {
-        window.clearInterval(s.timer);
-        void s.ready.then((id) => fetch(`/api/speech/stream/${id}/end`, { method: "POST", headers: { "X-Financer-CSRF": "1" }, credentials: "same-origin" })).catch(() => undefined);
       },
     };
   }, []);
@@ -183,27 +191,44 @@ export function VoicePill() {
       setNote("This computer has no microphone available here. You can type instead.");
       return;
     }
+    stopSpeaking();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // the microphone and the speech check are asked for together, so speaking right after the key is not lost
+      const [status, stream] = await Promise.all([
+        qc.fetchQuery({
+          queryKey: ["speech-status"],
+          queryFn: () =>
+            api<{ available: boolean; languages?: string[] }>("/api/speech/status").catch(() => ({
+              available: false,
+              languages: [] as string[],
+            })),
+          staleTime: 5_000,
+        }),
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }),
+      ]);
+      const ready = status.available === true;
       // the browser resamples the microphone to 16 kHz, which is what the recogniser expects
       const ctx = new AudioContext({ sampleRate: 16_000 });
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
+      analyser.fftSize = 512;
       source.connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
-      const bars: number[] = new Array(32).fill(0);
       const vad = createVad();
       vadRef.current = vad;
-      const state: { stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } = { stream, ctx, raf: 0 };
+      const state: { stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } = {
+        stream,
+        ctx,
+        raf: 0,
+      };
 
       // the phrase being recorded: a little before the first word, up to the pause after the last
       const preroll: Float32Array[] = [];
       let phrase: ReturnType<typeof beginPhrase> | null = null;
       let phraseSamples = 0;
       const MAX_SAMPLES = 16_000 * 25;
-      if (speechReady) {
-        const node = ctx.createScriptProcessor(2048, 1, 1);
+      if (ready) {
+        const node = ctx.createScriptProcessor(1024, 1, 1);
         node.onaudioprocess = (e) => {
           const chunk = new Float32Array(e.inputBuffer.getChannelData(0));
           const verdict = vad.push(rmsLevel(chunk), performance.now());
@@ -217,7 +242,7 @@ export function VoicePill() {
             phraseSamples += chunk.length;
           } else {
             preroll.push(chunk);
-            if (preroll.length > 4) preroll.shift();
+            if (preroll.length > 8) preroll.shift();
           }
           if (phrase && (verdict === "ended" || phraseSamples >= MAX_SAMPLES)) {
             phrase.finish();
@@ -230,36 +255,54 @@ export function VoicePill() {
         node.connect(ctx.destination); // a recorder only runs while it is connected; it makes no sound
         state.node = node;
       }
-      const frame = () => {
+
+      // a small, smooth waveform: the level rises quickly and falls slowly, and each bar follows it with its own gentle sway
+      const level = { v: 0 };
+      const frame = (t: number) => {
         analyser.getFloatTimeDomainData(buf);
-        bars.push(rmsLevel(buf));
-        bars.shift();
+        const target = Math.min(1, rmsLevel(buf) * 1.6);
+        level.v += (target - level.v) * (target > level.v ? 0.45 : 0.1);
         const c = canvas.current;
         const g = c?.getContext("2d");
         if (c && g) {
-          g.clearRect(0, 0, c.width, c.height);
-          g.fillStyle = NEON;
-          const w = c.width / bars.length;
-          bars.forEach((b, i) => {
-            const h = Math.max(3, b * c.height);
-            g.fillRect(i * w + 1, (c.height - h) / 2, w - 2, h);
-          });
+          const dpr = window.devicePixelRatio || 1;
+          const w = c.clientWidth;
+          const h = c.clientHeight;
+          if (c.width !== Math.round(w * dpr)) {
+            c.width = Math.round(w * dpr);
+            c.height = Math.round(h * dpr);
+          }
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          g.clearRect(0, 0, w, h);
+          g.fillStyle = getComputedStyle(c).color;
+          const slot = w / BARS;
+          const bar = Math.max(2, slot * 0.5);
+          for (let i = 0; i < BARS; i++) {
+            const bell = 1 - Math.abs((i - (BARS - 1) / 2) / ((BARS - 1) / 2)) ** 1.6 * 0.7;
+            const sway = 0.75 + 0.25 * Math.sin(t / 180 + i * 0.9);
+            const bh = Math.max(bar, level.v * h * bell * sway);
+            const x = i * slot + (slot - bar) / 2;
+            g.beginPath();
+            g.roundRect(x, (h - bh) / 2, bar, bh, bar / 2);
+            g.fill();
+          }
         }
         state.raf = requestAnimationFrame(frame);
       };
       state.raf = requestAnimationFrame(frame);
       audio.current = state;
       setListening(true);
+      input.current?.focus(); // the words appear in the box, and Enter or typing works at once
       setNote(
-        speechReady
+        ready
           ? "Listening. Say what you want: the words appear as you speak, and it is sent when you pause."
-          : "The microphone works, but turning speech into words is not installed yet. Type your request instead.",
+          : "The microphone works, but the speech files are not on this computer yet. They download by themselves (Settings, Shortcuts and voice). Type your request meanwhile.",
       );
     } catch (err) {
       setNote(microphoneProblem(err));
       setListening(false);
     }
-  }, [speechReady, beginPhrase]);
+  }, [beginPhrase, qc]);
 
   const close = useCallback(() => {
     stopListening();
@@ -267,230 +310,271 @@ export function VoicePill() {
     setNote("");
   }, [stopListening]);
 
-  // the shortcut (Ctrl+Space unless the person changed it) opens, or closes, the pill
+  // the shortcut (Ctrl+Space unless the person changed it) opens the pill and starts listening, or closes it
   useEffect(() => {
-    // while the pill is switched off the key does nothing, and nothing is left open for when it is switched back on
-    const toggle = () => setOpen((o) => voiceEnabled() && !o);
+    const toggle = () => {
+      if (!voiceEnabled()) return;
+      if (!docked && dockedMounted > 0) return;
+      if (docked) {
+        if (audio.current) stopListening();
+        else void startListening();
+        return;
+      }
+      setOpen((o) => {
+        wantListen.current = !o;
+        return !o;
+      });
+    };
     window.addEventListener(VOICE_TOGGLE_EVENT, toggle);
     return () => window.removeEventListener(VOICE_TOGGLE_EVENT, toggle);
-  }, []);
+  }, [docked, startListening, stopListening]);
   useEffect(() => {
-    if (open) setTimeout(() => input.current?.focus(), 0);
-    else stopListening();
-  }, [open, stopListening]);
+    if (open) {
+      setShowReply(true);
+      if (wantListen.current) {
+        wantListen.current = false;
+        void startListening();
+      } else setTimeout(() => input.current?.focus(), 0);
+    } else stopListening();
+  }, [open, startListening, stopListening]);
   useEffect(() => stopListening, [stopListening]);
   useEffect(() => {
-    if (!enabled) close();
-  }, [enabled, close]);
+    if (!docked) return;
+    dockedMounted++;
+    return () => {
+      dockedMounted--;
+    };
+  }, [docked]);
   useEffect(() => {
-    if (!open) return;
+    if (!enabled && !docked) close();
+  }, [enabled, docked, close]);
+  useEffect(() => {
+    if (!open || docked) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, close]);
+  }, [open, docked, close]);
 
-  async function submit() {
-    await send(text.trim());
-  }
-  async function send(message: string, forceIntent?: string) {
-    if (!message || busy) return;
+  async function send(message: string, spoken = false) {
+    const t = message.trim();
+    if (!t || w.busy) return;
     stopListening();
-    setBusy(true);
-    setReply("");
-    setChoices([]);
-    setAsked(message);
-    setProposals([]);
-    setDecided({});
-    try {
-      const r = await api<{ conversationId: string; reply: string; proposals: Proposal[]; commands?: UiCommand[] }>("/api/agent/messages", {
-        method: "POST",
-        body: { message, conversationId, ...(forceIntent ? { forceIntent } : {}) },
-      });
-      setChoices(choicesOf(r.commands));
-      setConversationId(r.conversationId);
-      const answer = r.reply || "I did not have anything to add.";
-      setReply(answer);
-      const voiceLanguage = replyVoiceLanguage(screenLanguage);
-      if (speakReplies() && voiceLanguage) {
-        // cards waiting for a tap are read out too ("Record 450 rupees spent at Coffee House. Accept?"); English only for now
-        const currencyOf = (p: { input: Record<string, unknown> }) =>
-          accounts.data?.find((a) => a.id === p.input.accountId)?.currency ?? null;
-        const aloud = voiceLanguage === "en" ? `${answer} ${spokenConfirmation(r.proposals ?? [], currencyOf)}`.trim() : answer;
-        void speakReply(aloud, voiceLanguage).catch(() => undefined);
+    setShowReply(true);
+    setText("");
+    setNote("");
+    await w.ask(t, { spoken });
+  }
+  sendRef.current = (m, spoken) => void send(m, spoken);
+
+  async function upload(list: File[]) {
+    if (!list.length) return;
+    if (list.length > 10) {
+      toast.error("Choose up to 10 files at a time. Upload more in another batch.");
+      return;
+    }
+    const failed: string[] = [];
+    let saved = 0;
+    for (const file of list) {
+      const form = new FormData();
+      form.append("title", file.name.replace(/\.[^.]+$/, ""));
+      form.append("docType", "other");
+      form.append("file", file);
+      try {
+        const res = await fetch("/api/documents", {
+          method: "POST",
+          body: form,
+          headers: { "X-Financer-CSRF": "1" },
+          credentials: "same-origin",
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+          throw new ApiError(res.status, "upload_failed", body.error?.message ?? "Upload failed");
+        }
+        saved++;
+      } catch {
+        failed.push(file.name);
       }
-      setProposals(r.proposals);
-      setText("");
-      runUiCommands(r.commands, { navigate: goTo, setTheme: theme.setChoice, setSimple: simple.setSimple });
-    } catch (err) {
-      setReply(
-        err instanceof ApiError && err.status === 429
-          ? "That is a lot of requests at once. Give it a moment and try again."
-          : `I could not do that: ${err instanceof Error ? err.message : "something went wrong"}`,
-      );
-    } finally {
-      setBusy(false);
     }
+    await qc.invalidateQueries({ queryKey: ["documents"] });
+    if (failed.length) toast.error(`${saved} saved; failed: ${failed.join(", ")}`);
+    else toast.success(`${saved} file${saved === 1 ? "" : "s"} saved in Documents.`);
   }
 
-  async function decide(p: Proposal, accept: boolean) {
-    try {
-      const r = await api<{ status: string; error?: string }>(
-        `/api/actions/runs/${p.runId}/${accept ? "confirm" : "reject"}`,
-        { method: "POST" },
-      );
-      const ok = !accept || r.status === "succeeded";
-      setDecided((d) => ({
-        ...d,
-        [p.runId]: { state: !accept ? "skipped" : ok ? "done" : "failed", message: r.error },
-      }));
-      if (accept && ok) void invalidateMoney(qc);
-    } catch (err) {
-      setDecided((d) => ({ ...d, [p.runId]: { state: "failed", message: err instanceof Error ? err.message : "failed" } }));
-    }
-  }
-  const waiting = proposals.filter((p) => (decided[p.runId]?.state ?? "waiting") === "waiting");
-
-  sendRef.current = (m) => void send(m);
-  if (!enabled) return null;
+  if (!enabled && !docked) return null;
   const key = getShortcutBindings().voice || "Ctrl+Space";
-  const place = "fixed bottom-20 left-1/2 z-40 -translate-x-1/2 md:bottom-4";
+  const onWarrenPage = location.pathname.startsWith("/assistant");
+  // the answer shows in a card above the pill, except where the conversation is already on screen
+  const popover = !docked && !onWarrenPage && showReply && (w.turns.length > 0 || w.busy);
+  const phase = w.busy ? "Working on it" : listening ? "Listening" : speaking ? "Speaking" : "";
 
-  return createPortal(
-    open ? (
-      <section
-        className={`${place} w-[min(36rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card p-3 shadow-lg`}
-        aria-label={trl("Voice and quick ask")}
-        data-testid="voice-pill"
-      >
-        <div className="flex items-center gap-2">
+  const pill = (
+    <section
+      className={docked ? "w-full" : "pointer-events-auto relative w-[min(40rem,calc(100vw-1.5rem))]"}
+      aria-label={trl("Voice and quick ask")}
+      data-testid="voice-pill"
+    >
+      {popover ? (
+        <div
+          className="absolute inset-x-0 bottom-full mb-2 max-h-[min(26rem,55vh)] overflow-hidden rounded-2xl border border-border bg-card shadow-lg"
+          data-testid="voice-reply"
+        >
           <Button
             type="button"
-            variant={listening ? "primary" : "secondary"}
+            variant="ghost"
             size="icon"
-            aria-label={listening ? "Stop the microphone" : "Start the microphone"}
-            aria-pressed={listening}
-            onClick={() => (listening ? stopListening() : void startListening())}
+            className="absolute right-1 top-1 z-10"
+            aria-label={trl("Hide the answer")}
+            onClick={() => setShowReply(false)}
           >
-            {listening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-          </Button>
-          <form
-            className="flex min-w-0 flex-1 items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-          >
-            <div className="relative min-w-0 flex-1">
-              <canvas
-                ref={canvas}
-                width={256}
-                height={32}
-                aria-hidden="true"
-                data-testid="voice-wave"
-                className={`pointer-events-none absolute inset-x-0 -top-9 h-8 w-full rounded-md bg-black/80 ${listening ? "" : "hidden"}`}
-              />
-              <input
-                ref={input}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                maxLength={2000}
-                aria-label={trl("What would you like to do?")}
-                placeholder={trl("Say or type what you want, then press Enter")}
-                className="min-h-10 w-full rounded-full border border-input bg-background px-4 text-sm"
-              />
-            </div>
-            <Button type="submit" variant="primary" size="icon" aria-label={trl("Send")} disabled={!text.trim() || busy}>
-              <Send aria-hidden="true" />
-            </Button>
-          </form>
-          <Button type="button" variant="ghost" size="icon" aria-label={trl("Close")} onClick={close}>
             <X aria-hidden="true" />
           </Button>
-        </div>
-        <p role="status" className="mt-2 text-xs text-muted-foreground" data-testid="voice-note">
-          {note || `Enter sends · Esc closes · ${key} opens this from anywhere. Nothing changes until you accept it.`}
-        </p>
-
-        {reply ? (
-          <div className="mt-3 space-y-3" aria-live="polite">
-            {/* a tap on the reply stops it being read aloud; the text stays on screen */}
-            <p className="text-sm" data-testid="voice-reply" onClick={stopSpeaking}>
-              {reply}
-            </p>
-            {choices.length > 0 ? (
-              <div className="flex flex-wrap gap-2" role="group" aria-label={trl("Did you mean")} data-testid="voice-choices">
-                {choices.map((c) => (
-                  <Button key={c.intent} size="sm" variant="secondary" onClick={() => void send(asked, c.intent)}>
-                    {c.label}
-                  </Button>
-                ))}
-                <Button size="sm" variant="ghost" onClick={() => setChoices([])}>
-                  {trl("Something else")}
-                </Button>
-              </div>
-            ) : null}
-            {proposals.length > 1 && waiting.length > 0 ? (
-              <div className="flex gap-2">
-                <Button size="sm" variant="primary" onClick={() => waiting.forEach((p) => void decide(p, true))}>
-                  {trl("Accept all")}
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => waiting.forEach((p) => void decide(p, false))}>
-                  {trl("Skip all")}
-                </Button>
-              </div>
-            ) : null}
-            <ul className="space-y-2">
-              {proposals.map((p) => {
-                const d = decided[p.runId]?.state ?? "waiting";
-                return (
-                  <li key={p.runId} className="rounded-lg border border-border p-3 text-sm" data-testid="voice-proposal">
-                    <p className="font-medium">{p.description}</p>
-                    {isMoneyAction(p.action) ? (
-                      <p className="mt-0.5 text-xs text-warning">{trl("This changes your money, so it waits for your tap.")}</p>
-                    ) : null}
-                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                      {describeInput(p.input).map((l) => (
-                        <div key={l.label} className="contents">
-                          <dt className="text-muted-foreground">{l.label}</dt>
-                          <dd className="break-words">{l.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                    {d === "waiting" ? (
-                      <div className="mt-3 flex gap-2">
-                        <Button size="sm" variant="primary" onClick={() => void decide(p, true)}>
-                          <Check aria-hidden="true" /> Accept
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => void decide(p, false)}>
-                          {trl("Skip")}
-                        </Button>
-                      </div>
-                    ) : (
-                      <p className={`mt-2 text-xs ${d === "done" ? "text-success" : d === "failed" ? "text-danger" : "text-muted-foreground"}`} role="status">
-                        {d === "done" ? "Done." : d === "skipped" ? "Skipped. Nothing was changed." : `Could not do it${decided[p.runId]?.message ? `: ${decided[p.runId]?.message}` : "."}`}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+          <div className="flex max-h-[min(26rem,55vh)] flex-col">
+            <WarrenTurns showStarters={false} />
           </div>
-        ) : null}
-      </section>
-    ) : (
-      <button
-        type="button"
-        className={`${place} flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm shadow-lg hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-        onClick={() => setOpen(true)}
-        aria-label={`Ask Warren by voice or typing (${key})`}
-        data-testid="voice-pill-closed"
+        </div>
+      ) : null}
+      <div className="flex items-center gap-1.5 rounded-full border border-border bg-card p-1.5 shadow-lg">
+        <input
+          ref={files}
+          type="file"
+          multiple
+          className="sr-only"
+          aria-label={trl("Choose a file to attach")}
+          accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.docx,.xlsx"
+          onChange={(e) => {
+            const list = Array.from(e.currentTarget.files ?? []);
+            e.currentTarget.value = "";
+            void upload(list);
+          }}
+        />
+        <Button
+          type="button"
+          variant={listening ? "primary" : "secondary"}
+          size="icon"
+          className="rounded-full"
+          aria-label={listening ? "Stop the microphone" : "Start the microphone"}
+          aria-pressed={listening}
+          onClick={() => (listening ? stopListening() : void startListening())}
+        >
+          {listening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+        </Button>
+        <canvas
+          ref={canvas}
+          aria-hidden="true"
+          data-testid="voice-wave"
+          className={`pointer-events-none h-6 w-16 shrink-0 text-primary ${listening ? "" : "hidden"}`}
+        />
+        <form
+          className="flex min-w-0 flex-1 items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(text);
+          }}
+        >
+          <input
+            ref={input}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={2000}
+            aria-label={trl("What would you like to do?")}
+            placeholder={
+              listening ? trl("Listening… speak now") : trl("Say or type what you want")
+            }
+            className="min-h-9 min-w-0 flex-1 rounded-full border-0 bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="rounded-full"
+            aria-label={trl("Add a file")}
+            onClick={() => files.current?.click()}
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+          {speaking ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              aria-label={trl("Stop speaking")}
+              onClick={stopSpeaking}
+            >
+              <VolumeX aria-hidden="true" />
+            </Button>
+          ) : null}
+          <Button
+            type="submit"
+            variant="primary"
+            size="icon"
+            className="rounded-full"
+            aria-label={trl("Send")}
+            disabled={!text.trim() || w.busy}
+          >
+            {w.busy ? (
+              <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <Send aria-hidden="true" />
+            )}
+          </Button>
+          {!docked ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              aria-label={trl("Close")}
+              onClick={close}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          ) : null}
+        </form>
+      </div>
+      <p
+        role="status"
+        className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground"
+        data-testid="voice-note"
       >
-        <Mic className="size-4 text-primary-text" aria-hidden="true" />
-        <span className="text-muted-foreground">Ask · {key}</span>
-      </button>
-    ),
-    document.body,
+        {phase ? (
+          <span className="inline-flex items-center gap-1 font-medium text-foreground">
+            {speaking && !w.busy && !listening ? <Volume2 className="size-3" aria-hidden="true" /> : null}
+            {phase}
+          </span>
+        ) : null}
+        <span>
+          {note || `Enter sends · Esc closes · ${key} speaks. Nothing changes until you accept it.`}
+        </span>
+      </p>
+    </section>
+  );
+
+  if (docked) return pill;
+  return (
+    // one row at the end of the main area, centred in it whatever is beside it; it takes no room and stays at the bottom of the window
+    <div
+      className="pointer-events-none sticky bottom-20 z-40 mt-auto pt-3 lg:bottom-4"
+      data-testid="voice-pill-host"
+    >
+      <div className="flex justify-center">
+        {open ? (
+          pill
+        ) : (
+          <button
+            type="button"
+            className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm shadow-lg hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => setOpen(true)}
+            aria-label={`Ask Warren by voice or typing (${key})`}
+            data-testid="voice-pill-closed"
+          >
+            <Mic className="size-4 text-primary-text" aria-hidden="true" />
+            <span className="text-muted-foreground">Ask · {key}</span>
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

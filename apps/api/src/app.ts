@@ -283,11 +283,16 @@ export async function buildApp(deps: {
   registerSpeech(app, { modelsDir: config.SPEECH_MODELS_DIR });
   registerSpeaker(app, { modelsDir: config.SPEECH_MODELS_DIR });
   registerModelPacks(app, { modelsDir: config.SPEECH_MODELS_DIR, requireSignIn: (request) => void requireWriter(request) });
-  const intentModel = deps.intentModel !== undefined ? deps.intentModel : loadIntentModel(config.SPEECH_MODELS_DIR);
+  // the decision model is looked for on each question until it is found, so downloading it in Settings works without a restart
+  let foundIntentModel: IntentModel | null = deps.intentModel !== undefined ? deps.intentModel : loadIntentModel(config.SPEECH_MODELS_DIR);
+  const intentModel = (): IntentModel | null => {
+    if (!foundIntentModel && deps.intentModel === undefined) foundIntentModel = loadIntentModel(config.SPEECH_MODELS_DIR);
+    return foundIntentModel;
+  };
   // read one sentence shortly after start so the first real question does not pay for loading the model
-  if (intentModel && config.NODE_ENV !== "test")
+  if (foundIntentModel && config.NODE_ENV !== "test")
     app.addHook("onReady", async () => {
-      setTimeout(() => void intentModel.rank("what is my balance"), 5000).unref();
+      setTimeout(() => void intentModel()?.rank("what is my balance"), 5000).unref();
     });
   await app.register(assistantMemoryRoutes(embedder), { prefix: "/api/assistant/memories" });
   await app.register(privacyRoutes, { prefix: "/api/privacy" });

@@ -50,7 +50,7 @@ test("the top-bar Help icon opens the Help Centre, and the form saves a message 
   await dialog.getByLabel("Your message", { exact: true }).fill(hostile);
   await dialog.getByLabel(/Include the app version/).check();
   await dialog.getByRole("button", { name: "Save message" }).click();
-  await expect(dialog.getByRole("status")).toContainText("Waiting to send");
+  await expect(dialog.getByRole("status").filter({ hasText: "Waiting to send" })).toBeVisible();
   const row = dialog.getByRole("region", { name: "Your messages" }).getByRole("listitem").first();
   await expect(row).toContainText(hostile);
   await expect(row.locator("b, img")).toHaveCount(0);
@@ -73,7 +73,7 @@ test("without the box ticked nothing about the screen is saved; a picture over 1
   await dialog.getByRole("button", { name: "Write to us" }).click();
   await dialog.getByLabel("Your message", { exact: true }).fill("Plain message, nothing attached");
   await dialog.getByRole("button", { name: "Save message" }).click();
-  await expect(dialog.getByRole("status")).toBeVisible();
+  await expect(dialog.getByRole("status").filter({ hasNotText: /Enter sends/ }).first()).toBeVisible();
   const stored = await (await page.request.get("/api/feedback")).json();
   expect(stored.messages[0]).toMatchObject({ message: "Plain message, nothing attached", screen: "", appVersion: "" });
 
@@ -98,7 +98,7 @@ test("a message can be taken back, and Warren writes one down only after a confi
   const count = async () => (await (await page.request.get("/api/feedback")).json()).messages.length;
   const saved = await count();
   const chat = dialog.getByRole("region", { name: "Ask Warren for help" });
-  await chat.getByPlaceholder(/Ask about your money/).fill("suggestion: let the Help window be wider on big screens");
+  await chat.getByLabel("What would you like to do?").fill("suggestion: let the Help window be wider on big screens");
   await chat.getByRole("button", { name: "Send" }).click();
   await expect(chat.getByRole("button", { name: /Confirm/ })).toBeVisible();
   expect(await count()).toBe(saved);

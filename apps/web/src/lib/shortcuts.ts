@@ -7,7 +7,6 @@ export type ShortcutCommand =
   | "add-transaction"
   | "import"
   | "scan"
-  | "sidebar"
   | "voice"
   | "navigate";
 
@@ -79,14 +78,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
     defaultKeys: "Ctrl+Space",
     command: "voice",
     keywords: "microphone speak talk ask warren",
-  },
-  {
-    id: "sidebar",
-    label: "Collapse sidebar",
-    detail: "Show or hide the main navigation",
-    defaultKeys: "Ctrl+B",
-    command: "sidebar",
-    keywords: "navigation menu",
   },
   ...NAV.map((item) => ({
     id: `page:${item.to}`,

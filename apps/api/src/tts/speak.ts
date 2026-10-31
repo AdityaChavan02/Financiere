@@ -3,6 +3,7 @@
  * The text is never logged, and sentences that carry masked or account-like numbers are left out before anything is spoken.
  */
 import { existsSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -29,18 +30,23 @@ const body = z.object({
 export function registerSpeaker(app: FastifyInstance, opts: { modelsDir: string; prefix?: string }): void {
   const dir = join(opts.modelsDir, "kokoro");
   const dict = join(opts.modelsDir, "tts-data", "cmudict.dict");
-  const available = existsSync(join(dir, "onnx", "model_quantized.onnx")) && existsSync(dict);
+  const isAvailable = () => existsSync(join(dir, "onnx", "model_quantized.onnx")) && existsSync(dict);
   let loading: Promise<Kokoro> | null = null;
-  const speaker = () => (loading ??= loadKokoro(dir, dict));
+  // half the cores: the voice is slow however many it gets, and the rest of the app must stay quick while it speaks
+  const threads = Number(process.env.TTS_THREADS) || Math.max(2, Math.floor(availableParallelism() / 2));
+  const speaker = () => (loading ??= loadKokoro(dir, dict, { threads }));
   // one reply at a time: the model is not safe to run twice at once
   let queue: Promise<unknown> = Promise.resolve();
 
   app.register(
     async (r) => {
-      r.get("/voices", async () => ({ available, voices: available ? VOICES : { en: [], hi: [] } }));
+      r.get("/voices", async () => {
+        const available = isAvailable();
+        return { available, voices: available ? VOICES : { en: [], hi: [] } };
+      });
 
       r.post("/speak", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request, reply) => {
-        if (!available) return reply.code(503).send({ error: "voice not installed" });
+        if (!isAvailable()) return reply.code(503).send({ error: "voice not installed" });
         const parsed = body.safeParse(request.body);
         if (!parsed.success) return reply.code(400).send({ error: "text and lang are needed" });
         const lang: Lang = parsed.data.lang;

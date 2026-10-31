@@ -340,6 +340,17 @@ export function normalizeRows(
       continue;
     }
 
+    // A line that holds nothing but dates (and perhaps a serial number) is the "as on" or "downloaded on" line a bank prints
+    // above or below its table, not a payment whose amount went missing: a real transaction always says what it was for.
+    if (
+      !hasAmount &&
+      (mapping.balance === undefined || isBlankAmount(cellText(r[mapping.balance]))) &&
+      filled.every((t) => /^\d{1,4}$/.test(t) || readDateCell(t, order) !== null)
+    ) {
+      skipped++;
+      continue;
+    }
+
     let amountMinor: bigint;
     if (mapping.amount !== undefined) {
       const raw = cellText(r[mapping.amount]);

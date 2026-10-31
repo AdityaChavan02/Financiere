@@ -1,7 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { replyVoice, replyVoiceLanguage, setReplyVoice, setSpeakReplies, speakReplies, speakReply, stopSpeaking } from "./voice";
+import {
+  replyVoice,
+  replyVoiceLanguage,
+  setReplyVoice,
+  setSpeakReplies,
+  speakReplies,
+  replyEngine,
+  setReplyEngine,
+  speakReply,
+  splitForSpeech,
+  stopSpeaking,
+} from "./voice";
 
-describe("Speak replies is off until the person turns it on", () => {
+describe("Speak replies is on until the person turns it off", () => {
   // this test runtime's own localStorage is not usable, so the store is an in-memory stand-in with the same methods
   beforeEach(() => {
     const store = new Map<string, string>();
@@ -14,8 +25,8 @@ describe("Speak replies is off until the person turns it on", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("is off on a new device", () => {
-    expect(speakReplies()).toBe(false);
+  it("is on on a new device", () => {
+    expect(speakReplies()).toBe(true);
   });
 
   it("stays on or off as the person last chose, on this device", () => {
@@ -82,7 +93,51 @@ describe("speakReply", () => {
   });
 
   it("plays nothing and does not fail when the voice is not installed", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 503 })),
+    );
     await expect(speakReply("Hello", "en")).resolves.toBeUndefined();
+  });
+});
+
+describe("a reply is spoken a sentence at a time", () => {
+  it("keeps a short reply whole, joins very short sentences to the one before, and never makes more than six pieces", () => {
+    expect(splitForSpeech("Card ••1234")).toEqual(["Card ••1234"]);
+    expect(
+      splitForSpeech(
+        "You have 4,000 rupees left to spend this month. Good. Bills due this week come to 1,200 rupees.",
+      ),
+    ).toEqual([
+      "You have 4,000 rupees left to spend this month. Good.",
+      "Bills due this week come to 1,200 rupees.",
+    ]);
+    const long = Array.from(
+      { length: 12 },
+      (_, i) => `This is sentence number ${i + 1} of a long reply that goes on.`,
+    ).join(" ");
+    const parts = splitForSpeech(long);
+    expect(parts.length).toBeLessThanOrEqual(6);
+    expect(parts.join(" ")).toBe(long);
+  });
+});
+
+describe("which voice reads replies", () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it("is this computer's own voice until the natural one is chosen", () => {
+    expect(replyEngine()).toBe("system");
+    setReplyEngine("natural");
+    expect(replyEngine()).toBe("natural");
+    setReplyEngine("system");
+    expect(replyEngine()).toBe("system");
   });
 });

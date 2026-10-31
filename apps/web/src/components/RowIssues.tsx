@@ -63,7 +63,7 @@ export function RowIssuesPanel({ issues, onChoose }: { issues: readonly RowIssue
   return (
     <div className="space-y-2 rounded-md border border-border p-3 text-sm" role="group" aria-label={trl("Rows to settle")}>
       <p className="font-medium">
-        {blocking.length} row{blocking.length === 1 ? "" : "s"} need a decision before importing
+        {blocking.length} row{blocking.length === 1 ? "" : "s"} need{blocking.length === 1 ? "s" : ""} a decision before importing
       </p>
       <ul className="space-y-2">
         {blocking.slice(0, 20).map((issue) => (

@@ -8,8 +8,6 @@ import {
   Monitor,
   Moon,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   Sparkles,
   Sun,
@@ -28,6 +26,8 @@ import { fetchTransactions, qk, useAccounts, useMe, useUserPreferences } from "@
 import { getShortcutBindings, SHORTCUTS, shortcutForEvent } from "@/lib/shortcuts";
 import { SideSlotProvider } from "@/lib/side-slot";
 import { useSimpleMode } from "@/lib/simple-mode";
+import { useAutoModelDownload } from "@/lib/auto-models";
+import { useTextStyle } from "@/lib/text-style";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { GlobalSearch, type GlobalSearchHandle } from "./GlobalSearch";
@@ -92,7 +92,6 @@ export function ThemeMenu() {
   );
 }
 
-const SIDEBAR_KEY = "financer.sidebar";
 const FOLD_KEY = "financer.sidebar.folded";
 
 /** Which menu sections are folded, remembered on this device. */
@@ -119,26 +118,6 @@ function useFoldedGroups(): [Set<string>, (g: string) => void] {
       return next;
     });
   return [folded, toggle];
-}
-
-/** Sidebar open or closed, remembered on this device. */
-function useSidebarCollapsed(): [boolean, (v: boolean) => void] {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(SIDEBAR_KEY) === "collapsed";
-    } catch {
-      return false;
-    }
-  });
-  const set = (v: boolean) => {
-    setCollapsed(v);
-    try {
-      localStorage.setItem(SIDEBAR_KEY, v ? "collapsed" : "open");
-    } catch {
-      /* storage blocked: it still works for this visit */
-    }
-  };
-  return [collapsed, set];
 }
 
 export function AppShell() {
@@ -176,7 +155,10 @@ export function AppShell() {
     walkVisit(location.pathname);
   }, [location.pathname]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [collapsed, setCollapsed] = useSidebarCollapsed();
+  // the person's own text size, style and weight, applied to the whole page
+  useTextStyle(me.data?.user.id);
+  // language and speech files download on their own unless the household turned that off
+  useAutoModelDownload(me.data?.user.id);
   const [foldedGroups, toggleGroup] = useFoldedGroups();
   const { simple } = useSimpleMode();
   const assistantName = userPreferences.data?.assistantName || "Warren";
@@ -221,9 +203,6 @@ export function AppShell() {
         case "scan":
           navigate("/scan");
           break;
-        case "sidebar":
-          setCollapsed(!collapsed);
-          break;
         case "voice":
           window.dispatchEvent(new Event(VOICE_TOGGLE_EVENT));
           break;
@@ -234,7 +213,7 @@ export function AppShell() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [collapsed, navigate, setCollapsed]);
+  }, [navigate]);
 
   // After navigating, move focus to the page so keyboard and screen-reader users start at the top.
   // Not on the very first render: there the skip link must be the first Tab stop.
@@ -269,13 +248,15 @@ export function AppShell() {
   const isHere = (to: string) => (to === "/" ? location.pathname === "/" : location.pathname.startsWith(to));
 
   const name = me.data?.user.name ?? "";
-  const onboardingKey = `financiere.onboarding.${me.data?.user.id ?? "unknown"}`;
-  const onboardingState = (() => {
+  // setup is finished once the wizard saved "complete" on this device, or the person's setup is on file with the server
+  const setupDone = (() => {
     try {
-      return localStorage.getItem(onboardingKey) ?? "incomplete";
+      const stored = localStorage.getItem(`financiere.onboarding.${me.data?.user.id ?? "unknown"}`);
+      if (stored && (JSON.parse(stored) as { complete?: boolean }).complete === true) return true;
     } catch {
-      return "incomplete";
+      /* storage may be unavailable */
     }
+    return Boolean(userPreferences.data?.setup);
   })();
   const hasStartingData = Boolean(accounts.data?.length && firstTransaction.data?.transactions.length);
   const needsStartingData = ["/insights", "/reports"].includes(location.pathname);
@@ -296,18 +277,14 @@ export function AppShell() {
         {trl("Skip to main content")}
       </a>
 
-      {/* desktop sidebar: full, or a 64px icon rail; remembered per device */}
+      {/* desktop sidebar: always open */}
       <aside
         aria-label={trl("Sidebar")}
-        data-collapsed={collapsed}
-        className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r print:hidden border-border bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex",
-          collapsed ? "w-16" : "w-60",
-        )}
+        className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r print:hidden border-border bg-card lg:flex"
       >
-        <div className={cn("flex h-14 items-center gap-2.5", collapsed ? "px-2" : "px-3")}>
+        <div className="flex h-14 items-center gap-2.5 px-3">
           <Logo />
-          {collapsed ? null : <span className="text-lg font-semibold tracking-tight">{product}</span>}
+          <span className="text-lg font-semibold tracking-tight">{product}</span>
         </div>
         <nav
           aria-label={trl("Main")}
@@ -315,31 +292,24 @@ export function AppShell() {
         >
           {[...NAV_GROUPS, "Account" as const].map((group) => {
             const items = [
-              ...(group === "Overview" && (onboardingState !== "complete" || !hasStartingData)
+              ...(group === "Overview" && !setupDone
                 ? [{ to: "/welcome", label: "Setup", icon: Sparkles, group: "Overview" as const }]
                 : []),
               ...nav.filter((n) => n.group === group),
             ];
             if (items.length === 0) return null;
-            const folded = !collapsed && foldedGroups.has(group) && !items.some((n) => isHere(n.to));
+            const folded = foldedGroups.has(group) && !items.some((n) => isHere(n.to));
             return (
               <div key={group} className="mt-2 first:mt-1">
-                {collapsed ? (
-                  <div className="mx-3 mb-1 h-px bg-border" aria-hidden="true" />
-                ) : (
-                  <button
-                    type="button"
-                    aria-expanded={!folded}
-                    onClick={() => toggleGroup(group)}
-                    className="relative flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  >
-                    {tr(group)}
-                    <ChevronRight
-                      className={cn("size-3 transition-transform", !folded && "rotate-90")}
-                      aria-hidden="true"
-                    />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  aria-expanded={!folded}
+                  onClick={() => toggleGroup(group)}
+                  className="relative flex w-full cursor-pointer items-center justify-between rounded px-3 py-1.5 text-caption font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                >
+                  {tr(group)}
+                  <ChevronRight className={cn("size-3 transition-transform", !folded && "rotate-90")} aria-hidden="true" />
+                </button>
                 <div className={cn("space-y-0.5", folded && "hidden")}>
                   {items.map((item) => {
                     const locked = ["/", "/insights", "/reports"].includes(item.to) && !hasStartingData;
@@ -348,7 +318,6 @@ export function AppShell() {
                         key={item.to}
                         to={item.to}
                         end={item.end ?? false}
-                        aria-label={collapsed ? tr(item.label) : undefined}
                         aria-disabled={locked || undefined}
                         title={
                           locked ? "Add an account and review a statement to unlock this view" : undefined
@@ -359,7 +328,7 @@ export function AppShell() {
                         className={({ isActive }) =>
                           cn(
                             "sidebar-item flex min-h-9 w-full items-center gap-3 rounded-md text-sm font-medium transition-colors",
-                            collapsed ? "justify-center" : "px-3",
+                            "px-3",
                             locked
                               ? "cursor-not-allowed text-muted-foreground/50"
                               : isActive
@@ -369,61 +338,35 @@ export function AppShell() {
                         }
                       >
                         <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
-                        {collapsed ? null : tr(item.label)}
+                        {tr(item.label)}
                       </NavLink>
                     );
-                    return collapsed ? (
-                      <Tooltip key={item.to} content={tr(item.label)}>
-                        {link}
-                      </Tooltip>
-                    ) : (
-                      link
-                    );
+                    return link;
                   })}
                 </div>
               </div>
             );
           })}
         </nav>
-        <div className={cn("border-t border-border p-2", collapsed && "px-1")}>
-          <Tooltip content={collapsed ? "Help" : "Help and guided tour"}>
+        <div className="border-t border-border p-2">
+          <Tooltip content="Help and guided tour">
             <Button
               type="button"
               variant="ghost"
-              className={cn("w-full justify-start", collapsed && "justify-center px-0")}
+              className="w-full justify-start"
               aria-label={trl("Help and guided tour")}
               onClick={() => setHelpOpen(true)}
             >
               <CircleHelp aria-hidden="true" />
-              {collapsed ? null : "Help"}
+              Help
             </Button>
           </Tooltip>
         </div>
       </aside>
 
-      <div
-        className={cn(
-          "transition-[padding] duration-200 motion-reduce:transition-none",
-          collapsed ? "lg:pl-16" : "lg:pl-60",
-          "print:pl-0",
-        )}
-      >
+      <div className="lg:pl-60 print:pl-0">
         {/* top bar: where you are, search, alerts, appearance, account */}
         <header className="sticky top-0 z-20 flex h-14 print:hidden items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-4 lg:px-5">
-          <Tooltip content={`Collapse or expand sidebar (${getShortcutBindings().sidebar || "no shortcut"})`}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setCollapsed(!collapsed)}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              data-testid="sidebar-toggle"
-              className="hidden shrink-0 hover:bg-transparent lg:inline-flex"
-            >
-              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-            </Button>
-          </Tooltip>
           <div className="flex items-center gap-2 lg:hidden">
             <Logo className="size-7" />
           </div>
@@ -431,7 +374,7 @@ export function AppShell() {
             <nav aria-label={trl("You are here")} className="hidden shrink-0 items-center gap-1 text-sm xl:flex">
               <span className="text-muted-foreground">{tr(here.group)}</span>
               <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className="font-medium">{tr(here.label)}</span>
+              <span className="font-medium">{here.to === "/assistant" ? assistantName : tr(here.label)}</span>
             </nav>
           ) : null}
           <div className="flex min-w-0 flex-1 justify-center">
@@ -444,7 +387,10 @@ export function AppShell() {
                 size="icon"
                 aria-label={assistantOpen ? "Close assistant" : "Open assistant"}
                 aria-pressed={assistantOpen}
-                className="inline-flex"
+                className={cn(
+                  "inline-flex rounded-md",
+                  assistantOpen ? "bg-primary-soft text-primary-text hover:bg-primary-soft" : "text-muted-foreground hover:text-foreground",
+                )}
                 onClick={() => setAssistantOpen((o) => !o)}
               >
                 {assistantOpen ? <X /> : <Sparkles />}
@@ -487,7 +433,7 @@ export function AppShell() {
               id="main"
               ref={mainRef}
               tabIndex={-1}
-              className="min-w-0 flex-1 pb-28 pt-4 outline-none lg:pb-8 print:p-0"
+              className="flex min-h-[calc(100dvh-3.5rem)] min-w-0 flex-1 flex-col pb-20 pt-4 outline-none lg:pb-4 print:p-0"
             >
               <LicenseBanner />
               {location.pathname === "/" && !hasStartingData ? (
@@ -502,12 +448,20 @@ export function AppShell() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="primary" onClick={() => navigate("/import")}>
+                    {/* only what is still to do is offered: an account first, then a statement */}
+                    {accounts.data && accounts.data.length === 0 ? (
+                      <Button variant="primary" onClick={() => navigate("/accounts?new=1")}>
+                        {trl("Add an account")}
+                      </Button>
+                    ) : null}
+                    <Button variant={accounts.data?.length ? "primary" : "secondary"} onClick={() => navigate("/import")}>
                       {trl("Import a statement")}
                     </Button>
-                    <Button variant="secondary" onClick={() => setHelpOpen(true)}>
-                      {trl("Take the tour")}
-                    </Button>
+                    {setupDone ? null : (
+                      <Button variant="secondary" onClick={() => setHelpOpen(true)}>
+                        {trl("Take the tour")}
+                      </Button>
+                    )}
                   </div>
                 </section>
               ) : null}
@@ -538,6 +492,8 @@ export function AppShell() {
                 <Outlet />
               )}
               <DueNotifier />
+              {/* the pill sits at the bottom of the main area; while Warren's panel is open the panel carries its own */}
+              {assistantOpen ? null : <VoicePill />}
             </main>
             <aside
               ref={setSlot}
@@ -605,7 +561,6 @@ export function AppShell() {
         <HelpCenter open={helpOpen} onOpenChange={setHelpOpen} onNavigate={navigate} section={helpSection} />
         <WalkthroughCard onGo={(path) => navigate(path)} />
         <LanguageSync />
-        <VoicePill />
       </Suspense>
     </div>
   );

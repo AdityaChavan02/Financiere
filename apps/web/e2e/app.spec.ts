@@ -680,21 +680,9 @@ test("shell: full-width page, collapsible sidebar, search, reminders and alerts"
   const box = await main.boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(1600 - 240 - 48);
 
-  // the sidebar collapses to icons and remembers it after a reload
-  const toggle = page.getByTestId("sidebar-toggle");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveAttribute(
-    "data-collapsed",
-    "true",
-  );
-  const wide = await main.boundingBox();
-  expect(wide?.width ?? 0).toBeGreaterThan((box?.width ?? 0) + 100);
-  await page.reload();
-  await expect(page.getByTestId("sidebar-toggle")).toHaveAttribute("aria-expanded", "false");
-  await page.keyboard.press("Control+B");
-  await expect(page.getByTestId("sidebar-toggle")).toHaveAttribute("aria-expanded", "true");
+  // the sidebar is always open: there is no collapse control
+  await expect(page.getByTestId("sidebar-toggle")).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Sidebar" })).toBeVisible();
 
   // search: pages by name, then data; Enter opens the highlighted result
   await page.keyboard.press("Control+K");
@@ -1057,7 +1045,9 @@ test("assistant and insights: ask, see what it looked at, confirm a proposal; in
   await expect(page.getByRole("group", { name: "Ask next" })).toBeVisible();
   await expectNoA11yViolations(page, "assistant answer");
 
-  await page.getByLabel("Ask a question").fill("Add 120 for tea");
+  // the page has no box of its own: the pill at the bottom is how Warren is asked
+  await page.getByTestId("voice-pill-closed").click();
+  await page.getByLabel("What would you like to do?").fill("Add 120 for tea");
   await page.getByRole("button", { name: "Send" }).click();
   const card = page.locator('[data-proposal="transaction.create"]').first();
   await expect(card).toBeVisible();

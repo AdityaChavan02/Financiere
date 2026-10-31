@@ -45,6 +45,8 @@ services:
       LOG_LEVEL: info
       RATE_LIMIT_PER_MINUTE: ${FINANCER_RATE_LIMIT:-600}
       STORAGE_DIR: /data
+      # speech and decision model files the person chooses to download live in the data volume (the program folder is read-only)
+      SPEECH_MODELS_DIR: /data/models
       # sign-in options; all optional
       PUBLIC_URL: ${FINANCER_PUBLIC_URL:-}
       WEBAUTHN_RP_ID: ${FINANCER_WEBAUTHN_RP_ID:-}

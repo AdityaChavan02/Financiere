@@ -255,3 +255,33 @@ Migration 033 and properties into accounts, tags into categories, goals/pots/sin
 from a green baseline and with a design chosen first. Voice-made recipes (D6): needs a new intent, new phrasings, a new exam and a retrain, and the
 frozen exams must not be touched. The multi-GB speech and voice downloads (B2 to B6) and their evaluations: days of compute; nothing was fetched. Hinglish: unchanged (67.8% / 88.2%).
 Deleting the old installer, `hf-token.txt` and old output: left alone, they are deletions.
+
+## 1/11/2026: downloads, the voice pill, text style, shell fixes
+
+**Why the downloads failed in Docker.** The container had no models folder set (`SPEECH_MODELS_DIR` was empty), so the app tried to write the
+files into its own read-only program folder. It now writes to `/data/models` on the data volume. The card also shows the real reason when a
+download fails, and a server with no models folder refuses instead of writing to a stray place.
+
+**Built.**
+- Language and speech files download by themselves (household setting `autoDownloadModels`, on by default, with a switch on the card). Speech and the
+  decision model start working when the download ends, with no restart. The "Reply voices" pack is now published (Kokoro voices plus the pronunciation list, about 100 MB, hashes
+  checked against the source).
+- The voice pill: one pill, centred in the main area, with a mic, the box the words appear in as they are spoken, "+" to add a file, and send. Ctrl+Space opens it and
+  starts listening at once. The waveform is small and smooth. It sits in Warren's panel too, and the Warren page has no message box of its own: all three show one shared conversation.
+  Warren's steps show as they happen (the server streams them). Answers are read aloud sentence by sentence, with this computer's own voice by default (instant, local voices only);
+  the natural Kokoro voice is a choice in Settings.
+- Text size (85 to 200%), style, weight and font files of the person's own, kept per person on the device (the files stay in the browser's own database).
+- The left menu cannot collapse. "Setup" left the menu only if the wizard had saved the exact word "complete", which it never did (it saves a JSON object); fixed. The first-steps card now offers only what is still to do.
+  The top-bar Warren button is highlighted with rounded corners when the panel is open.
+- ICICI statement: a line that holds only dates (the bank's "as on" line) was reported as "Missing amount"; it is now treated as page furniture. A payment with a description and no amount is still reported.
+
+**Measured with the real models (throw-away server, real download, 31/10/2026).** Downloads: 350 MB in 225 s. English speech: 3.5 s of audio read in 220 to 275 ms; words first appear 350 ms after speaking starts; the
+slowest live reading 195 ms. **Natural voice (Kokoro): about 9 s for one sentence on this computer and it holds the server up while it works (documented earlier as about 2x slower than real time).**
+That is why this computer's own voice is the default. Fixing it properly means running the voice in a worker thread: not done.
+
+**Tests.** Core 572/572. Web unit 146/146. API: full run 686/687 (the one miss was a new test written while the run was in progress; it passes alone, 14/14 in its file); type checks clean.
+Browser specs one at a time on Edge: app 29, warren-pill 6 (new), voice-pill 11 (with the real models and a real recording), help-feedback 4, model-packs 2, design 4, language 5, hindi-screens 3,
+walkthroughs 5, setup-statements 4, scan-plan 8, delete-undo 2, licence-banner 5, ocr-photo 5: all passed.
+
+**Not done.** Indian-language speech (IndicConformer) is still not published anywhere, so it still says "Not available yet". The natural voice should move to a worker thread. The 12 machine-translated languages
+lack the new strings (Hindi and Marathi were written by hand).

@@ -4,18 +4,27 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/menu";
 import { api } from "@/lib/api";
 import { trl } from "@/lib/i18n";
 import { anyDownloading, formatBytes, type ModelPack, packState } from "@/lib/model-packs";
-import { errorMessage } from "@/lib/queries";
+import { errorMessage, useHouseholdSettings } from "@/lib/queries";
 
 /**
- * Optional language and speech files. Nothing is fetched until the person presses yes on the screen that names the
- * size and where it comes from; the app works without them (typed requests and the screen language need none).
+ * Language and speech files. They come down by themselves (a household setting, on unless switched off here), from the
+ * sources named below, and stay on this computer. With the switch off, each one is downloaded only after the person
+ * presses yes on a screen that names the size and where it comes from. The app works without them.
  */
 export function ModelPacks() {
   const qc = useQueryClient();
   const [asking, setAsking] = useState<ModelPack | null>(null);
+  const settings = useHouseholdSettings();
+  const auto = settings.data?.settings.autoDownloadModels !== false;
+  const setAuto = useMutation({
+    mutationFn: (on: boolean) => api("/api/settings", { method: "PATCH", body: { set: { autoDownloadModels: on } } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["household-settings"] }),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const packs = useQuery({
     queryKey: ["model-packs"],
     queryFn: () => api<ModelPack[]>("/api/models/packs"),
@@ -35,9 +44,20 @@ export function ModelPacks() {
       <CardHeader
         title={trl("Language and speech files")}
         description={trl(
-          "Optional. The app works without them. Each one is downloaded only if you say yes, and is kept on this computer. Your money records are never sent anywhere.",
+          "These make speaking, listening and understanding work. They download by themselves and stay on this computer. Your money records are never sent anywhere.",
         )}
       />
+      <div className="mx-5 mb-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+        <div>
+          <p id="auto-models-label" className="text-sm font-medium">
+            {trl("Download these automatically")}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {trl("Turn this off to be asked before each one is downloaded.")}
+          </p>
+        </div>
+        <Switch aria-labelledby="auto-models-label" checked={auto} onCheckedChange={(on) => setAuto.mutate(on)} />
+      </div>
       <CardBody>
         <ul className="space-y-3">
           {packs.data.map((p) => {
@@ -61,6 +81,7 @@ export function ModelPacks() {
                   {state === "failed" ? (
                     <p role="alert" className="mt-1 text-sm text-danger">
                       {trl("The download did not finish. Nothing was kept. You can try again.")}
+                      {p.job?.error ? <span className="mt-0.5 block text-xs">{p.job.error}</span> : null}
                     </p>
                   ) : null}
                 </div>

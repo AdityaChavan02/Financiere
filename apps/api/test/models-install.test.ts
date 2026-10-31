@@ -118,6 +118,27 @@ describe("the pack list and the consent rule", () => {
     await app.close();
   });
 
+  it("the voices pack is published, with a size and a hash for every file, and the server keeps files only in its own models folder", async () => {
+    const voices = PACKS.find((p) => p.id === "voices");
+    expect(voices?.files?.length).toBeGreaterThan(10);
+    for (const f of voices?.files ?? []) {
+      expect(f.sha256, f.path).toMatch(/^[0-9a-f]{64}$/);
+      expect(f.bytes, f.path).toBeGreaterThan(0);
+      expect(safeRelative(f.path), f.path).toBe(true);
+    }
+    // the model and the pronunciation list are where the speech route looks for them
+    const paths = (voices?.files ?? []).map((f) => f.path);
+    expect(paths).toContain("kokoro/onnx/model_quantized.onnx");
+    expect(paths).toContain("tts-data/cmudict.dict");
+    // with no folder set aside nothing can be kept, so nothing is offered and an install is refused
+    const app = Fastify();
+    registerModelPacks(app, { modelsDir: "" });
+    const list = (await app.inject({ method: "GET", url: "/api/models/packs" })).json() as { available: boolean }[];
+    expect(list.every((p) => p.available === false)).toBe(true);
+    expect((await app.inject({ method: "POST", url: "/api/models/install", payload: { pack: "decision-model", consent: true } })).statusCode).toBe(409);
+    await app.close();
+  });
+
   it("refuses to download without the person's explicit yes", async () => {
     const app = Fastify();
     registerModelPacks(app, { modelsDir: mkdtempSync(join(tmpdir(), "models-consent-")) });

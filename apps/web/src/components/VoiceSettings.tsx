@@ -6,7 +6,10 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { LANGUAGES, trl } from "@/lib/i18n";
 import {
+  type ReplyEngine,
+  replyEngine,
   replyVoice,
+  setReplyEngine,
   setReplyVoice,
   setSpeakReplies,
   setSpeechLanguage,
@@ -35,12 +38,25 @@ export function VoiceSettings() {
   const on = useSyncExternalStore(subscribe, voiceEnabled, () => true);
   const auto = useSyncExternalStore(subscribe, voiceAutoSend, () => true);
   const spoken = useSyncExternalStore(subscribe, speechLanguage, () => "auto");
-  const replies = useSyncExternalStore(subscribe, speakReplies, () => false);
-  const enVoice = useSyncExternalStore(subscribe, () => replyVoice("en"), () => null);
-  const hiVoice = useSyncExternalStore(subscribe, () => replyVoice("hi"), () => null);
+  const replies = useSyncExternalStore(subscribe, speakReplies, () => true);
+  const engine = useSyncExternalStore(subscribe, replyEngine, () => "system" as ReplyEngine);
+  const enVoice = useSyncExternalStore(
+    subscribe,
+    () => replyVoice("en"),
+    () => null,
+  );
+  const hiVoice = useSyncExternalStore(
+    subscribe,
+    () => replyVoice("hi"),
+    () => null,
+  );
   const status = useQuery({
     queryKey: ["speech-status"],
-    queryFn: () => api<{ available: boolean; languages?: string[] }>("/api/speech/status").catch(() => ({ available: false, languages: [] as string[] })),
+    queryFn: () =>
+      api<{ available: boolean; languages?: string[] }>("/api/speech/status").catch(() => ({
+        available: false,
+        languages: [] as string[],
+      })),
   });
   const voices = useQuery({
     queryKey: ["speech-voices"],
@@ -51,7 +67,9 @@ export function VoiceSettings() {
     <Card className="mb-4">
       <CardHeader
         title={trl("Voice and quick ask")}
-        description={trl("A small pill at the bottom of every screen: speak or type what you want and Warren prepares it for you to accept.")}
+        description={trl(
+          "A small pill at the bottom of every screen: speak or type what you want and Warren prepares it for you to accept.",
+        )}
       />
       <CardBody>
         <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
@@ -60,7 +78,9 @@ export function VoiceSettings() {
               {trl("Show the voice pill")}
             </p>
             <p className="text-sm text-muted-foreground">
-              {trl("On by default. Nothing is recorded or sent anywhere: the microphone level is drawn on this computer and thrown away. Anything that changes your money waits for your tap. Change the key under Ask by voice or typing, in the shortcuts below.")}
+              {trl(
+                "On by default. Nothing is recorded or sent anywhere: the microphone level is drawn on this computer and thrown away. Anything that changes your money waits for your tap. Change the key under Ask by voice or typing, in the shortcuts below.",
+              )}
             </p>
           </div>
           <Switch aria-labelledby="voice-pill-label" checked={on} onCheckedChange={setVoiceEnabled} />
@@ -71,7 +91,9 @@ export function VoiceSettings() {
               {trl("Send what I say when I stop speaking")}
             </p>
             <p className="text-sm text-muted-foreground">
-              {trl("The words appear while you speak. With this on, a finished phrase goes to Warren by itself; anything that changes your money still waits for you to accept it. Turn it off to check and press Enter yourself. Typed requests always wait for Enter.")}
+              {trl(
+                "The words appear while you speak. With this on, a finished phrase goes to Warren by itself; anything that changes your money still waits for you to accept it. Turn it off to check and press Enter yourself. Typed requests always wait for Enter.",
+              )}
             </p>
           </div>
           <Switch aria-labelledby="voice-auto-label" checked={auto} onCheckedChange={setVoiceAutoSend} />
@@ -82,7 +104,9 @@ export function VoiceSettings() {
               {trl("I speak to the app in")}
             </p>
             <p className="text-sm text-muted-foreground">
-              {trl("The language your voice is understood in. \"Same as the screen\" follows the language of the menus. Languages this computer cannot yet hear fall back to English.")}
+              {trl(
+                'The language your voice is understood in. "Same as the screen" follows the language of the menus. Languages this computer cannot yet hear fall back to English.',
+              )}
             </p>
           </div>
           <Select
@@ -90,7 +114,10 @@ export function VoiceSettings() {
             aria-label={trl("Language I speak")}
             value={spoken}
             onValueChange={setSpeechLanguage}
-            options={[{ value: "auto", label: "Same as the screen" }, ...heard.map((l) => ({ value: l.code, label: `${l.native} (${l.english})` }))]}
+            options={[
+              { value: "auto", label: "Same as the screen" },
+              ...heard.map((l) => ({ value: l.code, label: `${l.native} (${l.english})` })),
+            ]}
           />
         </div>
         <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
@@ -99,16 +126,38 @@ export function VoiceSettings() {
               {trl("Speak replies")}
             </p>
             <p className="text-sm text-muted-foreground">
-              {voices.data?.available
-                ? trl("Off by default. When on, Warren reads each reply aloud with a voice on this computer, in English or Hindi. Nothing is sent anywhere, and a sentence with a masked or account number is never read out.")
-                : trl("No reply voice is installed on this computer, so replies are shown as text only.")}
+              {trl(
+                "On by default. When on, Warren reads each reply aloud, in English or Hindi. Nothing is sent anywhere, and a sentence with a masked or account number is never read out.",
+              )}
             </p>
           </div>
-          <Switch
-            aria-labelledby="voice-replies-label"
-            checked={replies}
-            disabled={!voices.data?.available}
-            onCheckedChange={setSpeakReplies}
+          <Switch aria-labelledby="voice-replies-label" checked={replies} onCheckedChange={setSpeakReplies} />
+        </div>
+        <div className="mt-3 flex items-start justify-between gap-4 rounded-lg border border-border p-4">
+          <div>
+            <p id="voice-engine-label" className="text-sm font-medium">
+              {trl("Voice for replies")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {trl(
+                "This computer's own voice answers at once and needs nothing downloaded. The natural voice sounds smoother but takes several seconds a sentence on most computers, and it needs its files (Settings, the downloads above).",
+              )}
+            </p>
+          </div>
+          <Select
+            aria-labelledby="voice-engine-label"
+            aria-label={trl("Voice for replies")}
+            value={engine}
+            onValueChange={(v) => setReplyEngine(v === "natural" ? "natural" : "system")}
+            options={[
+              { value: "system", label: "This computer's own voice" },
+              {
+                value: "natural",
+                label: voices.data?.available
+                  ? "Natural voice (slower)"
+                  : "Natural voice (not downloaded yet)",
+              },
+            ]}
           />
         </div>
         {voices.data?.available && voices.data.voices ? (

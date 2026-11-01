@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * The optional language and speech files are downloaded only after a plain yes. Run on its own on a fresh database:
- *   pnpm --filter @financer/web exec playwright test model-packs
+ * The optional language and speech files are downloaded only after a plain yes. Needs an EMPTY models folder (a server with no
+ * folder at all refuses downloads and shows no Download button). Run on its own on a fresh database:
+ *   SPEECH_MODELS_DIR=<an empty folder> pnpm --filter @financer/web exec playwright test model-packs
  * Nothing here ever presses "Yes, download", so the test never fetches a model.
  */
 test.describe.configure({ mode: "serial" });

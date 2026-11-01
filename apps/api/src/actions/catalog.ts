@@ -15,6 +15,7 @@ import {
   TransactionInput,
   TransactionPatch,
   TransactionQuery,
+  TransactionSummaryQuery,
   Uuid,
 } from "@financer/core";
 import { z } from "zod";
@@ -131,6 +132,17 @@ export function buildRegistry(): ActionRegistry {
     roles: ALL,
     skillTags: ["transactions", "spending", "search"],
     http: { method: "GET", path: "/api/transactions" },
+  });
+  r.register({
+    name: "transaction.summary",
+    version: 1,
+    description:
+      "Add up the household's payments that match (by dates, account, category or words): how many, how much each way, the biggest, smallest and latest, and a ranking by category or payee. Use this for any question about how much, how many or which.",
+    input: TransactionSummaryQuery,
+    riskClass: "low",
+    roles: ALL,
+    skillTags: ["transactions", "spending", "search"],
+    http: { method: "GET", path: "/api/transactions/summary" },
   });
   r.register({
     name: "transaction.create",

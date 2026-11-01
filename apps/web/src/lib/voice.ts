@@ -416,3 +416,36 @@ export async function speakReply(text: string, lang: "en" | "hi"): Promise<void>
     speakingNow(false);
   }
 }
+
+/**
+ * The part of a reply worth reading aloud: the first two sentences (about 280 characters at most), or for a list the line that
+ * introduces it. The whole reply stays on screen; reading a list or a long answer out loud is what made it feel like it would
+ * never stop.
+ */
+export function briefForSpeech(text: string): string {
+  const t = text.trim();
+  if (!t) return "";
+  const lines = t
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.some((l) => /^[•*-]\s/.test(l))) {
+    const head = lines.find((l) => !/^[•*-]\s/.test(l));
+    return head
+      ? `${head.replace(/[:\uFF1A]\s*$/, ".")} The details are on the screen.`
+      : "The details are on the screen.";
+  }
+  const sentences = lines.join(" ").split(/(?<=[.!?\u0964])\s+/);
+  let out = "";
+  for (const sentence of sentences) {
+    const next = out ? `${out} ${sentence}` : sentence;
+    if (out && next.length > 280) break;
+    out = next;
+    if (out.split(/(?<=[.!?\u0964])\s+/).length >= 2) break;
+  }
+  return out.length > 320 ? `${out.slice(0, 300).replace(/\s+\S*$/, "")}.` : out;
+}
+
+/** What a spoken "stop" is: these words alone stop Warren and are not sent as a question. */
+export const STOP_PHRASE =
+  /^(?:ok(?:ay)?[, ]+)?(?:stop(?: it| that| talking| speaking)?|cancel(?: that)?|quiet|be quiet|never ?mind|that'?s enough|enough|pause|shut up|ruko|bas|चुप|रुको|बस)\.?$/i;

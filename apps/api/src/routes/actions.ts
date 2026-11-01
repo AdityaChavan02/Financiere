@@ -46,9 +46,9 @@ function lookupsFor(app: FastifyInstance, request: FastifyRequest, registry: Act
     const r = await runAction(app, request, registry, name, args, { source: "agent" });
     return r.status === "succeeded" ? ((r.output as Record<string, unknown> | undefined) ?? {}) : {};
   };
-  type Row = { id: string; name: string; kind?: string; archived?: boolean; status?: string; payee?: string; amountMinor?: string; postedOn?: string };
+  type Row = { id: string; name: string; kind?: string; parentId?: string | null; archived?: boolean; status?: string; payee?: string; amountMinor?: string; postedOn?: string };
   const rows = (o: Record<string, unknown>, key: string) => (Array.isArray(o[key]) ? (o[key] as Row[]) : []);
-  const categories = once(async () => rows(await read("category.list", {}), "categories").map((c) => ({ id: c.id, name: c.name, kind: c.kind ?? "expense" })));
+  const categories = once(async () => rows(await read("category.list", {}), "categories").map((c) => ({ id: c.id, name: c.name, kind: c.kind ?? "expense", parentId: c.parentId ?? null })));
   const accounts = once(async () => rows(await read("account.list", {}), "accounts").filter((x) => !x.archived).map((x) => ({ id: x.id, name: x.name, kind: x.kind ?? "bank" })));
   const bills = once(async () => rows(await read("recurring.list", { status: "active" }), "series").map((s) => ({ id: s.id, name: s.name })));
   return {
@@ -163,9 +163,11 @@ export function actionRoutes(
       const forced = body.forceIntent && (head.classes as string[]).includes(body.forceIntent) ? body.forceIntent : undefined;
       const answerer = llm !== null && a.settings.assistantUsesModel ? llm : await builtInFor(request, forced);
       const turn = await runAgentTurn(app, request, registry, answerer, body, embedder, onStep);
+      // how the question was read, for the voice log
+      const debug = answerer instanceof LocalIntentClient ? answerer.lastDecision : { path: "language model" };
       // the person said what they meant: Warren remembers that wording, here on this computer
       if (forced && forced !== "none") await saveExample(pool, app.cipher, { householdId: a.householdId, userId: a.userId, text: body.message, intent: forced });
-      return turn;
+      return { ...turn, debug };
     };
 
     app.post("/agent/messages", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (request) => answer(request));

@@ -78,6 +78,8 @@ export const HouseholdSettingsSchema = z.object({
   insightMinHistoryMonths: int(1, 12, 3),
   /** Show general Indian tax and GST dates as reminders (they need your accountant's confirmation; see statutoryCalendar.ts). */
   statutoryReminders: z.boolean().default(true),
+  /** A log of what the voice pill and Warren do (words heard and said, steps, errors; long digit runs masked) is kept in a file on this computer so mistakes can be found. On while the voice is being tested. */
+  voiceDiagnostics: z.boolean().default(true),
   /** Choosing a category for a payment also puts the household's other payments to the same payee there (undoable; payments the person chose themselves are never touched). */
   carryCategoryToSamePayee: z.boolean().default(true),
   /** Language and speech files are downloaded on their own once someone is signed in (about 250 MB, from the sources named in Settings). Off: each is downloaded only when asked for. */

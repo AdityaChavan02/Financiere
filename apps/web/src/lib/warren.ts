@@ -13,7 +13,8 @@ import { invalidateMoney, useAccounts } from "@/lib/queries";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
-import { replyVoiceLanguage, speakReplies, speakReply } from "@/lib/voice";
+import { briefForSpeech, replyVoiceLanguage, speakReplies, speakReply, stopSpeaking } from "@/lib/voice";
+import { vlog } from "@/lib/voice-log";
 import { spokenConfirmation } from "@/lib/voice-confirm";
 
 export interface Proposal {
@@ -136,11 +137,21 @@ async function readStream(
 }
 
 interface Answer {
+  /** how the question was read: which reader answered and what it understood (for the voice log) */
+  debug?: { path: string; detail?: unknown };
   conversationId: string;
   reply: string;
   proposals: Proposal[];
   actions: { action: string; status: string }[];
   commands?: UiCommand[];
+}
+
+let inFlight: AbortController | null = null;
+
+/** Stops the question being worked on (and anything being read aloud). Nothing is lost: a card that was prepared simply waits unused. */
+export function stopWarren(): void {
+  inFlight?.abort();
+  stopSpeaking();
 }
 
 async function send(
@@ -152,6 +163,9 @@ async function send(
   if (state.busy) return;
   const text = message.trim();
   if (!text) return;
+  const started = performance.now();
+  inFlight = new AbortController();
+  vlog("ask", { text, spoken, forced: forceIntent ?? null });
   set({
     busy: true,
     steps: [],
@@ -169,6 +183,7 @@ async function send(
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Financer-CSRF": "1" },
       credentials: "same-origin",
+      signal: inFlight.signal,
       body: JSON.stringify({
         message: text,
         conversationId: state.conversationId,
@@ -193,6 +208,7 @@ async function send(
         if (st === "doing" || open < 0) steps.push({ id: ++stepId, action, state: st });
         else steps[open] = { ...(steps[open] as Step), state: st };
         set({ steps });
+        vlog("step", { action, state: st, afterMs: Math.round(performance.now() - started) });
       } else if (e.type === "done") answer = e.turn as Answer;
       else if (e.type === "error") throw new Error(String(e.message));
     });
@@ -201,6 +217,13 @@ async function send(
     // a step that finished a moment ago stays on screen long enough to be read
     const since = Date.now() - lastStepAt;
     if (lastStepAt && since < 450) await wait(450 - since);
+    vlog("answer", {
+      reply: r.reply.slice(0, 500),
+      debug: r.debug ?? null,
+      proposals: r.proposals.length,
+      actions: r.actions.map((x) => `${x.action}:${x.status}`),
+      ms: Math.round(performance.now() - started),
+    });
     const looked = [...new Set(r.actions.filter((a) => a.status === "succeeded").map((a) => a.action))];
     const reply = r.reply || "I did not have anything to add.";
     set({
@@ -218,16 +241,27 @@ async function send(
       ],
     });
     runUiCommands(r.commands, { navigate: ctx.navigate, setTheme: ctx.setTheme, setSimple: ctx.setSimple });
-    // the answer is read aloud: always after a spoken question, and after a typed one when "Speak replies" is on
+    // the answer is read aloud when "Speak replies" is on (it is, until the person turns it off)
     const voiceLanguage = replyVoiceLanguage(ctx.screenLanguage);
-    if ((spoken || speakReplies()) && voiceLanguage) {
+    if (speakReplies() && voiceLanguage) {
+      // the first sentences, and a card's own question; the rest is on the screen
       const aloud =
         voiceLanguage === "en"
-          ? `${reply} ${spokenConfirmation(r.proposals ?? [], (p) => ctx.currencyOf(p.input.accountId))}`.trim()
-          : reply;
+          ? `${briefForSpeech(reply)} ${spokenConfirmation(r.proposals ?? [], (p) => ctx.currencyOf(p.input.accountId))}`.trim()
+          : briefForSpeech(reply);
+      vlog("speak", { text: aloud.slice(0, 300) });
       void speakReply(aloud, voiceLanguage).catch(() => undefined);
     }
   } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      vlog("ask_stopped", { afterMs: Math.round(performance.now() - started) });
+      set({ turns: [...state.turns, { role: "assistant", text: "Stopped. Nothing was changed." }] });
+      return;
+    }
+    vlog("ask_error", {
+      message: err instanceof Error ? err.message : String(err),
+      afterMs: Math.round(performance.now() - started),
+    });
     set({
       turns: [
         ...state.turns,
@@ -242,6 +276,7 @@ async function send(
       ],
     });
   } finally {
+    inFlight = null;
     set({ busy: false, steps: [] });
   }
 }
@@ -306,6 +341,7 @@ export function useWarren(qc: QueryClient) {
     ...s,
     ask,
     decide: (runId: string, verb: "confirm" | "reject") => decide(runId, verb, qc),
+    stop: stopWarren,
     newChat: () => set({ turns: [], conversationId: undefined, steps: [], heard: "" }),
     load: (id: string, turns: Turn[]) => set({ conversationId: id, turns }),
   };

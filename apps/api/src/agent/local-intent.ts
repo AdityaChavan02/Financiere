@@ -12,6 +12,7 @@ import { decide, INTENT_LABELS, type IntentModel } from "./intent-model.js";
 import { type Plan, planFor } from "./intent-map.js";
 import { isManipulative, REFUSAL } from "./guard.js";
 import { type Learned, matchLearned } from "./learned.js";
+import { type DataQuery, composeData, looksLikeDataQuestion, parseDataQuery, readsFor, widenReads } from "./data-questions.js";
 import { type Lookups, runWrite } from "./runners.js";
 import { addDays, DEFAULT_CURRENCY, endOfMonth, parseMinor, startOfMonth, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
@@ -76,8 +77,13 @@ const HELP = [
   "• How are my budgets doing?",
   "• How am I doing on my goals? / Which goal needs more?",
   "• What does my plan say? / When could I be financially independent?",
-  "• How much did I spend on groceries?",
-  "• Add 450 for groceries (I will prepare it and ask you to confirm)",
+  "• How much did I spend on groceries last month? / on Swiggy this week? / in October?",
+  "• What was my biggest expense? / my top 5 expenses last month?",
+  "• When did I last pay the electricity bill? / Did I pay rent this month?",
+  "• Which category do I spend the most on? / Who did I pay the most?",
+  "• Compare this month with last month. / What is my balance in HDFC?",
+  "• Add 450 for groceries / set a budget of 5000 for food / move the last payment to dining (I prepare it and ask you to confirm)",
+  "• Open the budgets page. / Switch to dark mode.",
 ].join("\n");
 
 type Period = "this month" | "last month" | "this year" | "last year";
@@ -114,6 +120,7 @@ type Intent =
   | { kind: "feedback"; type: "suggestion" | "error" | "question" | "improvement"; body: string }
   | { kind: "unclear"; reply: string }
   | { kind: "act"; plan: Plan; intent: string }
+  | { kind: "data"; q: DataQuery }
   | { kind: "none" };
 
 export function detectIntent(raw: string): Intent {
@@ -154,7 +161,7 @@ export function detectIntent(raw: string): Intent {
   }
   if (/\b(plan|independen|retire|financial freedom|wealth|10 years|20 years|future)\b/.test(t))
     return { kind: "plan" };
-  if (/\b(net worth|networth|how much (?:do i|am i) (?:have|worth|own)|total assets)\b/.test(t))
+  if (/\b(net worth|networth|how much (?:do i|am i) (?:have|worth|own)|total assets|how much do i owe|what do i owe|my debts?|my liabilit)/.test(t))
     return { kind: "networth" };
   if (/\bbudget/.test(t)) return { kind: "budgets" };
   if (/\b(goal|pot|bucket|chest|saving for|savings target)\b/.test(t)) return { kind: "goals" };
@@ -216,6 +223,8 @@ export async function modelIntent(model: IntentModel, text: string, opts: { forc
 
 export class LocalIntentClient implements LlmClient {
   readonly model = "built-in answers";
+  /** What the last question was read as, for the diagnostics log: which reader answered and how it understood the question. */
+  lastDecision: { path: string; detail?: unknown } = { path: "none" };
 
   constructor(
     private readonly decisions: IntentModel | null = null,
@@ -230,10 +239,21 @@ export class LocalIntentClient implements LlmClient {
     // a request to switch the rules off, to send data out, or to empty the household is refused before anything reads it.
     // A suggestion only writes a note (it needs a confirm card and changes no data), so its words are kept as text
     if (intent.kind !== "feedback" && isManipulative(text)) return { content: REFUSAL, toolCalls: [] };
+    // a question about the household's own records ("how much did I spend on Swiggy last week", "my biggest expense in October")
+    // is read into a query and answered from them: it comes before the fixed questions, which would only name a topic back
+    const asked = this.lookups && intent.kind !== "feedback" && intent.kind !== "add" ? await dataQueryFor(text, this.lookups) : null;
+    if (asked) {
+      this.lastDecision = { path: "data", detail: { metric: asked.metric, direction: asked.direction, terms: asked.terms, category: asked.category?.name, account: asked.account?.name, period: asked.period?.label, from: asked.period?.from, to: asked.period?.to } };
+      intent = { kind: "data", q: asked };
+    }
+    // "dark mode" and "light theme" say which one they mean: they are not left to the decision model, which confuses the two
+    const themeSaid = /\b(?:dark|night)\s*(?:mode|theme)\b/i.test(text) ? "dark_mode" : /\blight\s*(?:mode|theme)\b/i.test(text) ? "light_mode" : null;
+    const themePlan = themeSaid ? planFor(themeSaid, text) : null;
+    if (themeSaid && themePlan && intent.kind !== "feedback") intent = { kind: "act", plan: themePlan, intent: themeSaid };
     // the rules only read English and read a word, not a request ("open the bills page" mentions bills): so the decision model
     // decides first for screens, settings and help; the rules keep what needs details taken from the sentence; and the model
     // answers whatever the rules did not understand
-    if (this.decisions && intent.kind !== "feedback") {
+    if (this.decisions && intent.kind !== "feedback" && intent.kind !== "data" && !themePlan) {
       const m = await modelIntent(this.decisions, text, this.learning);
       // ("i spent 450 on coffee" has the words of a question about spending, but it is a record of spending)
       const readKinds = ["overview", "bills", "networth", "budgets", "goals", "plan", "spent_on"];
@@ -242,6 +262,8 @@ export class LocalIntentClient implements LlmClient {
       else if (m.kind === "act" && m.plan.kind === "write" && readKinds.includes(intent.kind)) intent = m;
       else if (intent.kind === "none") intent = m;
     }
+    // for the diagnostics log: which reader is answering, and how it read the question
+    if (intent.kind !== "data") this.lastDecision = { path: intent.kind, ...(intent.kind === "act" ? { detail: { intent: intent.intent, plan: intent.plan.kind } } : {}) };
     const today = todayFrom(messages);
     const month = today.slice(0, 7);
 
@@ -318,6 +340,8 @@ export class LocalIntentClient implements LlmClient {
             ],
           };
         }
+        case "data":
+          return { content: "", toolCalls: readsFor(intent.q).map((r) => call(r.name, r.args)) };
         case "add":
           return { content: "", toolCalls: [call("account.list")] };
         case "unclear":
@@ -367,6 +391,12 @@ export class LocalIntentClient implements LlmClient {
       };
     }
 
+    if (intent.kind === "data") {
+      // nothing in the dates asked: look at everything on record too, once, so the answer can say when it last happened
+      const more = widenReads(intent.q, seen);
+      if (more) return { content: "", toolCalls: more.map((r) => call(r.name, r.args)) };
+      return { content: composeData(intent.q, seen, currencyFrom(messages), today), toolCalls: [] };
+    }
     return { content: compose(intent, seen, currencyFrom(messages)), toolCalls: [] };
   }
 }
@@ -544,3 +574,11 @@ function compose(intent: Intent, seen: Json[], fallbackCurrency: string): string
 }
 
 export { HELP as LOCAL_HELP };
+
+/** The household's lists, read once per question, and the sentence read against them. */
+async function dataQueryFor(text: string, lk: Lookups): Promise<DataQuery | null> {
+  // cheap first: most sentences are not questions about records, and then the household's lists are not even read
+  if (!looksLikeDataQuestion(text)) return null;
+  const [cats, accts] = await Promise.all([lk.categories(), lk.accounts()]);
+  return parseDataQuery(text, lk.today, cats, accts);
+}

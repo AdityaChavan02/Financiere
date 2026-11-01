@@ -61,6 +61,7 @@ import { transactionRoutes } from "./routes/transactions.js";
 import { transferRoutes } from "./routes/transfers.js";
 import { feedbackRoutes } from "./routes/feedback.js";
 import { registerSpeech } from "./speech.js";
+import { registerVoiceDiagnostics } from "./voice-diagnostics.js";
 import { registerSpeaker } from "./tts/speak.js";
 import { registerModelPacks } from "./models/routes.js";
 import { type IntentModel, loadIntentModel } from "./agent/intent-model.js";
@@ -281,6 +282,7 @@ export async function buildApp(deps: {
   await app.register(userPreferenceRoutes, { prefix: "/api/user-preferences" });
   await app.register(feedbackRoutes, { prefix: "/api/feedback" });
   registerSpeech(app, { modelsDir: config.SPEECH_MODELS_DIR });
+  registerVoiceDiagnostics(app, { storageDir: config.STORAGE_DIR });
   registerSpeaker(app, { modelsDir: config.SPEECH_MODELS_DIR });
   registerModelPacks(app, { modelsDir: config.SPEECH_MODELS_DIR, requireSignIn: (request) => void requireWriter(request) });
   // the decision model is looked for on each question until it is found, so downloading it in Settings works without a restart

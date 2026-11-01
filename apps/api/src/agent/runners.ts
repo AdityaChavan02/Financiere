@@ -14,7 +14,7 @@ import { descriptionOf, extractAmount, extractDecimal, findInText, type Named, n
 export interface Lookups {
   today: string;
   currency: string;
-  categories(): Promise<(Named & { kind: string })[]>;
+  categories(): Promise<(Named & { kind: string; parentId?: string | null })[]>;
   accounts(): Promise<(Named & { kind: string })[]>;
   bills(): Promise<Named[]>;
   /** Newest first. */
@@ -31,7 +31,10 @@ const rupees = (minor: bigint) => `₹${(Number(minor < 0n ? -minor : minor) / 1
 const month = (iso: string) => iso.slice(0, 7);
 const nextMonth = (iso: string) => month(addDays(`${iso.slice(0, 7)}-28`, 5));
 const prevMonth = (iso: string) => month(addDays(`${iso.slice(0, 7)}-01`, -1));
-const list = (xs: Named[], n = 6) => xs.slice(0, n).map((x) => x.name).join(", ");
+const list = (xs: Named[], n = 6) => {
+  const roots = xs.filter((x) => !(x as { parentId?: string | null }).parentId);
+  return (roots.length >= n ? roots : xs).slice(0, n).map((x) => x.name).join(", ");
+};
 
 const CURRENCY_WORDS: Record<string, string> = {
   dollar: "USD", dollars: "USD", usd: "USD", euro: "EUR", euros: "EUR", eur: "EUR", pound: "GBP", pounds: "GBP", gbp: "GBP",
@@ -135,7 +138,12 @@ export async function runWrite(intent: string, text: string, lk: Lookups): Promi
     case "create_rule": {
       const cats = await lk.categories();
       const cat = findInText(text, cats, REQUEST_WORDS);
-      const m = /(?:when(?:ever)?|if|always|from now on|every)?\s*(?:put |mark |file |label |categori[sz]e |treat |call )?(?:payments? (?:to|from) |anything from |transactions? (?:to|from) )?["']?(.+?)["']?\s+(?:is|as|under|in|to|equals?|should be|means)\s+(?:always\s+)?(?:a |an |the )?(.+)$/i.exec(text.trim().replace(/[.?!]+$/, ""));
+      const said = text
+        .trim()
+        .replace(/[.?!]+$/, "")
+        .replace(/^(?:please\s+)?(?:create|make|add|set up)\s+(?:a\s+)?rule\s*(?:that|so that|to|:)?\s*/i, "")
+        .replace(/^(?:always\s+)?(?:puts?|files?|marks?|sends?|categori[sz]es?)\s+/i, "");
+      const m = /(?:when(?:ever)?|if|always|from now on|every)?\s*(?:put |mark |file |label |categori[sz]e |treat |call )?(?:payments? (?:to|from) |anything from |transactions? (?:to|from) )?["']?(.+?)["']?\s+(?:is|as|under|in|to|equals?|should be|means)\s+(?:always\s+)?(?:a |an |the )?(.+)$/i.exec(said);
       const payee = m?.[1]?.replace(/^(a rule[:,]?\s*|rule[:,]?\s*|make a rule that\s*|make it automatic that\s*|a rule so that\s*)/i, "").replace(/\b(please|pls|kindly)\b/gi, "").trim();
       if (!payee || payee.length < 2) return { ask: "Which payee should the rule be for?" };
       if (!cat) return { ask: `Which category should ${titleCase(payee)} go in? For example: ${list(cats)}.` };

@@ -9,6 +9,7 @@ import {
   TransactionInput,
   TransactionPatch,
   TransactionQuery,
+  TransactionSummaryQuery,
   transferKindFor,
   Uuid,
 } from "@financer/core";
@@ -17,6 +18,7 @@ import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
 import { autoCategoriseStored, categoryIdForCatalogueName } from "../categorise-service.js";
+import { summariseTransactions } from "../transaction-summary-service.js";
 import {
   applyToSimilar,
   carryToSame,
@@ -122,6 +124,13 @@ const CURSOR_RE = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f-]{36})$/;
 
 export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   const { pool } = app;
+
+  // answer-sized figures over everything that matches (for questions about the records)
+  app.get("/summary", async (request) => {
+    const a = requireAuth(request);
+    const q = TransactionSummaryQuery.parse(request.query);
+    return summariseTransactions(pool, { householdId: a.householdId, userId: a.userId, ...q, top: q.top });
+  });
 
   app.get("/", async (request) => {
     const a = requireAuth(request);

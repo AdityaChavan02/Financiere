@@ -322,3 +322,15 @@ walkthroughs 5, help-feedback 4, setup-statements 4, hindi-screens 3, category-c
 **1/11/2026, translations.** The 12 machine-translated languages (as, bn, gu, kn, kok, ml, ne, or, pa, ta, te, ur) each gained 24 or 25 of the screen strings added in the last two days
 (IndicTrans2, local GPU, no placeholder lost). 4 to 8 strings per language are still English (the translator returned the English or the wrong script, mostly one-word labels such as "Style" and "Weight"). All 14
 non-English languages are still marked draft until a native speaker reviews them. `translate.py`'s speed-up (committed 28d8d3e) made this run take about 3 minutes.
+
+## 1/11/2026 (later): Warren answers from the records, conversation, stop, voice log
+
+What changed (all on `accuracy-import-gate`; installer not rebuilt, as agreed):
+- **Questions are answered from the household's own records.** A new reader (`apps/api/src/agent/data-questions.ts`) turns "how much did I spend on coffee last month", "my top 5 expenses", "when did I last pay rent", "compare this month with last month", "which category do I spend most on" into a query; the sums are computed in the database (`transaction.summary`, `GET /api/transactions/summary`) so the 16,000-character tool-output cap cannot cut a total. Answers say which dates were used and say plainly when nothing was found. A word that names a category is also searched in payee names at word starts (so "coffee" finds an uncategorised "Blue Tokai Coffee" and "rent" does not match "Current"). Respects private accounts.
+- **Conversation.** After an answer the microphone stays on; a second question is heard and answered without pressing anything. Esc / the Stop button / saying "stop" stop Warren at once; Ctrl+Space turns the microphone off; it switches itself off after 45 s of silence.
+- **Dictation.** Pre-roll (the first words are no longer lost), automatic gain, a tuned voice-activity gate. The remaining limit is the small English model (Moonshine tiny). A larger one would need a multi-GB download and the owner's yes; the voice log will show real transcripts to justify it.
+- **Voice log** (`Settings`, "Keep a voice log on this computer"; `/data/logs/voice-debug.jsonl` in Docker). Digits masked, local only, owner can download/clear. **Currently on by default for testing; must default to off before any installer.**
+- **Test script** with questions and commands to try and how to read the log: `docs/VOICE-TEST-SCRIPT.md`.
+
+Numbers: API suite and web unit tests pass (see the commit message for counts); browser specs run one at a time on their own database.
+Open for the owner: say yes to a larger speech model if the log shows mis-hearings; installer rebuild only on the owner's word.

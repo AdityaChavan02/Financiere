@@ -162,6 +162,25 @@ export const TransactionQuery = z.object({
 });
 export type TransactionQuery = z.infer<typeof TransactionQuery>;
 
+/** What a question about the records needs worked out over ALL matching payments (the answer-sized summary, not a list). */
+export const TransactionSummaryQuery = z.object({
+  accountId: Uuid.optional(),
+  /** one category id, or up to five separated by commas */
+  categoryId: z
+    .string()
+    .regex(/^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,4}$/i)
+    .optional(),
+  from: IsoDateString.optional(),
+  to: IsoDateString.optional(),
+  q: z.string().trim().max(100).optional(),
+  /** words that count as much as the category does: a payment in the category OR with these words in its payee or note */
+  alsoQ: z.string().trim().max(100).optional(),
+  direction: z.enum(["out", "in", "any"]).default("any"),
+  group: z.enum(["none", "category", "payee"]).default("none"),
+  top: z.coerce.number().int().min(1).max(50).default(5),
+});
+export type TransactionSummaryQuery = z.infer<typeof TransactionSummaryQuery>;
+
 // ---------------------------------------------------------------- rules
 export const RuleInput = z.object({
   field: z.enum(["payee", "memo", "amount"]),

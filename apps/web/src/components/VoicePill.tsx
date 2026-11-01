@@ -8,7 +8,9 @@ import { WarrenTurns } from "@/components/WarrenTurns";
 import { api, ApiError } from "@/lib/api";
 import { trl, useLanguage } from "@/lib/i18n";
 import { getShortcutBindings } from "@/lib/shortcuts";
-import { setHeard, useWarren } from "@/lib/warren";
+import { useHouseholdSettings } from "@/lib/queries";
+import { setVoiceLogEnabled, vlog } from "@/lib/voice-log";
+import { setHeard, stopWarren, useWarren } from "@/lib/warren";
 import {
   createVad,
   floatToPcm16,
@@ -18,6 +20,7 @@ import {
   rmsLevel,
   SPEAKING_EVENT,
   speechLanguage,
+  STOP_PHRASE,
   stopSpeaking,
   VOICE_SETTINGS_EVENT,
   voiceAutoSend,
@@ -67,6 +70,17 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
   const [showReply, setShowReply] = useState(true);
   const vadRef = useRef<Vad | null>(null);
   const wantListen = useRef(false);
+  // listening goes on after an answer (a conversation), and rests while Warren works or speaks, so its own voice is not heard as a question
+  const conversation = useRef(false);
+  const muted = useRef(false);
+  const busyRef = useRef(false);
+  const openRef = useRef(open);
+  const lastHeardAt = useRef(0);
+  const householdSettings = useHouseholdSettings();
+  setVoiceLogEnabled(householdSettings.data?.settings.voiceDiagnostics !== false);
+  busyRef.current = w.busy;
+  muted.current = w.busy || speaking;
+  openRef.current = open;
 
   // is a speech model installed? asked up front so Ctrl+Space can start listening at once; looked at again soon when it is not
   const speech = useQuery({
@@ -92,6 +106,7 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
     ctx: AudioContext;
     raf: number;
     node?: ScriptProcessorNode;
+    idle?: number;
   } | null>(null);
   const sendRef = useRef<(message: string, spoken: boolean) => void>(() => undefined);
 
@@ -99,6 +114,8 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
     const a = audio.current;
     audio.current = null;
     if (a) {
+      vlog("listen_stop", {});
+      if (a.idle) window.clearInterval(a.idle);
       cancelAnimationFrame(a.raf);
       if (a.node) {
         a.node.onaudioprocess = null;
@@ -107,83 +124,117 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
       for (const t of a.stream.getTracks()) t.stop(); // the microphone is released, not just hidden
       void a.ctx.close();
     }
+    conversation.current = false;
     setListening(false);
+  }, []);
+
+  /** Stops what Warren is doing or saying right now (the microphone stays as it is). */
+  const stopAll = useCallback((reason: string) => {
+    vlog("stop", {
+      reason,
+      speaking: document.documentElement.dataset.speaking === "1",
+      busy: busyRef.current,
+    });
+    stopWarren();
+    setNote("Stopped.");
   }, []);
 
   /**
    * One spoken phrase, heard live. It is sent to this computer's recogniser in small pieces while the person is still
    * speaking, and the words so far appear in the box each time; when they pause, the whole phrase is read once more.
    */
-  const beginPhrase = useCallback((first: Float32Array[]) => {
-    const s = {
-      pending: [...first],
-      ready: api<{ id: string }>(`/api/speech/stream?lang=${speakRef.current}`, { method: "POST" }).then(
-        (r) => r.id,
-      ),
-      chain: Promise.resolve(),
-      timer: 0,
-    };
-    const post = (path: string, body: ArrayBuffer | undefined) =>
-      fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream", "X-Financer-CSRF": "1" },
-        body,
-        credentials: "same-origin",
-      }).then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return ((await res.json()) as { text: string }).text;
-      });
-    const join = (chunks: Float32Array[]) => {
-      const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
-      let at = 0;
-      for (const c of chunks) {
-        all.set(c, at);
-        at += c.length;
-      }
-      return all;
-    };
-    const show = (heard: string) => {
-      setText(heard);
-      setHeard(heard);
-    };
-    const push = () => {
-      const chunks = s.pending.splice(0);
-      if (chunks.length === 0) return;
-      const body = floatToPcm16(join(chunks));
-      s.chain = s.chain
-        .then(async () => {
-          const heard = await post(`/api/speech/stream/${await s.ready}/chunk`, body);
-          show(heard);
-          // a pause after words that already read as a finished sentence ends the phrase sooner
-          vadRef.current?.hint(looksComplete(heard));
-        })
-        .catch(() => undefined);
-    };
-    s.timer = window.setInterval(push, 150);
-    return {
-      add: (c: Float32Array) => s.pending.push(c),
-      finish: () => {
-        window.clearInterval(s.timer);
-        push();
+  const beginPhrase = useCallback(
+    (first: Float32Array[]) => {
+      const t0 = performance.now();
+      let lastShown = "";
+      vlog("phrase_start", { lang: speakRef.current, preSamples: first.reduce((n, c) => n + c.length, 0) });
+      const s = {
+        pending: [...first],
+        ready: api<{ id: string }>(`/api/speech/stream?lang=${speakRef.current}`, { method: "POST" }).then(
+          (r) => r.id,
+        ),
+        chain: Promise.resolve(),
+        timer: 0,
+      };
+      const post = (path: string, body: ArrayBuffer | undefined) =>
+        fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream", "X-Financer-CSRF": "1" },
+          body,
+          credentials: "same-origin",
+        }).then(async (res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          return ((await res.json()) as { text: string }).text;
+        });
+      const join = (chunks: Float32Array[]) => {
+        const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+        let at = 0;
+        for (const c of chunks) {
+          all.set(c, at);
+          at += c.length;
+        }
+        return all;
+      };
+      const show = (heard: string) => {
+        setText(heard);
+        setHeard(heard);
+      };
+      const push = () => {
+        const chunks = s.pending.splice(0);
+        if (chunks.length === 0) return;
+        const body = floatToPcm16(join(chunks));
         s.chain = s.chain
           .then(async () => {
-            const heard = (await post(`/api/speech/stream/${await s.ready}/end`, undefined)).trim();
-            if (heard === "") {
-              setNote("I did not catch that. Try again, or type it.");
-              return;
+            const heard = await post(`/api/speech/stream/${await s.ready}/chunk`, body);
+            if (heard !== lastShown) {
+              lastShown = heard;
+              vlog("partial", { text: heard, afterMs: Math.round(performance.now() - t0) });
             }
             show(heard);
-            input.current?.focus();
-            if (voiceAutoSend()) {
-              setNote("");
-              sendRef.current(heard, true);
-            } else
-              setNote("Check the words, fix them if needed, then press Enter. Nothing happens until you do.");
+            // a pause after words that already read as a finished sentence ends the phrase sooner
+            vadRef.current?.hint(looksComplete(heard));
           })
-          .catch(() => setNote("I could not turn that into words. Please type it instead."));
-      },
-    };
-  }, []);
+          .catch(() => undefined);
+      };
+      s.timer = window.setInterval(push, 150);
+      return {
+        add: (c: Float32Array) => s.pending.push(c),
+        finish: () => {
+          window.clearInterval(s.timer);
+          push();
+          s.chain = s.chain
+            .then(async () => {
+              const heard = (await post(`/api/speech/stream/${await s.ready}/end`, undefined)).trim();
+              vlog("phrase_end", { text: heard, ms: Math.round(performance.now() - t0) });
+              if (heard === "") {
+                setNote("I did not catch that. Say it again, or type it.");
+                return;
+              }
+              // "stop", "cancel", "never mind": said alone, they stop Warren and are not sent as a question
+              if (STOP_PHRASE.test(heard)) {
+                setText("");
+                stopAll("voice");
+                return;
+              }
+              show(heard);
+              input.current?.focus();
+              if (voiceAutoSend()) {
+                setNote("");
+                sendRef.current(heard, true);
+              } else
+                setNote(
+                  "Check the words, fix them if needed, then press Enter. Nothing happens until you do.",
+                );
+            })
+            .catch((err) => {
+              vlog("phrase_error", { message: err instanceof Error ? err.message : String(err) });
+              setNote("I could not turn that into words. Please type it instead.");
+            });
+        },
+      };
+    },
+    [stopAll],
+  );
 
   const startListening = useCallback(async () => {
     setNote("");
@@ -214,9 +265,16 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
       analyser.fftSize = 512;
       source.connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
-      const vad = createVad();
+      // a little more sensitive than before, and a second of sound is kept from before the first word, so a short first word ("Add") is not lost
+      const vad = createVad({ threshold: 0.08, minSpeechMs: 90, endSilenceMs: 800, earlyEndSilenceMs: 400 });
       vadRef.current = vad;
-      const state: { stream: MediaStream; ctx: AudioContext; raf: number; node?: ScriptProcessorNode } = {
+      const state: {
+        stream: MediaStream;
+        ctx: AudioContext;
+        raf: number;
+        node?: ScriptProcessorNode;
+        idle?: number;
+      } = {
         stream,
         ctx,
         raf: 0,
@@ -229,9 +287,27 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
       const MAX_SAMPLES = 16_000 * 25;
       if (ready) {
         const node = ctx.createScriptProcessor(1024, 1, 1);
+        // a quiet voice is brought up to a steady level before it is read (a small model hears a faint one badly); the level it is
+        // judged by stays the raw one
+        let envelope = 0;
         node.onaudioprocess = (e) => {
-          const chunk = new Float32Array(e.inputBuffer.getChannelData(0));
-          const verdict = vad.push(rmsLevel(chunk), performance.now());
+          const raw = e.inputBuffer.getChannelData(0);
+          if (muted.current && !phrase) {
+            // Warren is working or speaking: its own voice must not be heard as a question
+            vad.reset();
+            preroll.length = 0;
+            return;
+          }
+          const level = rmsLevel(raw);
+          let peak = 0;
+          for (let i = 0; i < raw.length; i++) peak = Math.max(peak, Math.abs(raw[i] as number));
+          envelope = Math.max(peak, envelope * 0.995);
+          const gain = envelope < 0.01 ? 1 : Math.min(6, Math.max(1, 0.35 / envelope));
+          const chunk = new Float32Array(raw.length);
+          for (let i = 0; i < raw.length; i++)
+            chunk[i] = Math.max(-1, Math.min(1, (raw[i] as number) * gain));
+          const verdict = vad.push(level, performance.now());
+          if (verdict === "speech") lastHeardAt.current = Date.now();
           if (verdict === "speech" && !phrase) {
             phrase = beginPhrase(preroll);
             phraseSamples = preroll.reduce((n, c) => n + c.length, 0);
@@ -242,7 +318,7 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
             phraseSamples += chunk.length;
           } else {
             preroll.push(chunk);
-            if (preroll.length > 8) preroll.shift();
+            if (preroll.length > 16) preroll.shift();
           }
           if (phrase && (verdict === "ended" || phraseSamples >= MAX_SAMPLES)) {
             phrase.finish();
@@ -291,6 +367,15 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
       };
       state.raf = requestAnimationFrame(frame);
       audio.current = state;
+      lastHeardAt.current = Date.now();
+      state.idle = window.setInterval(() => {
+        if (conversation.current && !muted.current && Date.now() - lastHeardAt.current > 45_000) {
+          vlog("idle_stop", {});
+          stopListening();
+          setNote(`Stopped listening. Press ${getShortcutBindings().voice || "Ctrl+Space"} to talk again.`);
+        }
+      }, 5_000);
+      vlog("listen_start", { speech: ready, lang: speakRef.current });
       setListening(true);
       input.current?.focus(); // the words appear in the box, and Enter or typing works at once
       setNote(
@@ -299,10 +384,11 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
           : "The microphone works, but the speech files are not on this computer yet. They download by themselves (Settings, Shortcuts and voice). Type your request meanwhile.",
       );
     } catch (err) {
+      vlog("mic_error", { name: (err as { name?: string } | null)?.name ?? String(err) });
       setNote(microphoneProblem(err));
       setListening(false);
     }
-  }, [beginPhrase, qc]);
+  }, [beginPhrase, qc, stopListening]);
 
   const close = useCallback(() => {
     stopListening();
@@ -315,19 +401,23 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
     const toggle = () => {
       if (!voiceEnabled()) return;
       if (!docked && dockedMounted > 0) return;
-      if (docked) {
-        if (audio.current) stopListening();
-        else void startListening();
+      // while Warren is working or speaking, the key stops that first
+      if (busyRef.current || document.documentElement.dataset.speaking === "1") {
+        stopAll("key");
         return;
       }
-      setOpen((o) => {
-        wantListen.current = !o;
-        return !o;
-      });
+      if (!docked && !openRef.current) {
+        wantListen.current = true;
+        setOpen(true);
+        return;
+      }
+      // open: the key is the microphone's switch
+      if (audio.current) stopListening();
+      else void startListening();
     };
     window.addEventListener(VOICE_TOGGLE_EVENT, toggle);
     return () => window.removeEventListener(VOICE_TOGGLE_EVENT, toggle);
-  }, [docked, startListening, stopListening]);
+  }, [docked, startListening, stopListening, stopAll]);
   useEffect(() => {
     if (open) {
       setShowReply(true);
@@ -349,18 +439,29 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
     if (!enabled && !docked) close();
   }, [enabled, docked, close]);
   useEffect(() => {
-    if (!open || docked) return;
+    if (!open && !docked) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key !== "Escape") return;
+      // the first Escape stops what Warren is doing or saying; the next one closes the pill
+      if (busyRef.current || document.documentElement.dataset.speaking === "1") stopAll("escape");
+      else if (!docked) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, docked, close]);
+  }, [open, docked, close, stopAll]);
+  // after an answer the microphone is listening again: say so
+  useEffect(() => {
+    if (listening && !w.busy && !speaking && conversation.current)
+      setNote("Listening. Ask the next question, or press Escape to stop.");
+  }, [listening, w.busy, speaking]);
 
   async function send(message: string, spoken = false) {
     const t = message.trim();
     if (!t || w.busy) return;
-    stopListening();
+    // a spoken question leaves the microphone on for the next one; a typed one does not
+    if (spoken && audio.current) conversation.current = true;
+    else stopListening();
+    vlog("send", { text: t, spoken });
     setShowReply(true);
     setText("");
     setNote("");
@@ -479,9 +580,7 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
             onChange={(e) => setText(e.target.value)}
             maxLength={2000}
             aria-label={trl("What would you like to do?")}
-            placeholder={
-              listening ? trl("Listening… speak now") : trl("Say or type what you want")
-            }
+            placeholder={listening ? trl("Listening… speak now") : trl("Say or type what you want")}
             className="min-h-9 min-w-0 flex-1 rounded-full border-0 bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0"
           />
           <Button
@@ -494,14 +593,16 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
           >
             <Plus aria-hidden="true" />
           </Button>
-          {speaking ? (
+          {speaking || w.busy ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               size="icon"
               className="rounded-full"
-              aria-label={trl("Stop speaking")}
-              onClick={stopSpeaking}
+              aria-label={trl("Stop")}
+              title={trl("Stop what Warren is doing or saying")}
+              data-testid="voice-stop"
+              onClick={() => stopAll("button")}
             >
               <VolumeX aria-hidden="true" />
             </Button>
@@ -546,7 +647,8 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
           </span>
         ) : null}
         <span>
-          {note || `Enter sends · Esc closes · ${key} speaks. Nothing changes until you accept it.`}
+          {note ||
+            `Enter sends · Esc stops, then closes · ${key} talks or stops. Nothing changes until you accept it.`}
         </span>
       </p>
     </section>

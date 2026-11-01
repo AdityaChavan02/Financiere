@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  briefForSpeech,
+  STOP_PHRASE,
   replyVoice,
   replyVoiceLanguage,
   setReplyVoice,
@@ -139,5 +141,22 @@ describe("which voice reads replies", () => {
     expect(replyEngine()).toBe("natural");
     setReplyEngine("system");
     expect(replyEngine()).toBe("system");
+  });
+});
+
+describe("what is worth reading aloud, and what stops it", () => {
+  it("reads the first two sentences, and only the introduction of a list", () => {
+    expect(briefForSpeech("This month you spent ₹2,649.00 across 3 transactions.")).toBe("This month you spent ₹2,649.00 across 3 transactions.");
+    const long = "First sentence here. Second sentence here. Third sentence that should not be read. Fourth one too.";
+    expect(briefForSpeech(long)).toBe("First sentence here. Second sentence here.");
+    const list = ["Your 5 biggest last month:", "• 25/10/2026 · House rent · ₹25,000.00", "• 10/10/2026 · Big Bazaar · ₹3,200.00"].join("\n");
+    expect(briefForSpeech(list)).toBe("Your 5 biggest last month. The details are on the screen.");
+    expect(briefForSpeech("")).toBe("");
+    expect(briefForSpeech("x".repeat(500)).length).toBeLessThanOrEqual(320);
+  });
+
+  it("takes a spoken stop for a stop, and nothing else", () => {
+    for (const s of ["stop", "Stop.", "stop it", "cancel", "never mind", "that's enough", "okay stop", "ruko"]) expect(STOP_PHRASE.test(s), s).toBe(true);
+    for (const s of ["stop paying rent", "how much did I spend", "add 450 for coffee", "cancel my subscription to netflix"]) expect(STOP_PHRASE.test(s), s).toBe(false);
   });
 });

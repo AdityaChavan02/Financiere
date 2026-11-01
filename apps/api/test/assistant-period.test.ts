@@ -79,13 +79,12 @@ describe("the answer", () => {
   });
   afterAll(async () => close());
 
-  it("this month, last month and a period it cannot answer", async () => {
+  it("this month, last month and last week (which dates it used is said, and the sum depends on today)", async () => {
     expect(await ask("How much did I spend on groceries?")).toMatch(/This month you spent ₹1,000/);
     const last = await ask("How much did I spend on groceries last month?");
     expect(last).toMatch(/Last month you spent ₹5,000/);
     expect(last).toMatch(/2 transactions/);
-    expect(await ask("How much did I spend on groceries last week?")).toMatch(
-      /this month, last month, this year or last year/i,
-    );
+    // "last week" is understood now; it is not refused
+    expect(await ask("How much did I spend on groceries last week?")).toMatch(/^Last week you (spent ₹|found no spending)|found no spending .*last week/i);
   });
 });

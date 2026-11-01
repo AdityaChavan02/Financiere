@@ -144,7 +144,8 @@ test("with automatic sending off, the words wait for Enter", async ({ page }) =>
   await expect(page.getByLabel("What would you like to do?")).toHaveValue(/(450|four hundred and fifty) rupees (for|per) coffee/i, { timeout: 30_000 });
   await expect(page.getByTestId("voice-note")).toContainText("Check the words");
   // only this computer was asked, and only to hear; the request to Warren has not been made
-  expect(calls.filter((c) => c.startsWith("POST")).every((c) => c.startsWith("POST /api/speech/stream"))).toBe(true);
+  // (the voice log is the page's own record on this computer, not a request to anyone)
+  expect(calls.filter((c) => c.startsWith("POST") && !c.includes("/api/diagnostics/")).every((c) => c.startsWith("POST /api/speech/stream"))).toBe(true);
   expect(calls.every((c) => !c.includes("/api/agent/"))).toBe(true);
   expect(await count()).toBe(before);
   // the person checks the words, presses Enter, and gets a card to accept

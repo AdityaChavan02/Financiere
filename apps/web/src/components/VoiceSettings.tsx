@@ -1,4 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { errorMessage, useHouseholdSettings, useMe } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Switch } from "@/components/ui/menu";
 import { useQuery } from "@tanstack/react-query";
@@ -63,6 +67,26 @@ export function VoiceSettings() {
     queryFn: () => api<VoiceList>("/api/speech/voices").catch((): VoiceList => ({ available: false })),
   });
   const heard = LANGUAGES.filter((l) => status.data?.languages?.includes(l.code));
+  const qc = useQueryClient();
+  const me = useMe();
+  const household = useHouseholdSettings();
+  const logOn = household.data?.settings.voiceDiagnostics !== false;
+  const setLog = async (on: boolean) => {
+    try {
+      await api("/api/settings", { method: "PATCH", body: { set: { voiceDiagnostics: on } } });
+      await qc.invalidateQueries({ queryKey: ["household-settings"] });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const clearLog = async () => {
+    try {
+      await api("/api/diagnostics/voice", { method: "DELETE" });
+      toast.success("The voice log is empty.");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
   return (
     <Card className="mb-4">
       <CardHeader
@@ -192,6 +216,31 @@ export function VoiceSettings() {
             </div>
           </>
         ) : null}
+        <div className="mt-3 rounded-lg border border-border p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p id="voice-log-label" className="text-sm font-medium">
+                {trl("Keep a voice log on this computer")}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {trl("For finding mistakes: what was heard, how it was understood, the steps taken and what was said back are written to a file on this computer, with long numbers hidden. Nothing leaves it. Turn it off when you are done testing.")}
+              </p>
+            </div>
+            <Switch aria-labelledby="voice-log-label" checked={logOn} onCheckedChange={(on) => void setLog(on)} />
+          </div>
+          {me.data?.user.role === "owner" ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild variant="secondary" size="sm">
+                <a href="/api/diagnostics/voice/download" download="voice-log.jsonl">
+                  {trl("Download the log")}
+                </a>
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => void clearLog()}>
+                {trl("Clear the log")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </CardBody>
     </Card>
   );

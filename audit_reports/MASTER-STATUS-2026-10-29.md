@@ -318,3 +318,7 @@ Full write-up: `audit_reports/AUTO-CATEGORISATION-AUDIT-2026-11-01.md` (every en
 **Tests on this code.** Core 574/574. Web unit 146/146. Full API 695/695 (94 files). Browser specs one at a time on Edge, 95 passed, 0 failed:
 app 29, voice-pill 11 (real models, real recording), warren-pill 6, scan-plan 8, design 4, language 5, ocr-photo 5, licence-banner 5,
 walkthroughs 5, help-feedback 4, setup-statements 4, hindi-screens 3, category-carry 2 (new), delete-undo 2, model-packs 2.
+
+**1/11/2026, translations.** The 12 machine-translated languages (as, bn, gu, kn, kok, ml, ne, or, pa, ta, te, ur) each gained 24 or 25 of the screen strings added in the last two days
+(IndicTrans2, local GPU, no placeholder lost). 4 to 8 strings per language are still English (the translator returned the English or the wrong script, mostly one-word labels such as "Style" and "Weight"). All 14
+non-English languages are still marked draft until a native speaker reviews them. `translate.py`'s speed-up (committed 28d8d3e) made this run take about 3 minutes.

@@ -27,7 +27,7 @@ CODES = {
     "te": ("tel_Telu", ("TELUGU",)), "ur": ("urd_Arab", ("ARABIC",)),
 }
 wanted = list(CODES) if langs == "all" else langs.split(",")
-rows = json.load(open(src_path, encoding="utf-8"))
+rows = sorted(json.load(open(src_path, encoding="utf-8")), key=lambda r: len(r["text"]))  # similar lengths together: less padding, faster
 os.makedirs(out_dir, exist_ok=True)
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -56,7 +56,7 @@ for code in wanted:
         batch = ip.preprocess_batch([r["text"] for r in chunk], src_lang="eng_Latn", tgt_lang=tgt)
         enc = tok(batch, truncation=True, padding="longest", max_length=128, return_tensors="pt").to(dev)
         with torch.no_grad():
-            gen = model.generate(**enc, use_cache=False, min_length=0, max_length=128, num_beams=BEAMS, num_return_sequences=1)
+            gen = model.generate(**enc, use_cache=True, min_length=0, max_length=128, num_beams=BEAMS, num_return_sequences=1)
         out = ip.postprocess_batch(tok.batch_decode(gen, skip_special_tokens=True, clean_up_tokenization_spaces=True), lang=tgt)
         for r, t in zip(chunk, out):
             t = t.strip()

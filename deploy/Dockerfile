@@ -11,6 +11,8 @@ WORKDIR /repo
 # dependency layer: only manifests, so source edits don't re-download packages
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json biome.json ./
 COPY packages/core/package.json packages/core/
+# the empty stand-in for the image library sharp (its LGPL library is never installed): the speech runtime imports it by name
+COPY packages/sharp-stub packages/sharp-stub/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
@@ -27,6 +29,7 @@ RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
 WORKDIR /repo
 COPY --from=build /repo/package.json /repo/pnpm-workspace.yaml /repo/pnpm-lock.yaml ./
 COPY --from=build /repo/packages/core/package.json packages/core/
+COPY --from=build /repo/packages/sharp-stub packages/sharp-stub/
 COPY --from=build /repo/apps/api/package.json apps/api/
 COPY --from=build /repo/apps/web/package.json apps/web/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --prod --filter @financer/api...
@@ -37,6 +40,8 @@ RUN groupadd -r app && useradd -r -g app -d /app app && mkdir -p /app/apps/api /
 # keep the workspace layout so Node resolves packages through apps/api/node_modules -> /app/node_modules/.pnpm
 WORKDIR /app/apps/api
 COPY --from=api-deps --chown=app:app /repo/node_modules /app/node_modules
+# the package links to the empty sharp stand-in by a relative path, so it must sit where the link points
+COPY --from=build --chown=app:app /repo/packages/sharp-stub /app/packages/sharp-stub
 COPY --from=api-deps --chown=app:app /repo/apps/api/node_modules ./node_modules
 COPY --from=build --chown=app:app /repo/apps/api/dist ./dist
 COPY --from=build --chown=app:app /repo/apps/api/migrations ./migrations

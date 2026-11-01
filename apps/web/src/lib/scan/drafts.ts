@@ -21,7 +21,7 @@ export interface MatchBrief {
 
 export interface Suggest {
   accounts: { id: string; name: string; kind: string; last4: string; score: number; reason: string }[];
-  category: { id: string; name: string; source: "rule" | "history" } | null;
+  category: { id: string; name: string; source: "learned" | "rule" | "dictionary" | "model" | "keyword" } | null;
   matches: MatchBrief[];
   series: { id: string; name: string; amountMinor: string; kind: string }[];
   policy: { id: string; name: string } | null;

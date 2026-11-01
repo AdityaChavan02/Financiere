@@ -285,3 +285,36 @@ walkthroughs 5, setup-statements 4, scan-plan 8, delete-undo 2, licence-banner 5
 
 **Not done.** Indian-language speech (IndicConformer) is still not published anywhere, so it still says "Not available yet". The natural voice should move to a worker thread. The 12 machine-translated languages
 lack the new strings (Hindi and Marathi were written by hand).
+
+### 1/11/2026, later: why speech said "not on this computer" in Docker, and the voice on its own thread
+
+- **Speech could not load in the Docker image.** The speech runtime imports a library called `sharp`, which this project replaces with an empty stand-in (`packages/sharp-stub`) so its
+  LGPL image library is never shipped. The Docker build never copied the stand-in, and the final image did not have the folder the package's link points to, so the import failed and
+  the API reported "no speech model is installed" although the files were there. Both are fixed in `deploy/Dockerfile`. Checked inside the running container: the speech model loads in 5 s and
+  reads the test recording ("Add 450 rupees for coffee.") in about 450 ms.
+- **The natural voice (Kokoro) runs in its own worker thread** (`apps/api/src/tts/kokoro-worker.ts`, started by `kokoro-thread.ts`; the build ships it as `dist/tts/kokoro-worker.js`).
+  Before, one spoken sentence held up every other request for about 9 s; now the slowest other request while it speaks is 37 to 56 ms (measured on the built bundle and from source),
+  and a test (`tts-speak.test.ts`) keeps it that way. If a thread cannot start, the voice falls back to the old in-process path. A sentence still takes seconds to make on a computer without a graphics card;
+  that is the model's speed, so this computer's own voice stays the default.
+- The pill: the mic button shows a stop square while listening, and the pill has a soft backdrop so the status line is readable over page content.
+
+### 1/11/2026, later still: auto-categorisation audited and completed
+
+Full write-up: `audit_reports/AUTO-CATEGORISATION-AUDIT-2026-11-01.md` (every entry point, before and after, and what is not built yet).
+
+- Choosing a category for one payment now puts the household's other payments to the same payee there too, in one step with an Undo
+  (marked "same payee"; anything the person chose is never moved). Done for the edit form, the list, ticked rows, the "Needs a category"
+  worklist, "confirm this suggestion", and Warren/voice ("move that to ..."). A switch in Settings (Money rules) turns it off.
+- Your screenshot case is a test: three UPI lines and a card-machine line for one person, plus a plain line that arrives later, all follow one choice.
+- A UPI payee and the same name on a card or plain line are now one payee (`merchantKeyVariants`, `sameMerchant` in core).
+- Adding a payment by hand, by Warren or by voice with no category now runs the full categoriser (before: only the household's rules). Choosing a
+  category while adding is learned. Editing a payee or memo looks again. Scan suggestions, the worklist suggestions and the import
+  review all use the same categoriser. New "Categorise the rest" button for payments already in the books and still blank.
+- Found and fixed: the household history model read the whole bank line, so it learned bank codes (`HDFC0000001`, `@YBL`) and guessed for strangers. It reads the payee's name only now.
+- Found and fixed: with downloads on by default, the page could start from a saved copy of the settings and start downloading before the switch was read. It waits for current settings.
+- Six older tests assumed a payment added by hand stays blank; they now use payees nothing knows, or clear the category on purpose. One more
+  (a lower insight threshold) was failing only because today is the 1st of the month; its history now sits on the 1st.
+
+**Tests on this code.** Core 574/574. Web unit 146/146. Full API 695/695 (94 files). Browser specs one at a time on Edge, 95 passed, 0 failed:
+app 29, voice-pill 11 (real models, real recording), warren-pill 6, scan-plan 8, design 4, language 5, ocr-photo 5, licence-banner 5,
+walkthroughs 5, help-feedback 4, setup-statements 4, hindi-screens 3, category-carry 2 (new), delete-undo 2, model-packs 2.

@@ -1,6 +1,6 @@
 import { DEFAULT_CURRENCY } from "@financer/core";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Download, Plus, Receipt, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Download, ListChecks, Plus, Receipt, Search, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -115,6 +115,10 @@ export function TransactionsPage() {
       // the message is shown by onDeleted below, because it depends on whether the delete can be undone
     },
   );
+  // everything the app knows (what you chose before, your rules, the dictionary, your history) over what is still blank
+  const categoriseRest = useMoneyMutation(() =>
+    api<{ categorised: number }>("/api/transactions/auto-categorise", { method: "POST", body: {} }),
+  );
   const applyRules = useMoneyMutation(() =>
     api<{ categorized: number }>("/api/transactions/apply-rules", { method: "POST", body: {} }),
   );
@@ -152,6 +156,24 @@ export function TransactionsPage() {
               loading={applyRules.isPending}
             >
               <Sparkles aria-hidden="true" /> Apply rules
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                categoriseRest.mutate(undefined, {
+                  onSuccess: (r) => {
+                    const n = (r as { categorised: number }).categorised;
+                    toast.success(
+                      n === 0
+                        ? "Nothing more could be categorised with what the app knows."
+                        : `${n} categorised from what you chose before, your rules and your history. Check the ones marked as guesses.`,
+                    );
+                  },
+                })
+              }
+              loading={categoriseRest.isPending}
+            >
+              <ListChecks aria-hidden="true" /> Categorise the rest
             </Button>
             <Button
               variant="secondary"
@@ -400,7 +422,17 @@ export function TransactionsPage() {
                                 {trl("you chose")}
                               </span>
                             ) : null}
-                            {t.categorizedBy === "model" ? (
+                            {t.categorizedBy === "learned" ? (
+                              <span className="text-xs text-muted-foreground" title="Put here because you chose this category for the same payee. Change it and it is yours.">
+                                same payee
+                              </span>
+                            ) : null}
+                            {t.categorizedBy === "dictionary" ? (
+                              <span className="text-xs text-muted-foreground" title="This payee is usually in this category. Change it and it is yours.">
+                                automatic
+                              </span>
+                            ) : null}
+                            {t.categorizedBy === "model" || t.categorizedBy === "keyword" ? (
                               <span
                                 className="rounded-sm bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-warning"
                                 title={trl("Chosen from the categories you already use for similar lines. Check it, and correct it if it is wrong.")}

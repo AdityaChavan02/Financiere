@@ -138,7 +138,11 @@ export function DraftForm({
             suggest?.category
               ? suggest.category.source === "rule"
                 ? "From one of your rules."
-                : "What you usually use for this payee."
+                : suggest.category.source === "learned"
+                  ? "What you chose for this payee before."
+                  : suggest.category.source === "dictionary"
+                    ? "What this payee is usually."
+                    : "A guess from your history and the words: check it."
               : undefined
           }
         >

@@ -96,8 +96,9 @@ beforeAll(async () => {
   await tx("savings", 100_000, "Salary", "Salary");
   await tx("savings", -5_000, "Big Bazaar", "Groceries");
   const dinner = await tx("card", -2_000, "Barbeque Nation", "Restaurants");
-  await tx("savings", -3_000, "ATM cash");
-  await tx("savings", 1_000, "Cash from Ravi");
+  // these two are meant to have no category (the example counts uncategorised money): the app would categorise them on the way in, so it is taken off again
+  for (const id of [await tx("savings", -3_000, "ATM cash"), await tx("savings", 1_000, "Cash from Ravi")])
+    await app.pool.query("UPDATE transactions SET category_id = NULL, categorized_by = '' WHERE id = $1", [id]);
   await tx("card", -4_000, "Myntra", "Shopping");
   const dmart = await tx("savings", -6_000, "DMart");
   const split = await c.req("PUT", `/api/transactions/${dmart}/splits`, {

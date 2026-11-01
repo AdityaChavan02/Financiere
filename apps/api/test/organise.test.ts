@@ -136,7 +136,7 @@ describe("splits", () => {
   it("divide one payment across categories; reports follow the parts; the balance is untouched", async () => {
     const before = await dashboard();
     const bal0 = BigInt(before.accounts.find((a) => a.id === account)?.balanceMinor ?? "0");
-    const id = await tx({ amountMinor: "-90000", payee: "Big Bazaar" });
+    const id = await tx({ amountMinor: "-90000", payee: "Qzv Traders" });
     const afterAdd = await dashboard();
     const groceryBefore = BigInt(
       afterAdd.spendingByCategory.find((s) => s.categoryId === groceries)?.totalMinor ?? "0",

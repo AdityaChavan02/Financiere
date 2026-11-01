@@ -94,7 +94,7 @@ describe("scan suggestions", () => {
 
   it("suggests the category the household already uses for that payee", async () => {
     const s = await suggest({ kind: "receipt", payee: "Swiggy", amountMinor: "20000", date: ymd(0) });
-    expect(s.category).toMatchObject({ name: foodName, source: "history" });
+    expect(s.category).toMatchObject({ name: foodName, source: "learned" });
   });
 
   it("recognises a receipt for a payment that is already in the books, and does not offer to count it twice", async () => {

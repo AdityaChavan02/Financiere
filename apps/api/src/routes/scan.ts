@@ -8,7 +8,7 @@ import { cleanPayee, IsoDateString, judgeDuplicate, payeeSimilarity, safeBigInt 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../app.js";
-import { loadRules, pickCategory } from "../rules-service.js";
+import { categoriseRows } from "../categorise-service.js";
 
 const Body = z.object({
   kind: z.enum(["receipt", "invoice", "bill", "policy", "lease", "payslip"]),
@@ -85,32 +85,22 @@ export async function scanRoutes(app: FastifyInstance): Promise<void> {
       .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name))
       .slice(0, 4);
 
-    // ---- the category the household's own rules, or its own history, would choose
-    let category: { id: string; name: string; source: "rule" | "history" } | null = null;
+    // ---- the category the app would choose: what the household chose before, its rules, the dictionary, its own history
+    let category: { id: string; name: string; source: "learned" | "rule" | "dictionary" | "model" | "keyword" } | null = null;
     if (b.payee) {
-      const rules = await loadRules(pool, a.householdId);
-      const id = pickCategory(rules, b.payee, "", signed ?? 0n, {
-        postedOn: b.date ?? "",
-        accountId: ranked[0]?.id ?? "",
-      });
-      if (id) {
-        const c = await pool.query<{ name: string }>(
-          "SELECT name FROM categories WHERE id = $1 AND household_id = $2",
-          [id, a.householdId],
-        );
-        if (c.rows[0]) category = { id, name: c.rows[0].name, source: "rule" };
-      }
-      if (!category) {
-        const key = cleanPayee(b.payee).toLowerCase();
-        if (key.length >= 3) {
-          const h = await pool.query<{ id: string; name: string }>(
-            `SELECT c.id, c.name FROM transactions t JOIN categories c ON c.id = t.category_id
-              WHERE t.household_id = $1 AND ($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid))) AND lower(t.payee) LIKE $3
-              GROUP BY c.id, c.name ORDER BY count(*) DESC, max(t.posted_on) DESC LIMIT 1`,
-            [a.householdId, a.userId, `%${key.replace(/[\\%_]/g, (m) => `\\${m}`)}%`],
-          );
-          if (h.rows[0]) category = { id: h.rows[0].id, name: h.rows[0].name, source: "history" };
-        }
+      const [said] = await categoriseRows(
+        pool,
+        a.householdId,
+        a.userId,
+        [{ narration: b.payee, payee: b.payee, amountMinor: signed ?? -1n, postedOn: b.date ?? "", accountId: ranked[0]?.id }],
+        { hintSecret: app.config.FIELD_ENCRYPTION_KEY ?? "" },
+      );
+      if (said?.categoryId && said.provenance) {
+        const c = await pool.query<{ name: string }>("SELECT name FROM categories WHERE id = $1 AND household_id = $2", [
+          said.categoryId,
+          a.householdId,
+        ]);
+        if (c.rows[0]) category = { id: said.categoryId, name: c.rows[0].name, source: said.provenance };
       }
     }
 

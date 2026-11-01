@@ -12,6 +12,18 @@ import { CATEGORY_CATALOGUE, type CatalogueKind, type CatalogueNode } from "./ca
 import { findMerchant, findMerchantByHandle, type MerchantHit, normaliseText } from "./merchantDictionary.js";
 import { describeNarration, type NarrationInfo } from "./payee.js";
 
+/**
+ * The keys one payee can be known by. A person paid over UPI, IMPS or NEFT is keyed "p-name"; the same name on a card line or a
+ * plain line is "name". They are one payee, so a choice made under either holds for both.
+ */
+export function merchantKeyVariants(key: string): string[] {
+  if (!key) return [];
+  return key.startsWith("p-") ? [key, key.slice(2)] : [key, `p-${key}`];
+}
+
+/** Whether two merchant keys are the same payee. */
+export const sameMerchant = (a: string, b: string): boolean => a !== "" && merchantKeyVariants(a).includes(b);
+
 export type CategorySource = "learned" | "rule" | "dictionary" | "model" | "keyword" | "none";
 
 export interface CategoriseContext {
@@ -127,7 +139,7 @@ export function categoriseNarration(
   };
 
   // 1 what the household chose before for this payee
-  const learned = info.merchantKey ? ctx.learned?.(info.merchantKey) : null;
+  const learned = info.merchantKey ? merchantKeyVariants(info.merchantKey).map((k) => ctx.learned?.(k)).find(Boolean) : null;
   if (safe(learned))
     return {
       categoryName: null,

@@ -342,7 +342,7 @@ describe("rules", () => {
     const by = new Map(rows.rows.map((r) => [r.id, r]));
     expect(by.get(swiggyA)?.category_id).toBe(cat.food);
     expect(by.get(swiggyA)?.tags).toBe(1);
-    expect(by.get(swiggyBig)?.category_id).toBeNull(); // too large
+    expect(by.get(swiggyBig)?.category_id).not.toBe(cat.food); // too large for this rule (the dictionary may still put a Swiggy order under dining)
     expect(by.get(pinned)?.category_id).toBe(cat.fun); // chosen by hand: left alone
 
     const forced = c.json<{ modified: number }>(

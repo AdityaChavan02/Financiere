@@ -5,9 +5,9 @@
  *
  * Nothing here recategorises past data without the person choosing the rows.
  */
-import { categoriseNarration, describeNarration, normalizeText } from "@financer/core";
+import { describeNarration, normalizeText, sameMerchant } from "@financer/core";
 import type pg from "pg";
-import { learnChoice } from "./categorise-service.js";
+import { categoriseRows, learnChoice } from "./categorise-service.js";
 import type { Queryable } from "./db.js";
 import { withTransaction } from "./db.js";
 import { kindFitsSign } from "./rules-service.js";
@@ -136,7 +136,7 @@ export async function similarTransactions(
         AND (t.account_id IS NULL OR acct_editable(t.account_id, $2))
         AND NOT t.is_transfer AND NOT t.is_split AND t.kind = ANY($3::text[])
         AND t.id <> $4 AND t.category_id IS DISTINCT FROM $5
-        AND NOT ('category' = ANY(t.locked_attrs))
+        AND NOT ('category' = ANY(t.locked_attrs)) AND t.categorized_by <> 'user'
         AND (t.payee ILIKE $6 OR t.memo ILIKE $6)
       ORDER BY t.posted_on DESC, t.id DESC LIMIT 5000`,
     [
@@ -150,7 +150,7 @@ export async function similarTransactions(
   );
   const same = rows.filter(
     (r) =>
-      describeNarration(narrationOf(r.payee, r.memo)).merchantKey === info.merchantKey &&
+      sameMerchant(info.merchantKey, describeNarration(narrationOf(r.payee, r.memo)).merchantKey) &&
       kindFitsSign(catKind, r.amount_minor),
   );
   let total = 0n;
@@ -180,7 +180,15 @@ const KEEP_DAYS = 30;
  */
 export async function applyToSimilar(
   pool: pg.Pool,
-  args: { householdId: string; userId: string; ids: string[]; categoryId: string; secret: string },
+  args: {
+    householdId: string;
+    userId: string;
+    ids: string[];
+    categoryId: string;
+    secret: string;
+    /** rows carried over from a choice on another row: marked "learned", not locked, and not learned from again */
+    carried?: boolean;
+  },
 ): Promise<{ batchId: string | null; changed: number; skipped: number }> {
   const cat = await pool.query<{ kind: string }>(
     "SELECT kind FROM categories WHERE id = $1 AND household_id = $2",
@@ -214,19 +222,25 @@ export async function applyToSimilar(
        SELECT $1, a, b, c FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS t(a, b, c)`,
       [batchId, fit.map((r) => r.id), fit.map((r) => r.category_id), fit.map((r) => r.categorized_by)],
     );
-    await db.query(
-      `UPDATE transactions SET category_id = $1, categorized_by = 'user', updated_at = now(), user_modified = true,
-              locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY['category']::text[]) x)
-        WHERE household_id = $2 AND id = ANY($3::uuid[])`,
-      [args.categoryId, args.householdId, fit.map((r) => r.id)],
-    );
+    if (args.carried)
+      await db.query(
+        "UPDATE transactions SET category_id = $1, categorized_by = 'learned', updated_at = now() WHERE household_id = $2 AND id = ANY($3::uuid[])",
+        [args.categoryId, args.householdId, fit.map((r) => r.id)],
+      );
+    else
+      await db.query(
+        `UPDATE transactions SET category_id = $1, categorized_by = 'user', updated_at = now(), user_modified = true,
+                locked_attrs = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(locked_attrs || ARRAY['category']::text[]) x)
+          WHERE household_id = $2 AND id = ANY($3::uuid[])`,
+        [args.categoryId, args.householdId, fit.map((r) => r.id)],
+      );
     await db.query(
       "DELETE FROM category_change_batches WHERE household_id = $1 AND created_at < now() - ($2 || ' days')::interval",
       [args.householdId, String(KEEP_DAYS)],
     );
     return { batchId, changed: fit.length, ids: fit.map((r) => r.id) };
   });
-  if (result.ids.length > 0)
+  if (result.ids.length > 0 && !args.carried)
     await learnFromCorrections(pool, {
       userId: args.userId,
       householdId: args.householdId,
@@ -287,7 +301,7 @@ export interface WorklistGroup {
  */
 export async function needsCategoryGroups(
   db: Queryable,
-  args: { householdId: string; userId: string; limit?: number },
+  args: { householdId: string; userId: string; limit?: number; secret?: string },
 ): Promise<{ groups: WorklistGroup[]; uncategorisedCount: number; snoozed: number }> {
   const { rows } = await db.query<{
     id: string;
@@ -314,7 +328,8 @@ export async function needsCategoryGroups(
   const groups = new Map<string, WorklistGroup & { total: bigint; out: bigint }>();
   for (const r of rows) {
     const info = describeNarration(narrationOf(r.payee, r.memo));
-    const key = info.merchantKey || `text:${normalizeText(r.payee).slice(0, 40)}`;
+    // a person paid by UPI and the same name on a card line are one payee: the "p-" of the key is not part of who it is
+    const key = info.merchantKey.replace(/^p-/, "") || `text:${normalizeText(r.payee).slice(0, 40)}`;
     if (key === "text:") continue;
     let g = groups.get(key);
     if (!g) {
@@ -343,20 +358,36 @@ export async function needsCategoryGroups(
       g.sample.push({ payee: r.payee, postedOn: r.posted_on, amountMinor: r.amount_minor });
   }
 
-  const visible = [...groups.values()].filter((g) => !snoozed.has(g.merchantKey));
+  const visible = [...groups.values()].filter((g) => !snoozed.has(g.merchantKey) && !snoozed.has(`p-${g.merchantKey}`));
   visible.sort((a, b) => (a.total === b.total ? b.count - a.count : a.total > b.total ? -1 : 1));
   const top = visible.slice(0, args.limit ?? 100);
+  const firsts = top.map((g) => {
+    const first =
+      rows.find((r) => sameMerchant(g.merchantKey, describeNarration(narrationOf(r.payee, r.memo)).merchantKey)) ?? rows[0];
+    return { g, first };
+  });
   for (const g of top) {
     g.totalMinor = g.total.toString();
     g.outMinor = g.out.toString();
-    const first =
-      rows.find((r) => describeNarration(narrationOf(r.payee, r.memo)).merchantKey === g.merchantKey) ??
-      rows[0];
-    if (first) {
-      const hit = categoriseNarration(narrationOf(first.payee, first.memo), BigInt(first.amount_minor), {});
-      if (hit.categoryName && hit.source !== "none")
-        g.suggestion = { categoryName: hit.categoryName, why: hit.why };
-    }
+  }
+  // what the household chose before, its rules, the dictionary and its own history all get a say, not the built-in list alone
+  const lines = firsts.flatMap(({ first }) =>
+    first
+      ? [{ narration: narrationOf(first.payee, first.memo), payee: first.payee, memo: first.memo, amountMinor: BigInt(first.amount_minor) }]
+      : [],
+  );
+  const said = await categoriseRows(db, args.householdId, args.userId, lines, { hintSecret: args.secret ?? "" });
+  const names = new Map(
+    (
+      await db.query<{ id: string; name: string }>("SELECT id, name FROM categories WHERE household_id = $1", [args.householdId])
+    ).rows.map((c) => [c.id, c.name]),
+  );
+  let at = 0;
+  for (const { g, first } of firsts) {
+    if (!first) continue;
+    const hit = said[at++];
+    const name = hit?.categoryId ? names.get(hit.categoryId) : undefined;
+    if (hit && name && hit.provenance) g.suggestion = { categoryName: name, why: hit.why };
   }
   return {
     groups: top.map(({ total: _t, out: _o, ...g }) => g),
@@ -375,4 +406,50 @@ export async function snoozeGroup(
      ON CONFLICT (household_id, user_id, merchant_key) DO UPDATE SET snoozed_until = EXCLUDED.snoozed_until`,
     [args.householdId, args.userId, args.merchantKey.slice(0, 120), args.days],
   );
+}
+
+/**
+ * After the person puts a payment in a category, the household's other payments to the same payee follow, in one step that
+ * can be undone. Payments the person chose themselves (locked), transfers, splits, refunds and anything the category does not
+ * fit (money in against an expense category) are never touched. Returns what changed so the screen can say so.
+ */
+export async function carryToSame(
+  pool: pg.Pool,
+  args: { householdId: string; userId: string; ids: string[]; categoryId: string; secret: string },
+): Promise<{ batchId: string | null; changed: number; label: string }> {
+  const picked = new Set(args.ids);
+  const found = new Map<string, string>();
+  const seenKeys = new Set<string>();
+  let label = "";
+  for (const id of args.ids.slice(0, 25)) {
+    const src = await pool.query<{ payee: string; memo: string }>(
+      "SELECT payee, memo FROM transactions WHERE id = $1 AND household_id = $2",
+      [id, args.householdId],
+    );
+    const origin = src.rows[0];
+    if (!origin) continue;
+    const key = describeNarration(narrationOf(origin.payee, origin.memo)).merchantKey.replace(/^p-/, "");
+    // one search per payee, not one per row
+    if (!key || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    const preview = await similarTransactions(pool, {
+      householdId: args.householdId,
+      userId: args.userId,
+      transactionId: id,
+      categoryId: args.categoryId,
+    });
+    if (!preview) continue;
+    if (!label) label = preview.label;
+    for (const sid of preview.ids) if (!picked.has(sid)) found.set(sid, sid);
+  }
+  if (found.size === 0) return { batchId: null, changed: 0, label };
+  const done = await applyToSimilar(pool, {
+    householdId: args.householdId,
+    userId: args.userId,
+    ids: [...found.keys()].slice(0, 500),
+    categoryId: args.categoryId,
+    secret: args.secret,
+    carried: true,
+  });
+  return { batchId: done.batchId, changed: done.changed, label };
 }

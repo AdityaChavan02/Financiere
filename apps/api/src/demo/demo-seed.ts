@@ -522,7 +522,7 @@ export async function seedDemo(api: DemoApi, opts: DemoOptions): Promise<DemoSum
   await tx(card, addDaysIso(today, -2), neg(1_299), "UPI-GADGET-HUB-1", C.shopping);
   await tx(card, addDaysIso(today, -1), neg(1_299), "UPI-GADGET-HUB-1", C.shopping);
   // an uncategorised pile, so "needs a category" has something to say
-  for (const p of ["UPI-9876543210-RAMESH STORES", "UPI-ASHA GENERAL", "POS 4821 METRO CASH"])
+  for (const p of ["UPI-9876543210-RAMESH KUMAR", "UPI-ASHA DEVI", "POS 4821 KRISHNA ENTERPRISES"])
     await tx(
       salary,
       addDaysIso(today, -Math.floor(between(2, 20))),

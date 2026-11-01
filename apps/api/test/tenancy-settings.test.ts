@@ -301,7 +301,8 @@ describe("household settings", () => {
     const cat = food?.id as string;
     const base = new Date();
     for (const n of [1, 2, 3]) {
-      const d = new Date(base.getFullYear(), base.getMonth() - n, 2);
+      // the first of each month, so "so far this month" covers it whatever today's date is (on the 1st there is nothing earlier to cover)
+      const d = new Date(base.getFullYear(), base.getMonth() - n, 1);
       await a.req("POST", "/api/transactions", {
         accountId,
         postedOn: d.toLocaleDateString("en-CA"),

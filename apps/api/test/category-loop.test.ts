@@ -54,6 +54,14 @@ const tx = async (payee: string, amountMinor: string, extra: Record<string, unkn
       ...extra,
     }),
   ).transaction.id;
+const blank = async (payee: string, amountMinor: string) =>
+  (
+    await app.pool.query<{ id: string }>(
+      `INSERT INTO transactions (household_id, account_id, posted_on, amount_minor, payee, memo, categorized_by)
+       VALUES ($1, $2, $3, $4, $5, '', '') RETURNING id`,
+      [householdId, acct, today, amountMinor, payee],
+    )
+  ).rows[0]?.id as string;
 const row = async (id: string) =>
   (
     await app.pool.query<{ category_id: string | null; categorized_by: string; locked_attrs: string[] }>(
@@ -141,14 +149,19 @@ describe("editing a note does not lock what the app chose", () => {
 });
 
 describe("also change the others, with a preview and an undo", () => {
+  // these tests are about the preview and the undo; the automatic carry has its own tests (category-carry.test.ts)
+  beforeAll(async () => {
+    await c.req("PATCH", "/api/settings", { set: { carryCategoryToSamePayee: false } });
+  });
+
   it("lists the same payee's other transactions, skips locked and other-direction rows, applies, and undoes", async () => {
     const food = await category("Loop: takeaway");
     const other = await category("Loop: other");
-    const a = await tx("UPI-ZOMATO-zomato@axis-111111111111-PAYMENT", "-20000");
-    const b = await tx("ZOMATO ORDER 123 MUMBAI", "-35000");
-    const d = await tx("UPI/DR/222222222222/ZOMATO/UTIB/zomato@axis", "-41000");
+    const a = await blank("UPI-ZOMATO-zomato@axis-111111111111-PAYMENT", "-20000");
+    const b = await blank("ZOMATO ORDER 123 MUMBAI", "-35000");
+    const d = await blank("UPI/DR/222222222222/ZOMATO/UTIB/zomato@axis", "-41000");
     const locked = await tx("POS 437551XXXXXX1234 ZOMATO LTD", "-52000", { categoryId: other });
-    const credit = await tx("ZOMATO REFUND CREDIT", "15000");
+    const credit = await blank("ZOMATO REFUND CREDIT", "15000");
 
     await c.req("PATCH", `/api/transactions/${a}`, { categoryId: food });
     const preview = c.json<{ merchantKey: string; count: number; ids: string[]; totalMinor: string }>(
@@ -183,8 +196,8 @@ describe("also change the others, with a preview and an undo", () => {
   it("an undo leaves alone what was changed again since", async () => {
     const food = await category("Loop: lunch");
     const later = await category("Loop: later");
-    const a = await tx("BIGBASKET ORDER 1", "-10000");
-    const b = await tx("BIGBASKET ORDER 2", "-12000");
+    const a = await blank("BIGBASKET ORDER 1", "-10000");
+    const b = await blank("BIGBASKET ORDER 2", "-12000");
     await c.req("PATCH", `/api/transactions/${a}`, { categoryId: food });
     const applied = c.json<{ batchId: string }>(
       await c.req("POST", "/api/transactions/similar/apply", { ids: [b], categoryId: food }),
@@ -201,10 +214,10 @@ describe("also change the others, with a preview and an undo", () => {
 describe("the needs-a-category list", () => {
   it("groups by payee, ranks by rupees, suggests from the built-in list, and a snoozed group goes away", async () => {
     await app.pool.query("DELETE FROM transactions WHERE household_id = $1", [householdId]);
-    await tx("UPI-SWIGGY-swiggy@ybl-123456789012-PAYMENT", "-30000");
-    await tx("SWIGGY INSTAMART 55", "-45000");
-    await tx("UPI/DR/412345678901/ZOMATO/YESB/zomato@axis", "-500000");
-    await tx("RANDOM LOCAL STORE", "-1000");
+    await blank("UPI-SWIGGY-swiggy@ybl-123456789012-PAYMENT", "-30000");
+    await blank("SWIGGY INSTAMART 55", "-45000");
+    await blank("UPI/DR/412345678901/ZOMATO/YESB/zomato@axis", "-500000");
+    await blank("RANDOM LOCAL STORE", "-1000");
 
     const first = c.json<{
       groups: {

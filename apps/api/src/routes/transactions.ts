@@ -16,9 +16,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireWriter } from "../app.js";
 import { audit } from "../audit.js";
-import { categoryIdForCatalogueName } from "../categorise-service.js";
+import { autoCategoriseStored, categoryIdForCatalogueName } from "../categorise-service.js";
 import {
   applyToSimilar,
+  carryToSame,
   learnFromCorrections,
   needsCategoryGroups,
   similarTransactions,
@@ -242,6 +243,20 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       return newId;
     });
     await runRules(pool, a.householdId, { ids: [id] });
+    // no category given: what the household chose before for this payee, the dictionary and its own history say what it was for
+    if (categoryId) {
+      // choosing a category while adding a payment is a choice like any other: it is learned, and the rest of that payee follows
+      const secret = app.config.FIELD_ENCRYPTION_KEY ?? "";
+      await learnFromCorrections(pool, { userId: a.userId, householdId: a.householdId, ids: [id], categoryId, secret });
+      if (a.settings.carryCategoryToSamePayee)
+        await carryToSame(pool, { householdId: a.householdId, userId: a.userId, ids: [id], categoryId, secret });
+    } else
+      await autoCategoriseStored(pool, {
+        householdId: a.householdId,
+        userId: a.userId,
+        secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
+        ids: [id],
+      });
     // a credit may be the refund of something already bought: suggest the match, never apply it
     await suggestRefunds(pool, a.householdId, a.settings, { txIds: [id] });
     const created = await pool.query<TxRow>(`SELECT ${TX_COLUMNS} FROM transactions t WHERE t.id = $1`, [id]);
@@ -387,18 +402,25 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       return true;
     });
     if (!done) throw notFound("Transaction not found");
-    // a correction teaches the app this payee, for every bank's way of writing it
+    const secret = app.config.FIELD_ENCRYPTION_KEY ?? "";
+    // a correction teaches the app this payee, for every bank's way of writing it, and the rest of that payee follow
+    let carried: { batchId: string | null; changed: number; label: string } = { batchId: null, changed: 0, label: "" };
     if (changed.category && patch.categoryId) {
       await learnFromCorrections(pool, {
         userId: a.userId,
         householdId: a.householdId,
         ids: [id],
         categoryId: patch.categoryId,
-        secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
+        secret,
       });
+      if (a.settings.carryCategoryToSamePayee)
+        carried = await carryToSame(pool, { householdId: a.householdId, userId: a.userId, ids: [id], categoryId: patch.categoryId, secret });
+    } else if ((changed.payee || changed.memo) && !changed.category) {
+      // the words changed, so what the app made of them may too (a category the person chose stays)
+      await autoCategoriseStored(pool, { householdId: a.householdId, userId: a.userId, secret, ids: [id], replaceAuto: true });
     }
     await audit(pool, request, "transaction.update", "transaction", id, { fields: Object.keys(patch) });
-    return { ok: true, categoryChanged: changed.category };
+    return { ok: true, categoryChanged: changed.category, alsoChanged: carried.changed, batchId: carried.batchId, label: carried.label };
   });
 
   /** "Yes, that suggestion is right": it becomes the person's own choice, locked against rules, and is learned. */
@@ -421,8 +443,11 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
       categoryId,
       secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
     });
+    const carried = a.settings.carryCategoryToSamePayee
+      ? await carryToSame(pool, { householdId: a.householdId, userId: a.userId, ids: [id], categoryId, secret: app.config.FIELD_ENCRYPTION_KEY ?? "" })
+      : { batchId: null, changed: 0, label: "" };
     await audit(pool, request, "transaction.confirm_category", "transaction", id);
-    return { ok: true };
+    return { ok: true, alsoChanged: carried.changed, batchId: carried.batchId, label: carried.label };
   });
 
   /** After a correction: the other transactions of the same payee, to tick, before anything is changed. */
@@ -467,7 +492,7 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
   /** What still has no category, by payee, biggest rupees first. */
   app.get("/needs-category", async (request) => {
     const a = requireAuth(request);
-    return needsCategoryGroups(pool, { householdId: a.householdId, userId: a.userId });
+    return needsCategoryGroups(pool, { householdId: a.householdId, userId: a.userId, secret: app.config.FIELD_ENCRYPTION_KEY ?? "" });
   });
 
   app.post("/needs-category/snooze", async (request) => {
@@ -690,8 +715,21 @@ export async function transactionRoutes(app: FastifyInstance): Promise<void> {
         secret: app.config.FIELD_ENCRYPTION_KEY ?? "",
       });
     }
-    await audit(pool, request, "transaction.bulk_categorize", "transaction", "", { count: res.rowCount });
-    return { updated: res.rowCount };
+    // the rest of each payee follows the choice, in one step that can be undone
+    const carried =
+      input.categoryId && (res.rowCount ?? 0) > 0 && a.settings.carryCategoryToSamePayee
+        ? await carryToSame(pool, { householdId: a.householdId, userId: a.userId, ids: input.ids, categoryId: input.categoryId, secret: app.config.FIELD_ENCRYPTION_KEY ?? "" })
+        : { batchId: null, changed: 0, label: "" };
+    await audit(pool, request, "transaction.bulk_categorize", "transaction", "", { count: res.rowCount, alsoChanged: carried.changed });
+    return { updated: res.rowCount, alsoChanged: carried.changed, batchId: carried.batchId, label: carried.label };
+  });
+
+  /** Categorise what is still blank, using everything the app knows: the same answer an import gets. */
+  app.post("/auto-categorise", async (request) => {
+    const a = requireWriter(request);
+    const done = await autoCategoriseStored(pool, { householdId: a.householdId, userId: a.userId, secret: app.config.FIELD_ENCRYPTION_KEY ?? "", ids: null });
+    await audit(pool, request, "transaction.auto_categorise", "transaction", "", { categorised: done.categorised });
+    return done;
   });
 
   app.post("/apply-rules", async (request) => {

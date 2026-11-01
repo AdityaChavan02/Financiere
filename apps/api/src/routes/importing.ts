@@ -24,7 +24,7 @@ import {
   Uuid,
 } from "@financer/core";
 import type { FastifyInstance } from "fastify";
-import { categoriseRows, learnChoice, toCategorizedBy } from "../categorise-service.js";
+import { autoCategoriseStored, categoriseRows, learnChoice, toCategorizedBy } from "../categorise-service.js";
 import { requireAuth, requireWriter } from "../app.js";
 import { recordAccountDetails } from "../account-details-service.js";
 import { audit } from "../audit.js";
@@ -345,6 +345,9 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
            ON CONFLICT (household_id, signature) DO UPDATE SET mapping = $3, used = import_layouts.used + 1, updated_at = now()`,
           [a.householdId, input.layout.signature, JSON.stringify(input.layout.mapping)],
         );
+      // what the person taught in the review (a payee put in a category) also reaches what was already there, not only this file
+      if (input.categoryChoices.length > 0)
+        await autoCategoriseStored(pool, { householdId: a.householdId, userId: a.userId, secret: app.config.FIELD_ENCRYPTION_KEY ?? "", ids: null });
       await audit(pool, request, "import.commit", "import_batch", result.batchId, {
         imported: result.imported,
         skipped: result.skipped,

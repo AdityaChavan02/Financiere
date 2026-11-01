@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Mic, MicOff, Plus, Send, Volume2, VolumeX, X } from "lucide-react";
+import { Loader2, Mic, Plus, Send, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import { toast } from "sonner";
@@ -458,7 +458,7 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
           aria-pressed={listening}
           onClick={() => (listening ? stopListening() : void startListening())}
         >
-          {listening ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+          {listening ? <Square className="fill-current" aria-hidden="true" /> : <Mic aria-hidden="true" />}
         </Button>
         <canvas
           ref={canvas}
@@ -556,7 +556,7 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
   return (
     // one row at the end of the main area, centred in it whatever is beside it; it takes no room and stays at the bottom of the window
     <div
-      className="pointer-events-none sticky bottom-20 z-40 mt-auto pt-3 lg:bottom-4"
+      className="pointer-events-none sticky bottom-20 z-40 mt-auto bg-gradient-to-t from-background from-70% to-transparent pb-1 pt-8 lg:bottom-0 lg:pb-4"
       data-testid="voice-pill-host"
     >
       <div className="flex justify-center">

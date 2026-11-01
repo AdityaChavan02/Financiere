@@ -6,7 +6,7 @@
  * anonymised statements from the family's banks are what would measure that.
  */
 import { describe, expect, it } from "vitest";
-import { categoriseNarration } from "./categorise.js";
+import { categoriseNarration, merchantKeyVariants, sameMerchant } from "./categorise.js";
 
 type Style = (d: string, i: number) => string;
 const ref12 = (i: number) => String(412300000000 + i * 104729).slice(0, 12);
@@ -579,5 +579,26 @@ describe("precedence", () => {
     expect(categoriseNarration("UPI-SWIGGY-swiggy@ybl-412300000001-UPI", amount).why).toMatch(
       /Swiggy is usually Food delivery/,
     );
+  });
+});
+
+describe("one payee, however the bank wrote the line", () => {
+  it("treats the person key and the plain key as the same payee", () => {
+    expect(merchantKeyVariants("p-sethtarachandramna")).toEqual(["p-sethtarachandramna", "sethtarachandramna"]);
+    expect(merchantKeyVariants("swiggy")).toEqual(["swiggy", "p-swiggy"]);
+    expect(merchantKeyVariants("")).toEqual([]);
+    expect(sameMerchant("p-sethtarachandramna", "sethtarachandramna")).toBe(true);
+    expect(sameMerchant("sethtarachandramna", "p-sethtarachandramna")).toBe(true);
+    expect(sameMerchant("swiggy", "zomato")).toBe(false);
+    expect(sameMerchant("", "")).toBe(false);
+  });
+
+  it("uses a choice made under the plain key for the line written as a UPI payment, and the other way round", () => {
+    const upi = "UPI-SETH TARACHAND RAMNA-MSWIPE.1400011226001365@INDIANBK-IDIB000N012-3245678";
+    const plain = "SETH TARACHAND RAMNA";
+    const underPlain = categoriseNarration(upi, -250000n, { learned: (k) => (k === "sethtarachandramna" ? "cat-health" : undefined) });
+    expect(underPlain).toMatchObject({ categoryId: "cat-health", source: "learned" });
+    const underPerson = categoriseNarration(plain, -250000n, { learned: (k) => (k === "p-sethtarachandramna" ? "cat-health" : undefined) });
+    expect(underPerson).toMatchObject({ categoryId: "cat-health", source: "learned" });
   });
 });

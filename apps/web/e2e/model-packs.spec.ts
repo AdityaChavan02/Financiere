@@ -8,6 +8,8 @@ import { expect, test } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 test("a household registers and skips setup", async ({ page }) => {
+  // downloading by themselves is the default and starts as soon as the app opens; this spec is about being asked first, so none is let through here
+  await page.route("**/api/models/install", (route) => route.abort());
   await page.goto("/");
   await page.getByLabel(/Household name/).fill("Packs Home");
   await page.getByLabel(/Your name/).fill("Asha Test");
@@ -25,6 +27,9 @@ test("a household registers and skips setup", async ({ page }) => {
   }
   // the last step of setup offers the optional files, and asks first
   await expect(page.getByText("Language and speech files", { exact: true })).toBeVisible();
+  // downloading by themselves is the default and starts the moment the app opens; this test is about being asked first
+  const off = await page.request.patch("/api/settings", { headers: { "X-Financer-CSRF": "1" }, data: { set: { autoDownloadModels: false } } });
+  expect(off.ok()).toBeTruthy();
   await done.click();
 });
 

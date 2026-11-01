@@ -15,7 +15,9 @@ const asked = new Set<string>();
 export function useAutoModelDownload(userId: string | undefined): void {
   const qc = useQueryClient();
   const settings = useHouseholdSettings();
-  const on = Boolean(userId) && settings.data?.settings.autoDownloadModels !== false && settings.isSuccess;
+  // only on settings that are current: the page can start from a saved copy, and a switch turned off since must be honoured first
+  const current = settings.isSuccess && (settings.isFetchedAfterMount || !settings.isStale);
+  const on = Boolean(userId) && current && settings.data?.settings.autoDownloadModels !== false;
   const packs = useQuery({
     queryKey: ["model-packs"],
     queryFn: () => api<ModelPack[]>("/api/models/packs"),

@@ -7,11 +7,15 @@ import { speakable, registerSpeaker } from "../src/tts/speak.js";
 import { wavBytes } from "../src/tts/wav.js";
 
 const MODELS = process.env.TEST_SPEECH_MODELS ?? "C:/Users/Aditya/Desktop/Financiere-models";
-const HAS_VOICE = existsSync(join(MODELS, "kokoro", "onnx", "model_quantized.onnx")) && existsSync(join(MODELS, "tts-data", "cmudict.dict"));
+const HAS_VOICE =
+  existsSync(join(MODELS, "kokoro", "onnx", "model_quantized.onnx")) &&
+  existsSync(join(MODELS, "tts-data", "cmudict.dict"));
 
 describe("speakable", () => {
   it("keeps ordinary sentences", () => {
-    expect(speakable("You spent four hundred rupees. Do you want a budget?")).toBe("You spent four hundred rupees. Do you want a budget?");
+    expect(speakable("You spent four hundred rupees. Do you want a budget?")).toBe(
+      "You spent four hundred rupees. Do you want a budget?",
+    );
   });
 
   it("leaves out a sentence with a masked card or account number", () => {
@@ -58,7 +62,11 @@ describe("POST /api/speech/speak without the voice installed", () => {
   it("says the voice is not installed", async () => {
     const r = await app.inject({ method: "GET", url: "/api/speech/voices" });
     expect(r.json()).toEqual({ available: false, voices: { en: [], hi: [] } });
-    const s = await app.inject({ method: "POST", url: "/api/speech/speak", payload: { text: "Hello", lang: "en" } });
+    const s = await app.inject({
+      method: "POST",
+      url: "/api/speech/speak",
+      payload: { text: "Hello", lang: "en" },
+    });
     expect(s.statusCode).toBe(503);
   });
 });
@@ -67,10 +75,36 @@ describe.skipIf(!HAS_VOICE)("POST /api/speech/speak with the voice", () => {
   let app: FastifyInstance;
   beforeAll(async () => {
     app = Fastify();
+    app.get("/ping", async () => ({ ok: true }));
     registerSpeaker(app, { modelsDir: MODELS });
     await app.ready();
   });
   afterAll(() => app.close());
+
+  it("keeps answering other requests at once while a reply is being made (the voice has its own thread)", async () => {
+    const speaking = app.inject({
+      method: "POST",
+      url: "/api/speech/speak",
+      payload: { text: "You have four thousand rupees left to spend this month.", lang: "en" },
+    });
+    let done = false;
+    void speaking.then(() => {
+      done = true;
+    });
+    const waits: number[] = [];
+    // let the reply start, then ask for something else over and over until it is finished
+    await new Promise((r) => setTimeout(r, 300));
+    while (!done) {
+      const t = Date.now();
+      const r = await app.inject({ method: "GET", url: "/ping" });
+      expect(r.statusCode).toBe(200);
+      waits.push(Date.now() - t);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect((await speaking).statusCode).toBe(200);
+    expect(waits.length, "requests answered while the reply was being made").toBeGreaterThan(5);
+    expect(Math.max(...waits), "the slowest other request, in ms").toBeLessThan(1000);
+  }, 120000);
 
   it("lists the English and Hindi voices", async () => {
     const r = await app.inject({ method: "GET", url: "/api/speech/voices" });
@@ -79,7 +113,11 @@ describe.skipIf(!HAS_VOICE)("POST /api/speech/speak with the voice", () => {
   });
 
   it("answers with a WAV for a sentence", async () => {
-    const r = await app.inject({ method: "POST", url: "/api/speech/speak", payload: { text: "Your salary was credited.", lang: "en" } });
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/speech/speak",
+      payload: { text: "Your salary was credited.", lang: "en" },
+    });
     expect(r.statusCode).toBe(200);
     expect(r.headers["content-type"]).toBe("audio/wav");
     expect(r.rawPayload.toString("ascii", 0, 4)).toBe("RIFF");
@@ -87,17 +125,29 @@ describe.skipIf(!HAS_VOICE)("POST /api/speech/speak with the voice", () => {
   }, 120000);
 
   it("answers 204 when every sentence is masked", async () => {
-    const r = await app.inject({ method: "POST", url: "/api/speech/speak", payload: { text: "Card ••1234", lang: "en" } });
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/speech/speak",
+      payload: { text: "Card ••1234", lang: "en" },
+    });
     expect(r.statusCode).toBe(204);
   });
 
   it("refuses a voice from the other language", async () => {
-    const r = await app.inject({ method: "POST", url: "/api/speech/speak", payload: { text: "Hello", lang: "en", voice: "hf_alpha" } });
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/speech/speak",
+      payload: { text: "Hello", lang: "en", voice: "hf_alpha" },
+    });
     expect(r.statusCode).toBe(400);
   });
 
   it("refuses an unknown language", async () => {
-    const r = await app.inject({ method: "POST", url: "/api/speech/speak", payload: { text: "Hello", lang: "fr" } });
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/speech/speak",
+      payload: { text: "Hello", lang: "fr" },
+    });
     expect(r.statusCode).toBe(400);
   });
 });

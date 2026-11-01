@@ -278,6 +278,12 @@ const GROUPS: { title: string; description: string; fields: FieldSpec[] }[] = [
     description: "Rules of thumb behind totals, plans and matching.",
     fields: [
       {
+        key: "carryCategoryToSamePayee",
+        label: "When I choose a category, put the same payee there too",
+        help: "Payments to the same payee, however the bank wrote them (UPI, card, transfer), follow your choice. Anything you chose yourself stays as it is, and you get an Undo.",
+        kind: "boolean",
+      },
+      {
         key: "taxRatesBp",
         label: "Tax rates offered on invoices",
         help: "Percentages, separated by commas, for example 0, 5, 12, 18, 28.",

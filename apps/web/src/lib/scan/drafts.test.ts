@@ -15,7 +15,7 @@ const sample = (list: { id: string; text: string }[], id: string) =>
 
 const noSuggest: Suggest = {
   accounts: [{ id: "acc1", name: "HDFC", kind: "bank", last4: "6900", score: 5, reason: "ends in 6900" }],
-  category: { id: "cat1", name: "Eating out", source: "history" },
+  category: { id: "cat1", name: "Eating out", source: "learned" },
   matches: [],
   series: [],
   policy: null,

@@ -250,13 +250,39 @@ export function useMoneyMutation<TInput, TOutput = unknown>(
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       await invalidateMoney(qc);
       for (const k of opts.extraInvalidate ?? []) await qc.invalidateQueries({ queryKey: [k] });
+      // choosing a category also moved the rest of that payee: say so, with the way back
+      if (announceCarried(data, qc)) return;
       if (opts.success) toast.success(opts.success);
     },
     onError: (err) => toast.error(errorMessage(err)),
   });
+}
+
+/**
+ * When the server says a category choice also carried to other payments of the same payee, shows one message with an Undo. Returns
+ * whether it did, so the caller does not add a second message.
+ */
+export function announceCarried(data: unknown, qc: QueryClient): boolean {
+  const r = data as { alsoChanged?: number; batchId?: string | null; label?: string } | null;
+  if (!r || !r.alsoChanged || !r.batchId) return false;
+  const batchId = r.batchId;
+  const who = r.label ? ` to ${r.label}` : "";
+  toast(`Also put ${r.alsoChanged} other payment${r.alsoChanged === 1 ? "" : "s"}${who} in that category.`, {
+    duration: 12_000,
+    action: {
+      label: "Undo",
+      onClick: () => {
+        void api("/api/transactions/similar/undo", { method: "POST", body: { batchId } })
+          .then(() => invalidateMoney(qc))
+          .then(() => toast.success("Put back as they were"))
+          .catch((e) => toast.error(errorMessage(e)));
+      },
+    },
+  });
+  return true;
 }
 
 export function usePeople() {

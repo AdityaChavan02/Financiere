@@ -78,6 +78,8 @@ export const HouseholdSettingsSchema = z.object({
   insightMinHistoryMonths: int(1, 12, 3),
   /** Show general Indian tax and GST dates as reminders (they need your accountant's confirmation; see statutoryCalendar.ts). */
   statutoryReminders: z.boolean().default(true),
+  /** Choosing a category for a payment also puts the household's other payments to the same payee there (undoable; payments the person chose themselves are never touched). */
+  carryCategoryToSamePayee: z.boolean().default(true),
   /** Language and speech files are downloaded on their own once someone is signed in (about 250 MB, from the sources named in Settings). Off: each is downloaded only when asked for. */
   autoDownloadModels: z.boolean().default(true),
   /** Shows an estimate of the tax on this year's investment sales. Off until the owner decides to ship it on. */

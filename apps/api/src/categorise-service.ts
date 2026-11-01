@@ -13,6 +13,7 @@ import {
   describeNarration,
   guessCategory,
   type HouseholdModel,
+  merchantKeyVariants,
   type ModelExample,
   type NarrationInfo,
   recurringPayees,
@@ -32,6 +33,12 @@ export function toCategorizedBy(
   p: CategoryProvenance | null,
 ): "" | "learned" | "rule" | "dictionary" | "keyword" | "model" {
   return p ?? "";
+}
+
+/** What the household model reads of a line: who it names (without the bank's codes), or the line itself if it names nobody. */
+export function modelText(narration: string): string {
+  const who = describeNarration(narration).counterparty;
+  return (who || narration).trim();
 }
 
 /** How many of the household's most recent categorised lines the model learns from. */
@@ -56,7 +63,9 @@ export async function householdModelFor(
   const payeeKey = (payee: string) => describeNarration(payee).merchantKey || payee.toLowerCase();
   const recurring = recurringPayees(rows.map((r) => ({ payee: payeeKey(r.payee), postedOn: r.posted_on })));
   const examples: ModelExample[] = rows.map((r) => ({
-    text: `${r.payee} ${r.memo}`.trim(),
+    // the payee's name, not the whole bank line: the line carries the payee's bank code, handle and reference numbers, which
+    // many unrelated payees share, and a model that learned them would guess for strangers
+    text: modelText(`${r.payee} ${r.memo}`.trim()),
     amountMinor: BigInt(r.amount),
     categoryId: r.category_id,
     recurring: recurring.has(payeeKey(r.payee)),
@@ -116,14 +125,18 @@ export async function learnChoice(
   categoryId: string,
   secret: string,
 ): Promise<boolean> {
-  const key = learnedKey(describeNarration(narration).merchantKey, secret);
-  if (!key) return false;
-  await db.query(
-    `INSERT INTO user_category_hints (user_id, household_id, descriptor_hash, category_id)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (user_id, descriptor_hash) DO UPDATE SET category_id = EXCLUDED.category_id, updated_at = now()`,
-    [userId, householdId, key, categoryId],
-  );
+  // a person paid by UPI and the same name on a card line are one payee, so the choice is kept under both spellings of the key
+  const keys = merchantKeyVariants(describeNarration(narration).merchantKey)
+    .map((k) => learnedKey(k, secret))
+    .filter((k): k is string => k !== null);
+  if (keys.length === 0) return false;
+  for (const key of keys)
+    await db.query(
+      `INSERT INTO user_category_hints (user_id, household_id, descriptor_hash, category_id)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id, descriptor_hash) DO UPDATE SET category_id = EXCLUDED.category_id, updated_at = now()`,
+      [userId, householdId, key, categoryId],
+    );
   return true;
 }
 
@@ -265,7 +278,7 @@ export async function categoriseRows(
       model: ({ narration, amountMinor, info }) => {
         const guess = guessCategory(
           model,
-          { text: narration, amountMinor, recurring: recurring.has(info.merchantKey) },
+          { text: modelText(narration), amountMinor, recurring: recurring.has(info.merchantKey) },
           (id) => kindFitsAmount(kindOf.get(id), amountMinor),
         );
         return guess ? { categoryId: guess.categoryId, confidence: guess.confidence } : null;
@@ -289,4 +302,84 @@ export async function categoriseRows(
       info: r.info,
     };
   });
+}
+
+/** Kinds that are real spending or income: moving money between the person's own accounts is not categorised. */
+const PLAIN_KINDS = ["standard", "one_time"];
+
+export interface StoredCategorising {
+  householdId: string;
+  userId: string;
+  secret: string;
+  /** these transactions only; null means every one that has no category */
+  ids: string[] | null;
+  /** also take another look at lines the app (not the person) categorised: a payee or a memo was edited */
+  replaceAuto?: boolean;
+}
+
+/**
+ * Categorises stored transactions with everything the app knows (what the household chose before, its rules, the dictionary,
+ * its own history, the category words): the same answer an import gets. A category the person set or locked is never touched,
+ * nor a transfer, split or refund. Returns how many were given a category, by how it was chosen.
+ */
+export async function autoCategoriseStored(
+  db: Queryable,
+  args: StoredCategorising,
+): Promise<{ categorised: number; by: Record<string, number> }> {
+  const { rows } = await db.query<{
+    id: string;
+    payee: string;
+    memo: string;
+    amount_minor: string;
+    posted_on: string;
+    account_id: string | null;
+  }>(
+    `SELECT t.id, t.payee, t.memo, t.amount_minor::text, to_char(t.posted_on,'YYYY-MM-DD') AS posted_on, t.account_id
+       FROM transactions t
+      WHERE t.household_id = $1
+        AND (t.account_id IS NULL OR acct_editable(t.account_id, $2))
+        AND NOT t.is_transfer AND NOT t.is_split AND t.kind = ANY($3::text[]) AND t.amount_minor <> 0
+        AND NOT ('category' = ANY(t.locked_attrs))
+        AND ($4::uuid[] IS NULL OR t.id = ANY($4::uuid[]))
+        AND (t.category_id IS NULL OR ($5 AND t.categorized_by <> 'user'))
+        AND NOT EXISTS (SELECT 1 FROM refund_links l WHERE l.refund_tx_id = t.id OR l.original_tx_id = t.id)
+      ORDER BY t.posted_on DESC, t.id DESC LIMIT 20000`,
+    [args.householdId, args.userId, PLAIN_KINDS, args.ids, args.replaceAuto === true],
+  );
+  if (rows.length === 0) return { categorised: 0, by: {} };
+  const said = await categoriseRows(
+    db,
+    args.householdId,
+    args.userId,
+    rows.map((r) => ({
+      narration: `${r.payee} ${r.memo}`.trim(),
+      payee: r.payee,
+      memo: r.memo,
+      amountMinor: BigInt(r.amount_minor),
+      postedOn: r.posted_on,
+      accountId: r.account_id ?? undefined,
+    })),
+    { hintSecret: args.secret },
+  );
+  const ids: string[] = [];
+  const cats: string[] = [];
+  const by: string[] = [];
+  const count: Record<string, number> = {};
+  rows.forEach((r, i) => {
+    const hit = said[i];
+    if (!hit?.categoryId || !hit.provenance) return;
+    ids.push(r.id);
+    cats.push(hit.categoryId);
+    by.push(toCategorizedBy(hit.provenance));
+    count[hit.provenance] = (count[hit.provenance] ?? 0) + 1;
+  });
+  if (ids.length > 0)
+    await db.query(
+      `UPDATE transactions t SET category_id = v.cat, categorized_by = v.how, updated_at = now()
+         FROM unnest($1::uuid[], $2::uuid[], $3::text[]) AS v(id, cat, how)
+        WHERE t.id = v.id AND t.household_id = $4 AND NOT ('category' = ANY(t.locked_attrs))
+          AND (t.category_id IS NULL OR ($5 AND t.categorized_by <> 'user'))`,
+      [ids, cats, by, args.householdId, args.replaceAuto === true],
+    );
+  return { categorised: ids.length, by: count };
 }

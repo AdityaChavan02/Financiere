@@ -34,12 +34,14 @@ const Body = z.object({
 
 export function registerVoiceDiagnostics(app: FastifyInstance, opts: { storageDir: string; prefix?: string }): void {
   const dir = join(opts.storageDir, "logs");
-  const file = join(dir, "voice-debug.jsonl");
+  // one file for each household: a household's log is read, downloaded and cleared by its own owner only
+  const fileOf = (householdId: string) => join(dir, `voice-${z.string().uuid().parse(householdId)}.jsonl`);
 
   app.register(
     async (r) => {
       r.post("/voice", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
         const a = requireAuth(request);
+        const file = fileOf(a.householdId);
         if (a.settings.voiceDiagnostics === false) return reply.code(204).send();
         const body = Body.parse(request.body);
         mkdirSync(dir, { recursive: true });
@@ -51,14 +53,14 @@ export function registerVoiceDiagnostics(app: FastifyInstance, opts: { storageDi
       });
 
       r.get("/voice", async (request) => {
-        requireRole(request, "owner");
+        const file = fileOf(requireRole(request, "owner").householdId);
         const text = existsSync(file) ? readFileSync(file, "utf8") : "";
         const limit = Math.min(Number((request.query as { limit?: string }).limit ?? 300) || 300, 2000);
         return { lines: text.split("\n").filter(Boolean).slice(-limit).map((l) => JSON.parse(l) as unknown) };
       });
 
       r.get("/voice/download", async (request, reply) => {
-        requireRole(request, "owner");
+        const file = fileOf(requireRole(request, "owner").householdId);
         const text = existsSync(file) ? readFileSync(file, "utf8") : "";
         return reply
           .header("content-type", "text/plain; charset=utf-8")
@@ -68,7 +70,7 @@ export function registerVoiceDiagnostics(app: FastifyInstance, opts: { storageDi
       });
 
       r.delete("/voice", async (request, reply) => {
-        requireRole(request, "owner");
+        const file = fileOf(requireRole(request, "owner").householdId);
         rmSync(file, { force: true });
         rmSync(`${file}.1`, { force: true });
         return reply.code(204).send();

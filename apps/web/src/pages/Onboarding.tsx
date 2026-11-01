@@ -542,7 +542,8 @@ export function OnboardingPage() {
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                   {trl("Choose one or more. We’ll use this list to help you match each statement. You can change it later.")}
                 </p>
-                <fieldset className="mt-6 min-h-0 flex-1">
+                {/* the list scrolls inside its own box; the box keeps its height so the note below never lies over it */}
+                <fieldset className="mt-6 min-w-0 shrink-0">
                   <legend className="mb-3 text-sm font-medium">{trl("Banks in India")}</legend>
                   <div className="grid max-h-64 items-start gap-2 overflow-y-auto pr-2 sm:grid-cols-2">
                     {BANKS.map((bank) => {
@@ -618,7 +619,7 @@ export function OnboardingPage() {
                     })}
                   </div>
                 </fieldset>
-                <p className="mt-4 flex gap-2 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-4 flex shrink-0 gap-2 text-xs leading-relaxed text-muted-foreground">
                   <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   These choices only help match statements. A bank may have several account types; no bank
                   connection or account is created. You’ll review each account before import.

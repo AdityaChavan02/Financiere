@@ -8,6 +8,11 @@ let queue: { t: number; ev: string; [k: string]: unknown }[] = [];
 let timer: number | undefined;
 const session = Math.random().toString(36).slice(2, 8);
 
+/** What is waiting to be sent belongs to the person who was signed in: it is dropped when someone else signs in. */
+export function resetVoiceLog(): void {
+  queue = [];
+}
+
 export function setVoiceLogEnabled(enabled: boolean): void {
   on = enabled;
   if (!enabled) queue = [];

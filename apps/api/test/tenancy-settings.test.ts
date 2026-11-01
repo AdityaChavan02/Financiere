@@ -166,6 +166,9 @@ describe("no household can reach another", () => {
     });
     await asA("POST", "/api/people", { name: "SECRET-MARKER person", relationship: "spouse" });
     await asA("POST", "/api/tags", { name: "SECRET-MARKER tag" });
+    // what A asked Warren and said into the microphone is A's alone, too
+    await asA("POST", "/api/agent/messages", { message: "how much did I spend on SECRET-MARKER payee" });
+    await asA("POST", "/api/diagnostics/voice", { session: "sess", events: [{ t: Date.now(), ev: "phrase_end", text: "SECRET-MARKER spoken words" }] });
     await asA("GET", "/api/accounts");
     await asA("GET", "/api/transactions?limit=50");
     await asA("GET", "/api/goals");
@@ -193,11 +196,46 @@ describe("no household can reach another", () => {
       "/api/plan",
       "/api/notifications",
       "/api/export/transactions.csv",
+      "/api/transactions/summary?q=SECRET-MARKER",
+      "/api/agent/conversations",
+      "/api/diagnostics/voice?limit=500",
+      "/api/diagnostics/voice/download",
+      "/api/categories",
+      "/api/merchants",
     ]) {
       const r = await b.req("GET", url);
       expect(r.body, url).not.toContain("SECRET-MARKER");
       for (const id of idsOfA) expect(r.body, `${url} leaked an id`).not.toContain(id);
     }
+  });
+
+  it("shows B nothing of A on any route that takes no id, whatever it is called", { timeout: 300_000 }, async () => {
+    const reads = routes.filter(
+      (r) =>
+        r.method === "GET" &&
+        r.url.startsWith("/api/") &&
+        !r.url.includes(":") &&
+        !r.url.includes("*") &&
+        !/\/(sso|passkey|logout|stream|openapi|docs)/.test(r.url),
+    );
+    expect(reads.length).toBeGreaterThan(80);
+    const leaks: string[] = [];
+    for (const r of reads) {
+      const res = await b.req("GET", r.url);
+      if (res.body.includes("SECRET-MARKER") || [...idsOfA].some((x) => res.body.includes(x))) leaks.push(`${r.url} -> ${res.statusCode}`);
+    }
+    expect(leaks).toEqual([]);
+  });
+
+  it("keeps each household's voice log apart: B cannot read, download or clear A's", async () => {
+    const own = await b.req("POST", "/api/diagnostics/voice", { session: "b", events: [{ t: Date.now(), ev: "phrase_end", text: "BETA words" }] });
+    expect(own.statusCode).toBe(204);
+    const seenByB = (await b.req("GET", "/api/diagnostics/voice")).body;
+    expect(seenByB).toContain("BETA words");
+    expect(seenByB).not.toContain("SECRET-MARKER");
+    expect((await b.req("DELETE", "/api/diagnostics/voice")).statusCode).toBe(204);
+    // A's log is still there after B cleared B's own
+    expect((await a.req("GET", "/api/diagnostics/voice")).body).toContain("SECRET-MARKER spoken words");
   });
 
   it("answers every id-taking route, by every method, with a refusal and changes nothing", {

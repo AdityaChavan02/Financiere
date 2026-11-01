@@ -9,12 +9,12 @@ import { useCallback, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { ApiError, api } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
-import { invalidateMoney, useAccounts } from "@/lib/queries";
+import { invalidateMoney, useAccounts, useMe } from "@/lib/queries";
 import { useSimpleMode } from "@/lib/simple-mode";
 import { useTheme } from "@/lib/theme";
 import { type Choice, choicesOf, runUiCommands, type UiCommand } from "@/lib/ui-commands";
 import { briefForSpeech, replyVoiceLanguage, speakReplies, speakReply, stopSpeaking } from "@/lib/voice";
-import { vlog } from "@/lib/voice-log";
+import { resetVoiceLog, vlog } from "@/lib/voice-log";
 import { spokenConfirmation } from "@/lib/voice-confirm";
 
 export interface Proposal {
@@ -71,6 +71,30 @@ export const useWarrenState = (): State =>
     () => state,
   );
 export const setHeard = (text: string) => set({ heard: text });
+
+const EMPTY: State = { turns: [], conversationId: undefined, busy: false, steps: [], heard: "" };
+/** Whose conversation this is: undefined until a person is known, null when nobody is signed in. */
+let conversationOwner: string | null | undefined;
+
+/**
+ * The conversation belongs to the person who had it. When a different person is signed in (or nobody is), whatever was said, the
+ * cards, the steps and the words being heard are dropped on the spot, whichever way the sign-out happened (menu, expired session,
+ * a new household created in the same window). Nothing of one person's conversation is ever drawn for another.
+ */
+export function followSignedInPerson(id: string | null): void {
+  if (conversationOwner === id) return;
+  const had = conversationOwner !== undefined;
+  conversationOwner = id;
+  if (!had) return;
+  inFlight?.abort();
+  stopSpeaking();
+  resetVoiceLog();
+  state = EMPTY;
+  // the screens that are showing the old conversation are told once this render is over
+  queueMicrotask(() => {
+    for (const l of listeners) l();
+  });
+}
 
 export const LOOKED: Record<string, string> = {
   "home.overview": "This month's overview",
@@ -322,6 +346,9 @@ export function useWarren(qc: QueryClient) {
   const simple = useSimpleMode();
   const accounts = useAccounts();
   const screenLanguage = useLanguage();
+  const me = useMe();
+  // a person with no session has no conversation; until the sign-in check answers, nothing is changed
+  if (!me.isPending) followSignedInPerson(me.data?.user.id ?? null);
   const s = useWarrenState();
   const ctx: Context = {
     navigate,

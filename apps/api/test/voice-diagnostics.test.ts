@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
@@ -20,7 +20,9 @@ describe("the voice log", () => {
   let close: () => Promise<void>;
   let c: Client;
   const dir = mkdtempSync(join(tmpdir(), "voice-log-"));
-  const file = join(dir, "logs", "voice-debug.jsonl");
+  // one file for each household: the only one here
+  const logs = () => (existsSync(join(dir, "logs")) ? readdirSync(join(dir, "logs")).filter((f) => /^voice-[0-9a-f-]{36}\.jsonl$/.test(f)) : []);
+  const file = () => join(dir, "logs", logs()[0] ?? "none");
 
   beforeAll(async () => {
     const f = await freshApp({ LOGIN_RATE_LIMIT_PER_MINUTE: "1000", STORAGE_DIR: dir });
@@ -40,7 +42,7 @@ describe("the voice log", () => {
       ],
     });
     expect(sent.statusCode).toBe(204);
-    const lines = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+    const lines = readFileSync(file(), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatchObject({ session: "abc123", ev: "phrase_end", text: "pay account # please", ms: 812 });
     expect(JSON.stringify(lines)).not.toContain("123456789012");
@@ -49,7 +51,7 @@ describe("the voice log", () => {
     // switched off: nothing more is written
     expect((await c.req("PATCH", "/api/settings", { set: { voiceDiagnostics: false } })).statusCode).toBe(200);
     await c.req("POST", "/api/diagnostics/voice", { session: "abc123", events: [{ t: Date.now(), ev: "more", text: "should not be kept" }] });
-    expect(readFileSync(file, "utf8")).not.toContain("should not be kept");
+    expect(readFileSync(file(), "utf8")).not.toContain("should not be kept");
     await c.req("PATCH", "/api/settings", { set: { voiceDiagnostics: true } });
   });
 
@@ -62,7 +64,7 @@ describe("the voice log", () => {
     expect((await app.inject({ method: "GET", url: "/api/diagnostics/voice", headers: { "x-financer-csrf": "1" } })).statusCode).toBe(401);
     expect((await app.inject({ method: "POST", url: "/api/diagnostics/voice", headers: { "x-financer-csrf": "1" }, payload: { session: "x", events: [] } })).statusCode).toBe(401);
     expect((await c.req("DELETE", "/api/diagnostics/voice")).statusCode).toBe(204);
-    expect(existsSync(file)).toBe(false);
+    expect(existsSync(file())).toBe(false);
   });
 
   it("limits what one request can write", async () => {

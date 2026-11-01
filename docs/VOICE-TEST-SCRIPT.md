@@ -27,6 +27,10 @@ Every answer says which dates it used. Say "last month", "this week", "in Octobe
 | Show my last 5 transactions | The newest five |
 | How am I doing on my budgets? | Budget progress |
 | What is my net worth? | Net worth |
+| How many of my transactions are uncategorised? | Count of payments with no category yet (all dates unless you say some) |
+| Show me the uncategorised payments | The newest of them |
+| How many accounts do I have? / How many bank accounts? | The count, with names |
+| How many categories do I have? | The count |
 | How much can I spend this month? | Left to spend |
 | What bills are due this week? | Bills to pay |
 
@@ -41,6 +45,8 @@ If it finds nothing it says so and tells you the dates it searched, so you can t
 | Add 300 to groceries yesterday | Card dated yesterday |
 | Record income of 50000 from salary | Money-in card |
 | Set a budget of 5000 for groceries | Budget card |
+| I want to set a budget of 20,000 for food and dining for December | Budget card for that month |
+| Set a budget of 20000 for next month, then answer "food and dining" when asked which category | Warren asks one short question; your short answer completes the request |
 | Set the groceries budget to 6000 for next month | Budget card for next month |
 | Copy last month's budget to this month | Budget copy card |
 | Create a category called Pets | Category card |
@@ -65,7 +71,7 @@ Goals, transfers and new accounts open the right page rather than making a card;
 1. Say "How much did I spend this month?". While Warren is answering, press **Esc** or **Stop**: the voice stops at once.
 2. Say a second thing right after the answer, without touching anything. It should be heard and answered.
 3. Stay silent for about 45 seconds: the microphone switches itself off and says so.
-4. Say "stop" or "cancel" while Warren is speaking: it stops.
+4. Say "stop" or "cancel" while Warren is speaking: it stops, and it also stops if you simply start talking over it. The microphone stays open while Warren speaks (louder sounds are needed), and anything that is only Warren's own voice coming back is dropped. Headphones make this most reliable.
 
 ## 5. The voice log (so errors can be found)
 

@@ -175,6 +175,8 @@ export const TransactionSummaryQuery = z.object({
   q: z.string().trim().max(100).optional(),
   /** words that count as much as the category does: a payment in the category OR with these words in its payee or note */
   alsoQ: z.string().trim().max(100).optional(),
+  /** "1": only the payments that have no category yet */
+  uncategorised: z.enum(["0", "1"]).optional(),
   direction: z.enum(["out", "in", "any"]).default("any"),
   group: z.enum(["none", "category", "payee"]).default("none"),
   top: z.coerce.number().int().min(1).max(50).default(5),

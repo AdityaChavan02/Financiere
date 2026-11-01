@@ -14,7 +14,9 @@ import { setHeard, stopWarren, useWarren } from "@/lib/warren";
 import {
   createVad,
   floatToPcm16,
+  isEcho,
   languageToHear,
+  lastSpokenText,
   looksComplete,
   microphoneProblem,
   rmsLevel,
@@ -144,10 +146,11 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
    * speaking, and the words so far appear in the box each time; when they pause, the whole phrase is read once more.
    */
   const beginPhrase = useCallback(
-    (first: Float32Array[]) => {
+    (first: Float32Array[], duringReply: boolean) => {
       const t0 = performance.now();
       let lastShown = "";
-      vlog("phrase_start", { lang: speakRef.current, preSamples: first.reduce((n, c) => n + c.length, 0) });
+      let stopped = false;
+      vlog("phrase_start", { lang: speakRef.current, preSamples: first.reduce((n, c) => n + c.length, 0), duringReply });
       const s = {
         pending: [...first],
         ready: api<{ id: string }>(`/api/speech/stream?lang=${speakRef.current}`, { method: "POST" }).then(
@@ -190,6 +193,13 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
               lastShown = heard;
               vlog("partial", { text: heard, afterMs: Math.round(performance.now() - t0) });
             }
+            // "stop" said while Warren is speaking or working stops it at once, without waiting for the pause
+            if (duringReply && !stopped && STOP_PHRASE.test(heard.trim())) {
+              stopped = true;
+              setText("");
+              stopAll("voice");
+              return;
+            }
             show(heard);
             // a pause after words that already read as a finished sentence ends the phrase sooner
             vadRef.current?.hint(looksComplete(heard));
@@ -207,14 +217,26 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
               const heard = (await post(`/api/speech/stream/${await s.ready}/end`, undefined)).trim();
               vlog("phrase_end", { text: heard, ms: Math.round(performance.now() - t0) });
               if (heard === "") {
-                setNote("I did not catch that. Say it again, or type it.");
+                if (!duringReply) setNote("I did not catch that. Say it again, or type it.");
                 return;
               }
+              if (stopped) return;
               // "stop", "cancel", "never mind": said alone, they stop Warren and are not sent as a question
               if (STOP_PHRASE.test(heard)) {
                 setText("");
                 stopAll("voice");
                 return;
+              }
+              if (duringReply) {
+                // Warren's own voice coming back is not a question
+                if (isEcho(heard, lastSpokenText())) {
+                  vlog("echo_ignored", { text: heard });
+                  setText("");
+                  return;
+                }
+                // a person speaking over Warren: it stops and listens
+                vlog("barge_in", { text: heard });
+                stopWarren();
               }
               show(heard);
               input.current?.focus();
@@ -292,13 +314,9 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
         let envelope = 0;
         node.onaudioprocess = (e) => {
           const raw = e.inputBuffer.getChannelData(0);
-          if (muted.current && !phrase) {
-            // Warren is working or speaking: its own voice must not be heard as a question
-            vad.reset();
-            preroll.length = 0;
-            return;
-          }
-          const level = rmsLevel(raw);
+          // while Warren works or speaks the microphone stays open, but a sound has to be louder to count (its own voice comes
+          // back faintly): what is heard then is "stop", an interruption, or an echo of Warren's own words, which is dropped
+          const level = rmsLevel(raw) * (muted.current ? 0.5 : 1);
           let peak = 0;
           for (let i = 0; i < raw.length; i++) peak = Math.max(peak, Math.abs(raw[i] as number));
           envelope = Math.max(peak, envelope * 0.995);
@@ -309,7 +327,7 @@ export function VoicePill({ variant = "floating" }: { variant?: "floating" | "do
           const verdict = vad.push(level, performance.now());
           if (verdict === "speech") lastHeardAt.current = Date.now();
           if (verdict === "speech" && !phrase) {
-            phrase = beginPhrase(preroll);
+            phrase = beginPhrase(preroll, muted.current);
             phraseSamples = preroll.reduce((n, c) => n + c.length, 0);
             preroll.length = 0;
           }

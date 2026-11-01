@@ -323,7 +323,21 @@ export async function systemVoice(lang: "en" | "hi"): Promise<SpeechSynthesisVoi
     list = speechSynthesis.getVoices();
   }
   const local = list.filter((v) => v.localService && v.lang.toLowerCase().startsWith(lang));
-  return local.find((v) => v.default) ?? local[0] ?? null;
+  return [...local].sort((a, b) => voiceScore(b) - voiceScore(a))[0] ?? null;
+}
+
+/**
+ * Which of this computer's own voices sounds best: the newer neural ones first, then the ones known to be softer; the old
+ * "Desktop" voices (David, Mark) last. Voices that send text to a server are never in the list this is applied to.
+ */
+export function voiceScore(v: { name: string; lang: string; default?: boolean }): number {
+  let score = 0;
+  if (/natural|neural/i.test(v.name)) score += 100;
+  if (/aria|jenny|sonia|libby|neerja|swara|heera|zira|hazel|susan|catherine/i.test(v.name)) score += 20;
+  if (/david|mark|james|george|ravi/i.test(v.name)) score -= 5;
+  if (v.lang.toLowerCase() === "en-in") score += 4;
+  if (v.default) score += 1;
+  return score;
 }
 
 /** Speaks with this computer's own voice, one sentence after the other, and resolves when done or stopped. */
@@ -339,6 +353,9 @@ async function speakWithSystem(
       const u = new SpeechSynthesisUtterance(part);
       u.voice = voice;
       u.lang = voice.lang || (lang === "hi" ? "hi-IN" : "en-IN");
+      // a little slower and softer than the default, which is what makes a computer voice sound hurried
+      u.rate = 0.93;
+      u.pitch = 0.98;
       u.onstart = () => speakingNow(true);
       u.onend = () => done();
       u.onerror = () => done();
@@ -349,6 +366,19 @@ async function speakWithSystem(
 }
 
 let speakSession = 0;
+let lastSpoken = "";
+
+/** What was last read aloud, so words picked up by the microphone that are Warren's own voice coming back can be told apart. */
+export const lastSpokenText = (): string => lastSpoken;
+
+/** True when what the microphone heard is (nearly) what Warren itself was saying: its own voice coming back, not a person. */
+export function isEcho(heard: string, spoken: string): boolean {
+  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  const h = words(heard);
+  const s = new Set(words(spoken));
+  if (h.length < 3 || s.size === 0) return false;
+  return h.filter((w) => s.has(w)).length / h.length >= 0.8;
+}
 
 /** A reply cut into pieces to speak one after the other: the first is made and heard while the rest are still being made. */
 export function splitForSpeech(text: string): string[] {
@@ -372,6 +402,7 @@ export function splitForSpeech(text: string): string[] {
  */
 export async function speakReply(text: string, lang: "en" | "hi"): Promise<void> {
   stopSpeaking();
+  lastSpoken = text;
   const session = ++speakSession;
   if (replyEngine() === "system") {
     const own = await systemVoice(lang);
@@ -423,7 +454,8 @@ export async function speakReply(text: string, lang: "en" | "hi"): Promise<void>
  * never stop.
  */
 export function briefForSpeech(text: string): string {
-  const t = text.trim();
+  // a question Warren asks to fill in a detail: the question only; the examples are on the screen
+  const t = text.trim().replace(/\s*For example:.*$/is, "");
   if (!t) return "";
   const lines = t
     .split("\n")

@@ -44,6 +44,25 @@ const CURRENCY_WORDS: Record<string, string> = {
 /** Words that start a request rather than name its subject: left out when looking for the thing's name in the sentence. */
 const REQUEST_WORDS = ["add", "set", "make", "create", "new", "please", "pls", "kindly", "budget", "limit", "cap", "monthly", "per", "month", "a", "an", "the", "my", "to", "for", "of", "at", "is", "be", "i", "want", "need", "would", "like"];
 
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/** The month a request is about: "next month", "for December", "in March 2027", or this month when none is said. */
+export function monthSaid(text: string, today: string): string {
+  const t = text.toLowerCase();
+  if (/\bnext month\b/.test(t)) return nextMonth(today);
+  if (/\b(?:last|previous) month\b/.test(t)) return prevMonth(today);
+  const m = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+(?:of\s+)?(20\d{2}))?/.exec(t);
+  if (m && /\b(?:in|for|of|during|to|on|into)\b/.test(t)) {
+    const index = MONTH_NAMES.findIndex((n) => n.startsWith((m[1] as string).slice(0, 3)));
+    const thisYear = Number(today.slice(0, 4));
+    const now = Number(today.slice(5, 7)) - 1;
+    // a month already gone this year means the one coming
+    const year = m[2] ? Number(m[2]) : index < now ? thisYear + 1 : thisYear;
+    return `${year}-${String(index + 1).padStart(2, "0")}`;
+  }
+  return month(today);
+}
+
 export async function runWrite(intent: string, text: string, lk: Lookups): Promise<Outcome> {
   switch (intent) {
     case "set_budget": {
@@ -52,7 +71,7 @@ export async function runWrite(intent: string, text: string, lk: Lookups): Promi
       const cat = findInText(text, cats, REQUEST_WORDS);
       if (!cat) return { ask: `Which category is the budget for? For example: ${list(cats)}.` };
       if (!amount) return { ask: `How much a month for ${cat.name}?` };
-      const when = /\bnext month\b/i.test(text) ? nextMonth(lk.today) : month(lk.today);
+      const when = monthSaid(text, lk.today);
       return {
         call: { name: "budget.set", args: { month: when, categoryId: cat.id, amountMinor: amount.minor.toString() } },
         say: `Set the ${cat.name} budget for ${when} to ${rupees(amount.minor)}.`,

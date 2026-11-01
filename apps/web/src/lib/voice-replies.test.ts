@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   briefForSpeech,
+  isEcho,
+  voiceScore,
   STOP_PHRASE,
   replyVoice,
   replyVoiceLanguage,
@@ -158,5 +160,22 @@ describe("what is worth reading aloud, and what stops it", () => {
   it("takes a spoken stop for a stop, and nothing else", () => {
     for (const s of ["stop", "Stop.", "stop it", "cancel", "never mind", "that's enough", "okay stop", "ruko"]) expect(STOP_PHRASE.test(s), s).toBe(true);
     for (const s of ["stop paying rent", "how much did I spend", "add 450 for coffee", "cancel my subscription to netflix"]) expect(STOP_PHRASE.test(s), s).toBe(false);
+  });
+
+  it("speaks a question that asks for a detail without the list of examples", () => {
+    expect(briefForSpeech("Which category is the budget for? For example: Cash withdrawal, Education, Entertainment, Fees & charges.")).toBe("Which category is the budget for?");
+  });
+
+  it("tells Warren's own voice coming back from a person", () => {
+    const said = "Your net worth is nine lakh seventy six thousand rupees, less nothing you owe.";
+    expect(isEcho("Your net worth is nine lakh seventy six thousand", said)).toBe(true);
+    expect(isEcho("how many accounts do I have", said)).toBe(false);
+    expect(isEcho("stop", said)).toBe(false);
+  });
+
+  it("prefers the softer and newer voices on the computer", () => {
+    const v = (name: string, lang = "en-US") => ({ name, lang });
+    expect(voiceScore(v("Microsoft Zira Desktop"))).toBeGreaterThan(voiceScore(v("Microsoft David Desktop")));
+    expect(voiceScore(v("Microsoft Aria (Natural) - English"))).toBeGreaterThan(voiceScore(v("Microsoft Zira Desktop")));
   });
 });

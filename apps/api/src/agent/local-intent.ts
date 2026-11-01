@@ -53,6 +53,28 @@ function lastUser(messages: ChatMessage[]): { text: string; index: number } {
   return { text: "", index: -1 };
 }
 
+/** The questions Warren asks when a detail of a request is missing (see runners.ts). */
+const MISSING_DETAIL =
+  /^(?:Which category is the budget for|How much a month for|How much was it|Which category should|Which bill|You have no bills|What should the (?:category|tag) be called|What is the merchant called|Which payee should the rule be for)/;
+
+/**
+ * A short answer to the question Warren just asked ("food and dining") is joined to the request it answers ("set a budget of
+ * 20,000 for next month"), so the whole request is read again with the missing detail in it. A sentence that is a request of its
+ * own is left alone.
+ */
+export function withEarlierRequest(messages: ChatMessage[], index: number, text: string): string {
+  const t = text.trim();
+  if (t.split(/\s+/).length > 12 || /^(?:what|how|when|which|who|open|go|show|switch|turn|stop|cancel|never ?mind|add|create|delete|set|copy|make|move|change)\b/i.test(t)) return text;
+  let out = text;
+  for (let i = index - 1, hops = 0; i >= 1 && hops < 3; i -= 2, hops++) {
+    const asked = messages[i];
+    const earlier = messages[i - 1];
+    if (asked?.role !== "assistant" || asked.tool_calls?.length || !MISSING_DETAIL.test(asked.content) || earlier?.role !== "user") break;
+    out = `${earlier.content} ${out}`;
+  }
+  return out;
+}
+
 function results(messages: ChatMessage[], after: number): Json[] {
   const out: Json[] = [];
   for (const m of messages.slice(after + 1)) {
@@ -233,7 +255,8 @@ export class LocalIntentClient implements LlmClient {
   ) {}
 
   async chat(messages: ChatMessage[], _tools: ToolSpec[]): Promise<LlmReply> {
-    const { text, index } = lastUser(messages);
+    const { text: said, index } = lastUser(messages);
+    const text = withEarlierRequest(messages, index, said);
     const seen = results(messages, index);
     let intent = detectIntent(text);
     // a request to switch the rules off, to send data out, or to empty the household is refused before anything reads it.

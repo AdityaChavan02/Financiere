@@ -14,6 +14,7 @@ export interface SummaryQuery {
   accountId?: string;
   categoryId?: string;
   alsoQ?: string;
+  uncategorised?: string;
   from?: string;
   to?: string;
   q?: string;
@@ -63,6 +64,7 @@ export async function summariseTransactions(db: Queryable, a: SummaryQuery): Pro
     where.push(sql.replace("?", `$${params.length}`));
   };
   if (a.accountId) add("t.account_id = ?", a.accountId);
+  if (a.uncategorised === "1") where.push("t.category_id IS NULL");
   const likesOf = (words: string) =>
     words
       .split("|")

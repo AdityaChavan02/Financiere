@@ -97,7 +97,8 @@ export function extractDecimal(text: string): string | null {
   return m ? (m[1] as string) : null;
 }
 
-const norm = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+// "&" is read as "and" on both sides: a spoken "food and dining" is the category "Food & dining"
+const norm = (s: string) => s.toLowerCase().normalize("NFKC").replace(/&/g, " and ").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 
 // words people use for what a household may have named differently
 const GROUPS: string[][] = [
@@ -147,7 +148,11 @@ export function findInText<T extends Named>(text: string, items: T[], skip: stri
     if (!n) continue;
     let score = 0;
     if (t.includes(` ${n} `)) score = 100 + n.length;
-    else if (n.split(" ").some((w) => w.length > 2 && words.includes(w))) score = 60;
+    else if (n.split(" ").some((w) => w.length > 2 && words.includes(w))) {
+      // the more of the name was said, the better the match ("food and dining" is Food & dining, not Dining out)
+      const parts = n.split(" ").filter((w) => w !== "and");
+      score = 60 + Math.round((parts.filter((w) => words.includes(w)).length / Math.max(parts.length, 1)) * 20);
+    }
     else if (n.split(" ").some((w) => w.length > 4 && words.some((x) => x.length > 4 && distance(w, x) <= (Math.min(w.length, x.length) >= 8 ? 2 : 1)))) score = 50;
     else {
       const group = GROUPS.find((g) => g.some((w) => words.includes(w)) && g.some((w) => n.split(" ").includes(w) || n.includes(w)));

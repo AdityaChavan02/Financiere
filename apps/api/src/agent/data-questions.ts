@@ -24,7 +24,7 @@ export interface Period {
   label: string;
 }
 
-export type Metric = "recurring" | "total" | "count" | "average" | "biggest" | "smallest" | "last" | "list" | "top" | "compare" | "balance" | "saved";
+export type Metric = "entities" | "recurring" | "total" | "count" | "average" | "biggest" | "smallest" | "last" | "list" | "top" | "compare" | "balance" | "saved";
 
 export interface DataQuery {
   metric: Metric;
@@ -45,6 +45,10 @@ export interface DataQuery {
   oldest?: boolean;
   /** asked as a yes or no ("did I pay the rent"): the answer starts with one */
   yesNo?: boolean;
+  /** only the payments that have no category yet */
+  uncategorised?: boolean;
+  /** "how many accounts do I have": what is counted, and which kind of account */
+  entity?: { what: "accounts" | "categories"; kind?: string };
   /** words that count as much as the category: a payment with them in its payee or note is covered too */
   alsoTerms?: string[];
   /** the names of every category covered, for saying it back */
@@ -181,7 +185,7 @@ export function periodBefore(p: Period, today: string): Period {
 
 // ---- words
 
-const norm = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+const norm = (s: string) => s.toLowerCase().normalize("NFKC").replace(/&/g, " and ").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 
 type Cat = Named & { kind?: string; parentId?: string | null };
 
@@ -315,6 +319,8 @@ function payeeTerms(t: string, taken: string[]): string[] {
   return out.slice(0, 4);
 }
 
+const ENTITY = /\b(?:how many|number of|count(?: of)?)\s+(?:of\s+)?(?:my\s+|the\s+|our\s+)?(?:(bank|savings|credit card|cash|current|active|different|separate)\s+)?(accounts?|categories)\b/;
+const UNCATEGORISED = /\b(?:un-?categori[sz]ed|not (?:yet )?categori[sz]ed|(?:without|with no|missing|lacking|lacks?|no|needs?) (?:a |any )?categor(?:y|ies))\b/;
 const FUTURE_OR_CAPACITY = /\b(owe|debts?|liabilit|loans?|can i spend|safe to spend|left to spend|available to spend|can i afford|should i|will i|going to|upcoming|due|overdue|next month|budget|goal|plan|retire|independen|net worth|networth|assets|invest(?:ment)?s?)\b/;
 const QUESTION_START = /^(?:how|what|which|who|whom|when|where|why|did|do|does|have|has|was|were|is|are|am|can|show|list|tell|give|find|count|total|compare|whats|what's|biggest|largest|highest|lowest|smallest|top|break)\b/;
 const ANALYTIC = /\b(spen[dt]|spending|paid|pay|earn(?:ed)?|received|income|salary|expense|expenses|cost|bought|buy|purchase|purchases|transactions?|payments?|biggest|largest|highest|lowest|smallest|average|total|how many|how much|top|most|compare|balance|saved|save|savings|orders?|ordered|bills?|subscriptions?|recurring|repeating|emis?)\b/;
@@ -332,6 +338,16 @@ export function parseDataQuery(raw: string, today: string, cats: Cat[], accts: (
   const statement = /^(?:i|we)\b/.test(t) && !t0.endsWith("?") && !/^(?:i|we)\s+(?:spent|paid|earned|received)\b.*\b(?:how|what|which)\b/.test(t);
   const asked = t0.endsWith("?") || QUESTION_START.test(t) || (!statement && !/\b\d{3,}\b/.test(t));
   if (!asked || !ANALYTIC.test(t)) return null;
+
+  // "how many accounts do I have": a count of the household's own things, not of payments
+  const counted = ENTITY.exec(t);
+  if (counted && !/\b(?:spent|spend|paid|pay|transactions?|payments?|bought|earned)\b/.test(t)) {
+    const what = /^account/.test(counted[2] as string) ? "accounts" : "categories";
+    const kindWord = (counted[1] ?? "").trim();
+    const kind = kindWord === "bank" || kindWord === "current" || kindWord === "savings" ? "bank" : kindWord === "credit card" ? "credit_card" : kindWord === "cash" ? "cash" : undefined;
+    return { metric: "entities", direction: "any", terms: [], categoryIds: [], period: null, defaulted: false, entity: { what, ...(kind ? { kind } : {}) }, n: 1 };
+  }
+  const uncategorised = UNCATEGORISED.test(t);
 
   let period = parsePeriod(t, today);
   const { list: matched, loose } = matchCategories(t, cats);
@@ -392,6 +408,10 @@ export function parseDataQuery(raw: string, today: string, cats: Cat[], accts: (
     usePeriod = left ?? { from: startOfMonth(today as never), to: today, label: "this month" };
     before = right && right.label !== usePeriod.label ? right : periodBefore(usePeriod, today);
     period = usePeriod;
+  } else if (uncategorised) {
+    // the payments still waiting for a category, wherever they are in time unless dates were said
+    usePeriod = period;
+    if (!/\b(?:expenses?|spend|spending|paid|bought)\b/.test(t) && !wantsIn) direction = "any";
   } else if (!usePeriod && (metric === "average" || (habitual && (metric === "total" || metric === "count")))) {
     // "what do I spend on rent": a habit, so a few months, not the part of this one so far
     usePeriod = { from: addMonths(today, -3), to: today, label: "the last 3 months" };
@@ -409,13 +429,19 @@ export function parseDataQuery(raw: string, today: string, cats: Cat[], accts: (
   // a spoken word that is only a category word is the category, not a payee
   if (matched.length) terms = terms.filter((x) => !matched.some((c) => SYNONYMS.some(([re, w]) => re.test(norm(c.name)) && w.includes(x))));
   if (/^(?:what(?:'s| is)|show)\s+my\s+(?:salary|income)\b/.test(t)) terms = category ? [] : ["salary"];
+  // "uncategorised" is a state, not a payee
+  if (uncategorised)
+    terms = terms
+      .map((x) => x.split(" ").filter((w) => !/categor|^(?:without|missing|lacking|lacks|no|need|needs|yet|any)$/.test(w)).join(" "))
+      .filter(Boolean);
   return {
     metric,
     direction: metric === "saved" ? "any" : direction,
     terms,
     ...(category ? { category } : {}),
     categoryIds: matched.map((c) => c.id),
-    ...(loose.length ? { alsoTerms: loose } : {}),
+    ...(uncategorised ? { uncategorised: true } : {}),
+    ...(loose.length && !uncategorised ? { alsoTerms: loose } : {}),
     ...(matched.length > 1 ? { categoryNames: matched.map((c) => c.name) } : {}),
     ...(account ? { account } : {}),
     period: usePeriod,
@@ -430,6 +456,7 @@ export function parseDataQuery(raw: string, today: string, cats: Cat[], accts: (
 
 /** The registry reads the query needs: one summary over everything that matches (two for a comparison). */
 export function readsFor(q: DataQuery): { name: string; args: Record<string, unknown> }[] {
+  if (q.metric === "entities") return [{ name: q.entity?.what === "categories" ? "category.list" : "account.list", args: {} }];
   if (q.metric === "balance") return [{ name: "account.list", args: {} }];
   if (q.metric === "recurring") return [{ name: "recurring.list", args: { status: "active" } }];
   const summary = (p: Period | null) => ({
@@ -438,6 +465,7 @@ export function readsFor(q: DataQuery): { name: string; args: Record<string, unk
       ...(q.terms.length ? { q: q.terms.join("|") } : {}),
       ...(q.categoryIds.length ? { categoryId: q.categoryIds.join(",") } : {}),
       ...(q.alsoTerms?.length && q.categoryIds.length ? { alsoQ: q.alsoTerms.join("|") } : {}),
+      ...(q.uncategorised ? { uncategorised: "1" } : {}),
       ...(q.account ? { accountId: q.account.id } : {}),
       ...(p ? { from: p.from, to: p.to } : {}),
       direction: q.metric === "compare" && q.direction === "any" ? "out" : q.direction,
@@ -501,6 +529,7 @@ function covering(q: DataQuery): string {
     const extra = (q.alsoTerms ?? []).filter((x) => !names.toLowerCase().includes(x));
     bits.push(`${extra.length ? "in" : "under"} ${names}${extra.length ? ` (or named ${extra.map((x) => `"${x}"`).join(" or ")})` : ""}`);
   }
+  if (q.uncategorised) bits.push("with no category");
   if (q.terms.length) bits.push(`matching ${q.terms.map((x) => `"${x}"`).join(" or ")}`);
   if (q.account) bits.push(`in ${q.account.name}`);
   return bits.join(" ");
@@ -514,6 +543,21 @@ const said = (p: Period | null, verb: string): string => {
 
 /** The answer to a query, from what the reads returned (in the order they were asked), in plain sentences. */
 export function composeData(q: DataQuery, seen: Json[], currency: string, today: string): string {
+  if (q.metric === "entities") {
+    if (q.entity?.what === "categories") {
+      const c = seen.find((r) => "categories" in r) as { categories: { parentId?: string | null }[] } | undefined;
+      if (!c) return "I could not read your categories just now.";
+      const top = c.categories.filter((x) => !x.parentId).length;
+      return `You have ${plural(c.categories.length, "category", "categories")}, ${top} of them at the top level.`;
+    }
+    const a = seen.find((r) => "accounts" in r) as { accounts: { name: string; kind?: string; archived?: boolean }[] } | undefined;
+    if (!a) return "I could not read your accounts just now.";
+    const live = a.accounts.filter((x) => !x.archived);
+    const pick = q.entity?.kind ? live.filter((x) => x.kind === q.entity?.kind) : live;
+    const label = q.entity?.kind === "bank" ? "bank account" : q.entity?.kind === "credit_card" ? "credit card" : q.entity?.kind === "cash" ? "cash account" : "account";
+    if (pick.length === 0) return `You have no ${label}s yet.`;
+    return pick.length <= 6 ? `You have ${plural(pick.length, label)}: ${pick.map((x) => x.name).join(", ")}.` : `You have ${plural(pick.length, label)}.`;
+  }
   if (q.metric === "balance") {
     const a = seen.find((r) => "accounts" in r) as { accounts: { name: string; balanceMinor?: string; currency?: string; archived?: boolean }[] } | undefined;
     if (!a) return "I could not read your accounts just now.";

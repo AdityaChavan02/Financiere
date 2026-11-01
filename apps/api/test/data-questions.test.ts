@@ -189,6 +189,24 @@ describe("Warren answers from the records", () => {
     expect(r).toContain("₹320.00");
   });
 
+  it("counts the payments that have no category yet, not a payee called \"uncategorised\"", async () => {
+    const wallet = c.json<{ accounts: { id: string; name: string }[] }>(await c.req("GET", "/api/accounts")).accounts.find((a) => a.name === "Wallet")?.id as string;
+    await tx(wallet, "2025-04-02", -120, "Corner Shop");
+    await tx(wallet, "2025-04-03", -80, "Chai Stall");
+    for (const q of ["How many of my transactions are uncategorized?", "how many transactions have no category", "show me the uncategorised payments"]) {
+      const r = (await ask(q)).reply;
+      expect(r, q).toMatch(/with no category/);
+      expect(r, q).not.toMatch(/found no/i);
+    }
+    expect((await ask("How many of my transactions are uncategorized?")).reply).toMatch(/\b2 transactions with no category/); // the coffee payment found its category by itself
+  });
+
+  it("counts accounts and categories the household has", async () => {
+    expect((await ask("How many accounts do I have right now?")).reply).toMatch(/You have 3 accounts: .*HDFC Savings/);
+    expect((await ask("How many bank accounts do I have?")).reply).toMatch(/You have 1 bank account: HDFC Savings/);
+    expect((await ask("how many categories do I have")).reply).toMatch(/You have \d+ categories/);
+  });
+
   it("does not take over what the other readers answer", async () => {
     expect((await ask("How much can I spend this month?")).reply).toMatch(/left to spend/);
     const added = await ask("add 450 for coffee");

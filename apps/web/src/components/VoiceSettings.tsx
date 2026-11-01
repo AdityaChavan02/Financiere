@@ -228,7 +228,7 @@ export function VoiceSettings() {
             </div>
             <Switch aria-labelledby="voice-log-label" checked={logOn} onCheckedChange={(on) => void setLog(on)} />
           </div>
-          {me.data?.user.role === "owner" ? (
+          {me.data ? (
             <div className="mt-3 flex flex-wrap gap-2">
               <Button asChild variant="secondary" size="sm">
                 <a href="/api/diagnostics/voice/download" download="voice-log.jsonl">

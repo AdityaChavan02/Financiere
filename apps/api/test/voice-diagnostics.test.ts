@@ -67,6 +67,25 @@ describe("the voice log", () => {
     expect(existsSync(file())).toBe(false);
   });
 
+  it("is one log for each person: two people in one household never read each other's", async () => {
+    const inv = await c.req("POST", "/api/members/invitations", { email: "second@example.com", role: "member" });
+    const token = c.json<{ path: string }>(inv).path.split("token=")[1] as string;
+    const second = new Client(app);
+    expect((await second.req("POST", "/api/auth/accept-invitation", { token, name: "Second", password: "a perfectly long password" })).statusCode).toBeLessThan(300);
+    await c.req("POST", "/api/diagnostics/voice", { session: "own", events: [{ t: Date.now(), ev: "phrase_end", text: "FIRST person's words" }] });
+    await second.req("POST", "/api/diagnostics/voice", { session: "two", events: [{ t: Date.now(), ev: "phrase_end", text: "SECOND person's words" }] });
+    const mine = (await c.req("GET", "/api/diagnostics/voice")).body;
+    const theirs = (await second.req("GET", "/api/diagnostics/voice")).body;
+    expect(mine).toContain("FIRST person's words");
+    expect(mine).not.toContain("SECOND person's words");
+    expect(theirs).toContain("SECOND person's words");
+    expect(theirs).not.toContain("FIRST person's words");
+    expect((await second.req("GET", "/api/diagnostics/voice/download")).body).not.toContain("FIRST");
+    // clearing one's own leaves the other's
+    expect((await second.req("DELETE", "/api/diagnostics/voice")).statusCode).toBe(204);
+    expect((await c.req("GET", "/api/diagnostics/voice")).body).toContain("FIRST person's words");
+  });
+
   it("limits what one request can write", async () => {
     const tooMany = Array.from({ length: 101 }, () => ({ t: Date.now(), ev: "x" }));
     expect((await c.req("POST", "/api/diagnostics/voice", { session: "s", events: tooMany })).statusCode).toBe(400);

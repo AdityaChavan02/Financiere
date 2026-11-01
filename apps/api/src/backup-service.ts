@@ -184,7 +184,7 @@ export async function openBackup(file: Buffer, passphrase: string): Promise<Back
   const tag = file.subarray(o, o + 16);
   o += 16;
   const key = await deriveKey(passphrase, salt);
-  const d = createDecipheriv("aes-256-gcm", key, nonce);
+  const d = createDecipheriv("aes-256-gcm", key, nonce, { authTagLength: 16 });
   d.setAAD(MAGIC);
   d.setAuthTag(tag);
   try {

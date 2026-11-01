@@ -87,7 +87,7 @@ export class FieldCipher {
 
   decryptBuffer(sealed: Buffer, context: string): Buffer {
     if (sealed.length < 28) throw new Error("Ciphertext too short");
-    const decipher = createDecipheriv("aes-256-gcm", this.key, sealed.subarray(0, 12));
+    const decipher = createDecipheriv("aes-256-gcm", this.key, sealed.subarray(0, 12), { authTagLength: 16 });
     decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(sealed.subarray(12, 28));
     return Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]);
@@ -105,7 +105,7 @@ export class FieldCipher {
     if (!sealed.startsWith("v1.")) throw new Error("Unsupported ciphertext version");
     const data = Buffer.from(sealed.slice(3), "base64url");
     if (data.length < 12 + 16) throw new Error("Ciphertext too short");
-    const decipher = createDecipheriv("aes-256-gcm", this.key, data.subarray(0, 12));
+    const decipher = createDecipheriv("aes-256-gcm", this.key, data.subarray(0, 12), { authTagLength: 16 });
     decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(data.subarray(12, 28));
     return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString("utf8");

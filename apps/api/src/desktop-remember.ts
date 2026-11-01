@@ -40,7 +40,7 @@ export function sealToken(key: Buffer, token: string): Buffer {
 export function openToken(key: Buffer, blob: Buffer): string | null {
   if (blob.length < 1 + 12 + 16 || blob[0] !== FORMAT) return null;
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key, blob.subarray(1, 13));
+    const decipher = createDecipheriv("aes-256-gcm", key, blob.subarray(1, 13), { authTagLength: 16 });
     decipher.setAAD(AAD);
     decipher.setAuthTag(blob.subarray(blob.length - 16));
     return Buffer.concat([decipher.update(blob.subarray(13, blob.length - 16)), decipher.final()]).toString(

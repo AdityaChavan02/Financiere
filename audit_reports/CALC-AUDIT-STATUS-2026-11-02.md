@@ -65,3 +65,31 @@ yet. The number above is "reproduced by a test", not "confirmed wrong by an acco
 ## Still to do
 Budgets, the screen and Warren numbers (the reviewer for these stopped at the limit before writing a test), the
 investments core file, and the database ledger check.
+
+## Budgets, home and reports (reviewer report, 02/11/2026)
+Tests: `apps/api/test/audit-budgets-*.test.ts` (33 tests, all green; defects are `it.fails`). Full report: `audit_reports/calc-budgets.md`.
+Reproduced by a test, not yet decided. Items marked OWNER DECISION change a figure the household already sees.
+
+| ID | Sev | Where | What the test shows | Decision |
+|---|---|---|---|---|
+| F-B1 | S1 | `routes/home.ts:275-277` | Left to spend ignores bills to pay outside a budget; the screen says it subtracts them. 316.55 expected, 356.55 shown | OWNER DECISION: an existing test enshrines the current figure |
+| F-B4 | S1 | `budget-service.ts:113`, `due-service.ts:55` | A suggested, unconfirmed match counts as spent and as a bill to pay. 0.00 shown, 50.00 expected | fix once the match is confirmed |
+| F-B2 | S2 | `due-service.ts:70`, `home.ts:216` | Overdue ignores the grace days that recurring uses | fix |
+| F-B3 | S2 | `home.ts:216-227`, `:339` | Projected balance excludes overdue bills; lowest point includes them | fix |
+| F-B5 / F-B5b | S2 | `budget-service.ts:111-120`, `home.ts:94-120`, `routes/reports.ts:209,224` | A row dated tomorrow is in budget spending but not in total spent or cash flow | fix |
+| F-B7 | S3 | `routes/budgets.ts:117` | Copy with overwrite does not replace next month's income | fix |
+| F-B8 | S3 | `budget-service.ts:174`, `routes/budgets.ts:186` | "Usually about X a month" averages only months with spending | OWNER DECISION: wording |
+| F-B9 | S3 | `Dashboard.tsx:93,202,205` | 19.997% saving rate reads "20%" but is not marked at target | fix |
+| F-B10 | S3 | `Dashboard.tsx:344` | Three equal slices read 33/33/33 = 99% | fix |
+
+Not covered by this reviewer: linked refunds, multiple currencies, splits, insight thresholds, fiscal-year and net-worth reports, non-default time zones.
+
+## Ledger database check (read-only, 02/11/2026): `audit_reports/calc-ledger-db.md`
+- Stored totals match the transactions on all 16 accounts; no orphan rows; transfers net to zero (77 pairs).
+- Balances differ from opening plus transactions on 2 accounts, by design (a property valuation and holdings).
+- 1,464 non-transfer rows have no category.
+- **The same statements were imported into two households.** 471 transactions match between household 1 and household 5 on account-independent amount and date. This is not a leak between people, but if both households are yours, the figures are counted twice when combined. Deleting either copy needs your yes.
+- The 27,142.41 gap against the statement: 16,961.41 is the uncovered period from 02/04/2026 to 31/08/2026; 10,181.00 is a date mismatch (the books are compared at 17/10 against a statement closing on 14/10).
+
+## Stray file
+`/tmp/dbg.txt` was created by mistake by the budgets reviewer. It is outside the repo and empty. Deleting it needs your yes.

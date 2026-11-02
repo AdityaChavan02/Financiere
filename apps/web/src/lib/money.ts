@@ -4,6 +4,7 @@
  */
 import {
   DEFAULT_CURRENCY,
+  exponentOf,
   formatDateIndia,
   formatLocale,
   formatMoney,
@@ -21,8 +22,7 @@ export function fmt(
 
 /** Compact form for charts and tight spaces: 1.2L / 3.4Cr in INR, 1.2K / 3.4M elsewhere. */
 export function fmtCompact(minor: string | bigint, currency: string): string {
-  const exp = currency === "JPY" || currency === "KRW" ? 0 : 2;
-  const value = Number(BigInt(minor)) / 10 ** exp;
+  const value = Number(BigInt(minor)) / 10 ** exponentOf(currency);
   const abs = Math.abs(value);
   const sign = value < 0 ? "−" : "";
   const locale = formatLocale(currency);
@@ -63,7 +63,7 @@ export function parseAmountText(text: string, currency: string): bigint | null {
 
 export function minorToInputText(minor: bigint, currency: string): string {
   const abs = minor < 0n ? -minor : minor;
-  const exp = currency === "JPY" || currency === "KRW" ? 0 : currency === "KWD" || currency === "BHD" ? 3 : 2;
+  const exp = exponentOf(currency);
   if (exp === 0) return abs.toString();
   const unit = 10n ** BigInt(exp);
   return `${abs / unit}.${(abs % unit).toString().padStart(exp, "0")}`;

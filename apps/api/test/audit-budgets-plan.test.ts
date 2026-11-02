@@ -199,7 +199,7 @@ describe("typical spend", () => {
 
 describe("bills set aside against a budget", () => {
   // F-B4
-  failing("F-B4: a bill whose payment is already spent (a suggested match) is not set aside a second time", async () => {
+  it("F-B4 (fixed): a bill whose payment is already spent (a suggested match) is not set aside a second time", async () => {
     // Electricity: budget 100.00 this month. Bill 50.00 due today, paid today by a 50.00 debit already in spending.
     // Free = 100.00 - 50.00 spent - 0 still to pay = 50.00. The app says 0 (50.00 taken twice).
     const e = await cat("Electricity");

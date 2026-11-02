@@ -3,7 +3,7 @@
  * invented: a detail that is not in the sentence, or that matches nothing in the household's own lists, comes back empty and
  * the caller asks for it. Amounts go through the one money reader (`parseMinor`) so a number is read the same everywhere.
  */
-import { parseMinor } from "@financer/core";
+import { exponentOf, parseMinor } from "@financer/core";
 import { asciiDigits, hindiAmountIn } from "./numbers-hi.js";
 import { marathiAmountIn } from "./numbers-mr.js";
 
@@ -82,13 +82,15 @@ export function extractAmount(text: string, currency = "INR"): Amount | null {
     }
     if (best) break;
   }
-  if (best) return { minor: BigInt(best.n) * 100n, span: best.span };
+  // minor units of this currency: 100 to a rupee, 1 to a yen, 1000 to a dinar
+  const unit = 10n ** BigInt(exponentOf(currency));
+  if (best) return { minor: BigInt(best.n) * unit, span: best.span };
   // spoken Hindi or Hinglish: "चार सौ पचास", "char sau pachas", "ek lakh", "dedh sau rupaye"
   const hi = hindiAmountIn(t);
-  if (hi) return { minor: BigInt(hi.rupees) * 100n, span: hi.span };
+  if (hi) return { minor: BigInt(hi.rupees) * unit, span: hi.span };
   // spoken Marathi: "चारशे पन्नास", "charshe pannas", "दीडशे", "साडे तीनशे"
   const mr = marathiAmountIn(t);
-  return mr ? { minor: BigInt(mr.rupees) * 100n, span: mr.span } : null;
+  return mr ? { minor: BigInt(mr.rupees) * unit, span: mr.span } : null;
 }
 
 /** A number that is not money (an exchange rate, a rate of interest): the first decimal in the sentence. */

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { trl } from "@/lib/i18n";
+import { useMe } from "@/lib/queries";
 import { describeInput, isMoneyAction } from "@/lib/voice";
 import { LOOKED, stepLabel, useWarren } from "@/lib/warren";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ function followUps(looked: string[], proposals: number): string[] {
 export function WarrenTurns({ showStarters = true }: { showStarters?: boolean }) {
   const qc = useQueryClient();
   const w = useWarren(qc);
+  const currency = useMe().data?.household.currency ?? "INR";
   const end = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on new content
   useEffect(() => {
@@ -150,7 +152,7 @@ export function WarrenTurns({ showStarters = true }: { showStarters?: boolean })
                       </p>
                     ) : null}
                     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                      {describeInput(p.input).map((r) => (
+                      {describeInput(p.input, currency).map((r) => (
                         <div key={r.label} className="contents">
                           <dt className="text-muted-foreground">{r.label}</dt>
                           <dd className="break-words">{r.value}</dd>

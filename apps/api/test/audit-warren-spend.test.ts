@@ -99,7 +99,7 @@ describe("refunds", () => {
 
   // F-W1: definitions.ts "Spent: money that went out, less refunds in the same expense categories". Warren's total
   // counts only the debits (transaction.summary direction "out" sums amount < 0), so the refund is not taken off.
-  it.fails("F-W1: Warren's spent this month takes the refund off, as Home and the budget do", async () => {
+  it("F-W1 (fixed): Warren's spent this month takes the refund off, as Home and the budget do", async () => {
     await reset();
     const buy = await tx(hdfc, day1, "-200000", { categoryId: groceries });
     const back = await tx(hdfc, day1, "50000", { payee: "Refund" });

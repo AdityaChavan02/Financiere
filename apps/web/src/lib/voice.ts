@@ -4,6 +4,8 @@
  * rule can be tested on its own. Nothing in this file touches the network.
  */
 
+import { exponentOf } from "@financer/core";
+
 const ENABLED_KEY = "financiere.voice.enabled";
 export const VOICE_SETTINGS_EVENT = "financiere:voice-settings-changed";
 
@@ -142,11 +144,19 @@ export function microphoneProblem(err: unknown): string {
   return "The microphone could not be started. You can type here instead.";
 }
 
-/** An amount shown in rupees from its minor-unit text, or null when the text is not a whole number. */
-const rupees = (minor: string): string | null =>
-  /^-?\d+$/.test(minor)
-    ? `${minor.startsWith("-") ? "−" : ""}₹${(Math.abs(Number(minor)) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : null;
+/** An amount shown in its currency from its minor-unit text (rupees, yen, dinars: each with its own decimal places), or null when the text is not a whole number. */
+const money = (minor: string, currency: string): string | null => {
+  if (!/^-?\d+$/.test(minor)) return null;
+  const exp = exponentOf(currency);
+  const abs = Math.abs(Number(minor)) / 10 ** exp;
+  const text = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: exp,
+    maximumFractionDigits: exp,
+  }).format(abs);
+  return `${minor.startsWith("-") ? "−" : ""}${text}`;
+};
 
 const HIDDEN = new Set(["id", "accountId", "categoryId", "runId", "householdId", "userId", "via"]);
 const LABEL: Record<string, string> = {
@@ -161,14 +171,14 @@ const LABEL: Record<string, string> = {
 };
 
 /** The fields of a prepared action as lines a person can read, with money in rupees and no internal ids. */
-export function describeInput(input: Record<string, unknown>): { label: string; value: string }[] {
+export function describeInput(input: Record<string, unknown>, currency = "INR"): { label: string; value: string }[] {
   const out: { label: string; value: string }[] = [];
   for (const [k, v] of Object.entries(input)) {
     if (HIDDEN.has(k) || v === null || v === undefined || v === "") continue;
     const text =
       typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : null;
     if (text === null) continue;
-    const shown = /Minor$/.test(k) ? (rupees(text) ?? text) : text;
+    const shown = /Minor$/.test(k) ? (money(text, currency) ?? text) : text;
     out.push({
       label: LABEL[k] ?? k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()),
       value: shown.slice(0, 200),

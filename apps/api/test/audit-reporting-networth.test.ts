@@ -63,7 +63,7 @@ async function newHousehold() {
     await app.pool.query(`DELETE FROM ${t} WHERE household_id = $1`, [hh]);
   return shared;
 }
-type H = NonNullable<typeof shared>;
+type H = { c: Client; userId: string; hh: string };
 
 const mkAccount = async (h: H, body: Record<string, unknown>) => {
   const r = await h.c.req("POST", "/api/accounts", { openingBalanceMinor: "0", openingDate: "2025-01-01", currency: "INR", ...body });

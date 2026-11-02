@@ -47,7 +47,7 @@ describe("amounts read from a sentence: a quantity before its unit", () => {
 describe("spelled-out amounts in a currency with no paise", () => {
   // F-W9: the words path multiplies by 100 whatever the currency (`BigInt(best.n) * 100n`), so a spelled yen amount is
   // 100 times too large while the digit path ("5000", above) is right. The household's own currency is passed in.
-  it.fails("F-W9: 'five thousand' in yen is 5000 yen, not 500000", () => {
+  it("F-W9 (fixed): 'five thousand' in yen is 5000 yen, not 500000", () => {
     expect(minor("five thousand", "JPY")).toBe(5000n);
   });
 });
@@ -121,7 +121,7 @@ describe("the one-line answer for a question about spending", () => {
 
   // F-W11: composeData prints every amount as rupees-with-paise: Number(minor) / 100 with two decimals, whatever the
   // currency. A household in yen is told it spent "¥50" for 5,000 yen.
-  it.fails("F-W11: a yen total reads back as yen (5,000), not as 50", () => {
+  it("F-W11 (fixed): a yen total reads back as yen (5,000), not as 50", () => {
     const q: DataQuery = {
       metric: "total",
       direction: "out",

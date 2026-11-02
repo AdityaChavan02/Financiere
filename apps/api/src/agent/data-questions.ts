@@ -10,7 +10,7 @@
  *
  * It reads English. A sentence it does not understand as a question about records returns null and the other readers get it.
  */
-import { addDays, endOfMonth, startOfMonth } from "@financer/core";
+import { addDays, endOfMonth, exponentOf, startOfMonth } from "@financer/core";
 
 export interface Named {
   id: string;
@@ -517,7 +517,7 @@ interface Summary {
 type Json = Record<string, unknown>;
 
 const rupees = (minor: bigint, currency: string) =>
-  new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(minor) / 100);
+  new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(minor) / 10 ** exponentOf(currency));
 const abs = (n: bigint) => (n < 0n ? -n : n);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

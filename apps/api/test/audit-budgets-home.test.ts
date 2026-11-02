@@ -162,7 +162,7 @@ describe("overdue and the 3-day grace", () => {
   });
 
   // F-B2
-  failing("F-B2: the home screen counts a bill inside its grace days as overdue, unlike the recurring screen", async () => {
+  it("F-B2 (fixed): the home screen counts a bill inside its grace days as overdue, unlike the recurring screen", async () => {
     const h = await home();
     const summary = c.json<{ overdueCount: number }>(await c.req("GET", "/api/recurring/summary"));
     expect(h.overview.overdueCount).toBe(summary.overdueCount);
@@ -172,7 +172,7 @@ describe("overdue and the 3-day grace", () => {
 
 describe("coming up: the same money in every figure", () => {
   // F-B3
-  failing("F-B3: the projected balance and the lowest point in the same window agree (the overdue bill is in one and not the other)", async () => {
+  it("F-B3 (fixed): the projected balance and the lowest point in the same window agree (the overdue bill is in one and not the other)", async () => {
     const h = await home();
     const d7 = h.comingUp.windows.d7;
     // the only moves are the bills: overdue Gas (10.00) and Water board (40.00), both on today.

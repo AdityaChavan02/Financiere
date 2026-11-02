@@ -55,7 +55,7 @@ describe("currencies with other decimal places", () => {
   // F-W5: packages/core EXPONENTS say OMR, JOD, TND have 3 decimals and VND, CLP, ISK, UGX have none. minorToInputText
   // hard-codes 0 for JPY/KRW and 3 for KWD/BHD only, so every other currency is taken as 2 decimals. The box then shows
   // 12.345 OMR as 123.45 and 500000 VND as 5000.00, and the next blur stores the wrong figure.
-  it.fails("F-W5: the amount box shows the same figure that is stored, for every currency", () => {
+  it("F-W5 (fixed): the amount box shows the same figure that is stored, for every currency", () => {
     for (const cur of CURRENCIES) {
       const sample = cur === "INR" || cur === "USD" ? 123456n : 12345n;
       const shown = minorToInputText(sample, cur);
@@ -64,24 +64,24 @@ describe("currencies with other decimal places", () => {
     }
   });
 
-  it.fails("F-W5: 12.345 Omani rial is shown as 12.345 in the amount box", () => {
+  it("F-W5 (fixed): 12.345 Omani rial is shown as 12.345 in the amount box", () => {
     expect(minorToInputText(12345n, "OMR")).toBe("12.345");
   });
 
-  it.fails("F-W5: 500000 Vietnamese dong is shown as 500000 in the amount box", () => {
+  it("F-W5 (fixed): 500000 Vietnamese dong is shown as 500000 in the amount box", () => {
     expect(minorToInputText(500000n, "VND")).toBe("500000");
   });
 
   // F-W6: the compact axis label (fmtCompact) divides by 100 for every currency that is not JPY or KRW, so the label
   // for an amount is 10 or 100 times too small beside the tooltip (fmt, which uses the right decimals).
-  it.fails("F-W6: the chart axis label for 12.345 Omani rial reads about 12, as the tooltip does", () => {
+  it("F-W6 (fixed): the chart axis label for 12.345 Omani rial reads about 12, as the tooltip does", () => {
     const axis = fmtCompact(12345n, "OMR").replace(/\D/g, "");
     const tooltip = fmt(12345n, "OMR").replace(/\D/g, "");
     expect(tooltip.startsWith("12")).toBe(true);
     expect(axis).toBe("12");
   });
 
-  it.fails("F-W6: the chart axis label for 500000 dong reads about 500K, as the tooltip does", () => {
+  it("F-W6 (fixed): the chart axis label for 500000 dong reads about 500K, as the tooltip does", () => {
     const axis = fmtCompact(500000n, "VND").replace(/\D/g, "");
     expect(axis).toBe("500");
   });

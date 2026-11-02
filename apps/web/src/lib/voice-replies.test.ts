@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   briefForSpeech,
+  describeInput,
   isEcho,
   voiceScore,
   STOP_PHRASE,
@@ -177,5 +178,11 @@ describe("what is worth reading aloud, and what stops it", () => {
     const v = (name: string, lang = "en-US") => ({ name, lang });
     expect(voiceScore(v("Microsoft Zira Desktop"))).toBeGreaterThan(voiceScore(v("Microsoft David Desktop")));
     expect(voiceScore(v("Microsoft Aria (Natural) - English"))).toBeGreaterThan(voiceScore(v("Microsoft Zira Desktop")));
+  });
+
+  it("shows a confirm card's amount in the household's currency, with its own decimal places", () => {
+    expect(describeInput({ amountMinor: "-4500000" }, "INR")).toEqual([{ label: "Amount", value: "−₹45,000.00" }]);
+    expect(describeInput({ amountMinor: "-500000" }, "JPY")[0]?.value).toMatch(/^−¥\s?500,000$|^−JP¥\s?500,000$|^−￥\s?500,000$/);
+    expect(describeInput({ amountMinor: "-12345" }, "OMR")[0]?.value).toMatch(/12\.345/);
   });
 });

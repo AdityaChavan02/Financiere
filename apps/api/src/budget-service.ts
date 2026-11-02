@@ -110,7 +110,8 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
         WHERE o.household_id = $1 AND o.status = 'scheduled' AND s.status = 'active'
           AND s.kind IN ('bill','subscription','installment') AND trim(s.currency) = $2
           AND o.due_on >= ($3 || '-01')::date AND o.due_on < (($3 || '-01')::date + interval '1 month')
-          AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state = 'confirmed')`,
+          -- a suggested match means the payment is already in the transactions (counted as spent): not to be set aside twice
+          AND NOT EXISTS (SELECT 1 FROM recurring_allocations x WHERE x.occurrence_id = o.id AND x.state IN ('suggested','confirmed'))`,
       [a.householdId, a.currency, month],
     ),
     db.query<{ n: string }>(

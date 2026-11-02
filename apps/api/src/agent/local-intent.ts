@@ -14,7 +14,7 @@ import { isManipulative, REFUSAL } from "./guard.js";
 import { type Learned, matchLearned } from "./learned.js";
 import { type DataQuery, composeData, looksLikeDataQuestion, parseDataQuery, readsFor, widenReads } from "./data-questions.js";
 import { type Lookups, runWrite } from "./runners.js";
-import { addDays, DEFAULT_CURRENCY, endOfMonth, parseMinor, startOfMonth, todayIn } from "@financer/core";
+import { addDays, DEFAULT_CURRENCY, endOfMonth, exponentOf, parseMinor, startOfMonth, todayIn } from "@financer/core";
 import type { ChatMessage, LlmClient, LlmReply, ToolCall, ToolSpec } from "./llm.js";
 
 type Json = Record<string, unknown>;
@@ -26,7 +26,7 @@ const call = (name: string, args: Json = {}): ToolCall => ({
 });
 
 function money(minor: unknown, currency: string): string {
-  const n = Number(BigInt(String(minor ?? "0"))) / 100;
+  const n = Number(BigInt(String(minor ?? "0"))) / 10 ** exponentOf(currency);
   return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     style: "currency",
     currency,

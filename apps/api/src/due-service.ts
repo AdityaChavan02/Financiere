@@ -7,6 +7,7 @@
  * yet confirmed, it is "looks paid": asked about, not called late.
  */
 import type pg from "pg";
+import { addDays } from "@financer/core";
 
 /** Kinds of recurring item that are money going out (the rest is income). */
 export const PAY_KINDS = new Set(["bill", "subscription", "installment"]);
@@ -24,6 +25,8 @@ export interface DueRow {
   notifyDays: number;
   /** the amount of a payment that looks like this one, waiting for a yes */
   looksPaidMinor: string | null;
+  /** the days after the due date before a bill is late (set on the bill) */
+  graceDays: number;
   overdue: boolean;
 }
 
@@ -42,10 +45,11 @@ export async function dueItems(
     amount: string;
     currency: string;
     notify_days: number;
+    grace_days: number;
     looks_paid: string | null;
   }>(
     `SELECT o.id, s.id AS series_id, s.name, s.kind, to_char(o.due_on,'YYYY-MM-DD') AS due_on,
-            COALESCE(o.expected_minor, s.amount_minor)::text AS amount, trim(s.currency) AS currency, s.notify_days,
+            COALESCE(o.expected_minor, s.amount_minor)::text AS amount, trim(s.currency) AS currency, s.notify_days, s.grace_days,
             (SELECT x.allocated_minor::text FROM recurring_allocations x
               WHERE x.occurrence_id = o.id AND x.state = 'suggested' LIMIT 1) AS looks_paid
        FROM recurring_occurrences o JOIN recurring_series s ON s.id = o.series_id
@@ -67,7 +71,9 @@ export async function dueItems(
     currency: r.currency,
     notifyDays: r.notify_days,
     looksPaidMinor: r.looks_paid,
-    overdue: r.due_on < today,
+    graceDays: r.grace_days,
+    // late only after the bill's grace days, as the recurring list counts it
+    overdue: today > addDays(r.due_on, r.grace_days),
   }));
 }
 

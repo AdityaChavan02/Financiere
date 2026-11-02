@@ -108,6 +108,11 @@ export async function summariseTransactions(db: Queryable, a: SummaryQuery): Pro
   const dir = a.direction === "out" ? "AND t.amount_minor < 0" : a.direction === "in" ? "AND t.amount_minor > 0" : "";
   const top = Math.min(Math.max(a.top, 1), 50);
 
+  // a confirmed refund offsets the purchase it undoes: spending is the purchases less those offsets, as on Home and in budgets.
+  // The offset is taken only for purchases in the same set (the same dates, accounts, categories and words)
+  const refundOffset = `COALESCE((SELECT sum(l.amount_minor) FROM refund_links l JOIN transactions t ON t.id = l.original_tx_id
+     WHERE l.state = 'confirmed' AND ${all} ${dir}), 0)`;
+
   const totals = await db.query<{
     n: string;
     out_n: string;
@@ -120,7 +125,7 @@ export async function summariseTransactions(db: Queryable, a: SummaryQuery): Pro
     `SELECT count(*)::text AS n,
             count(*) FILTER (WHERE t.amount_minor < 0)::text AS out_n,
             count(*) FILTER (WHERE t.amount_minor > 0)::text AS in_n,
-            sum(-t.amount_minor) FILTER (WHERE t.amount_minor < 0)::text AS out_sum,
+            (COALESCE(sum(-t.amount_minor) FILTER (WHERE t.amount_minor < 0), 0) - ${refundOffset})::text AS out_sum,
             sum(t.amount_minor) FILTER (WHERE t.amount_minor > 0)::text AS in_sum,
             to_char(min(t.posted_on),'YYYY-MM-DD') AS first_on, to_char(max(t.posted_on),'YYYY-MM-DD') AS last_on
        FROM transactions t WHERE ${all}`,
@@ -151,9 +156,12 @@ export async function summariseTransactions(db: Queryable, a: SummaryQuery): Pro
   let groups: Summary["groups"] = [];
   if (a.group === "category") {
     const g = await db.query<{ cid: string | null; name: string | null; total: string; n: string }>(
-      `SELECT t.category_id AS cid, c.name, sum(abs(t.amount_minor))::text AS total, count(*)::text AS n
+      `SELECT cid, name, total, n FROM (SELECT t.category_id AS cid, c.name,
+              (sum(abs(t.amount_minor)) - COALESCE((SELECT sum(l.amount_minor) FROM refund_links l JOIN transactions o ON o.id = l.original_tx_id
+                  WHERE l.state = 'confirmed' AND o.category_id IS NOT DISTINCT FROM t.category_id AND ${all.replace(/\bt\./g, "o.")} ${dir.replace(/\bt\./g, "o.")}), 0))::text AS total,
+              count(*)::text AS n
          FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-        WHERE ${all} ${dir} GROUP BY t.category_id, c.name ORDER BY sum(abs(t.amount_minor)) DESC LIMIT ${top}`,
+        WHERE ${all} ${dir} GROUP BY t.category_id, c.name) g ORDER BY total::numeric DESC LIMIT ${top}`,
       params,
     );
     groups = g.rows.map((r) => ({ key: r.cid ?? "none", name: r.name ?? "No category yet", totalMinor: r.total, count: Number(r.n) }));

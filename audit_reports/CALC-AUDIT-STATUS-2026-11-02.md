@@ -93,3 +93,29 @@ Not covered by this reviewer: linked refunds, multiple currencies, splits, insig
 
 ## Stray file
 `/tmp/dbg.txt` was created by mistake by the budgets reviewer. It is outside the repo and empty. Deleting it needs your yes.
+
+## Screen maths and Warren's numbers (reviewer report, 02/11/2026)
+Tests: `apps/api/test/audit-warren-spend.test.ts`, `apps/api/test/audit-warren-amounts.test.ts`, `apps/web/src/lib/audit-screens-money.test.ts` (40 tests, green; defects are `it.fails`). Full report: `audit_reports/calc-screens-warren.md`.
+Warren agrees with Home and the budgets on a plain month, and the INR amount reading is right (20,000; 2,00,000; 2 lakh; 1.5k; 5 cr; Rs 450/-). Dates and periods in Asia/Kolkata are right.
+
+| ID | Sev | Where | What the test shows | Decision |
+|---|---|---|---|---|
+| F-W1 | S1 | `transaction-summary-service.ts:108,120-123` | Warren's "spent" ignores a linked refund: 2,000 shown, 1,500 on Home and in budgets | fix |
+| F-W3 | S1 | `transaction-summary-service.ts:83-86` | A split bill: Warren says 1,000 under Groceries; the budget has 600 | fix |
+| F-W4 | S1 | Warren and Home | A USD 100 payment at 83: Home 8,300; Warren 100 (summed as rupees) | fix |
+| F-W5 | S1 | `web/src/lib/money.ts:64-70`, `packages/core/src/money.ts:14-59` | Amount box wrong for OMR, JOD, TND, VND, CLP, ISK, UGX: OMR 12.345 shows 123.45 | fix |
+| F-W2 | S2 | Warren spend | One-time purchases counted: 2,300 shown, 2,000 on Home | fix |
+| F-W6 | S2 | `money.ts:25` | Chart axis labels 10–100 times off for those currencies | fix |
+| F-W7 | S2 | `voice.ts:146-149,164`, `WarrenTurns.tsx:153` | Confirm card always says Rs, whatever the currency | fix |
+| F-W8 | S2 | `slots.ts:54-56` | "bought 2 kg onions for 80" reads 2 | fix |
+| F-W9 | S2 | `slots.ts:85,88,91` | Spelled amounts ×100 for zero-decimal currencies: "five thousand" JPY becomes 500,000 | fix |
+| F-W10 | S2 | `data-questions.ts:664-675` | "Which category has most transactions" lists Salary at 2000% of spending | fix |
+| F-W11 | S2 | `data-questions.ts:519-520`, `local-intent.ts:28-34`, `Dashboard.tsx:564-569` | JPY totals divided by 100 | fix |
+| F-W12 | S2 | `Accounts.tsx:530-533`, `data-questions.ts:564-575` | All-accounts balance includes accounts left out of net worth | OWNER DECISION: which total is the one |
+| F-W14 | S2 | `data-questions.ts:636-637` | "About Rs 10,000 a month" from two weeks of data | fix: state the period |
+| F-W13 | S3 | Warren wording | A negative total reads "you have -Rs 49,00,000" | wording |
+
+Not covered by this reviewer: tax and GST figures, net-worth figures (see the reporting audit), statement and OCR amounts, Hindi and Marathi beyond the cases read.
+
+## Overall state
+Four reviewers finished with findings (ledger, budgets, screens and Warren, plus the earlier partial ones). About 40 known-defect expectations now reproduce; each is a claim by a reviewer, not yet confirmed by an expert. Several are S1, and they all need fixing in a separate, tested change. No product code has changed in this audit.

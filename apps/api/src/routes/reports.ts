@@ -222,9 +222,10 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
             FROM ${FLOW_FROM} LEFT JOIN root r ON r.id = l.category_id
            WHERE l.household_id = $1 AND (l.amount_minor < 0 OR c.kind = 'expense')
              AND l.posted_on >= $2::date AND l.posted_on <= ($2::date + interval '1 month' - interval '1 day')
+             AND l.posted_on <= $4::date
              AND ($3::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($3::uuid)))
            GROUP BY r.root_id ORDER BY ${F.spent} DESC LIMIT 12`,
-        [a.householdId, `${thisMonth}-01`, a.userId],
+        [a.householdId, `${thisMonth}-01`, a.userId, today],
       ),
       pool.query<{ n: string }>(
         `SELECT count(*)::text AS n FROM transactions

@@ -57,6 +57,8 @@ export async function spendByMonth(
   viewerId: string,
   fromMonth: string,
   toMonth: string,
+  /** rows dated after this day are not spent yet: they are left out (the current month counts up to today) */
+  asOf: string | null = null,
 ) {
   await refreshAnalyticsRollup(db, householdId);
   const { rows } = await db.query<{ month: string; category_id: string | null; net: string }>(
@@ -67,8 +69,9 @@ export async function spendByMonth(
         AND l.posted_on < (($3 || '-01')::date + interval '1 month')
         AND (c.id IS NULL OR c.kind <> 'income')
         AND ($4::uuid IS NULL OR l.account_id IS NULL OR l.account_id IN (SELECT visible_accounts($4::uuid)))
+        AND ($5::date IS NULL OR l.posted_on <= $5::date)
       GROUP BY 1, 2`,
-    [householdId, fromMonth, toMonth, viewerId],
+    [householdId, fromMonth, toMonth, viewerId, asOf],
   );
   const byMonth = new Map<string, Map<string | null, bigint>>();
   for (const r of rows) {
@@ -133,7 +136,7 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
       "SELECT month, category_id, amount_minor::text FROM budgets WHERE household_id = $1 AND month >= $2 AND month <= $3",
       [a.householdId, earliest, month],
     ),
-    spendByMonth(db, a.householdId, a.userId, earliest, month),
+    spendByMonth(db, a.householdId, a.userId, earliest, month, today),
   ]);
   const budgetsBy = new Map<string, Map<string, bigint>>(); // month -> category -> amount
   for (const r of budgetRows.rows) {
@@ -168,12 +171,13 @@ export async function computeBudgetMonth(db: Db, a: BudgetViewer, month: string)
     billsByCat.set(b.category_id, (billsByCat.get(b.category_id) ?? 0n) + BigInt(b.amt));
   const billsAttr = attributeSpend(billsByCat, parentOf, new Set(thisBudget.keys()));
 
-  // typical month: median of the previous six months' attributed spend for each budgeted category
+  // typical month: median of the previous months' attributed spend for each budgeted category, quiet months counted as zero
+  // (a category with no spending at all in the window has no typical month)
   const typical = new Map<string, bigint>();
   const prior = monthsBetween(shiftMonth(month, -a.settings.budgetHistoryMonths), month);
   for (const cat of thisBudget.keys()) {
-    const vals = prior.map((m) => attributedFor(m).byBudgetedCategory.get(cat) ?? 0n).filter((v) => v > 0n);
-    if (vals.length > 0) typical.set(cat, medianMinor(vals));
+    const vals = prior.map((m) => attributedFor(m).byBudgetedCategory.get(cat) ?? 0n);
+    if (vals.some((v) => v > 0n)) typical.set(cat, medianMinor(vals));
   }
 
   const lines = [...thisBudget.entries()].map(([categoryId, budget]) => {

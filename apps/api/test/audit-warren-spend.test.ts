@@ -122,7 +122,7 @@ describe("one-time purchases", () => {
     expect(h.oneTimeMinor).toBe("30000");
   });
 
-  it.fails("F-W2: Warren's spent this month leaves a one-time purchase out, as Home's spent does", async () => {
+  it("F-W2 (fixed): Warren's spent this month leaves a one-time purchase out, as Home's spent does", async () => {
     await reset();
     await tx(hdfc, day1, "-200000", { categoryId: groceries });
     await tx(hdfc, day1, "-30000", { categoryId: dining, kind: "one_time" });

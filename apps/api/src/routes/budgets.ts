@@ -4,6 +4,7 @@
  * ledger, so it can never disagree with the transactions.
  */
 import {
+  monthsBetween,
   BudgetInput,
   MinorString,
   medianMinor,
@@ -114,8 +115,9 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
     const inc = await pool.query(
       `INSERT INTO budget_months (household_id, month, expected_income_minor)
        SELECT household_id, $3, expected_income_minor FROM budget_months WHERE household_id = $1 AND month = $2
-       ON CONFLICT DO NOTHING`,
-      [a.householdId, body.from, body.to],
+       ON CONFLICT (household_id, month) DO UPDATE SET expected_income_minor = EXCLUDED.expected_income_minor
+         WHERE $4::boolean`,
+      [a.householdId, body.from, body.to, body.overwrite],
     );
     await audit(pool, request, "budget.copy", "budget", `${body.from}>${body.to}`, { lines: res.rowCount });
     return { copied: res.rowCount ?? 0, incomeCopied: (inc.rowCount ?? 0) > 0 };
@@ -166,25 +168,28 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
     const a = requireAuth(request);
     const { month } = MonthQuery.parse(request.query);
     const from = shiftMonth(month, -a.settings.budgetHistoryMonths);
-    const spend = await spendByMonth(pool, a.householdId, a.userId, from, previousMonth(month));
+    const spend = await spendByMonth(pool, a.householdId, a.userId, from, previousMonth(month), todayIn(a.settings.timezone));
     const budgeted = await pool.query<{ category_id: string }>(
       "SELECT category_id FROM budgets WHERE household_id = $1 AND month = $2",
       [a.householdId, month],
     );
     const have = new Set(budgeted.rows.map((r) => r.category_id));
-    const perCat = new Map<string, bigint[]>();
-    for (const m of spend.values()) {
-      for (const [cat, v] of m) {
-        // a month of more refunds than purchases is not a typical cost
-        if (!cat || have.has(cat) || v <= 0n) continue;
-        const list = perCat.get(cat) ?? [];
-        list.push(v);
-        perCat.set(cat, list);
-      }
-    }
-    const suggestions = [...perCat.entries()]
-      .filter(([, v]) => v.length >= 2)
-      .map(([categoryId, v]) => ({ categoryId, typicalMinor: medianMinor(v).toString(), months: v.length }))
+    // the typical cost is the median over the months of history, quiet months counted as zero (the same rule as the budget
+    // screen); a category needs spending in at least two of those months to be suggested at all
+    const window = monthsBetween(from, month);
+    const cats = new Set<string>();
+    for (const m of spend.values()) for (const [cat, v] of m) if (cat && !have.has(cat) && v > 0n) cats.add(cat);
+    const suggestions = [...cats]
+      .map((categoryId) => {
+        const vals = window.map((m) => {
+          const v = spend.get(m)?.get(categoryId) ?? 0n;
+          // a month of more refunds than purchases is not a typical cost
+          return v > 0n ? v : 0n;
+        });
+        return { categoryId, vals, months: vals.filter((v) => v > 0n).length };
+      })
+      .filter((x) => x.months >= 2)
+      .map((x) => ({ categoryId: x.categoryId, typicalMinor: medianMinor(x.vals).toString(), months: x.months }))
       .sort((x, y) => (BigInt(y.typicalMinor) > BigInt(x.typicalMinor) ? 1 : -1))
       .slice(0, 12);
     return { month, suggestions };

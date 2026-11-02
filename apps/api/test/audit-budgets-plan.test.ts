@@ -174,7 +174,7 @@ describe("copying a budget to the next month", () => {
   });
 
   // F-B7
-  failing("F-B7: asking to overwrite a copy also replaces next month's expected income (the route says it never overwrites unless asked)", async () => {
+  it("F-B7 (fixed): asking to overwrite a copy also replaces next month's expected income (overwrite means overwrite)", async () => {
     const next = shift(month, 1);
     await c.req("PUT", "/api/budgets/income", { month: next, expectedIncomeMinor: "250000" });
     await c.req("POST", "/api/budgets/copy", { from: month, to: next, overwrite: true });
@@ -184,7 +184,7 @@ describe("copying a budget to the next month", () => {
 
 describe("typical spend", () => {
   // F-B8
-  failing("F-B8: a typical month is the median of the six months before, zeros included (budget-service.ts:170), not of the months with spending", async () => {
+  it("F-B8 (fixed): a typical month is the median of the six months before, zeros included, not of the months with spending", async () => {
     // Typical. Spent 50.00 in M-2 and 50.00 in M-1 and nothing in the other four of the six months M-6..M-1.
     // Median of [0,0,0,0,5000,5000] = (0 + 0) / 2 = 0.
     const t = await cat("Typical");

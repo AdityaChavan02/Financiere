@@ -151,6 +151,8 @@ describe("Warren answers from the records", () => {
   it("ranks categories and payees", async () => {
     const cat = (await ask("Which category did I spend the most on last month?")).reply;
     expect(cat.split("\n")[1]).toContain("Rent");
+    // money in (the salary) is never a category of spending, whatever else is on record
+    expect(cat).not.toContain("Salary");
     const payee = (await ask("who did I pay the most last month")).reply;
     expect(payee.split("\n")[1]).toContain("House rent");
   });

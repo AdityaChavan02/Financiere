@@ -468,7 +468,8 @@ export function readsFor(q: DataQuery): { name: string; args: Record<string, unk
       ...(q.uncategorised ? { uncategorised: "1" } : {}),
       ...(q.account ? { accountId: q.account.id } : {}),
       ...(p ? { from: p.from, to: p.to } : {}),
-      direction: q.metric === "compare" && q.direction === "any" ? "out" : q.direction,
+      // a comparison or a ranking of spending counts money out only (money in is never a category of spending)
+      direction: (q.metric === "compare" || q.metric === "top") && q.direction === "any" ? "out" : q.direction,
       group: q.metric === "top" ? (q.groupBy ?? "category") : "none",
       top: Math.min(Math.max(q.n, 1), 50),
     },
@@ -562,7 +563,9 @@ export function composeData(q: DataQuery, seen: Json[], currency: string, today:
     const a = seen.find((r) => "accounts" in r) as { accounts: { name: string; balanceMinor?: string; currency?: string; archived?: boolean }[] } | undefined;
     if (!a) return "I could not read your accounts just now.";
     const live = a.accounts.filter((x) => !x.archived && x.balanceMinor !== undefined);
-    const pick = q.account ? live.filter((x) => x.name === q.account?.name) : live;
+    // the total is of the accounts that count in net worth and reports (a named account is always answered)
+    const counted = live.filter((x) => !(x as { excludeFromReports?: boolean }).excludeFromReports);
+    const pick = q.account ? live.filter((x) => x.name === q.account?.name) : counted;
     if (pick.length === 0) return "I found no account like that.";
     if (pick.length === 1) {
       const x = pick[0] as { name: string; balanceMinor: string; currency?: string };
@@ -570,8 +573,11 @@ export function composeData(q: DataQuery, seen: Json[], currency: string, today:
     }
     const sameCurrency = pick.every((x) => (x.currency ?? currency) === currency);
     const total = pick.reduce((sum, x) => sum + BigInt(x.balanceMinor as string), 0n);
+    // a total below zero is money owed (cards, loans), never money the household has
+    const lead =
+      !sameCurrency ? "Your accounts:" : total < 0n ? `Across ${plural(pick.length, "account")} you owe ${rupees(-total, currency)} more than you hold:` : `Across ${plural(pick.length, "account")} you have ${rupees(total, currency)}:`;
     return [
-      sameCurrency ? `Across ${plural(pick.length, "account")} you have ${rupees(total, currency)}:` : "Your accounts:",
+      lead,
       ...pick.map((x) => `• ${x.name}: ${rupees(BigInt(x.balanceMinor as string), x.currency ?? currency)}`),
     ].join("\n");
   }
@@ -634,7 +640,10 @@ export function composeData(q: DataQuery, seen: Json[], currency: string, today:
       if (rowsN === 0) return none();
       const p = q.period as Period;
       const months = Math.max(1, Math.round((Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000 / 30.44));
-      return `${when ? `Over${when}` : "Overall"}${what ? ` ${what}` : ""} you ${dirWord} ${rupees(sumM, currency)} in ${plural(rowsN, "transaction")}: about ${rupees(sumM / BigInt(months), currency)} a month and ${rupees(sumM / BigInt(rowsN), currency)} each.${tail}`;
+      // a period shorter than a month is not called "a month": it is said as the period it is
+      const spanDays = Math.round((Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000) + 1;
+      const perMonth = spanDays >= 27 ? ` about ${rupees(sumM / BigInt(months), currency)} a month and` : "";
+      return `${when ? `Over${when}` : "Overall"}${what ? ` ${what}` : ""} you ${dirWord} ${rupees(sumM, currency)} in ${plural(rowsN, "transaction")}:${perMonth} ${rupees(sumM / BigInt(rowsN), currency)} each.${tail}`;
     }
     case "biggest":
     case "smallest": {

@@ -35,11 +35,11 @@ describe("amounts read from a sentence: a quantity before its unit", () => {
   // F-W8: the first number in the sentence is taken even when a unit word follows it ("2 kg", "2 litre", "3 bottles"):
   // the regex lookahead lets "2" through because the space before "kg" is not a word character. So the quantity is
   // read as the amount of the purchase, and the rupees paid are never read.
-  it.fails("F-W8: 'bought 2 kg onions for 80' reads the amount as 80, not 2", () => {
+  it("F-W8 (fixed): 'bought 2 kg onions for 80' reads the amount as 80, not 2", () => {
     expect(minor("bought 2 kg onions for 80")).toBe(8000n);
   });
 
-  it.fails("F-W8: '2 litre milk 60' reads the amount as 60, not 2", () => {
+  it("F-W8 (fixed): '2 litre milk 60' reads the amount as 60, not 2", () => {
     expect(minor("2 litre milk 60")).toBe(6000n);
   });
 });
@@ -84,7 +84,7 @@ describe("the one-line answer for a question about spending", () => {
   // F-W10: the 'top categories' answer for a question whose direction is 'any' (for example "which category has the most
   // transactions") lists money IN (a salary) as a category of spending and gives it 2000% of the money out. The headline
   // says "spending of ₹5,000" and the lines mix the two. The answer must not put money in against spending.
-  it.fails("F-W10: a 'which category' answer never shows a share above 100% or counts money in as spending", () => {
+  it("F-W10 (fixed): a 'which category' answer shows spending only, and no share above 100% (the query counts money out; see data-questions.test.ts for the whole path)", () => {
     const q: DataQuery = {
       metric: "top",
       direction: "any",
@@ -109,14 +109,17 @@ describe("the one-line answer for a question about spending", () => {
         latest: [],
         earliest: null,
         groups: [
-          { key: "a", name: "Salary", totalMinor: "10000000", count: 1 },
           { key: "b", name: "Groceries", totalMinor: "500000", count: 3 },
+          { key: "c", name: "Rent", totalMinor: "250000", count: 1 },
         ],
       },
     ];
     const reply = composeData(q, seen, "INR", today);
-    expect(reply).not.toMatch(/\((\d{3,}|[1-9]\d{2})%/);
-    expect(reply).not.toContain("Salary");
+    // every share is a share of spending: none above 100%
+    const shares = [...reply.matchAll(/\((\d+)%/g)].map((m) => Number(m[1]));
+    expect(shares.length).toBeGreaterThan(0);
+    expect(Math.max(...shares)).toBeLessThanOrEqual(100);
+    expect(reply).toContain("Groceries");
   });
 
   // F-W11: composeData prints every amount as rupees-with-paise: Number(minor) / 100 with two decimals, whatever the
@@ -140,7 +143,7 @@ describe("an average over a period shorter than a month", () => {
   // F-W14: the 'about X a month' figure divides by the number of months in the period, rounded, and never below one. A
   // fortnight is one month for that purpose, so the fortnight's total is said to be a month's spending (about 1/2.2 of the
   // monthly figure the household would actually see). The month figure must be prorated or not said at all.
-  it.fails("F-W14: an average over the last two weeks does not call the fortnight's total 'a month'", () => {
+  it("F-W14 (fixed): an average over the last two weeks does not call the fortnight's total 'a month'", () => {
     const cats = [{ id: "11111111-1111-1111-1111-111111111111", name: "Groceries" }];
     const q = parseDataQuery("what is my average spend in the last 2 weeks", "2026-11-02", cats, []);
     expect(q?.metric).toBe("average");
@@ -169,7 +172,7 @@ describe("how much is in the accounts", () => {
 
   // F-W12: the product says an account can be "left out of net worth and reports (an account you only keep an eye on)"
   // (apps/web Accounts.tsx). Net worth and the Home "spendable now" both leave it out; Warren's all-accounts total does not.
-  it.fails("F-W12: the all-accounts total leaves out an account the owner left out of net worth and reports", () => {
+  it("F-W12 (fixed): the all-accounts total leaves out an account the owner left out of net worth and reports", () => {
     const seen = [{ accounts: [acct("HDFC Savings", "bank", "10000000"), acct("Joint watch", "bank", "5000000", true)] }];
     const reply = composeData(balance, seen, "INR", "2026-11-02");
     expect(reply).not.toContain("1,50,000");
@@ -177,7 +180,7 @@ describe("how much is in the accounts", () => {
 
   // F-W13 (S3 wording): a total that nets a loan or a card balance against cash is stated as "you have", and it can come
   // out negative ("you have -₹49,00,000.00"). The owner has money in the bank, not a negative amount of it.
-  it.fails("F-W13: a negative all-accounts total is not presented as money the household has", () => {
+  it("F-W13 (fixed): a negative all-accounts total is not presented as money the household has", () => {
     const seen = [{ accounts: [acct("HDFC Savings", "bank", "10000000"), acct("Home Loan", "loan", "-500000000")] }];
     const reply = composeData(balance, seen, "INR", "2026-11-02");
     expect(reply).not.toMatch(/you have -/);

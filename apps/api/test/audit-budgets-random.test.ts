@@ -304,7 +304,7 @@ describe("seeded random household, reconciled to a second reading of the rules",
   });
 
   // F-B5b
-  failing("F-B5b: the category parts on the dashboard add up to the month's money out as the cash flow shows it, with a row dated tomorrow", async () => {
+  it("F-B5b (fixed): the category parts on the dashboard add up to the month's money out as the cash flow shows it, with a row dated tomorrow", async () => {
     // a row tomorrow (in this month, as long as tomorrow is not the first of next month)
     const tomorrow = addDays(today, 1);
     expect(tomorrow.slice(0, 7)).toBe(today.slice(0, 7));

@@ -60,8 +60,10 @@ export function extractAmount(text: string, currency = "INR"): Amount | null {
     const before = t.slice(Math.max(0, m.index - 1), m.index);
     const isOrdinal = /^(st|nd|rd|th)\b/.test(after);
     const isPercent = after.trim().startsWith("%") || /^\s*(percent|per cent)/i.test(t.slice(m.index + m[0].length));
+    // a quantity of a thing, not money: "2 kg onions for 80", "2 litre milk 60"
+    const isQuantity = /^\s*(kgs?|kilos?|kilograms?|g|gms?|grams?|ltrs?|litres?|liters?|l|ml|pcs?|pieces?|bottles?|packets?|packs?|dozens?|units?|nos|numbers?|boxes|cans?|eggs?|bags?|rolls?|hrs?|hours?|mins?|minutes?|days?|weeks?|months?|years?|times|km|kms|miles?)\b/i.test(t.slice(m.index + m[0].length));
     const num = (m[1] as string).replace(/,$/, "");
-    if (!isOrdinal && !isPercent && before !== "/" && before !== "." && !/\d/.test(before)) {
+    if (!isOrdinal && !isPercent && !isQuantity && before !== "/" && before !== "." && !/\d/.test(before)) {
       const base = parseMinor(num, currency);
       if (base !== null) {
         const mult = m[2] ? (MULT[m[2].toLowerCase()] as bigint) : 1n;

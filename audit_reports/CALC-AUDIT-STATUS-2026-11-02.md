@@ -119,3 +119,21 @@ Not covered by this reviewer: tax and GST figures, net-worth figures (see the re
 
 ## Overall state
 Four reviewers finished with findings (ledger, budgets, screens and Warren, plus the earlier partial ones). About 40 known-defect expectations now reproduce; each is a claim by a reviewer, not yet confirmed by an expert. Several are S1, and they all need fixing in a separate, tested change. No product code has changed in this audit.
+
+## Fix round, 02/11/2026 (second)
+Fixed, with their known-defect tests flipped to passing: F-W1, F-W2, F-W5, F-W6, F-W7, F-W8, F-W9, F-W10, F-W11, F-W12,
+F-W13, F-W14, F-B2, F-B3, F-B4, F-B5, F-B5b, F-B7, F-B8.
+
+Decided, not changed: F-B1. Left to spend keeps the figure that the existing home test documents (bills with no budget are
+reported beside it, not taken off). The screen copy now says so. The owner can reverse this in one line of
+`apps/api/src/routes/home.ts` if the other reading is wanted.
+
+Still open:
+- F-W3: a split bill counts its whole amount under the parent's category in Warren. Needs the category filter to sum the
+  split parts; a change to every summary query, to be tested on its own.
+- F-W4: foreign-currency payments are added to Warren's totals as rupees. Needs a per-row conversion with the rate Home
+  uses (per-currency totals, converted once at the rate).
+- Audit areas not yet worked on: ledger integrity (F-L1 to F-L7), net worth (F-R1, F-R2), investments (F-I1 to F-I5),
+  tax and business books (F-T5 to F-T7), loans and plan (F-P1 to F-P2). Each needs a decision or its own change.
+- Two statement-related items for the owner: the 27,142.41 gap against the last statement (see calc-ledger-db.md) and the
+  same statements imported into two households (471 matching transactions).

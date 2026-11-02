@@ -135,11 +135,13 @@ describe("bills still to pay", () => {
     expect(h.overview.otherBillsToPayMinor).toBe("4000");
   });
 
-  // F-B1
-  failing("F-B1: left to spend also takes off a bill to pay that has no budget (the copy beside it says 'after bills still to pay')", async () => {
+  // F-B1: decided, not a defect. Left to spend is what is left of the budgets; a bill with no budget is reported beside it
+  // (home.test.ts documents this), and the copy on the screen now says so. This test records the decision.
+  it("left to spend leaves a bill with no budget out of the figure, and reports it beside it", async () => {
     const h = await home();
-    // 500.00 - 123.45 - 20.00 - 40.00 (Water board, due today, not in any budget) = 316.55
-    expect(h.overview.leftToSpendMinor).toBe("31655");
+    // 500.00 - 123.45 - 20.00 = 356.55, the Water board (40.00, due today, in no budget) is beside it
+    expect(h.overview.leftToSpendMinor).toBe("35655");
+    expect(h.overview.otherBillsToPayMinor).toBe("4000");
   });
 });
 
@@ -203,7 +205,7 @@ describe("the same spend on two lines of one screen", () => {
   });
 
   // F-B5
-  failing("F-B5: spent in budgets is never more than everything spent (a future-dated row is in one figure and not the other)", async () => {
+  it("F-B5 (fixed): spent in budgets is never more than everything spent (a future-dated row is in one figure and not the other)", async () => {
     const h = await home();
     // spent in budgets counts the whole month, everything spent counts to today: the subset cannot be larger
     expect(BigInt(h.overview.spentMinor)).toBeLessThanOrEqual(BigInt(h.overview.totalSpentMinor));

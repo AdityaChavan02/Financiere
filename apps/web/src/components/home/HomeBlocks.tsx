@@ -128,7 +128,7 @@ export function LeftToSpend({ home }: { home: Home }) {
           {over
             ? "You are over for the month. Bills still to come are included."
             : o.basis === "budget"
-              ? "What is left of your budgets, after everything you have spent this month (inside them or not) and the bills still to pay."
+              ? "What is left of your budgets, after everything you have spent this month (inside them or not) and the bills still to pay that have a budget. Bills with no budget are shown beside it."
               : "What came in this month, less what you have spent and the bills still to pay. Set a budget for a firmer number."}
         </p>
       </div>

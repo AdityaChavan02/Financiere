@@ -56,6 +56,8 @@ export async function summariseTransactions(db: Queryable, a: SummaryQuery): Pro
     "($2::uuid IS NULL OR t.account_id IS NULL OR t.account_id IN (SELECT visible_accounts($2::uuid)))",
     "NOT t.is_transfer",
     "NOT t.excluded",
+    // one-time purchases stay out of every average, budget and total on purpose (as on Home and in budgets)
+    "t.kind <> 'one_time'",
     "t.amount_minor <> 0",
   ];
   const params: unknown[] = [a.householdId, a.userId];
